@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { differenceInWeeks, format, isToday, subDays } from 'date-fns';
+import { differenceInWeeks, format, isSameDay, isToday, subDays } from 'date-fns';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotificationPrefs } from '@/hooks/useNotificationPrefs';
@@ -101,6 +101,25 @@ export function periodDaysUntil(period: PeriodData | null, now = new Date()): nu
   return Math.round((next - today.getTime()) / 86_400_000);
 }
 
+/**
+ * Home's two visit rows at `now`: the visit still ahead today (in progress
+ * counts, as on Visits) and the next one after today. Read again on a
+ * minute tick, so a visit that ended drops off and tomorrow's visit turns
+ * into today's after midnight while Home stays open.
+ */
+export function visitRowsAt(appts: readonly Appt[], now: number): { appointmentToday: Date | null; nextVisit: Date | null } {
+  const active = appts.filter(a => (a.status ?? '').toLowerCase() !== 'cancelled');
+  const byTime = (a: Appt, b: Appt) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
+  const nowDate = new Date(now);
+  const sameDay = (a: Appt) => isSameDay(new Date(a.scheduled_at), nowDate);
+  const today = active.filter(a => sameDay(a) && isVisitAhead(a, now)).sort(byTime)[0];
+  const next = active.filter(a => !sameDay(a) && Date.parse(a.scheduled_at) > now).sort(byTime)[0];
+  return {
+    appointmentToday: today ? new Date(today.scheduled_at) : null,
+    nextVisit: next ? new Date(next.scheduled_at) : null,
+  };
+}
+
 interface Med extends SupplyMed { id: string; name: string; reminder_times: string[] | string | null }
 
 export function useTodaySignals(
@@ -113,6 +132,10 @@ export function useTodaySignals(
   const [s, setS] = useState<Omit<TodaySignals, 'periodDaysUntil'>>({});
   // Start times of her visits that are not cancelled (for the postnatal-check row).
   const [visitTimes, setVisitTimes] = useState<Date[] | null>(null);
+  // Her visits that are not cancelled (Home's "Visit today" / "Visit on ..." rows).
+  const [visits, setVisits] = useState<Appt[]>([]);
+  // Goes up once a minute: the visit rows are re-read against the clock.
+  const [minute, setMinute] = useState(0);
   const [birthDate, setBirthDate] = useState<Date | null>(null);
   const [tasks, setTasks] = useState<Pick<TodaySignals, 'medicinesDue' | 'medicinesRunningOut' | 'pill' | 'babyVaccines' | 'lastMoodLog' | 'contraceptionDue' | 'methodMissing'>>({});
   // IVF: her treatment dates (ivf_plans, device copy first); null = not loaded.
@@ -139,22 +162,15 @@ export function useTodaySignals(
       ]);
       const now = Date.now();
       const appts = ((apptResp?.appointments ?? []) as Appt[]).filter(a => (a.status ?? '').toLowerCase() !== 'cancelled');
-      // Same "still ahead" rule as Visits (lib/visitAhead.ts): a visit in
-      // progress still counts; a completed one does not.
-      const today = appts
-        .filter(a => isToday(new Date(a.scheduled_at)) && isVisitAhead(a, now))
-        .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at))[0];
-      const next = appts
-        .filter(a => !isToday(new Date(a.scheduled_at)) && Date.parse(a.scheduled_at) > now)
-        .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at))[0];
+      // Today / next visit are worked out at render time (visitRowsAt), so
+      // they follow the clock while Home stays open.
+      setVisits(appts);
       setVisitTimes(appts.map(a => new Date(a.scheduled_at)));
       const notes = (Array.isArray(notesResp?.notes) ? notesResp.notes : []) as Array<{ created_at: string | null }>;
       const hasDoc = Array.isArray(docsRes.data) && docsRes.data.length > 0;
       const hasLog = Array.isArray(signalsRes.data) && signalsRes.data.length > 0;
       const current = Array.isArray(critRes.data) ? currentFlagged(critRes.data as FlagRow[]) : [];
       setS({
-        appointmentToday: today ? new Date(today.scheduled_at) : null,
-        nextVisit: next ? new Date(next.scheduled_at) : null,
         newDoctorNotes: notes.filter(n => n.created_at && Date.parse(n.created_at) >= now - NOTE_WINDOW_MS).length,
         // Same list as Records' "Talk to your doctor about": the latest
         // reading of each test, outside the range (shared rule, labFlags).
@@ -340,6 +356,13 @@ export function useTodaySignals(
     const t = window.setInterval(() => { void loadMeds(); void loadPill(); }, 5 * 60_000);
     return () => window.clearInterval(t);
   }, [loadMeds, loadPill]);
+  // A visit ends, or midnight passes, while Home stays open.
+  useEffect(() => {
+    const t = window.setInterval(() => setMinute(m => m + 1), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const visitRows = useMemo(() => visitRowsAt(visits, Date.now()), [visits, minute]);
 
   // Pregnancy vaccinations and the EPDS mood check live in account-synced
   // device keys; re-read whenever the sync refreshes them.
@@ -415,8 +438,8 @@ export function useTodaySignals(
     // Settings -> Reminders, the in-app switches (the phone has its own per-device ones):
     // "Visit rows in the app" hides the day-of and upcoming visit rows,
     // "Period notes in the app" the period due / late rows.
-    appointmentToday: prefs.appointmentReminders ? s.appointmentToday : null,
-    nextVisit: prefs.appointmentReminders ? s.nextVisit : null,
+    appointmentToday: prefs.appointmentReminders ? visitRows.appointmentToday : null,
+    nextVisit: prefs.appointmentReminders ? visitRows.nextVisit : null,
     periodReminders: prefs.cycleReminders,
     periodDaysUntil: periodDaysUntil(period),
   };

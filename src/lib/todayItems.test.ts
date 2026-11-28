@@ -48,6 +48,9 @@ describe('todayItems', () => {
     expect(soon.label).toBe('Visit on Thursday at 08:00');
     const [tom] = todayItems('ivf', { now: NOW, nextVisit: at(1, 8, 0) });
     expect(tom.label).toBe('Visit tomorrow at 08:00');
+    // A week ahead falls on today's weekday: "on Monday" on a Monday reads as today.
+    const [week] = todayItems('ivf', { now: NOW, nextVisit: at(7, 8, 0) });
+    expect(week.label).toBe('Visit next Monday at 08:00');
     // PMS window = the 5 days before the period, as on the stage page's PMS card.
     const [pms] = todayItems('menstrual-cycle', { now: NOW, periodDaysUntil: 7 });
     expect(pms.label).toBe('PMS likely from Wednesday');

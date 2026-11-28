@@ -140,7 +140,9 @@ function dayName(now: Date, d: Date): string {
 }
 const onDay = (now: Date, d: Date) => {
   const n = dayName(now, d);
-  return n === 'today' || n === 'tomorrow' ? n : `on ${n}`;
+  if (n === 'today' || n === 'tomorrow') return n;
+  // 7 days ahead is today's weekday again: "on Monday" on a Monday reads as today.
+  return daysBetween(now, d) >= 7 ? `next ${n}` : `on ${n}`;
 };
 
 const CYCLE_STAGES: readonly string[] = ['menstrual-cycle', 'conception'];
