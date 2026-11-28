@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
 import { normalizeLifeStage } from '@/lib/lifeStage';
+import { onHealthDataChange } from '@/lib/data-events';
 
 // The profile + period facts that Home and the stage page (/dashboard/stage)
 // both need, and the handlers the stage trackers call to save them. Moved
@@ -100,8 +101,11 @@ export function useStageProfile() {
     }
   }, [user]);
 
+  // Again whenever a period is logged, edited or removed (Home's Log
+  // sheet, the calendar): the "Period N days late?" row and card read it.
   useEffect(() => {
     loadPeriodData();
+    return onHealthDataChange(loadPeriodData);
   }, [loadPeriodData]);
 
   const fetchProfile = useCallback(async (userId: string) => {

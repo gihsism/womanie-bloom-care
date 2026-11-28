@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { calendarDayLabel } from '@/lib/calendarDayLabel';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, startOfWeek, endOfWeek, addDays, parseISO, differenceInDays } from 'date-fns';
 import { Droplet, Sparkles, Heart, CloudRain } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -274,7 +275,10 @@ const CalendarGrid = ({
                 return (
                   <button
                     key={date.toISOString()}
+                    type="button"
                     onClick={() => onSelectDate(date)}
+                    aria-label={calendarDayLabel(date, { type: dayInfo.type, isToday, logged: !!hasAnyData })}
+                    aria-current={isToday ? 'date' : undefined}
                     className={cn(
                       "relative aspect-square flex flex-col items-center justify-center rounded-full transition-all duration-200",
                       "hover:scale-105 active:scale-95",

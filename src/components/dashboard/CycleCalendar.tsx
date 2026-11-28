@@ -22,6 +22,7 @@ import OvulationHistoryCard from './calendar/OvulationHistoryCard';
 import { useCyclePrediction, useSymptomPatterns, getCurrentCycleDay, isActivePeriod, type PeriodRecord, type DaySignal } from '@/hooks/useCyclePrediction';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { pregnancyBreaksFromBirths } from '@/lib/cycleInsights';
+import { planPeriodStart } from '@/lib/periodStartPlan';
 
 interface CycleCalendarProps {
   lastPeriodStart?: Date;
@@ -105,15 +106,24 @@ const CycleCalendar = ({
     try {
       if (!user) return;
 
-      const { data: periodData } = await db
+      const { data: periodData, error: periodError } = await db
         .from('period_tracking')
         .select('*')
         .eq('user_id', user.id)
         .order('period_start_date', { ascending: false });
 
-      if (periodData && periodData.length > 0) {
-        setPeriodRecords(periodData);
-        setTempCycleLength(periodData[0]?.cycle_length || initialCycleLength);
+      // An empty list is a real answer: after she removes her only period
+      // the calendar must stop showing it (it kept the old rows before).
+      if (!periodError) {
+        // Calendar days only ('YYYY-MM-DD'), as useCycleModel reads them: a
+        // timestamp at UTC midnight is the day before west of UTC.
+        const rows = ((periodData as PeriodRecord[] | null) ?? []).map(p => ({
+          ...p,
+          period_start_date: String(p.period_start_date).slice(0, 10),
+          period_end_date: p.period_end_date ? String(p.period_end_date).slice(0, 10) : null,
+        }));
+        setPeriodRecords(rows);
+        if (rows.length > 0) setTempCycleLength(rows[0]?.cycle_length || initialCycleLength);
       }
 
       const { data: signalsData } = await db
@@ -274,18 +284,28 @@ const CycleCalendar = ({
 
       const dateKey = format(date, 'yyyy-MM-dd');
 
-      // Insert with null end_date (active period)
-      await db.from('period_tracking').insert({
+      // Her latest period is saved open (no end) until she confirms the
+      // end; one added before a later period gets her usual length, and a
+      // period she never ended is closed (lib/periodStartPlan).
+      const plan = planPeriodStart({ date: dateKey, records: periodRecords, periodLength });
+      const { error } = await db.from('period_tracking').insert({
         user_id: user.id,
         period_start_date: dateKey,
-        period_end_date: null,
+        period_end_date: plan.end,
         cycle_length: cycleLength,
       });
+      if (error) throw error;
+      for (const c of plan.close) {
+        await db
+          .from('period_tracking')
+          .update({ period_end_date: c.end })
+          .eq('user_id', user.id)
+          .eq('period_start_date', c.start);
+      }
 
-      toast({
-        title: 'Period started',
-        description: `Predicted to last ~${periodLength} days. We'll check in with you.`,
-      });
+      toast(plan.end
+        ? { title: 'Period added', description: `Saved as ${periodLength} days. Tap a day of it to remove it.` }
+        : { title: 'Period started', description: `Predicted to last ~${periodLength} days. We'll check in with you.` });
 
       emitHealthDataChange();
       loadCalendarData();
@@ -303,11 +323,12 @@ const CycleCalendar = ({
       const activeRecord = periodRecords.find(isActivePeriod);
       if (!activeRecord) return;
 
-      await db
+      const { error } = await db
         .from('period_tracking')
         .update({ period_end_date: endDate })
         .eq('user_id', user.id)
         .eq('period_start_date', activeRecord.period_start_date);
+      if (error) throw error;
 
       const duration = differenceInDays(parseISO(endDate), parseISO(activeRecord.period_start_date)) + 1;
       toast({
@@ -339,12 +360,13 @@ const CycleCalendar = ({
       });
 
       if (record) {
-        await db
+        const { error } = await db
           .from('period_tracking')
           .delete()
           .eq('user_id', user.id)
           .eq('period_start_date', record.period_start_date);
-        
+        if (error) throw error;
+
         toast({ title: 'Period removed' });
         emitHealthDataChange();
         loadCalendarData();

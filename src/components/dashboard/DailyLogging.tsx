@@ -4,12 +4,13 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useId } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { isNetworkFailure, pendingRow, queueUpsert } from '@/lib/pendingUpserts';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { emitHealthDataChange } from '@/lib/data-events';
+import { periodStartFromFlow, type LatestPeriodRow } from '@/lib/periodFromFlow';
 import { format } from 'date-fns';
 import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
 import { Loader2, Check } from 'lucide-react';
@@ -107,6 +108,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
   });
   const [isLoading, setIsLoading] = useState(false);
   const [saved, setSaved] = useState(false);
+  const flowLabelId = useId();
 
   const loadTodaysData = useCallback(async () => {
     try {
@@ -216,6 +218,32 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
     setSaved(false);
   };
 
+  // True when a period start was saved for today.
+  const logPeriodStartFromFlow = async (userId: string, today: string): Promise<boolean> => {
+    if (!['menstrual-cycle', 'conception'].includes(selectedMode) || !['light', 'medium', 'heavy'].includes(data.periodFlow)) return false;
+    try {
+      const { data: latest, error: readError } = await db
+        .from('period_tracking')
+        .select('period_start_date, period_end_date, cycle_length')
+        .eq('user_id', userId)
+        .order('period_start_date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (readError) return false;
+      const start = periodStartFromFlow({ mode: selectedMode, flow: data.periodFlow, today, latest: (latest as LatestPeriodRow | null) ?? null });
+      if (!start) return false;
+      const { error: insertError } = await db.from('period_tracking').insert({
+        user_id: userId,
+        period_start_date: start.start,
+        period_end_date: null,
+        cycle_length: start.cycleLength,
+      });
+      return !insertError;
+    } catch {
+      return false;
+    }
+  };
+
   const handleSave = async () => {
     setIsLoading(true);
     try {
@@ -260,8 +288,16 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         return;
       }
       if (error) throw error;
+      // A flow in the cycle stages starts a period today (lib/periodFromFlow):
+      // Home's "Period late? Log it if it started" opens this log.
+      const periodStarted = await logPeriodStartFromFlow(user.id, today);
       setSaved(true);
-      toast({ title: 'Saved', description: 'Today is logged.' });
+      toast({
+        title: 'Saved',
+        description: periodStarted
+          ? 'Today is logged, with today as your period start. You can change it on the cycle calendar.'
+          : 'Today is logged.',
+      });
       emitHealthDataChange();
     } catch (error) {
       console.error('Error saving:', error);
@@ -339,11 +375,13 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         {/* Period flow — tap to select */}
         {showFlow && (
           <div>
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">Period flow</Label>
-            <div className="flex gap-1.5 sm:gap-2">
+            <Label id={flowLabelId} className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">Period flow</Label>
+            <div className="flex gap-1.5 sm:gap-2" role="group" aria-labelledby={flowLabelId}>
               {FLOW_OPTIONS.map(f => (
                 <button
                   key={f.value}
+                  type="button"
+                  aria-pressed={data.periodFlow === f.value}
                   onClick={() => update('periodFlow', f.value)}
                   className={`flex-1 min-w-0 px-0.5 py-2 rounded-lg border text-[11px] sm:text-xs font-medium transition-all ${
                     data.periodFlow === f.value

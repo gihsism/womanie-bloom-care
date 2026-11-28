@@ -4,6 +4,7 @@ import { Droplet, Sparkles, Heart, Smile, AlertCircle, Check } from 'lucide-reac
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { canStartPeriodOn } from '@/lib/periodStartPlan';
 
 interface DayActionSheetProps {
   open: boolean;
@@ -74,8 +75,9 @@ const DayActionSheet = ({
           <div className="space-y-2">
             <h4 className="text-sm font-medium text-muted-foreground px-1">Cycle Tracking</h4>
             
-            {/* Period start button — only if not already a period day and no active period */}
-            {!isPeriodDay && !hasActivePeriod && (
+            {/* Period start button — not on a period day, and not during the
+                open period (again a cycle after it began: she forgot to end it) */}
+            {!isPeriodDay && canStartPeriodOn(format(dateStart, 'yyyy-MM-dd'), hasActivePeriod ? activePeriodStartDate : null) && (
               <button
                 onClick={() => {
                   onStartPeriod();
