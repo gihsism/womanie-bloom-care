@@ -147,12 +147,12 @@ function Chart({ sex, points, measure }: { sex: GrowthSex; points: MeasurePoint[
   return (
     <div className="h-64 w-full" data-testid="growth-chart">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart margin={{ top: 8, right: 34, bottom: 0, left: UNIT[measure] === 'kg' ? -12 : -2 }}>
+        <ComposedChart margin={{ top: 8, right: 34, bottom: 0, left: -2 }}>
           <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.6} />
           <XAxis type="number" dataKey="day" domain={[0, x.end]} ticks={x.ticks} tickFormatter={x.label}
             tick={axis} tickLine={false} axisLine={false} allowDuplicatedCategory={false} />
           <YAxis type="number" domain={[y.min, y.max]} ticks={y.ticks} tick={axis} tickLine={false} axisLine={false}
-            width={UNIT[measure] === 'kg' ? 40 : 46} tickFormatter={(v: number) => `${v}`} unit={` ${UNIT[measure]}`} />
+            width={46} tickFormatter={(v: number) => `${v}`} unit={` ${UNIT[measure]}`} />
           {CURVES.map(c => {
             const st = CURVE_STROKE[c.p];
             const key = `p${c.p}`;
@@ -322,8 +322,9 @@ function MeasurementList({ rows, withPercentiles, onRemove }: {
           {rows.map(r => (
             <tr key={r.id} className="border-t align-top" data-testid="growth-row">
               <td className="py-2 pr-1">
-                <span className="tabular-nums">{format(parseISO(r.on), DATE_FMT)}</span>
-                {r.day !== null && r.day >= 0 && <span className="block text-[11px] text-muted-foreground">{ageLabel(r.day)}</span>}
+                {/* "31 Oct" and the year break as units on a narrow phone, never "31 / Oct / 2026". */}
+                <span className="tabular-nums"><span className="whitespace-nowrap">{format(parseISO(r.on), 'd MMM')}</span> {format(parseISO(r.on), 'yyyy')}</span>
+                {r.day !== null && r.day >= 0 && <span className="block text-[11px] text-muted-foreground whitespace-nowrap">{ageLabel(r.day)}</span>}
               </td>
               <Cell c={r.weight} measure="weight" />
               <Cell c={r.length} measure="length" />
