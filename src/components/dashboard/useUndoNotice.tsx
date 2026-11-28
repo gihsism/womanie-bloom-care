@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 
 /**
  * "Feed saved ✓ [Undo]" under the buttons. With an undo it stays 8 s;
- * Undo runs once, then says "Removed." Plain confirmations go after 2.5 s.
+ * Undo runs once, then says "Removed." (or that it could not undo, when
+ * the undo resolves false or throws). Plain confirmations go after 2.5 s.
  * Used by the baby tracker tabs and Home's baby card.
  */
 export function useUndoNotice() {
@@ -23,7 +24,10 @@ export function useUndoNotice() {
         <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => {
           const u = state.undo as () => Promise<unknown>;
           setState(null);
-          void u().then(() => show('Removed.'));
+          // The undo resolves false (or throws) when the delete did not go through:
+          // never say "Removed." for an entry that is still saved.
+          void u().then(r => r !== false, () => false)
+            .then(ok => show(ok ? 'Removed.' : 'Could not undo. Check your connection and try again.'));
         }}>
           <Undo2 className="h-3.5 w-3.5" /> Undo
         </Button>

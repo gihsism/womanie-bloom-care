@@ -10,8 +10,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLifeEvents, importLocalOnce, type LifeEvent } from '@/hooks/useLifeEvents';
+import { sleepTodayMin, sleepsToday } from '@/lib/bodyMap';
 import { Baby, Milk, Moon, Droplets, Ruler, Syringe, Trash2, Play, Square, BarChart3, Plus, Timer, Repeat, Check } from 'lucide-react';
-import { METHOD_LABEL, FEED_ACTIVE_KEY, SLEEP_ACTIVE_KEY, quickFeedFrom, quickFeedLabel, quickFeedEvent, fmtClock, type FeedMethod, type FeedData } from '@/lib/babyQuickFeed';
+import { METHOD_LABEL, FEED_ACTIVE_KEY, SLEEP_ACTIVE_KEY, readActiveTimer, parseBottleMl, quickFeedFrom, quickFeedLabel, quickFeedEvent, fmtClock, type FeedMethod, type FeedData } from '@/lib/babyQuickFeed';
 import { useUndoNotice } from './useUndoNotice';
 import { LOADING, LoadingValue, ValueOrLoading } from './LoadingValue';
 import { BAG_BABY_VACCINES, BAG_SCHEDULE_SOURCE, BAG_SCHEDULE_URL, babyVaccinePlan, rsvTiming, vaccineMarksFrom, type PlannedDose, type PlannedVisit } from '@/lib/babyVaccineSchedule';
@@ -32,6 +33,12 @@ interface GrowthData { weight_g?: number | null; length_cm?: number | null; head
 interface VaccineData { name: string; dose?: string }
 
 const OLD_FEEDS_KEY = (userId: string) => `postpartum:${userId}:feeds`;
+// A feed timer past 2 hours or a sleep timer past 16 hours was most likely
+// left running (overnight): Save asks once. Same limits as the quick log
+// and Home's sleep total use for a believable entry.
+const FEED_TIMER_MAX_MIN = 120;
+const SLEEP_TIMER_MAX_MIN = 16 * 60;
+
 
 const fmtMin = (m: number | null) => {
   if (m === null || !Number.isFinite(m)) return '—';
@@ -43,19 +50,21 @@ const fmtMin = (m: number | null) => {
 const readActive = (key: string): number | null => { try { const v = localStorage.getItem(key); return v ? Number(v) : null; } catch { return null; } };
 const writeActive = (key: string, v: number | null) => { try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, String(v)); } catch { /* ignore */ } };
 
-function useTick(active: boolean) {
+function useTick(active: boolean, everyMs = 1000) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!active) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    const t = window.setInterval(() => setNow(Date.now()), everyMs);
     return () => window.clearInterval(t);
-  }, [active]);
+  }, [active, everyMs]);
   return now;
 }
+/** Re-render every 30 s so "Last feed 5m ago" and the "today" counts move on (and reset at midnight) while the tab stays open. */
+const useMinuteTick = () => useTick(true, 30_000);
 
-function Remove({ onClick }: { onClick: () => void }) {
+function Remove({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <button type="button" onClick={onClick} aria-label="Remove entry" className="-m-2.5 p-2.5 text-muted-foreground/60 hover:text-destructive">
+    <button type="button" onClick={onClick} aria-label={label} className="-m-2.5 p-2.5 text-muted-foreground/60 hover:text-destructive">
       <Trash2 className="h-3.5 w-3.5" />
     </button>
   );
@@ -112,16 +121,28 @@ function TimerStart({ start, onChange, id }: { start: number; onChange: (t: numb
 }
 
 /** Running timer card (feed or sleep): live clock, start time she can correct, save, discard. */
-function RunningTimer({ title, start, onStart, onSave, saveLabel, onDiscard, id }: {
+function RunningTimer({ title, start, onStart, onSave, saveLabel, onDiscard, id, maxMinutes }: {
   title: string; start: number; onStart: (t: number) => void; onSave: () => void; saveLabel: string; onDiscard: () => void; id: string;
+  /** Longer than this looks like a timer left running (overnight): Save asks once before saving it. */
+  maxMinutes: number;
 }) {
   const now = useTick(true);
+  const ranMin = Math.floor((now - start) / 60000);
+  const long = ranMin > maxMinutes;
+  const [confirm, setConfirm] = useState(false);
   return (
     <div className="rounded-2xl bg-primary/10 border border-primary/30 p-4 text-center space-y-2" data-testid="baby-timer">
       <div className="text-sm text-primary">{title}</div>
       <div className="font-display text-4xl tabular-nums" aria-live="off" data-testid="baby-timer-clock">{fmtClock(now - start)}</div>
-      <TimerStart start={start} onChange={onStart} id={id} />
-      <Button size="lg" onClick={onSave} className="gap-2 w-full"><Square className="h-4 w-4" /> {saveLabel}</Button>
+      <TimerStart start={start} onChange={t => { onStart(t); setConfirm(false); }} id={id} />
+      {long && (
+        <p className="text-sm text-foreground" role="status" data-testid="baby-timer-long">
+          This timer has been running for {fmtMin(ranMin)}. Did you forget to stop it? Change the start time, or discard the timer.
+        </p>
+      )}
+      <Button size="lg" onClick={() => { if (long && !confirm) setConfirm(true); else onSave(); }} className="gap-2 w-full">
+        <Square className="h-4 w-4" /> {long && confirm ? `Save ${fmtMin(ranMin)} anyway` : saveLabel}
+      </Button>
       <button type="button" className="text-xs text-muted-foreground underline" onClick={onDiscard}>Discard timer</button>
     </div>
   );
@@ -136,7 +157,8 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
   });
   // Running breastfeeding timer, kept on the device so it survives a reload.
   const [active, setActiveState] = useState<{ side: FeedMethod; start: number } | null>(() => {
-    try { const raw = localStorage.getItem(FEED_ACTIVE_KEY(babyId)); return raw ? JSON.parse(raw) : null; } catch { return null; }
+    const t = readActiveTimer(babyId);
+    return t?.kind === 'feed' ? { side: t.side, start: t.start } : null;
   });
   const setActive = (a: { side: FeedMethod; start: number } | null) => {
     setActiveState(a);
@@ -155,6 +177,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
   const [ml, setMl] = useState('');
   const [milk, setMilk] = useState<'breast_milk' | 'formula'>('formula');
   const [busy, setBusy] = useState(false);
+  const [mlError, setMlError] = useState(false);
 
   // Suggest the other breast from last time.
   useEffect(() => {
@@ -175,7 +198,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
 
   const undoable = (saved: LifeEvent<FeedData> | null, text: string, after?: () => void) => {
     if (!saved) return;
-    show(text, async () => { if (await feeds.remove(saved.id)) after?.(); });
+    show(text, async () => { const ok = await feeds.remove(saved.id); if (ok) after?.(); return ok; });
   };
 
   const saveFeed = async () => {
@@ -185,8 +208,9 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
     try {
       let saved: LifeEvent<FeedData> | null;
       if (method === 'bottle') {
-        const n = parseInt(ml, 10);
-        saved = await feeds.add({ occurred_at: start.toISOString(), data: { method: 'bottle', ml: Number.isFinite(n) ? n : null, milk } });
+        const n = parseBottleMl(ml);
+        if (n === undefined) { setMlError(true); return; }
+        saved = await feeds.add({ occurred_at: start.toISOString(), data: { method: 'bottle', ml: n, milk } });
       } else {
         const m = parseInt(minutes, 10);
         const ended = Number.isFinite(m) && m > 0 ? new Date(start.getTime() + m * 60000).toISOString() : undefined;
@@ -218,6 +242,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
     undoable(saved, 'Feed saved ✓', () => setActive(a));
   };
 
+  useMinuteTick();
   const today = feeds.events.filter(f => isToday(parseISO(f.occurred_at)));
   const mlToday = today.reduce((s, f) => s + (Number(f.data?.ml) || 0), 0);
   const sinceLast = feeds.events[0] ? differenceInMinutes(new Date(), parseISO(feeds.events[0].occurred_at)) : null;
@@ -234,7 +259,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
 
       {active ? (
         <RunningTimer id="feed-timer-start" title={`${METHOD_LABEL[active.side]} · feeding now`} start={active.start}
-          onStart={t => setActive({ ...active, start: t })} onSave={() => { void stopBreast(); }} saveLabel="Finished — save feed"
+          onStart={t => setActive({ ...active, start: t })} onSave={() => { void stopBreast(); }} saveLabel="Finished — save feed" maxMinutes={FEED_TIMER_MAX_MIN}
           onDiscard={() => { setActive(null); show('Timer discarded.'); }} />
       ) : adding ? (
         <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4" aria-label="Add a feed" data-hide-install-banner>
@@ -255,7 +280,9 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label htmlFor="bottle-ml" className="text-sm">Amount (ml)</Label>
-                <Input id="bottle-ml" inputMode="numeric" value={ml} onChange={e => setMl(e.target.value)} placeholder="e.g. 90" className="h-11 text-base" />
+                <Input id="bottle-ml" inputMode="numeric" value={ml} onChange={e => { setMl(e.target.value); setMlError(false); }} placeholder="e.g. 90" className="h-11 text-base"
+                  {...(mlError ? { 'aria-invalid': true, 'aria-describedby': 'bottle-ml-error' } : {})} />
+                {mlError && <p id="bottle-ml-error" className="text-xs text-destructive">Enter the amount in ml between 1 and 500, or leave it empty.</p>}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {(['formula', 'breast_milk'] as const).map(m => (
@@ -280,7 +307,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
       ) : (
         <div className="space-y-3">
           {quick && (
-            <Button size="lg" className="w-full h-auto min-h-14 py-2.5 text-base gap-2 flex-col" onClick={() => { void quickLog(); }} disabled={busy} data-testid="feed-quick-log">
+            <Button size="lg" className="w-full h-auto min-h-14 py-2.5 text-base gap-2 flex-col whitespace-normal text-center" onClick={() => { void quickLog(); }} disabled={busy} data-testid="feed-quick-log">
               <span className="flex items-center gap-2"><Repeat className="h-5 w-5" /> Quick log: {quickFeedLabel(quick)}</span>
               <span className="text-xs font-normal opacity-90">Saved as just now · tap its time below to change it</span>
             </Button>
@@ -336,7 +363,7 @@ function SleepTab({ babyId }: { babyId: string }) {
     return null;
   })();
   const undoable = (saved: LifeEvent | null, text: string, after?: () => void) => {
-    if (saved) show(text, async () => { if (await sleeps.remove(saved.id)) after?.(); });
+    if (saved) show(text, async () => { const ok = await sleeps.remove(saved.id); if (ok) after?.(); return ok; });
   };
   const begin = () => setStart(Date.now());
   const end = async () => {
@@ -353,19 +380,20 @@ function SleepTab({ babyId }: { babyId: string }) {
     if (saved) setAdding(false);
     undoable(saved, 'Sleep added ✓');
   };
-  const todayMin = sleeps.events
-    .filter(e => e.ended_at && isToday(parseISO(e.ended_at)))
-    .reduce((sum, e) => sum + differenceInMinutes(parseISO(e.ended_at as string), parseISO(e.occurred_at)), 0);
+  // Minutes asleep since midnight (a night sleep counts its part after midnight), as on Home.
+  const tickNow = useMinuteTick();
+  const todayMin = Math.round(sleepTodayMin(sleeps.events, new Date(tickNow)));
+  const napsToday = sleepsToday(sleeps.events, new Date(tickNow));
   return (
     <div className="space-y-4">
       {sleeps.error && <p className="text-xs text-destructive">{sleeps.error}</p>}
       <div className="grid grid-cols-2 gap-2 text-center">
         <Stat label="Sleep today" value={sleeps.loaded ? fmtMin(todayMin) : LOADING} />
-        <Stat label="Naps today" value={sleeps.loaded ? String(sleeps.events.filter(e => e.ended_at && isToday(parseISO(e.ended_at))).length) : LOADING} />
+        <Stat label="Naps today" value={sleeps.loaded ? String(napsToday) : LOADING} />
       </div>
       {start !== null ? (
         <RunningTimer id="sleep-timer-start" title="Sleeping" start={start} onStart={setStart}
-          onSave={() => { void end(); }} saveLabel="Woke up — save sleep"
+          onSave={() => { void end(); }} saveLabel="Woke up — save sleep" maxMinutes={SLEEP_TIMER_MAX_MIN}
           onDiscard={() => { setStart(null); show('Timer discarded.'); }} />
       ) : adding ? (
         <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4" aria-label="Add a sleep" data-hide-install-banner>
@@ -404,6 +432,7 @@ function SleepTab({ babyId }: { babyId: string }) {
 
 function NappyTab({ babyId }: { babyId: string }) {
   const nappies = useLifeEvents<NappyData>('nappy', { babyId, limit: 100 });
+  useMinuteTick();
   const today = nappies.events.filter(e => isToday(parseISO(e.occurred_at)));
   const wet = today.filter(e => e.data?.type !== 'dirty').length;
   const dirty = today.filter(e => e.data?.type !== 'wet').length;
@@ -571,7 +600,7 @@ function VaccineTab({ baby, onBabyChange }: { baby: BabyRow; onBabyChange: (patc
       if (s) saved.push(s.id);
     }
     setMarking(null);
-    if (saved.length) show(saved.length === 1 ? 'Marked done ✓' : `${saved.length} marked done ✓`, async () => { for (const id of saved) await vax.remove(id); });
+    if (saved.length) show(saved.length === 1 ? 'Marked done ✓' : `${saved.length} marked done ✓`, async () => { let ok = true; for (const id of saved) ok = (await vax.remove(id)) && ok; return ok; });
   };
   const onUnmark = (d: PlannedDose) => { if (d.markId) void vax.remove(d.markId); };
   const saveOther = async () => {
@@ -715,7 +744,7 @@ function EntryList<D>({ events, onRemove, render, dateOnly, onRetime }: {
           <li key={e.id} className="flex items-center gap-3 py-2.5 text-sm">
             <span className="text-muted-foreground tabular-nums w-28 flex-shrink-0">{format(parseISO(e.occurred_at), DATE_FMT)}</span>
             <span className="flex-1">{render(e)}</span>
-            <Remove onClick={() => { void onRemove(e.id); }} />
+            <Remove onClick={() => { void onRemove(e.id); }} label={`Remove entry, ${format(parseISO(e.occurred_at), DATE_FMT)}`} />
           </li>
         ))}
       </ul>
@@ -749,7 +778,7 @@ function EntryList<D>({ events, onRemove, render, dateOnly, onRetime }: {
                   <span className="tabular-nums w-12 flex-shrink-0 font-medium">{formatTime(e.occurred_at)}</span>
                 )}
                 <span className="flex-1">{render(e)}</span>
-                <Remove onClick={() => { void onRemove(e.id); }} />
+                <Remove onClick={() => { void onRemove(e.id); }} label={`Remove entry, ${g.label} ${formatTime(e.occurred_at)}`} />
               </li>
             )))}
           </ul>
@@ -836,13 +865,13 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
 
       {baby && (
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="grid grid-cols-6 w-full h-auto">
-            <TabsTrigger value="feed" className="text-[11px] px-1 flex-col gap-0.5 py-1.5"><Milk className="h-3.5 w-3.5" />Feed</TabsTrigger>
-            <TabsTrigger value="sleep" className="text-[11px] px-1 flex-col gap-0.5 py-1.5"><Moon className="h-3.5 w-3.5" />Sleep</TabsTrigger>
-            <TabsTrigger value="nappy" className="text-[11px] px-1 flex-col gap-0.5 py-1.5"><Droplets className="h-3.5 w-3.5" />Nappy</TabsTrigger>
-            <TabsTrigger value="growth" className="text-[11px] px-1 flex-col gap-0.5 py-1.5"><Ruler className="h-3.5 w-3.5" />Growth</TabsTrigger>
-            <TabsTrigger value="vax" className="text-[11px] px-1 flex-col gap-0.5 py-1.5"><Syringe className="h-3.5 w-3.5" />Vaccines</TabsTrigger>
-            <TabsTrigger value="stats" className="text-[11px] px-1 flex-col gap-0.5 py-1.5"><BarChart3 className="h-3.5 w-3.5" />Stats</TabsTrigger>
+          <TabsList className="flex w-full h-auto gap-0">
+            <TabsTrigger value="feed" className="flex-auto text-[11px] px-0.5 flex-col gap-0.5 py-1.5"><Milk className="h-3.5 w-3.5" />Feed</TabsTrigger>
+            <TabsTrigger value="sleep" className="flex-auto text-[11px] px-0.5 flex-col gap-0.5 py-1.5"><Moon className="h-3.5 w-3.5" />Sleep</TabsTrigger>
+            <TabsTrigger value="nappy" className="flex-auto text-[11px] px-0.5 flex-col gap-0.5 py-1.5"><Droplets className="h-3.5 w-3.5" />Nappy</TabsTrigger>
+            <TabsTrigger value="growth" className="flex-auto text-[11px] px-0.5 flex-col gap-0.5 py-1.5"><Ruler className="h-3.5 w-3.5" />Growth</TabsTrigger>
+            <TabsTrigger value="vax" className="flex-auto text-[11px] px-0.5 flex-col gap-0.5 py-1.5"><Syringe className="h-3.5 w-3.5" />Vaccines</TabsTrigger>
+            <TabsTrigger value="stats" className="flex-auto text-[11px] px-0.5 flex-col gap-0.5 py-1.5"><BarChart3 className="h-3.5 w-3.5" />Stats</TabsTrigger>
           </TabsList>
           <TabsContent value="feed" className="pt-3"><FeedTab babyId={baby.id} openAdd={openAdd} /></TabsContent>
           <TabsContent value="sleep" className="pt-3"><SleepTab babyId={baby.id} /></TabsContent>

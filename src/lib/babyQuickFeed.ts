@@ -42,6 +42,15 @@ export function quickFeedEvent(q: QuickFeed, now = Date.now()): { occurred_at: s
     : { occurred_at: new Date(now - q.minutes * 60000).toISOString(), ended_at: new Date(now).toISOString(), data: { method: q.method } };
 }
 
+/** Bottle amount she typed: whole ml 1-500, null when empty, undefined when not valid. */
+export function parseBottleMl(raw: string): number | null | undefined {
+  const s = raw.trim().replace(/\s*ml$/i, '');
+  if (!s) return null;
+  if (!/^\d+([.,]\d+)?$/.test(s)) return undefined;
+  const n = Math.round(Number(s.replace(',', '.')));
+  return n >= 1 && n <= 500 ? n : undefined;
+}
+
 /** "bottle 90 ml" / "left side, 15 min" for the last-feed line. */
 export function feedDetail(method: string, ml: number | null, durationMin: number | null): string {
   if (method === 'bottle') return ml ? `bottle ${ml} ml` : 'bottle';

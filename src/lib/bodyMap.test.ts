@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseRange, pickFlaggedLab, medsToday, kicksToday, weekWord, fmtGrams, lastFeed, nappiesToday, sleepTodayMin, fmtAgo, dayOfLife, postMenopauseBleed, countToday, cycleDial, pillRing, pillFromNotes, hotFlushes, monthsSince } from './bodyMap';
+import { parseRange, pickFlaggedLab, medsToday, kicksToday, weekWord, fmtGrams, lastFeed, nappiesToday, sleepTodayMin, sleepsToday, fmtAgo, dayOfLife, postMenopauseBleed, countToday, cycleDial, pillRing, pillFromNotes, hotFlushes, monthsSince } from './bodyMap';
 
 const now = new Date(2026, 10, 15, 14, 0);
 const at = (h: number, dayOffset = 0) => new Date(2026, 10, 15 + dayOffset, h, 0).toISOString();
@@ -97,6 +97,17 @@ describe('baby body map helpers', () => {
   });
   it('sleep today sums finished sleeps', () => {
     expect(sleepTodayMin([ev(1, {}, 90), ev(10, {}, 30), ev(12, {})], now)).toBe(120);
+  });
+  it('sleep today: a night sleep counts only its part after midnight; a forgotten 20 h timer counts nothing', () => {
+    const at = (d: number, h: number, m = 0) => new Date(2026, 10, 15 + d, h, m).toISOString();
+    const night = { occurred_at: at(-1, 22), ended_at: at(0, 6), data: {} };          // 8 h, 6 h of it today
+    const yesterdayNap = { occurred_at: at(-1, 13), ended_at: at(-1, 14), data: {} }; // all yesterday
+    const forgotten = { occurred_at: at(-1, 17), ended_at: at(0, 13), data: {} };     // 20 h: not a real sleep
+    expect(sleepTodayMin([night, yesterdayNap, forgotten], now)).toBe(360);
+    expect(sleepsToday([night, yesterdayNap, forgotten], now)).toBe(1);
+    // Yesterday at 23:59: the nap plus the night so far (finished entries are clipped to now).
+    expect(sleepTodayMin([night, yesterdayNap], new Date(2026, 10, 14, 23, 59))).toBe(60 + 119);
+    expect(sleepTodayMin([night], new Date(2026, 10, 15, 0, 0, 0))).toBe(0);
   });
   it('formats and counts days of life', () => {
     expect(fmtAgo(42)).toEqual({ value: '42', unit: 'min' });

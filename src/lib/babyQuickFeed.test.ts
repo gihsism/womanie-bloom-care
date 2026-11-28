@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { quickFeedFrom, quickFeedLabel, quickFeedEvent, readActiveTimer, feedDetail, fmtClock, FEED_ACTIVE_KEY, SLEEP_ACTIVE_KEY } from './babyQuickFeed';
+import { quickFeedFrom, quickFeedLabel, quickFeedEvent, readActiveTimer, feedDetail, fmtClock, FEED_ACTIVE_KEY, SLEEP_ACTIVE_KEY, parseBottleMl } from './babyQuickFeed';
 
 const store = (o: Record<string, string>) => ({ getItem: (k: string) => o[k] ?? null });
 
@@ -43,5 +43,18 @@ describe('quick feed (Feed tab and Home card)', () => {
     expect(readActiveTimer('b1', store({ [SLEEP_ACTIVE_KEY('b2')]: '2000' }))).toBeNull();
     expect(readActiveTimer('b1', store({ [FEED_ACTIVE_KEY('b1')]: '{oops' }))).toBeNull();
     expect(readActiveTimer('b1', null)).toBeNull();
+  });
+});
+
+describe('parseBottleMl', () => {
+  it('whole ml 1-500; empty is fine; a minus sign, zero or 5000 is refused', () => {
+    expect(parseBottleMl('90')).toBe(90);
+    expect(parseBottleMl(' 90 ml ')).toBe(90);
+    expect(parseBottleMl('92,5')).toBe(93);
+    expect(parseBottleMl('')).toBeNull();
+    expect(parseBottleMl('-30')).toBeUndefined();
+    expect(parseBottleMl('0')).toBeUndefined();
+    expect(parseBottleMl('5000')).toBeUndefined();
+    expect(parseBottleMl('abc')).toBeUndefined();
   });
 });

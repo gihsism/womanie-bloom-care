@@ -58,7 +58,7 @@ describe('BabyGrowthChart', () => {
 
   it('weight in pounds and ounces: saved in grams', async () => {
     const p = setup();
-    await userEvent.click(screen.getByRole('button', { name: 'lb', exact: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'lb' }));
     await userEvent.type(screen.getByLabelText('Weight (lb)'), '10 lb 3 oz');
     await userEvent.click(screen.getByRole('button', { name: 'Save measurement' }));
     expect(p.onSaveMeasurement).toHaveBeenCalledWith(expect.objectContaining({ weightG: 4621 }));

@@ -156,13 +156,33 @@ export function nappiesToday(nappies: Ev[], now: Date): { wet: number; dirty: nu
   return { wet, dirty };
 }
 
-/** Total finished sleep today in minutes (sleep that started today). */
+// Finished sleeps that are believable (not a timer left running): 0-16 h.
+const realSleep = (e: Ev) => {
+  if (!e.ended_at) return null;
+  const a = Date.parse(e.occurred_at); const b = Date.parse(e.ended_at);
+  return b > a && b - a < 16 * 3600_000 ? { a, b } : null;
+};
+const midnight = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+/**
+ * Minutes asleep today (since local midnight), from finished sleeps: a night
+ * sleep from 22:00 to 06:00 counts its 6 hours after midnight today, and its
+ * 2 hours before midnight belong to yesterday. Home and the Sleep tab agree.
+ */
 export function sleepTodayMin(sleeps: Ev[], now: Date): number {
+  const from = midnight(now); const to = now.getTime();
   return sleeps.reduce((s, e) => {
-    if (!e.ended_at || !sameDay(e.occurred_at, now)) return s;
-    const m = (Date.parse(e.ended_at) - Date.parse(e.occurred_at)) / 60000;
-    return m > 0 && m < 16 * 60 ? s + m : s;
+    const r = realSleep(e);
+    if (!r) return s;
+    const m = (Math.min(r.b, to) - Math.max(r.a, from)) / 60000;
+    return m > 0 ? s + m : s;
   }, 0);
+}
+
+/** Finished sleeps with some of their time today (the "Naps today" count). */
+export function sleepsToday(sleeps: Ev[], now: Date): number {
+  const from = midnight(now); const to = now.getTime();
+  return sleeps.filter(e => { const r = realSleep(e); return !!r && r.b > from && r.a < to; }).length;
 }
 
 /** "1h 20" / "42 min" for compact labels; a day or more reads "2 days"
