@@ -11,8 +11,6 @@ import { describe, it, expect } from 'vitest';
 // data), ScreeningTracker and PregnancyVaccinations (care status).
 const FILES = [
   'GettingStarted.tsx',
-  'UpcomingAppointments.tsx',
-  'AppointmentTodayBanner.tsx',
   'DoctorNotesCard.tsx',
   'MenopauseSymptomCalendar.tsx',
   'SymptomPatternsCard.tsx',

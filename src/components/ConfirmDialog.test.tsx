@@ -144,7 +144,6 @@ describe('no browser confirm left on any action', () => {
     'src/components/dashboard/HospitalBagChecklist.tsx',
     'src/components/doctor/patient/PatientNotes.tsx',
     'src/components/doctor/DoctorProfileEditor.tsx',
-    'src/components/dashboard/UpcomingAppointments.tsx',
     'src/pages/dashboard/Appointments.tsx',
     'src/components/dashboard/ConnectedDoctors.tsx',
     'src/components/dashboard/PendingConnections.tsx',

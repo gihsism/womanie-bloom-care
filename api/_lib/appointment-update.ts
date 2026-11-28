@@ -1,7 +1,7 @@
 // Who may change an appointment's status through /api/db.
 //
 // Legitimate client calls (src/):
-// - Patient, Appointments.tsx + UpcomingAppointments.tsx:
+// - Patient, Appointments.tsx:
 //     { status: 'cancelled' } on an upcoming visit, and "Undo" right
 //     after -> { status: 'scheduled' }.
 // - Doctor, DoctorAppointments.tsx:

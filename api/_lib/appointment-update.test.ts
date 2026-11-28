@@ -33,7 +33,7 @@ describe('checkAppointmentUpdate', () => {
   });
 
   describe('patient', () => {
-    it('may cancel her own upcoming visit (Appointments.tsx / UpcomingAppointments.tsx)', async () => {
+    it('may cancel her own upcoming visit (Appointments.tsx)', async () => {
       expect(await checkAppointmentUpdate(q(row()), PATIENT, byId, { status: 'cancelled' }, NOW)).toEqual({ ok: true });
     });
 
