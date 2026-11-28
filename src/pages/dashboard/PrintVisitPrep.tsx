@@ -1,4 +1,5 @@
-import { formatTime } from '@/lib/timeFormat';
+import { formatVisitShort } from '@/lib/booking';
+import { viewerOutsidePracticeTz } from '@/lib/timeSlots';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -51,7 +52,7 @@ export interface VisitPrepData {
 }
 
 const H2 = 'text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1';
-export function VisitPrepSheet({ data, now = new Date(), tz }: { data: VisitPrepData; now?: Date; tz?: string }) {
+export function VisitPrepSheet({ data, now = new Date(), tz, outside = viewerOutsidePracticeTz() }: { data: VisitPrepData; now?: Date; tz?: string; outside?: boolean }) {
   const cycles = lastCycles(data.periods);
   const meds = medicineLines(data.medicines);
   const { questions, fromVisit } = prepQuestions(data.visitQuestions, data.unscheduledQuestions);
@@ -69,7 +70,8 @@ export function VisitPrepSheet({ data, now = new Date(), tz }: { data: VisitPrep
         <h1 className="text-xl font-bold">{data.name || 'Patient'}</h1>
         {when && (
           <p className="text-sm">
-            Visit on {localDate(when)} at {formatTime(when)}
+            {/* Swiss practice time, as on Visits and in the booking (labelled when this device is elsewhere). */}
+            Visit on {formatVisitShort(when, outside)}
             {data.visit?.doctor ? ` with ${data.visit.doctor}` : ''}
           </p>
         )}
@@ -142,7 +144,9 @@ export function VisitPrepSheet({ data, now = new Date(), tz }: { data: VisitPrep
                 <th className="text-left py-1 font-medium">Test</th>
                 <th className="text-right py-1 pl-2 font-medium">Latest</th>
                 <th className="text-right py-1 pl-2 font-medium">Reference</th>
-                <th className="text-right py-1 pl-2 font-medium">Date</th>
+                {/* Narrow phones: the date moves under the test name (the four
+                    columns are wider than a 320 px screen); paper keeps the column. */}
+                <th className="hidden sm:table-cell print:table-cell text-right py-1 pl-2 font-medium">Date</th>
               </tr>
             </thead>
             <tbody>
@@ -151,10 +155,11 @@ export function VisitPrepSheet({ data, now = new Date(), tz }: { data: VisitPrep
                   <td className="py-1 pr-2 min-w-[6.5rem]">
                     {r.name}
                     <span className="block text-xs text-gray-600">{r.note}</span>
+                    {r.date && <span className="block text-xs text-gray-600 sm:hidden print:hidden">{formatLabDay(r.date)}</span>}
                   </td>
                   <td className="py-1 pl-2 text-right whitespace-nowrap">{r.value}</td>
                   <td className="py-1 pl-2 text-right text-gray-600">{r.range || '—'}</td>
-                  <td className="py-1 pl-2 text-right text-gray-600 whitespace-nowrap">{r.date ? formatLabDay(r.date) : '—'}</td>
+                  <td className="hidden sm:table-cell print:table-cell py-1 pl-2 text-right text-gray-600 whitespace-nowrap">{r.date ? formatLabDay(r.date) : '—'}</td>
                 </tr>
               ))}
             </tbody>

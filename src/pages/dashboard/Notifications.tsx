@@ -1,5 +1,3 @@
-import { formatTime } from '@/lib/timeFormat';
-import { formatDate } from '@/lib/dateFormat';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
@@ -13,7 +11,7 @@ import PendingConnections from '@/components/dashboard/PendingConnections';
 import ConnectedDoctors from '@/components/dashboard/ConnectedDoctors';
 import DoctorNotesCard from '@/components/dashboard/DoctorNotesCard';
 import { formatDistanceToNow } from 'date-fns';
-import { recentlyBooked, formatVisitWhen, visitTypeLabel } from '@/lib/booking';
+import { recentlyBooked, formatVisitShort, formatVisitWhen, visitTypeLabel } from '@/lib/booking';
 import { fetchDoctorSentDocuments, recentDoctorDocuments } from '@/lib/documentFiles';
 
 // Notifications / "needs your attention" page.
@@ -279,7 +277,8 @@ export default function Notifications() {
                     <div className="flex items-center justify-between gap-2">
                       <span>
                         <span className="font-medium">{doctor}</span>
-                        <span className="text-muted-foreground"> · {formatDate(when)} at {formatTime(when)}</span>
+                        {/* Swiss practice time, as on Visits. */}
+                        <span className="text-muted-foreground"> · {formatVisitShort(when)}</span>
                       </span>
                       <Button
                         size="sm"

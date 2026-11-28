@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bookingFailure, formatPrice, formatVisitWhen, formatPracticeShortDate, recentlyBooked, visitTypeLabel } from './booking';
+import { bookingFailure, formatPrice, formatVisitWhen, formatPracticeShortDate, formatPracticeDate, formatVisitShort, practiceDayLabel, recentlyBooked, visitTypeLabel } from './booking';
 
 describe('bookingFailure', () => {
   it('maps a 409 and the server codes', () => {
@@ -64,5 +64,40 @@ describe('recentlyBooked', () => {
   });
   it('treats a missing status as scheduled', () => {
     expect(recentlyBooked([row({ status: null })], now)).toHaveLength(1);
+  });
+});
+
+describe('visit day labels in Swiss time (Visits list)', () => {
+  // 2026-12-01 is a Tuesday.
+  const now = new Date('2026-12-01T10:00:00Z'); // 11:00 Zurich, Tue
+
+  it('names the Swiss calendar day, whatever the device zone', () => {
+    // 00:30 Wednesday in Zurich (still Tuesday 23:30 UTC / in London).
+    expect(practiceDayLabel(new Date('2026-12-01T23:30:00Z'), now)).toBe('Tomorrow');
+    // 17:00 Tuesday Zurich (already Wednesday 01:00 in Tokyo): still today.
+    expect(practiceDayLabel(new Date('2026-12-01T16:00:00Z'), now)).toBe('Today');
+    expect(practiceDayLabel(new Date('2026-12-03T08:00:00Z'), now)).toBe('Thursday');
+  });
+
+  it("never uses today's weekday name for a visit a week ahead", () => {
+    // Saturday 20:00 Zurich; the visit is next Saturday at 07:00.
+    const sat = new Date('2026-12-05T19:00:00Z');
+    expect(practiceDayLabel(new Date('2026-12-12T06:00:00Z'), sat)).toBe('12 Dec 2026');
+    expect(practiceDayLabel(new Date('2026-12-11T06:00:00Z'), sat)).toBe('Friday');
+  });
+
+  it('writes a short visit date and time in Swiss time, labelled abroad', () => {
+    // 23:30 UTC on 1 Dec = 00:30 on 2 Dec in Zurich.
+    expect(formatVisitShort(new Date('2026-12-01T23:30:00Z'), false)).toBe('2 Dec 2026 at 00:30');
+    expect(formatVisitShort(new Date('2026-12-01T23:30:00Z'), true)).toBe('2 Dec 2026 at 00:30 (Swiss time)');
+  });
+
+  it('writes the Swiss date as d MMM yyyy, across the DST switch', () => {
+    expect(formatPracticeDate(new Date('2026-09-15T08:00:00Z'))).toBe('15 Sep 2026');
+    // 29 Mar 2026: clocks go forward at 02:00 in Zurich.
+    expect(formatPracticeDate(new Date('2026-03-28T23:30:00Z'))).toBe('29 Mar 2026');
+    // 25 Oct 2026: clocks go back at 03:00; 23:30 UTC is already the 26th.
+    expect(formatPracticeDate(new Date('2026-10-25T23:30:00Z'))).toBe('26 Oct 2026');
+    expect(practiceDayLabel(new Date('2026-10-26T06:00:00Z'), new Date('2026-10-25T22:30:00Z'))).toBe('Tomorrow');
   });
 });

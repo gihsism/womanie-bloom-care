@@ -1,4 +1,3 @@
-import { DATE_FMT } from '@/lib/dateFormat';
 import { lazy, Suspense, useEffect, useState, useMemo } from 'react';
 import { isVisitAhead } from '@/lib/visitAhead';
 import { useOnceTrue } from '@/hooks/useOnceTrue';
@@ -15,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format, formatDistanceToNowStrict, isToday, isTomorrow } from 'date-fns';
+import { formatDistanceToNowStrict } from 'date-fns';
 import {
   CalendarClock,
   Video,
@@ -44,7 +43,7 @@ import { formatPracticeTime } from '@/lib/practiceTime';
 // Loaded on first use: it carries the date picker, which the list itself never needs.
 const RescheduleDialog = lazy(() => import('@/components/dashboard/RescheduleDialog'));
 import { viewerOutsidePracticeTz } from '@/lib/timeSlots';
-import { formatVisitWhen, swissSuffix } from '@/lib/booking';
+import { formatPracticeDate, formatVisitWhen, practiceDayLabel, swissSuffix } from '@/lib/booking';
 import { LoadFailed } from '@/components/LoadFailed';
 
 // Patient-side full appointments view: upcoming + past in one page.
@@ -78,14 +77,6 @@ function doctorCancelReason(notes: string | null): string | null {
   if (!notes) return null;
   const m = notes.match(/^Cancelled by doctor:\s*(.+)$/i);
   return m ? m[1].trim() : null;
-}
-
-function relativeDay(d: Date): string {
-  if (isToday(d)) return 'Today';
-  if (isTomorrow(d)) return 'Tomorrow';
-  const days = Math.round((d.getTime() - Date.now()) / 86_400_000);
-  if (days > 0 && days < 7) return format(d, 'EEEE');
-  return format(d, DATE_FMT);
 }
 
 // A visit in progress is still "Your next visit" (shared rule, lib/visitAhead.ts).
@@ -256,7 +247,7 @@ const Appointments = () => {
     return (
       <li
         key={apt.id}
-        className={`flex items-start gap-3 p-4 rounded-lg border bg-card ${
+        className={`flex flex-wrap sm:flex-nowrap items-start gap-3 p-4 rounded-lg border bg-card ${
           kind === 'past' || isCancelled ? 'opacity-70' : ''
         }`}
       >
@@ -303,8 +294,8 @@ const Appointments = () => {
           {specialty && <p className="text-[11px] text-muted-foreground mb-1">{specialty}</p>}
           <p className="text-xs text-muted-foreground">
             {kind === 'upcoming'
-              ? `${relativeDay(when)} · ${formatPracticeTime(when)}${swissSuffix(outside)} · ${when.getTime() <= Date.now() ? 'now' : `in ${formatDistanceToNowStrict(when)}`}`
-              : `${format(when, DATE_FMT)} · ${formatPracticeTime(when)}${swissSuffix(outside)}`}
+              ? `${practiceDayLabel(when)} · ${formatPracticeTime(when)}${swissSuffix(outside)} · ${when.getTime() <= Date.now() ? 'now' : `in ${formatDistanceToNowStrict(when)}`}`
+              : `${formatPracticeDate(when)} · ${formatPracticeTime(when)}${swissSuffix(outside)}`}
             {apt.duration ? ` · ${apt.duration} min` : ''}
           </p>
           <p className="text-[11px] text-muted-foreground mt-0.5 inline-flex items-center gap-1">
@@ -325,7 +316,9 @@ const Appointments = () => {
           })()}
         </div>
         {kind === 'upcoming' && !isCancelled && (
-          <div className="flex flex-col gap-1">
+          // Narrow phones: the actions go in a row under the visit, so the
+          // name and time keep the card's width.
+          <div className="flex w-full flex-row flex-wrap gap-1 sm:w-auto sm:flex-col">
             <Button
               variant="ghost"
               size="sm"
