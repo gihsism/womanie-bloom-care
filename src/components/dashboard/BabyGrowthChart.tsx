@@ -8,8 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadingValue } from './LoadingValue';
 import {
-  ageLabel, chartXScale as xScale, chartYAxis as yAxis, curveRows, CURVES, latestLine, MEASURES, measurementRows, measurePoints, normaliseSex, parseCm,
-  parseWeight, percentileShort, UNIT, valueLabel, type GrowthEventData, type GrowthMeasure, type GrowthSex, type MeasureCell, type MeasurePoint,
+  ageInDays, ageLabel, chartXScale as xScale, chartYAxis as yAxis, curveRows, CURVES, latestLine, MAX_AGE_DAYS, MEASURES, measurementRows, measurePoints, normaliseSex, parseCm,
+  parseWeight, percentileShort, UNIT, valueLabel, valueOf, type WeightUnit, type GrowthEventData, type GrowthMeasure, type GrowthSex, type MeasureCell, type MeasurePoint,
 } from '@/lib/babyGrowth';
 
 // WHO Child Growth Standards charts (birth-24 months): weight-, length- and
@@ -177,7 +177,7 @@ type Field = 'date' | 'weight' | 'length' | 'head';
 function AddMeasurement({ onSaveMeasurement, birthDate }: { onSaveMeasurement: Props['onSaveMeasurement']; birthDate: string | null }) {
   const [date, setDate] = useState(today());
   const [value, setValue] = useState('');
-  const [unit, setUnit] = useState<'kg' | 'g'>('kg');
+  const [unit, setUnit] = useState<WeightUnit>('kg');
   const [length, setLength] = useState('');
   const [head, setHead] = useState('');
   const [source, setSource] = useState<'typed' | 'photo'>('typed');
@@ -257,13 +257,13 @@ function AddMeasurement({ onSaveMeasurement, birthDate }: { onSaveMeasurement: P
         <div><Label htmlFor="am-date" className="text-xs">Date</Label><Input id="am-date" type="date" max={today()} min={birthDate ?? undefined} value={date} {...errFor('date')} onChange={e => { setDate(e.target.value); setError(null); }} /></div>
         <div>
           <Label htmlFor="am-weight" className="text-xs">Weight ({unit})</Label>
-          <Input id="am-weight" inputMode="decimal" value={value} placeholder={unit === 'kg' ? '4.6' : '4600'} {...errFor('weight')}
+          <Input id="am-weight" inputMode={unit === 'lb' ? 'text' : 'decimal'} value={value} placeholder={unit === 'kg' ? '4.6' : unit === 'g' ? '4600' : '10 lb 3 oz'} {...errFor('weight')}
             onChange={e => { setValue(e.target.value); setError(null); }} />
         </div>
       </div>
       <div className="flex items-center gap-2 flex-wrap">
         <div role="group" aria-label="Unit" className="inline-flex rounded-md border p-0.5">
-          {(['kg', 'g'] as const).map(u => (
+          {(['kg', 'g', 'lb'] as const).map(u => (
             <button key={u} type="button" aria-pressed={unit === u} onClick={() => { setUnit(u); setError(null); }}
               className={`text-xs px-3 py-1.5 rounded ${unit === u ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>{u}</button>
           ))}
@@ -330,7 +330,7 @@ function MeasurementList({ rows, withPercentiles, onRemove }: {
               <Cell c={r.head} measure="head" />
               {onRemove && (
                 <td className="py-1.5 text-right">
-                  <button type="button" onClick={() => { void onRemove(r.id); }} aria-label="Remove entry" className="p-2.5 -mr-2 text-muted-foreground/60 hover:text-destructive">
+                  <button type="button" onClick={() => { void onRemove(r.id); }} aria-label={`Remove measurement of ${format(parseISO(r.on), DATE_FMT)}`} className="p-2.5 -mr-2 text-muted-foreground/60 hover:text-destructive">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </td>
@@ -363,6 +363,17 @@ export default function BabyGrowthChart({ babyName, birthDate, sex, events, load
   const line = growthSex && last ? latestLine(growthSex, last.day, last.value, measure) : null;
   const label = line ?? (last ? `${valueLabel(measure, last.value)} at ${ageLabel(last.day)}` : null);
   const rows = useMemo(() => measurementRows(birthDate, growthSex, events, localDate), [birthDate, growthSex, events]);
+  // Her latest value of this measure when it is past the WHO table (over 2 years): say so instead of "Add a …".
+  const over2y = useMemo(() => {
+    if (!birthDate || last) return null;
+    let best: { on: string; value: number } | null = null;
+    for (const e of events) {
+      const v = valueOf(measure, e.data);
+      const on = localDate(e.occurred_at);
+      if (v !== null && ageInDays(birthDate, on) > MAX_AGE_DAYS && (!best || on > best.on)) best = { on, value: v };
+    }
+    return best;
+  }, [birthDate, last, events, measure]);
 
   return (
     <section className="space-y-3" aria-labelledby="gc-title">
@@ -381,6 +392,8 @@ export default function BabyGrowthChart({ babyName, birthDate, sex, events, load
           <div className="space-y-1">
             {line
               ? <p className="text-sm font-medium" data-testid="growth-latest">{line}</p>
+              : over2y
+                ? <p className="text-sm text-muted-foreground" data-testid="growth-over-2y">The WHO charts here cover birth to 2 years. {babyName}’s latest {NOUN[measure]}, {valueLabel(measure, over2y.value)}, is from after 2 years, so it is not on the chart.</p>
               : loaded
                 ? <p className="text-sm text-muted-foreground">Add a {NOUN[measure]} to see where {babyName} is on the chart.</p>
                 : <p className="text-sm text-muted-foreground"><LoadingValue testId="growth-loading" /></p>}

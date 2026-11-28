@@ -49,6 +49,28 @@ describe('BabyGrowthChart', () => {
     expect(screen.queryByText(/Add a weight to see where/)).toBeNull();
   });
 
+  it('a child over 2 years: says the chart ends at 2 years, not "Add a weight"', () => {
+    const old = format(subDays(new Date(), 800), 'yyyy-MM-dd');
+    setup({ birthDate: old, events: [ev('a', 0, 12900, 89)] });
+    expect(screen.queryByText(/Add a weight to see where/)).toBeNull();
+    expect(screen.getByTestId('growth-over-2y').textContent).toBe('The WHO charts here cover birth to 2 years. Lou’s latest weight, 12.9 kg, is from after 2 years, so it is not on the chart.');
+  });
+
+  it('weight in pounds and ounces: saved in grams', async () => {
+    const p = setup();
+    await userEvent.click(screen.getByRole('button', { name: 'lb', exact: true }));
+    await userEvent.type(screen.getByLabelText('Weight (lb)'), '10 lb 3 oz');
+    await userEvent.click(screen.getByRole('button', { name: 'Save measurement' }));
+    expect(p.onSaveMeasurement).toHaveBeenCalledWith(expect.objectContaining({ weightG: 4621 }));
+  });
+
+  it('each remove button names the measurement it removes', () => {
+    setup({ onRemove: vi.fn() });
+    const day = format(new Date(), 'd MMM yyyy');
+    expect(screen.getAllByRole('button', { name: /^Remove measurement of / })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: new RegExp(`^Remove measurement of ${day}`) })).toBeTruthy();
+  });
+
   it('asks for the sex before showing percentiles', async () => {
     const p = setup({ sex: null });
     expect(screen.queryByTestId('growth-chart')).toBeNull();
@@ -171,7 +193,7 @@ describe('BabyGrowthChart', () => {
     expect(rows[0].textContent).toContain('4 weeks');
     expect(rows[0].textContent?.match(/\d+(st|nd|rd|th) percentile/g)).toHaveLength(3);
     expect(rows[1].textContent).toContain('—');
-    await userEvent.click(screen.getAllByRole('button', { name: 'Remove entry' })[1]);
+    await userEvent.click(screen.getAllByRole('button', { name: /^Remove measurement of / })[1]);
     expect(onRemove).toHaveBeenCalledWith('a');
   });
 

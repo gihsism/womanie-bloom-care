@@ -193,6 +193,36 @@ describe('parseWeight', () => {
     expect(parseWeight('abc', 'kg').ok).toBe(false);
     expect(parseWeight('-3', 'kg').ok).toBe(false);
   });
+  it('grams with a thousands mark, as Swiss and German scales and booklets write them', () => {
+    expect(parseWeight("3'450", 'g')).toEqual({ ok: true, kg: 3.45 });
+    expect(parseWeight('3’450', 'g')).toEqual({ ok: true, kg: 3.45 });
+    expect(parseWeight('3.450', 'g')).toEqual({ ok: true, kg: 3.45 });
+    expect(parseWeight('3,450', 'g')).toEqual({ ok: true, kg: 3.45 });
+    expect(parseWeight('3 450', 'g')).toEqual({ ok: true, kg: 3.45 });
+    // In kg the same text is a decimal.
+    expect(parseWeight('3.450', 'kg')).toEqual({ ok: true, kg: 3.45 });
+    expect(parseWeight('3,45', 'kg')).toEqual({ ok: true, kg: 3.45 });
+  });
+  it('a unit she types wins over the toggle', () => {
+    expect(parseWeight('4600 g', 'kg')).toEqual({ ok: true, kg: 4.6 });
+    expect(parseWeight('4600g', 'kg')).toEqual({ ok: true, kg: 4.6 });
+    expect(parseWeight('4,6 kg', 'g')).toEqual({ ok: true, kg: 4.6 });
+    expect(parseWeight('10 lb 3 oz', 'kg')).toEqual({ ok: true, kg: 4.621 });
+  });
+  it('pounds and ounces', () => {
+    expect(parseWeight('10 lb 3 oz', 'lb')).toEqual({ ok: true, kg: 4.621 });
+    expect(parseWeight('10lb3oz', 'lb')).toEqual({ ok: true, kg: 4.621 });
+    expect(parseWeight('10 lbs 3.5 oz', 'lb')).toEqual({ ok: true, kg: 4.635 });
+    expect(parseWeight('10 3', 'lb')).toEqual({ ok: true, kg: 4.621 });
+    expect(parseWeight('10.2', 'lb')).toEqual({ ok: true, kg: 4.627 });
+    expect(parseWeight('7,5', 'lb')).toEqual({ ok: true, kg: 3.402 });
+    expect(parseWeight('7 lb', 'lb')).toEqual({ ok: true, kg: 3.175 });
+    expect(parseWeight('10 16', 'lb')).toEqual({ ok: false, error: 'Enter pounds and ounces, for example 10 lb 3 oz.' });
+    expect(parseWeight('3 oz', 'lb').ok).toBe(false);
+    expect(parseWeight('abc', 'lb').ok).toBe(false);
+    expect(parseWeight('1', 'lb')).toEqual({ ok: false, error: 'Enter a weight between 1 lb 2 oz and 55 lb.' });
+    expect(parseWeight('60', 'lb').ok).toBe(false);
+  });
 });
 
 describe('weightPoints', () => {

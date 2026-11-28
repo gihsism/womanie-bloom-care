@@ -151,18 +151,39 @@ export function curveRows(sex: GrowthSex, toDays: number, step = 7, measure: Gro
 export const MIN_WEIGHT_KG = 0.5;
 export const MAX_WEIGHT_KG = 25;
 
+export type WeightUnit = 'kg' | 'g' | 'lb';
+const KG_PER_LB = 0.45359237;
+
 /**
- * Her typed weight -> kg. Unit 'kg' or 'g'; comma or point decimals.
+ * Her typed weight -> kg. Unit 'kg', 'g' or 'lb' (pounds and ounces:
+ * "10 lb 3 oz", "10 3", "10.2"); comma or point decimals; a unit she
+ * types herself ("4600 g", "4,6kg", "10lb 3oz") wins over the toggle;
+ * grams may carry a thousands mark ("3'450", "3.450", "3 450").
  * Error text is shown under the field.
  */
-export function parseWeight(raw: string, unit: 'kg' | 'g'): { ok: true; kg: number } | { ok: false; error: string } {
-  const s = raw.trim().replace(/\s/g, '').replace(',', '.');
-  if (!s) return { ok: false, error: 'Enter the weight.' };
+export function parseWeight(raw: string, unit: WeightUnit): { ok: true; kg: number } | { ok: false; error: string } {
+  const t = raw.trim().toLowerCase().replace(/,/g, '.');
+  if (!t) return { ok: false, error: 'Enter the weight.' };
+  const lbTyped = /lb|pound|oz|ounce/.test(t);
+  if (unit === 'lb' || lbTyped) {
+    const m = /^(\d+(?:\.\d+)?)\s*(?:lbs?|pounds?)?\.?\s*(?:(\d+(?:\.\d+)?)\s*(?:oz|ounces?)?\.?)?$/.exec(t);
+    const lb = m ? Number(m[1]) : NaN;
+    const oz = m && m[2] !== undefined ? Number(m[2]) : 0;
+    if (!m || !(oz < 16)) return { ok: false, error: 'Enter pounds and ounces, for example 10 lb 3 oz.' };
+    const kg = (lb + oz / 16) * KG_PER_LB;
+    if (kg < MIN_WEIGHT_KG || kg > MAX_WEIGHT_KG) return { ok: false, error: 'Enter a weight between 1 lb 2 oz and 55 lb.' };
+    return { ok: true, kg: Math.round(kg * 1000) / 1000 };
+  }
+  const m = /^(.*?)(kg|g)?$/.exec(t.replace(/\s/g, '')) as RegExpExecArray;
+  const as: 'kg' | 'g' = (m[2] as 'kg' | 'g' | undefined) ?? unit;
+  let s = m[1];
+  // Grams with a thousands mark: 3'450 / 3.450 (never a decimal: a gram scale shows whole grams).
+  if (as === 'g' && /^\d{1,2}['’.]\d{3}$/.test(s)) s = s.replace(/['’.]/, '');
   if (!/^\d+(\.\d+)?$/.test(s)) return { ok: false, error: 'Enter a number, for example 4.6 kg or 4600 g.' };
   const n = Number(s);
-  const kg = unit === 'g' ? n / 1000 : n;
+  const kg = as === 'g' ? n / 1000 : n;
   if (kg < MIN_WEIGHT_KG || kg > MAX_WEIGHT_KG) {
-    return { ok: false, error: unit === 'g' ? 'Enter a weight between 500 g and 25000 g.' : 'Enter a weight between 0.5 kg and 25 kg.' };
+    return { ok: false, error: as === 'g' ? 'Enter a weight between 500 g and 25000 g.' : 'Enter a weight between 0.5 kg and 25 kg.' };
   }
   return { ok: true, kg: Math.round(kg * 1000) / 1000 };
 }
