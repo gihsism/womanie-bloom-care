@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Sparkles, TrendingDown, TrendingUp, AlertCircle, X, MessageCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatDistanceToNow } from 'date-fns';
+import { testKey } from '@/lib/labFlags';
 
 // "What's changed since your last doc" banner.
 //
@@ -129,16 +130,23 @@ export default function NewDocInsights({ documents, medicalData }: Props) {
     const latestUploadedAt = latestDoc.uploaded_at ? Date.parse(latestDoc.uploaded_at) : 0;
 
     const out: Insight[] = [];
+    const dayOf = (d: string | null) => (d ? /^\d{4}-\d{2}-\d{2}/.exec(d)?.[0] ?? null : null);
     for (const item of latestItems) {
+      // Readings of the same test (spellings match, labFlags) from before
+      // this report's own date: an old report uploaded late is compared
+      // with what came before it, not with newer reports, and the same
+      // report uploaded again (same day) is not compared with itself.
+      // Undated: before the upload, as before.
+      const itemDay = dayOf(item.date_recorded);
       const priors = priorItems
-        .filter(p => p.title === item.title && p.date_recorded)
+        .filter(p => testKey(p) === testKey(item) && dayOf(p.date_recorded))
         .filter(p => {
+          const day = dayOf(p.date_recorded) as string;
+          if (itemDay) return day < itemDay;
           const t = Date.parse(p.date_recorded as string);
           return Number.isFinite(t) && t <= latestUploadedAt;
         })
-        .sort((a, b) =>
-          Date.parse(b.date_recorded as string) - Date.parse(a.date_recorded as string)
-        );
+        .sort((a, b) => (dayOf(b.date_recorded) as string).localeCompare(dayOf(a.date_recorded) as string));
       const prev = priors[0];
       const kind = classifyShift(prev, item);
       if (kind) out.push({ kind, item, prev });
