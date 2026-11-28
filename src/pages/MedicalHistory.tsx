@@ -1644,7 +1644,7 @@ export default function MedicalHistory() {
                           placeholder="Search results..."
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          className="h-8 w-full pl-8 pr-3 text-xs rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                          className="h-8 w-full pl-8 pr-3 text-xs rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
                         />
                       </div>
                     </div>

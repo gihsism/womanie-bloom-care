@@ -43,7 +43,8 @@
     --destructive-foreground: 0 0% 100%;
 
     --border: 12 22% 80%;
-    --input: 12 20% 76%;
+    /* Field outlines: 3:1 against card and wall (WCAG 1.4.11); --border stays soft for dividers. */
+    --input: 12 20% 55%;
     --ring: 336 66% 46%;
 
     --radius: 0.875rem;
@@ -91,7 +92,7 @@
     --destructive: 22 85% 60%;
     --destructive-foreground: 340 12% 9%;
     --border: 340 8% 24%;
-    --input: 340 8% 24%;
+    --input: 340 8% 44%;
     --ring: 336 75% 70%;
     --chart-1: 336 75% 70%;
     --chart-2: 15 30% 92%;
