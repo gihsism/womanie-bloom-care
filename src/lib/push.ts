@@ -88,13 +88,37 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
   }
 }
 
-async function save(sub: PushSubscription, prefs: PushPrefs): Promise<void> {
-  const r = await fetch('/api/push/subscription', {
+async function save(sub: PushSubscription, prefs: PushPrefs, timezone: string = localTimeZone(), f: typeof fetch = fetch): Promise<void> {
+  const r = await f('/api/push/subscription', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ subscription: sub.toJSON(), timezone: localTimeZone(), prefs }),
+    body: JSON.stringify({ subscription: sub.toJSON(), timezone, prefs }),
   });
   if (!r.ok) throw new Error('save failed');
+}
+
+/**
+ * Personal reminders (pill time, medicine times) follow the phone's current
+ * time zone: when the zone saved for this device differs from the phone's,
+ * save it again with her choices unchanged (the existing POST). Visits stay
+ * in Swiss time on the server whatever the zone.
+ */
+export async function syncPushTimeZone(sub: PushSubscription, timezone: string = localTimeZone(), f: typeof fetch = fetch): Promise<'updated' | 'unchanged' | 'off'> {
+  const r = await f(`/api/push/subscription?endpoint=${encodeURIComponent(sub.endpoint)}`);
+  if (!r.ok) return 'off';
+  const j = await r.json();
+  if (!j?.subscribed) return 'off';
+  if (j.timezone === timezone) return 'unchanged';
+  await save(sub, { ...DEFAULT_PUSH_PREFS, ...j.prefs }, timezone, f);
+  return 'updated';
+}
+
+/** On app open: re-saves this device's zone if the phone moved (no prompt, no-op when push is off). */
+export async function syncPushTimeZoneOnOpen(): Promise<void> {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  const sub = await currentSubscription();
+  if (sub) await syncPushTimeZone(sub).catch(() => undefined);
 }
 
 /** Asks permission, subscribes this device and saves it to her account. */

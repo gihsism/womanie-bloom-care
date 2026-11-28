@@ -6,7 +6,7 @@ import { vapidConfig } from '../../_lib/push-send.js';
 import { isValidTimeZone, parsePrefs } from '../../_lib/push-schedule.js';
 
 // This device's phone-notification opt-in (Me -> Reminders).
-//   GET    ?endpoint=...                       -> { subscribed, prefs }
+//   GET    ?endpoint=...                       -> { subscribed, prefs, timezone }
 //   POST   { subscription, timezone, prefs }   -> save / update this device
 //   DELETE { endpoint }                         -> switch this device off
 // Every query is scoped to the session user. A device re-subscribing under
@@ -32,11 +32,11 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const endpoint = req.query?.endpoint;
       if (!validEndpoint(endpoint)) return res.status(200).json({ subscribed: false });
       const rows = await sql.query(
-        'SELECT prefs FROM push_subscriptions WHERE endpoint = $1 AND user_id = $2',
+        'SELECT prefs, timezone FROM push_subscriptions WHERE endpoint = $1 AND user_id = $2',
         [endpoint, user.id],
-      ) as Array<{ prefs: unknown }>;
+      ) as Array<{ prefs: unknown; timezone: string | null }>;
       if (!rows.length) return res.status(200).json({ subscribed: false });
-      return res.status(200).json({ subscribed: true, prefs: parsePrefs(rows[0].prefs as never) });
+      return res.status(200).json({ subscribed: true, prefs: parsePrefs(rows[0].prefs as never), timezone: rows[0].timezone ?? null });
     }
 
     const body = (req.body ?? {}) as Record<string, unknown>;

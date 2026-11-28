@@ -90,6 +90,14 @@ describe('push/subscription', () => {
     expect(query.mock.calls[1][1]).toEqual([SUB.endpoint, 'A']);
     expect(res._body).toEqual({ subscribed: false });
   });
+
+  it("read returns this device's saved time zone (the app compares it with the phone's)", async () => {
+    query.mockResolvedValueOnce([{ prefs: { period: false }, timezone: 'Europe/Zurich' }]);
+    const res = mockRes();
+    await subscription(req({ method: 'GET', query: { endpoint: SUB.endpoint } }), res);
+    expect(String(query.mock.calls[0][0])).toContain('timezone');
+    expect(res._body).toMatchObject({ subscribed: true, timezone: 'Europe/Zurich', prefs: { period: false } });
+  });
 });
 
 describe('push/send-due', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pushSupport, urlBase64ToUint8Array, type PushEnv } from './push';
+import { pushSupport, syncPushTimeZone, urlBase64ToUint8Array, type PushEnv } from './push';
 
 const env = (o: Partial<PushEnv> = {}): PushEnv => ({
   isNative: false, isIOS: false, standalone: false, hasPushApi: true, permission: 'default', ...o,
@@ -28,5 +28,34 @@ describe('urlBase64ToUint8Array', () => {
   it('decodes base64url without padding', () => {
     expect(Array.from(urlBase64ToUint8Array('-_8'))).toEqual([0xfb, 0xff]);
     expect(Array.from(urlBase64ToUint8Array('AQID'))).toEqual([1, 2, 3]);
+  });
+});
+
+describe('syncPushTimeZone', () => {
+  const sub = { endpoint: 'https://push.example/A', toJSON: () => ({ endpoint: 'https://push.example/A', keys: { p256dh: 'k', auth: 'a' } }) } as unknown as PushSubscription;
+  const fake = (saved: Record<string, unknown>) => {
+    const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
+    const f = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      return new Response(JSON.stringify(init?.method === 'POST' ? { subscribed: true } : saved), { status: 200 });
+    }) as typeof fetch;
+    return { f, calls };
+  };
+
+  it("saves the phone's new zone, keeping her reminder choices", async () => {
+    const { f, calls } = fake({ subscribed: true, timezone: 'Europe/Zurich', prefs: { period: false } });
+    expect(await syncPushTimeZone(sub, 'America/New_York', f)).toBe('updated');
+    expect(calls.map(c => c.method)).toEqual(['GET', 'POST']);
+    expect(calls[1].url).toBe('/api/push/subscription');
+    expect(calls[1].body).toMatchObject({ timezone: 'America/New_York', prefs: { period: false, medicine: true }, subscription: { endpoint: 'https://push.example/A' } });
+  });
+
+  it('writes nothing when the zone is unchanged or this device is not subscribed', async () => {
+    const same = fake({ subscribed: true, timezone: 'Europe/Zurich', prefs: {} });
+    expect(await syncPushTimeZone(sub, 'Europe/Zurich', same.f)).toBe('unchanged');
+    expect(same.calls.map(c => c.method)).toEqual(['GET']);
+    const off = fake({ subscribed: false });
+    expect(await syncPushTimeZone(sub, 'America/New_York', off.f)).toBe('off');
+    expect(off.calls.map(c => c.method)).toEqual(['GET']);
   });
 });

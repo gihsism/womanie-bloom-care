@@ -242,4 +242,40 @@ describe('runSendDue', () => {
     await runSendDue(bad.query, async (_s, p) => { tags.push(p.tag); return 'sent'; }, PILL_AT);
     expect(tags).toEqual(['med-mA-21:00']);
   });
+
+  it('after the app saves a new time zone, the pill reminder follows her local clock, never twice in a day', async () => {
+    const phone = sub('A', { updated_at: '2026-11-20T00:00:00Z' });
+    const db = fakeDb({
+      subs: [phone],
+      profiles: [{ user_id: 'A', life_stage: 'contraception', pregnancy_due_date: null }],
+      appData: [
+        { user_id: 'A', key: 'contraception:method', value: 'pill' },
+        { user_id: 'A', key: 'contraception:reminderTime', value: '21:00' },
+      ],
+      pillSignals: [],
+    });
+    const sent: string[] = [];
+    const send: Sender = async (_s, p) => { sent.push(p.body); return 'sent'; };
+    const run = (iso: string) => runSendDue(db.query, send, new Date(iso));
+
+    // Thu 26 Nov, 21:05 in Zurich: sent.
+    await run('2026-11-26T20:05:00Z');
+    expect(sent).toHaveLength(1);
+    // She flies to New York; opening the app saves the phone's new zone.
+    phone.timezone = 'America/New_York';
+    phone.updated_at = '2026-11-26T22:00:00Z';
+    // 21:05 in New York is still Thu 26 Nov for her: already reminded today.
+    await run('2026-11-27T02:05:00Z');
+    expect(sent).toHaveLength(1);
+    // Fri 27 Nov: 21:05 Zurich is 15:05 in New York -> nothing yet.
+    await run('2026-11-27T20:05:00Z');
+    expect(sent).toHaveLength(1);
+    // 21:05 New York time on Fri 27 Nov: her reminder, at her local 21:00.
+    await run('2026-11-28T02:05:00Z');
+    expect(sent).toEqual([
+      "It's 21:00 - time for your daily reminder. Tap to tick it off.",
+      "It's 21:00 - time for your daily reminder. Tap to tick it off.",
+    ]);
+    expect([...db.sentLog].filter(k => k.startsWith('A|pill:'))).toEqual(['A|pill:2026-11-26', 'A|pill:2026-11-27']);
+  });
 });

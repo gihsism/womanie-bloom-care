@@ -9,6 +9,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { InstallBanner } from "@/components/InstallBanner";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { PendingSync } from "@/components/PendingSync";
+import { PushZoneSync } from "@/components/PushZoneSync";
 import { MaintenanceBanner } from "@/components/MaintenanceBanner";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { BottomNav } from "@/components/BottomNav";
@@ -106,6 +107,7 @@ const App = () => (
         <Sonner />
         <OfflineIndicator />
         <PendingSync />
+        <PushZoneSync />
         <MaintenanceBanner />
         <BrowserRouter>
           <ScrollToTop />
