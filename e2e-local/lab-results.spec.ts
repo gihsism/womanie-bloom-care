@@ -46,7 +46,7 @@ test('a test reported in two units charts only the latest unit; a re-uploaded re
   // The two mmol/L readings offer a 2-point trend; the old mg/dL row none.
   const glucose = page.locator('div.rounded', { hasText: 'Glucose' });
   await expect(glucose).toHaveCount(3);
-  await expect(glucose.getByRole('button', { name: 'Trend (2)' })).toHaveCount(2);
+  await expect(glucose.getByRole('button', { name: /^Trend \(2\)/ })).toHaveCount(2);
   await expect(glucose.filter({ hasText: 'mg/dL' }).getByRole('button', { name: /Trend/ })).toHaveCount(0);
   // The re-uploaded report: listed once, no trend.
   const b12 = page.locator('div.rounded', { hasText: 'Vitamin B12' });
@@ -75,6 +75,25 @@ test('panel page: the sparkline and "your usual range" use only the latest unit'
   await expect(page.getByText(/5\.0–5\.4/)).toBeVisible(); // was "5.0–95.0"
   await expect(page.getByText(/95\.0/)).toHaveCount(0);
   expect(consoleErrors).toEqual([]);
+});
+
+test.describe('320 px phone', () => {
+  test.use({ viewport: { width: 320, height: 700 } });
+  test('Results with a trend open: no sideways scroll; the trend toggle says what it opens', async ({ page }) => {
+    await openResults(page);
+    const panel = page.getByRole('button', { name: /Other Tests/ });
+    await expect(panel).toHaveAttribute('aria-expanded', 'false');
+    await panel.click();
+    await expect(panel).toHaveAttribute('aria-expanded', 'true');
+    // Screen readers hear which test each toggle belongs to.
+    await expect(page.getByRole('button', { name: 'Trend (2) for Glucose' })).toHaveCount(2);
+    const toggle = page.getByRole('button', { name: /Trend \(2\)/ }).first();
+    await toggle.click();
+    await expect(page.getByRole('button', { name: /Hide trend/ }).first()).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByText(/readings •/).first()).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
 });
 
 test.describe('west of UTC', () => {

@@ -869,6 +869,7 @@ export default function MedicalHistory() {
       >
         {open ? <ChevronUp className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
         {open ? 'Hide trend' : `Trend (${info.data.length})`}
+        <span className="sr-only"> for {lab.title.trim()}</span>
       </button>
     );
   };
@@ -1606,7 +1607,9 @@ export default function MedicalHistory() {
                         return (
                           <Card key={panelName} className={`overflow-hidden ${hasIssues ? 'border-destructive/20' : ''}`}>
                             <button
+                              type="button"
                               onClick={() => togglePanel(panelName)}
+                              aria-expanded={isExpanded}
                               className="w-full p-4 flex items-center justify-between gap-3 hover:bg-muted/30 transition-colors text-left"
                             >
                               <div className="flex items-center gap-3 min-w-0">
