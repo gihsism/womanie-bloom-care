@@ -51,3 +51,15 @@ export function pickBirthDate(birthRecordAt: string | null | undefined, babyBirt
   const babies = babyBirthDates.map(parse).filter((d): d is Date => d != null).sort((a, b) => b.getTime() - a.getTime());
   return babies[0] ?? parse(deviceDate);
 }
+
+/**
+ * The mood check (EPDS) is suggested every 2 weeks for the first 3 months,
+ * then monthly to 6 months: the stage page's "Quick mood check-in" card
+ * (PostpartumDashboard) and Home's Today row both stop after week 26.
+ */
+export const MOOD_CHECK_LAST_WEEK = 26;
+
+/** Past week 26 after the birth: no more mood-check nudges. Whole weeks, as differenceInWeeks. */
+export function moodCheckWindowOver(weeksPostpartum: number | null | undefined): boolean {
+  return typeof weeksPostpartum === 'number' && Number.isFinite(weeksPostpartum) && weeksPostpartum > MOOD_CHECK_LAST_WEEK;
+}

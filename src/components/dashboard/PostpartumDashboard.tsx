@@ -22,6 +22,7 @@ import PostpartumLochiaCard from './PostpartumLochiaCard';
 import PostpartumPelvicFloor from './PostpartumPelvicFloor';
 import PostpartumRecoveryCheckin from './PostpartumRecoveryCheckin';
 import PostpartumNutrition from './PostpartumNutrition';
+import { moodCheckWindowOver } from '@/lib/postnatalCheck';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 
 // Postpartum-mode dashboard.
@@ -283,7 +284,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
   // PPD check-in suggested every 2 weeks for the first 3 months,
   // then monthly to 6 months. Roll forward when the user acknowledges.
   const ppdSuggested = (() => {
-    if (weeksPp > 26) return false;
+    if (moodCheckWindowOver(weeksPp)) return false;
     if (!ppdLastCheck) return true;
     const last = parseISO(ppdLastCheck);
     const sinceCheck = differenceInDays(new Date(), last);

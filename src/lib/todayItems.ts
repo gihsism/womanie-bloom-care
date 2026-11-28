@@ -1,5 +1,5 @@
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
-import { POSTNATAL_LABEL } from './postnatalCheck';
+import { POSTNATAL_LABEL, moodCheckWindowOver } from './postnatalCheck';
 
 // Home's three answers to "what do I do now?", as pure functions so they
 // can be unit-tested without a browser or database:
@@ -90,6 +90,8 @@ export interface TodaySignals {
   vaccinesDue?: string[];
   /** Date of the last EPDS mood check; null = never taken; undefined = not known yet. */
   lastMoodCheck?: Date | null;
+  /** Postpartum: whole weeks since the birth; null/undefined = birth date unknown. */
+  postpartumWeeks?: number | null;
   /** Postpartum: weeks 5-8 after the birth with no visit logged since (lib/postnatalCheck.ts). */
   postnatalCheckDue?: boolean;
   /** Postpartum: babies at a common vaccination age with nothing logged around it. */
@@ -290,7 +292,9 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
   }
   // 5b. Nudges. The 2-weekly EPDS mood check (pregnancy, after the birth).
   tier = TIER.NUDGE;
-  if (MOOD_STAGES.includes(mode) && s.lastMoodCheck !== undefined) {
+  // After the birth it stops after week 26, as the stage page's mood card.
+  const moodOver = mode === 'postpartum' && moodCheckWindowOver(s.postpartumWeeks);
+  if (MOOD_STAGES.includes(mode) && s.lastMoodCheck !== undefined && !moodOver) {
     const last = s.lastMoodCheck;
     if (last === null) {
       items.push({ id: 'mood-check', label: 'Take the 2-minute mood check', target: `${STAGE_PAGE}#mood-check` });

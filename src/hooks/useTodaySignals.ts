@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { format, isToday, subDays } from 'date-fns';
+import { differenceInWeeks, format, isToday, subDays } from 'date-fns';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotificationPrefs } from '@/hooks/useNotificationPrefs';
@@ -406,6 +406,8 @@ export function useTodaySignals(
     ...ivf,
     vaccinesDue,
     lastMoodCheck,
+    // Same whole-week count as the stage page (PostpartumDashboard).
+    postpartumWeeks: mode === 'postpartum' && birthDate ? differenceInWeeks(new Date(), birthDate) : null,
     postnatalCheckDue: postnatal,
     recoveryRedFlags,
     ivfWarningSign,
