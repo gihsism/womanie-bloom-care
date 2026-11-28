@@ -17,6 +17,7 @@ import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { hormoneKeyForTitle, assessAmh, getPhaseRange } from '@/lib/hormone-reference';
 import { numberStylesByDocument, parseLabValue, labNumber } from '@/lib/labValue';
 import { normLabUnit } from '@/lib/labFlags';
+import { resultDay } from '@/lib/resultTrends';
 
 // Panel deep-dive — every reading in one panel (CBC, Thyroid Panel,
 // Lipid Panel, …) across every document the user has uploaded,
@@ -503,7 +504,7 @@ export default function PanelDetail() {
                       {s.readings.slice(0, 6).map(r => {
                         const tone = STATUS_TONE[r.status ?? ''] ?? '';
                         const dateLabel = r.date_recorded
-                          ? format(new Date(r.date_recorded), DATE_FMT)
+                          ? (resultDay(r.date_recorded) ?? format(new Date(r.date_recorded), DATE_FMT))
                           : '—';
                         // Phase chip — only meaningful for cycle hormones.
                         // hormoneKeyForTitle returns null for non-hormones

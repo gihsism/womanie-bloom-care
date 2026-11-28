@@ -83,14 +83,16 @@ export const ctxFor = (r: ResultRow, styles: Map<string, NumberStyle | null>): L
   unit: r.unit,
 });
 
+export interface HistoryPoint<T extends ResultRow = ResultRow> { row: T; day: string; value: number }
+
 /**
- * Each lab test's history, keyed by testKey: oldest first, latest unit
- * only, one point per day and value. Tests with a single reading are
- * included (callers show a trend from 2 points).
+ * Each lab test's numeric readings, keyed by testKey: oldest first, latest
+ * unit only, one point per day and value. Tests with a single reading are
+ * included.
  */
-export function buildResultTrends(rows: readonly ResultRow[]): Map<string, ResultTrendInfo> {
+export function latestUnitHistory<T extends ResultRow>(rows: readonly T[]): Map<string, HistoryPoint<T>[]> {
   const styles = stylesFor(rows);
-  const byKey = new Map<string, Array<{ row: ResultRow; day: string; value: number }>>();
+  const byKey = new Map<string, HistoryPoint<T>[]>();
   for (const r of rows) {
     if (r.data_type !== 'lab_result' || !r.title?.trim()) continue;
     const day = dayOf(r.date_recorded);
@@ -102,27 +104,37 @@ export function buildResultTrends(rows: readonly ResultRow[]): Map<string, Resul
     list.push({ row: r, day, value: v.value });
     byKey.set(k, list);
   }
-  const out = new Map<string, ResultTrendInfo>();
+  const out = new Map<string, HistoryPoint<T>[]>();
   for (const [k, list] of byKey) {
     // Newest first; stable, so on one day the row listed first wins.
     const newest = [...list].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
     const unit = normLabUnit(newest[0].row.unit);
     const seen = new Set<string>();
-    const kept = newest.filter(p => {
+    out.set(k, newest.filter(p => {
       if (normLabUnit(p.row.unit) !== unit) return false;
       const id = `${p.day}|${p.value}`;
       if (seen.has(id)) return false;
       seen.add(id);
       return true;
-    }).reverse();
+    }).reverse());
+  }
+  return out;
+}
+
+/** Each lab test's chart (Trend (n) on Records -> Results), keyed by testKey. */
+export function buildResultTrends(rows: readonly ResultRow[]): Map<string, ResultTrendInfo> {
+  const styles = stylesFor(rows);
+  const out = new Map<string, ResultTrendInfo>();
+  for (const [k, kept] of latestUnitHistory(rows)) {
+    const latest = kept[kept.length - 1].row;
     out.set(k, {
       data: kept.map(p => {
         const r = parseLabRange(p.row.reference_range, ctxFor(p.row, styles));
         const ok = r && !r.check && r.low != null && r.high != null;
         return { date: formatLabDay(p.day), value: p.value, refLow: ok ? r!.low : null, refHigh: ok ? r!.high : null };
       }),
-      unit: newest[0].row.unit || '',
-      latestStatus: newest[0].row.status,
+      unit: latest.unit || '',
+      latestStatus: latest.status,
     });
   }
   return out;

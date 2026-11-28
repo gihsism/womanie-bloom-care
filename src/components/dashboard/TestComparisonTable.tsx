@@ -1,9 +1,9 @@
-import { DATE_FMT } from '@/lib/dateFormat';
 import { useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { TrendingUp, TrendingDown, Minus, ArrowRight } from 'lucide-react';
-import { format } from 'date-fns';
-import { labNumber, parseLabRange } from '@/lib/labValue';
+import { parseLabRange } from '@/lib/labValue';
+import { formatLabDay } from '@/lib/health-trends';
+import { latestUnitHistory } from '@/lib/resultTrends';
 
 interface LabResult {
   id: string;
@@ -14,6 +14,7 @@ interface LabResult {
   status: string | null;
   date_recorded: string | null;
   data_type: string;
+  document_id: string | null;
 }
 
 interface TestComparisonTableProps {
@@ -45,31 +46,19 @@ const statusDot = (status: string | null) => {
 
 export default function TestComparisonTable({ medicalData }: TestComparisonTableProps) {
   const comparisons = useMemo(() => {
-    const labs = medicalData.filter(
-      d => d.data_type === 'lab_result' && d.value && labNumber(d.value) !== null && d.date_recorded
-    );
-
-    // Group by title
-    const byTitle: Record<string, LabResult[]> = {};
-    labs.forEach(l => {
-      const key = l.title;
-      if (!byTitle[key]) byTitle[key] = [];
-      byTitle[key].push(l);
-    });
-
-    // Only keep tests with 2+ readings
+    // Shared reading rules (resultTrends): decimal commas read, spellings
+    // of one test together, the latest unit only, the same report uploaded
+    // twice once.
     const rows: ComparisonRow[] = [];
-    Object.entries(byTitle).forEach(([title, items]) => {
-      if (items.length < 2) return;
-
-      const sorted = [...items].sort(
-        (a, b) => new Date(a.date_recorded!).getTime() - new Date(b.date_recorded!).getTime()
-      );
-
-      const readings = sorted.map(l => ({
-        date: format(new Date(l.date_recorded!), DATE_FMT),
-        value: labNumber(l.value) as number,
-        status: l.status,
+    for (const history of latestUnitHistory(medicalData).values()) {
+      if (history.length < 2) continue;
+      const sorted = history.map(p => p.row);
+      const title = sorted[sorted.length - 1].title.trim();
+      const readings = history.map(p => ({
+        // The day printed on the report, in every time zone.
+        date: formatLabDay(p.day),
+        value: p.value,
+        status: p.row.status,
       }));
 
       const first = readings[0].value;
@@ -97,14 +86,14 @@ export default function TestComparisonTable({ medicalData }: TestComparisonTable
 
       rows.push({
         title,
-        unit: sorted[0].unit || '',
+        unit: sorted[sorted.length - 1].unit || '',
         readings,
         refRange,
         trend,
         changePercent,
         latestInRange,
       });
-    });
+    }
 
     // Sort: worsening first, then improving, then stable
     return rows.sort((a, b) => {
@@ -132,9 +121,10 @@ export default function TestComparisonTable({ medicalData }: TestComparisonTable
               <thead>
                 <tr className="border-b border-border">
                   <th className="text-left p-3 text-xs font-medium text-muted-foreground">Test</th>
-                  {comparisons.length > 0 && comparisons[0].readings.map((r, i) => (
+                  {/* Tests are taken on different days: each value carries its own date. */}
+                  {Array.from({ length: Math.max(...comparisons.map(c => c.readings.length)) }).map((_, i) => (
                     <th key={i} className="text-center p-3 text-[10px] font-medium text-muted-foreground whitespace-nowrap">
-                      {r.date}
+                      {i === 0 ? 'Oldest' : <span className="sr-only">Reading {i + 1}</span>}
                     </th>
                   ))}
                   <th className="text-center p-3 text-xs font-medium text-muted-foreground">Change</th>
@@ -168,6 +158,7 @@ export default function TestComparisonTable({ medicalData }: TestComparisonTable
                               {reading.value}
                             </span>
                           </div>
+                          <p className="text-[9px] text-muted-foreground whitespace-nowrap mt-0.5">{reading.date}</p>
                         </td>
                       ))}
                       {/* Pad empty columns if this test has fewer readings */}

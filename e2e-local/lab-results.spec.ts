@@ -103,6 +103,14 @@ test.describe('west of UTC', () => {
     const card = page.locator('div.rounded-xl', { hasText: 'Kalium' }).first();
     await expect(card.getByText('📅 1 Mar 2026')).toBeVisible();
   });
+  test('panel page readings list the day on the report', async ({ page }) => {
+    const { tables } = accountFor('menopause');
+    await mockAccount(page, 'menopause', { tables: { current_extracted_data: [...tables.current_extracted_data,
+      lab('w1', { title: 'Glucose', value: '5,0', unit: 'mmol/L', date_recorded: '2026-02-01', raw_data: { panel: 'Blood sugar' } })] } });
+    await page.goto('/dashboard/panel/blood-sugar');
+    await expect(page.getByText('1 Feb 2026')).toBeVisible();
+    await expect(page.getByText('31 Jan 2026')).toHaveCount(0);
+  });
   test('the printable health record dates the flagged result 2026-03-01', async ({ page }) => {
     const { tables } = accountFor('menopause');
     await mockAccount(page, 'menopause', { tables: { current_extracted_data: [...tables.current_extracted_data, ...ROWS] } });
