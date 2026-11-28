@@ -54,6 +54,7 @@ import { gestationalWeek, vaccinesDueNow, type VaccineState } from './pregnancy-
 import { babyVaccineReminders } from './baby-vaccines.js';
 import { postnatalCheckDue, pickBirthDate, POSTNATAL_MILESTONE_ID } from './postnatal-check.js';
 import { appText, pillPushDue } from './pill-reminder.js';
+import { clockDiffersFromPractice, formatPracticeTime, practiceDaysBetween } from './practice-time.js';
 
 export type ReminderType = 'medicine' | 'pill' | 'period' | 'appointment' | 'ivf_trigger' | 'checkups';
 
@@ -449,17 +450,17 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
     }
   }
 
-  // A visit tomorrow.
-  const tomorrow = addDays(today, 1);
+  // A visit tomorrow. Same rule as Visits and Home: the Swiss day and time,
+  // with "(Swiss time)" when her saved zone's clock differs from Zurich.
+  const swiss = clockDiffersFromPractice(tz, now) ? ' (Swiss time)' : '';
   for (const a of data.appointments) {
     if ((a.status ?? '').toLowerCase() === 'cancelled') continue;
     const at = new Date(a.scheduled_at);
     if (Number.isNaN(at.getTime())) continue;
-    const local = localParts(at, tz);
-    if (local.date !== tomorrow) continue;
+    if (practiceDaysBetween(now, at) !== 1) continue;
     push('appointment', `appt:${a.id}:${at.toISOString()}`, {
       title: 'Visit tomorrow',
-      body: `You have a visit tomorrow at ${hhmm(local.minutes)}. Tap to prepare your questions.`,
+      body: `You have a visit tomorrow at ${formatPracticeTime(at)}${swiss}. Tap to prepare your questions.`,
       url: '/dashboard/appointments',
       tag: `appt-${a.id}`,
     });

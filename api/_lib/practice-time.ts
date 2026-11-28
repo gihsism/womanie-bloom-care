@@ -115,6 +115,33 @@ export function formatPracticeTime(instant: Date, tz: string = PRACTICE_TZ): str
   return `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`;
 }
 
+/**
+ * Calendar days from `now` to `instant`, both read in practice time
+ * (0 = the same Swiss day, 1 = the Swiss day after). Visits, Home's visit
+ * rows and the "visit tomorrow" reminder all count days this way.
+ */
+export function practiceDaysBetween(now: Date, instant: Date, tz: string = PRACTICE_TZ): number {
+  const a = wallParts(now, tz);
+  const b = wallParts(instant, tz);
+  return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000);
+}
+
+/**
+ * True when a clock in `zone` shows a different time from Swiss time at
+ * `now`: then visit times get " (Swiss time)" after them. A zone that
+ * happens to share Zurich's clock (Berlin, Paris) needs no label.
+ */
+export function clockDiffersFromPractice(zone: string | null | undefined, now: Date = new Date(), tz: string = PRACTICE_TZ): boolean {
+  if (!zone || zone === tz) return false;
+  try {
+    const fmt = (z: string) =>
+      new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+    return fmt(zone) !== fmt(tz);
+  } catch {
+    return false;
+  }
+}
+
 /** A short date + time in practice time, for notifications: "Tue 2 Dec, 10:30". */
 export function formatPracticeDateTime(instant: Date, tz: string = PRACTICE_TZ): string {
   const date = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).format(instant);

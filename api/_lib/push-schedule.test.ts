@@ -126,11 +126,29 @@ describe('visit reminders', () => {
     expect(r[0].payload.body).not.toMatch(/Dr\b/);
   });
 
-  it('uses her calendar day, not UTC', () => {
+  it('uses the Swiss calendar day, not UTC', () => {
     // 23:30 UTC on the 26th = 00:30 on the 27th in Zurich -> "tomorrow" there.
     const appointments = [{ id: 'ap2', scheduled_at: '2026-11-26T23:30:00Z', status: null }];
     expect(planUserReminders(data({ appointments }), [sub()], new Date('2026-11-26T10:00:00Z'))).toHaveLength(1);
-    expect(planUserReminders(data({ appointments }), [sub({ timezone: 'UTC' })], new Date('2026-11-26T10:00:00Z'))).toHaveLength(0);
+    // Same rule as Visits wherever her phone is: the visit is on the 27th in Swiss time.
+    expect(planUserReminders(data({ appointments }), [sub({ timezone: 'UTC' })], new Date('2026-11-26T10:00:00Z'))).toHaveLength(1);
+  });
+
+  it('abroad: the Swiss time, labelled "(Swiss time)", as on Visits', () => {
+    // Fri 27 Nov 14:30 in Zurich; she is in New York (08:30 there).
+    const appointments = [{ id: 'ap4', scheduled_at: '2026-11-27T13:30:00Z', status: 'scheduled' }];
+    const ny = planUserReminders(data({ appointments }), [sub({ timezone: 'America/New_York' })], new Date('2026-11-26T15:00:00Z'));
+    expect(ny.map(r => r.payload.body)).toEqual(['You have a visit tomorrow at 14:30 (Swiss time). Tap to prepare your questions.']);
+    const home = planUserReminders(data({ appointments }), [sub()], new Date('2026-11-26T10:00:00Z'));
+    expect(home[0].payload.body).toBe('You have a visit tomorrow at 14:30. Tap to prepare your questions.');
+  });
+
+  it('abroad: "tomorrow" is the Swiss day, like the Visits list', () => {
+    // Thu 26 Nov 19:30 in New York = Fri 27 Nov 01:30 in Zurich; the visit is
+    // Fri 14:30 Zurich, which Visits calls "Today": no "tomorrow" reminder.
+    const appointments = [{ id: 'ap5', scheduled_at: '2026-11-27T13:30:00Z', status: 'scheduled' }];
+    const late = planUserReminders(data({ appointments }), [sub({ timezone: 'America/New_York' })], new Date('2026-11-27T00:30:00Z'));
+    expect(late.filter(r => r.type === 'appointment')).toEqual([]);
   });
 
   it('skips cancelled visits', () => {

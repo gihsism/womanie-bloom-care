@@ -2,9 +2,9 @@ import type { Page } from '@playwright/test';
 import { test, expect, mockAccount, accountFor } from './fixtures';
 
 // Visits QA (2026-11-28): Home's visit rows follow the clock while Home
-// stays open; abroad, the Visits list names the Swiss day of a visit (the
-// time next to it is Swiss time); Visits and the prep sheet fit a 320 px
-// phone.
+// stays open; abroad, the Visits list and Home's visit row name the Swiss
+// day of a visit (the time next to it is Swiss time); Visits and the prep
+// sheet fit a 320 px phone.
 
 const today = (page: Page) => page.getByRole('region', { name: 'Today', exact: true });
 const visitAt = (at: Date) => {
@@ -78,6 +78,17 @@ test.describe('Visits abroad (device in Tokyo)', () => {
     // The prep sheet prints the same Swiss time, labelled.
     await page.getByTestId('visit-prep-sheet-link').click();
     await expect(page.getByTestId('visit-prep-sheet')).toContainText(/Visit on \d{1,2} \w{3} \d{4} at 17:00 \(Swiss time\) with Dr\. Anna Keller/);
+    expect(api.unhandled).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("Home's visit row says the same Swiss day and time", async ({ page, consoleErrors }) => {
+    // Same visit: tomorrow 17:00 in Zurich, 01:00 the day after in Tokyo.
+    const now = zurichAt(new Date(), 0, 10);
+    await page.clock.install({ time: now });
+    const api = await mockAccount(page, 'menstrual-cycle', { appointments: visitAt(zurichAt(now, 1, 17)) });
+    await page.goto('/dashboard');
+    await expect(today(page).getByRole('button', { name: 'Visit tomorrow at 17:00 (Swiss time)' })).toBeVisible();
     expect(api.unhandled).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });

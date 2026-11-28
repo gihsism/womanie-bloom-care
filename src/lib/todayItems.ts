@@ -1,5 +1,8 @@
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
 import { POSTNATAL_LABEL, moodCheckWindowOver } from './postnatalCheck';
+import { formatPracticeTime, practiceDaysBetween, wallParts } from './practiceTime';
+import { viewerOutsidePracticeTz } from './timeSlots';
+import { swissSuffix } from './booking';
 
 // Home's three answers to "what do I do now?", as pure functions so they
 // can be unit-tested without a browser or database:
@@ -55,8 +58,13 @@ export interface TodaySignals {
    * PMS heads-up stays. Omitted = on.
    */
   periodReminders?: boolean;
-  /** Start of the next upcoming visit (after today). */
+  /** Start of the next upcoming visit (after today, in Swiss time). */
   nextVisit?: Date | null;
+  /**
+   * The phone's clock differs from Swiss time: visit rows get
+   * " (Swiss time)". Omitted = read from this device (as on Visits).
+   */
+  visitOutside?: boolean;
   /** Medicines whose reminder time has passed today without a "Taken" tick (time = HH:MM). */
   medicinesDue?: Array<{ name: string; time: string }>;
   /** Medicines whose course or pack ends within a few days (lib/medicineSupply.ts), soonest first. */
@@ -127,7 +135,6 @@ const minutesOf = (hhmmStr: string) => {
 const fit = (label: string) => (label.length <= 60 ? label : `${label.slice(0, 59).trimEnd()}…`);
 
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 const daysBetween = (a: Date, b: Date) => Math.round((startOfDay(b) - startOfDay(a)) / DAY);
 
@@ -138,12 +145,18 @@ function dayName(now: Date, d: Date): string {
   if (n === 1) return 'tomorrow';
   return WEEKDAY[d.getDay()];
 }
-const onDay = (now: Date, d: Date) => {
-  const n = dayName(now, d);
-  if (n === 'today' || n === 'tomorrow') return n;
+/**
+ * A visit's day and time, as on Visits: the Swiss day ("today",
+ * "tomorrow", "on Thursday", "next Monday") and the Swiss time, with
+ * " (Swiss time)" when the phone's clock is elsewhere.
+ */
+function visitWhen(now: Date, d: Date, outside: boolean): string {
+  const n = practiceDaysBetween(now, d);
+  const name = WEEKDAY[wallParts(d).dow];
   // 7 days ahead is today's weekday again: "on Monday" on a Monday reads as today.
-  return daysBetween(now, d) >= 7 ? `next ${n}` : `on ${n}`;
-};
+  const day = n <= 0 ? 'today' : n === 1 ? 'tomorrow' : n >= 7 ? `next ${name}` : `on ${name}`;
+  return `${day} at ${formatPracticeTime(d)}${swissSuffix(outside)}`;
+}
 
 const CYCLE_STAGES: readonly string[] = ['menstrual-cycle', 'conception'];
 
@@ -174,6 +187,7 @@ export function todayItems(mode: LifeStage, s: TodaySignals): TodayItem[] {
 
 export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] {
   const now = s.now ?? new Date();
+  const visitOutside = s.visitOutside ?? viewerOutsidePracticeTz(now);
   const ranked: Array<TodayItem & { tier: Tier }> = [];
   // The group of the rows added next (see TIER).
   let tier: Tier = TIER.ACT;
@@ -200,7 +214,7 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
 
   // 1. A visit today
   if (s.appointmentToday) {
-    items.push({ id: 'visit-today', label: `Visit today at ${hhmm(s.appointmentToday)}`, target: VISITS });
+    items.push({ id: 'visit-today', label: `Visit ${visitWhen(now, s.appointmentToday, visitOutside)}`, target: VISITS });
   }
   // 2. A new note from the doctor
   if ((s.newDoctorNotes ?? 0) > 0) {
@@ -287,9 +301,9 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     items.push({ id: 'medicine-supply', label: `${out.length} medicines run out in the next few days`, target: `${STAGE_PAGE}#medicines` });
   }
   if (s.nextVisit) {
-    const n = daysBetween(now, s.nextVisit);
+    const n = practiceDaysBetween(now, s.nextVisit);
     if (n >= 1 && n <= 7) {
-      items.push({ id: 'visit-soon', label: `Visit ${onDay(now, s.nextVisit)} at ${hhmm(s.nextVisit)}`, target: VISITS });
+      items.push({ id: 'visit-soon', label: `Visit ${visitWhen(now, s.nextVisit, visitOutside)}`, target: VISITS });
     }
   }
   // 5b. Nudges. The 2-weekly EPDS mood check (pregnancy, after the birth).

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { differenceInWeeks, format, isSameDay, isToday, subDays } from 'date-fns';
+import { differenceInWeeks, format, isToday, subDays } from 'date-fns';
+import { practiceDaysBetween } from '@/lib/practiceTime';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotificationPrefs } from '@/hooks/useNotificationPrefs';
@@ -41,8 +42,8 @@ type FlagRow = { id: string; title: string; status: string | null; data_type: st
 // a warning sign logged in the two-week-wait log in the last 48 h;
 // postpartum, red flags in a recovery check-in saved today or yesterday.
 // Read-only; the same endpoints and tables the old Home cards used
-// (AppointmentTodayBanner, UpcomingAppointments, DoctorNotesCard,
-// useAttentionCount, GettingStarted).
+// (the visit banner and list, DoctorNotesCard, useAttentionCount,
+// GettingStarted).
 
 const NOTE_WINDOW_MS = 14 * 86_400_000;
 
@@ -103,7 +104,8 @@ export function periodDaysUntil(period: PeriodData | null, now = new Date()): nu
 
 /**
  * Home's two visit rows at `now`: the visit still ahead today (in progress
- * counts, as on Visits) and the next one after today. Read again on a
+ * counts, as on Visits) and the next one after today, "today" being the
+ * Swiss day as on Visits. Read again on a
  * minute tick, so a visit that ended drops off and tomorrow's visit turns
  * into today's after midnight while Home stays open.
  */
@@ -111,7 +113,8 @@ export function visitRowsAt(appts: readonly Appt[], now: number): { appointmentT
   const active = appts.filter(a => (a.status ?? '').toLowerCase() !== 'cancelled');
   const byTime = (a: Appt, b: Appt) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
   const nowDate = new Date(now);
-  const sameDay = (a: Appt) => isSameDay(new Date(a.scheduled_at), nowDate);
+  // The Swiss day, as on Visits (abroad the phone's day can differ).
+  const sameDay = (a: Appt) => practiceDaysBetween(nowDate, new Date(a.scheduled_at)) === 0;
   const today = active.filter(a => sameDay(a) && isVisitAhead(a, now)).sort(byTime)[0];
   const next = active.filter(a => !sameDay(a) && Date.parse(a.scheduled_at) > now).sort(byTime)[0];
   return {

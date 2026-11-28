@@ -1,4 +1,4 @@
-import { PRACTICE_TZ, freeSlotsForDay } from './practiceTime';
+import { PRACTICE_TZ, clockDiffersFromPractice, freeSlotsForDay } from './practiceTime';
 
 // Shared free-slot computation for the booking flow (FindDoctor) and
 // the reschedule dialog. Schedule times are HH:MM wall-clock times in
@@ -41,11 +41,7 @@ export function computeFreeSlots(opts: {
 /** Is the device's clock showing a different time than Zurich right now? */
 export function viewerOutsidePracticeTz(now: Date = new Date()): boolean {
   try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!tz || tz === PRACTICE_TZ) return false;
-    const fmt = (z: string) =>
-      new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
-    return fmt(tz) !== fmt(PRACTICE_TZ);
+    return clockDiffersFromPractice(Intl.DateTimeFormat().resolvedOptions().timeZone, now);
   } catch {
     return false;
   }

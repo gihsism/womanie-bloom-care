@@ -1,4 +1,4 @@
-import { PRACTICE_TZ, formatPracticeTime, wallParts } from './practiceTime';
+import { PRACTICE_TZ, formatPracticeTime, practiceDaysBetween, wallParts } from './practiceTime';
 import { viewerOutsidePracticeTz } from './timeSlots';
 
 // Small pure helpers for the patient's booking flow (Find a Doctor, the
@@ -53,12 +53,10 @@ export function formatPracticeDate(instant: Date, tz: string = PRACTICE_TZ): str
  * Tuesday.
  */
 export function practiceDayLabel(instant: Date, now: Date = new Date(), tz: string = PRACTICE_TZ): string {
-  const a = wallParts(now, tz);
-  const b = wallParts(instant, tz);
-  const days = Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000);
+  const days = practiceDaysBetween(now, instant, tz);
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
-  if (days >= 2 && days <= 6) return WEEKDAYS_LONG[b.dow];
+  if (days >= 2 && days <= 6) return WEEKDAYS_LONG[wallParts(instant, tz).dow];
   return formatPracticeDate(instant, tz);
 }
 
