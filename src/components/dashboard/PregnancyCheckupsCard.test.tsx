@@ -41,8 +41,16 @@ describe('PregnancyCheckupsCard', () => {
     fireEvent.click(within(scan).getByRole('button', { name: /Mark done/ }));
     expect(within(scan).getByText('Done 27 Nov 2026')).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem('womanie_preg_checkups_u1')!)).toEqual({ 'mid-pregnancy-scan': { doneDate: '2026-11-27' } });
-    fireEvent.click(within(scan).getByRole('button', { name: 'Undo' }));
+    fireEvent.click(within(scan).getByRole('button', { name: /^Undo/ }));
     expect(within(scan).getByRole('button', { name: /Mark done/ })).toBeInTheDocument();
+  });
+
+  it('names the step on each button, so a screen reader does not hear six bare "Mark done"', async () => {
+    render(<PregnancyCheckupsCard dueDate={DUE} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done: Mid-pregnancy scan' }));
+    expect(screen.getByRole('button', { name: 'Undo: Mid-pregnancy scan' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark done: First-trimester scan' })).toBeInTheDocument();
   });
 
   it('counts a glucose test result in her records as done', async () => {

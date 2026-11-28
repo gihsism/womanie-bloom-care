@@ -107,6 +107,7 @@ export default function PregnancyCheckupsCard({ dueDate }: { dueDate: Date | nul
                   size="sm"
                   className="tap-target h-7 text-[11px]"
                   variant={st.kind === 'now' ? 'default' : 'outline'}
+                  aria-label={`Mark done: ${item.label}`}
                   onClick={() => persist({ ...state, [item.key]: { doneDate: format(new Date(), 'yyyy-MM-dd') } })}
                 >
                   <Check className="h-3 w-3 mr-1" aria-hidden="true" />
@@ -118,6 +119,7 @@ export default function PregnancyCheckupsCard({ dueDate }: { dueDate: Date | nul
                   size="sm"
                   variant="ghost"
                   className="h-7 text-[11px] text-muted-foreground"
+                  aria-label={`Undo: ${item.label}`}
                   onClick={() => { const next = { ...state }; delete next[item.key]; persist(next); }}
                 >
                   Undo
