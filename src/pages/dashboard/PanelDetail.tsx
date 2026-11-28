@@ -16,6 +16,7 @@ import UserMenu from '@/components/UserMenu';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { hormoneKeyForTitle, assessAmh, getPhaseRange } from '@/lib/hormone-reference';
 import { numberStylesByDocument, parseLabValue, labNumber } from '@/lib/labValue';
+import { normLabUnit } from '@/lib/labFlags';
 
 // Panel deep-dive — every reading in one panel (CBC, Thyroid Panel,
 // Lipid Panel, …) across every document the user has uploaded,
@@ -378,8 +379,10 @@ export default function PanelDetail() {
 
             <div className="space-y-3">
               {series.map(s => {
+                // The latest reading's unit only (spellings of one unit match):
+                // a mg/dL value among mmol/L ones is not a jump.
                 const sparklinePoints = s.readings
-                  .filter(r => r.value && r.date_recorded)
+                  .filter(r => r.value && r.date_recorded && normLabUnit(r.unit) === normLabUnit(s.latest.unit))
                   .map(r => {
                     const n = labNumber(r.value, labCtx(r));
                     return {

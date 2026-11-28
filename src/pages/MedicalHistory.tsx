@@ -71,8 +71,9 @@ import {
 } from 'lucide-react';
 import { fetchDoctorSentDocuments } from '@/lib/documentFiles';
 import { LoadFailed } from '@/components/LoadFailed';
-import { currentFlagged } from '@/lib/labFlags';
-import { deviationPct } from '@/lib/labValue';
+import { currentFlagged, normLabUnit, testKey } from '@/lib/labFlags';
+import { deviationPct, parseLabValue, type NumberStyle } from '@/lib/labValue';
+import { buildResultTrends, resultDay, resultGauge, stylesFor, summariseTrend, withoutRepeatUploads } from '@/lib/resultTrends';
 import { format, differenceInDays, addDays } from 'date-fns';
 import {
   type MedicalDataItem,
@@ -100,21 +101,15 @@ const TestTrend = lazy(loadTestTrend);
 // in-range band when applicable. A small relative-deviation label
 // ("12% below" / "32% above") makes overshoots concrete instead of
 // just clamping the marker to the edge.
-function ValueGauge({ value, unit, refRange, status }: { value: string | null; unit: string | null; refRange: string | null; status: string | null }) {
+function ValueGauge({ value, unit, refRange, status, numberStyle }: { value: string | null; unit: string | null; refRange: string | null; status: string | null; numberStyle?: NumberStyle | null }) {
   if (!value) return <span className="text-sm text-muted-foreground">—</span>;
 
-  const numVal = parseFloat(value);
-  const hasNumeric = !isNaN(numVal);
-
-  let low: number | null = null;
-  let high: number | null = null;
-  if (refRange) {
-    const match = refRange.match(/([\d.]+)\s*[-–]\s*([\d.]+)/);
-    if (match) {
-      low = parseFloat(match[1]);
-      high = parseFloat(match[2]);
-    }
-  }
+  // Shared lab parser: "2,9" against "3,5–5,0" (parseFloat read 2 and "5-5").
+  const gauge = resultGauge(value, refRange, { style: numberStyle ?? null, unit });
+  const hasNumeric = gauge !== null;
+  const numVal = gauge?.value ?? NaN;
+  const low: number | null = gauge?.low ?? null;
+  const high: number | null = gauge?.high ?? null;
 
   // Map the value onto the bar:
   //   0..20%   → under-range zone (anything below low)
@@ -283,7 +278,7 @@ function renderEnhancedSummary(summary: string) {
 }
 
 // A single result card — friendly, visual, no jargon
-function ResultCard({ item, history = [] }: { item: MedicalDataItem; history?: MedicalDataItem[] }) {
+function ResultCard({ item, history = [], styles }: { item: MedicalDataItem; history?: MedicalDataItem[]; styles?: Map<string, NumberStyle | null> }) {
   const statusInfo = getStatusInfo(item.status);
   const fallbackNote = generateFallbackNote(item);
   const displayNote = item.notes || fallbackNote;
@@ -291,16 +286,21 @@ function ResultCard({ item, history = [] }: { item: MedicalDataItem; history?: M
   // Build sparkline data from this + prior readings of the same test.
   // We parse numeric values from the stored string and drop entries
   // that don't resolve cleanly.
+  // Same reading rules as the Trend chart: shared parser ("4,5" = 4.5),
+  // this result's unit only, the same reading twice on one day once.
   const sparklinePoints = (() => {
     const all = [item, ...history];
     const out: Array<{ value: number; date: string; status: string | null }> = [];
+    const seen = new Set<string>();
     for (const entry of all) {
       if (!entry.value || !entry.date_recorded) continue;
-      const match = String(entry.value).match(/-?\d+(?:\.\d+)?/);
-      if (!match) continue;
-      const n = parseFloat(match[0]);
-      if (!Number.isFinite(n)) continue;
-      out.push({ value: n, date: entry.date_recorded, status: entry.status ?? null });
+      if (normLabUnit(entry.unit) !== normLabUnit(item.unit)) continue;
+      const p = parseLabValue(entry.value, { style: styles?.get(entry.document_id ?? '') ?? null, title: entry.title, unit: entry.unit });
+      if (p.kind !== 'number' || p.value == null) continue;
+      const id = `${entry.date_recorded.slice(0, 10)}|${p.value}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ value: p.value, date: entry.date_recorded, status: entry.status ?? null });
     }
     return out;
   })();
@@ -328,7 +328,7 @@ function ResultCard({ item, history = [] }: { item: MedicalDataItem; history?: M
           )}
         </div>
         <div className="text-right flex-shrink-0">
-          <ValueGauge value={item.value} unit={item.unit} refRange={item.reference_range} status={item.status} />
+          <ValueGauge value={item.value} unit={item.unit} refRange={item.reference_range} status={item.status} numberStyle={styles?.get(item.document_id ?? '') ?? null} />
         </div>
       </div>
       {displayNote && (
@@ -364,7 +364,7 @@ function ResultCard({ item, history = [] }: { item: MedicalDataItem; history?: M
       )}
       {item.date_recorded && (
         <p className="text-[10px] text-muted-foreground mt-2">
-          📅 {format(new Date(item.date_recorded), DATE_FMT)}
+          📅 {resultDay(item.date_recorded) ?? format(new Date(item.date_recorded), DATE_FMT)}
         </p>
       )}
     </div>
@@ -764,7 +764,8 @@ export default function MedicalHistory() {
   };
 
   const stats = useMemo(() => {
-    const labResults = medicalData.filter(i => i.data_type === 'lab_result');
+    // The same report uploaded twice lists (and counts) its results once.
+    const labResults = withoutRepeatUploads(medicalData.filter(i => i.data_type === 'lab_result'));
     const normalLabs = labResults.filter(i => i.status === 'normal' || i.status === 'expected').length;
     const abnormalLabs = labResults.filter(i => i.status === 'abnormal').length;
     const criticalLabs = labResults.filter(i => i.status === 'critical').length;
@@ -791,74 +792,11 @@ export default function MedicalHistory() {
       return 0;
     });
 
-    // Lab trends
-    const labsWithValues = labResults
-      .filter(l => l.value && !isNaN(parseFloat(l.value)) && l.date_recorded)
-      .map(l => ({
-        ...l,
-        numVal: parseFloat(l.value!),
-        rawData: l.raw_data,
-      }));
-
-    const labsByTitle: Record<string, typeof labsWithValues> = {};
-    labsWithValues.forEach(l => {
-      const key = l.title;
-      if (!labsByTitle[key]) labsByTitle[key] = [];
-      labsByTitle[key].push(l);
-    });
-
-    const labTrendData: Record<string, { data: { date: string; value: number; refLow: number | null; refHigh: number | null }[]; unit: string; latestStatus: string | null }> = {};
-    Object.entries(labsByTitle).forEach(([title, labs]) => {
-      const sorted = [...labs].sort((a, b) => new Date(a.date_recorded!).getTime() - new Date(b.date_recorded!).getTime());
-      const parseRange = (r: string | null) => {
-        if (!r) return { low: null, high: null };
-        const m = r.match(/([\d.]+)\s*[-–]\s*([\d.]+)/);
-        return m ? { low: parseFloat(m[1]), high: parseFloat(m[2]) } : { low: null, high: null };
-      };
-      labTrendData[title] = {
-        data: sorted.map(l => {
-          const { low, high } = parseRange(l.reference_range);
-          return { date: format(new Date(l.date_recorded!), DATE_FMT), value: l.numVal, refLow: low, refHigh: high };
-        }),
-        unit: sorted[0].unit || '',
-        latestStatus: sorted[sorted.length - 1].status,
-      };
-    });
-
-    const repeatedTests = Object.entries(labTrendData).filter(([, info]) => info.data.length >= 2);
-
-    // Predictions
-    const predictions: { title: string; trend: 'improving' | 'worsening' | 'stable'; detail: string }[] = [];
-    repeatedTests.forEach(([title, info]) => {
-      const vals = info.data.map(d => d.value);
-      const first = vals[0];
-      const last = vals[vals.length - 1];
-      const refHigh = info.data[info.data.length - 1].refHigh;
-      const refLow = info.data[info.data.length - 1].refLow;
-      const changePct = first > 0 ? Math.round(((last - first) / first) * 100) : 0;
-
-      let trend: 'improving' | 'worsening' | 'stable' = 'stable';
-      let detail = '';
-
-      if (refHigh !== null && refLow !== null) {
-        const isInRange = last >= refLow && last <= refHigh;
-        const wasInRange = first >= refLow && first <= refHigh;
-        if (!wasInRange && isInRange) { trend = 'improving'; detail = 'Back to a healthy range — great progress!'; }
-        else if (wasInRange && !isInRange) { trend = 'worsening'; detail = 'Moved outside the healthy range — worth discussing with your doctor.'; }
-        else if (Math.abs(changePct) <= 5) { detail = isInRange ? 'Staying steady in a healthy range.' : 'Still outside the healthy range, but stable.'; }
-        else if (isInRange) { detail = `Changed ${Math.abs(changePct)}% but still healthy.`; }
-        else {
-          const movingToward = (last > refHigh && changePct < 0) || (last < refLow && changePct > 0);
-          trend = movingToward ? 'improving' : 'worsening';
-          detail = movingToward ? 'Moving toward the healthy range — heading in the right direction.' : 'Moving further from the healthy range — talk to your doctor.';
-        }
-      } else {
-        detail = Math.abs(changePct) <= 5 ? 'Staying stable.' : `Changed ${Math.abs(changePct)}% across ${info.data.length} readings.`;
-      }
-
-      predictions.push({ title, trend, detail });
-    });
-
+    // Each test's history (shared reading rules: decimal commas, latest
+    // unit only, a re-uploaded report counted once). Keyed by testKey.
+    const labTrendData = buildResultTrends(labResults);
+    const repeatedTests = [...labTrendData.entries()].filter(([, info]) => info.data.length >= 2);
+    const predictions = repeatedTests.map(([key, info]) => ({ key, ...summariseTrend(key, info) }));
     predictions.sort((a, b) => {
       const order = { worsening: 0, improving: 1, stable: 2 };
       return order[a.trend] - order[b.trend];
@@ -889,6 +827,7 @@ export default function MedicalHistory() {
 
   // Only the latest reading of each test counts (shared rule, labFlags): a
   // high TSH re-tested normal no longer belongs in "Talk to your doctor about".
+  const numberStyles = useMemo(() => stylesFor(medicalData), [medicalData]);
   const flaggedItems = useMemo(() =>
     currentFlagged(medicalData)
       .sort((a, b) => (priorityOrder[a.raw_data?.priority || 'low'] ?? 2) - (priorityOrder[b.raw_data?.priority || 'low'] ?? 2)),
@@ -911,10 +850,11 @@ export default function MedicalHistory() {
 
   // Each test's history opens inside its own row. This replaces the old
   // page-wide change list, trend-chart grid and status pie.
-  const trendSummaries = new Map(stats.predictions.map(p => [p.title, p]));
+  const trendSummaries = new Map(stats.predictions.map(p => [p.key, p]));
   const trendInfoFor = (lab: MedicalDataItem) => {
-    const info = stats.labTrendData[lab.title];
-    return info && info.data.length >= 2 ? info : null;
+    const info = stats.labTrendData.get(testKey(lab));
+    // The chart is in the latest unit: an older reading in another unit offers none.
+    return info && info.data.length >= 2 && normLabUnit(lab.unit) === normLabUnit(info.unit) ? info : null;
   };
   const trendButton = (lab: MedicalDataItem) => {
     const info = trendInfoFor(lab);
@@ -935,7 +875,7 @@ export default function MedicalHistory() {
   const trendPanel = (lab: MedicalDataItem) => {
     const info = trendInfoFor(lab);
     if (!info || openTrend !== lab.id) return null;
-    return <div className="mt-2"><Suspense fallback={null}><TestTrend info={info} summary={trendSummaries.get(lab.title)} /></Suspense></div>;
+    return <div className="mt-2"><Suspense fallback={null}><TestTrend info={info} summary={trendSummaries.get(testKey(lab))} /></Suspense></div>;
   };
 
   const handleUploaded = () => {
@@ -1429,9 +1369,9 @@ export default function MedicalHistory() {
                               .filter(r => r.status === 'abnormal' || r.status === 'critical')
                               .map(item => {
                                 const history = medicalData.filter(
-                                  m => m.id !== item.id && m.title === item.title
+                                  m => m.id !== item.id && testKey(m) === testKey(item)
                                 );
-                                return <ResultCard key={item.id} item={item} history={history} />;
+                                return <ResultCard key={item.id} item={item} history={history} styles={numberStyles} />;
                               })}
                             {(() => {
                               // Group the in-range results by panel for
@@ -1556,7 +1496,7 @@ export default function MedicalHistory() {
                     </h3>
                     <div className="space-y-3">
                       {flaggedItems.map(item => (
-                        <ResultCard key={item.id} item={item} />
+                        <ResultCard key={item.id} item={item} styles={numberStyles} />
                       ))}
                     </div>
                   </div>
@@ -1698,7 +1638,7 @@ export default function MedicalHistory() {
                                   {/* Abnormal results — full cards */}
                                   {abnormals.map(lab => (
                                     <div key={lab.id} className="space-y-2">
-                                      <ResultCard item={lab} />
+                                      <ResultCard item={lab} styles={numberStyles} />
                                       {trendButton(lab)}
                                       {trendPanel(lab)}
                                     </div>
