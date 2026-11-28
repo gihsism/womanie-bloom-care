@@ -16,6 +16,7 @@
 
 import { parseRange } from './bodyMap';
 import { labNumber, numberStylesByDocument, parseLabValue } from './labValue';
+import { isOutsideRange } from './labFlags';
 
 export type RangeState = 'in' | 'low' | 'high' | 'out' | 'none';
 
@@ -150,8 +151,8 @@ export function labMetrics(rows: LabRow[]): OverviewMetric[] {
     if (state === 'none') {
       // No parseable range on the report: fall back to the status the
       // analysis stored for that reading.
-      const s = (latest.status ?? '').toLowerCase();
-      state = s === 'abnormal' || s === 'critical' ? 'out' : s === 'normal' || s === 'expected' ? 'in' : 'none';
+      const s = (latest.status ?? '').trim().toLowerCase();
+      state = isOutsideRange(s) ? 'out' : s === 'normal' || s === 'expected' ? 'in' : 'none';
     }
     const raw = latest.value == null ? fmt(latest.n) : String(latest.value).trim();
     out.push({

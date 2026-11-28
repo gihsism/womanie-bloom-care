@@ -76,6 +76,13 @@ describe('labMetrics', () => {
     expect(c.state).toBe('none');
   });
 
+  it('the stored-status fallback knows "low" / "high" / "elevated" (shared rule)', () => {
+    for (const status of ['low', 'High', 'elevated']) {
+      const [m] = labMetrics([lab('Ferritin', '9', '2026-01-01', { reference_range: null, status })]);
+      expect(m.state).toBe('out');
+    }
+  });
+
   it('keeps only readings in the latest unit on one line (vitamin D ng/mL vs nmol/L)', () => {
     const [m] = labMetrics([
       lab('Vitamin D', '20', '2025-01-01', { unit: 'ng/mL', reference_range: '30-100' }),
