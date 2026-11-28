@@ -4,16 +4,21 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { flaggedResults } from '@/lib/doctorPatient';
+import { labFlag } from '@/lib/labFlags';
+import { withoutRepeatUploads } from '@/lib/resultTrends';
 import type { HealthDocument, MedicalDataRow, PeriodRecord } from './types';
 
 // Results tab of the doctor's patient chart: search, flagged values
 // (newest reading per test), then everything grouped by panel.
 
 function statusBadgeClass(status: string | null): string {
-  const s = (status || '').toLowerCase();
-  if (s === 'critical') return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-200';
-  if (s === 'high' || s === 'low' || s === 'abnormal') return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200';
-  if (s === 'borderline') return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200';
+  const s = (status || '').trim().toLowerCase();
+  // Same tiers as the "Out of range" list (labFlags): "elevated",
+  // "decreased" and "out of range" are out of range like "abnormal".
+  const flag = labFlag(s);
+  if (flag === 'urgent') return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-200';
+  if (flag === 'outside') return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200';
+  if (flag === 'borderline') return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200';
   if (s === 'normal') return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200';
   return 'bg-muted text-muted-foreground';
 }
@@ -76,15 +81,19 @@ const LabResultsView = ({
   // avoid pulling that module into the doctor page.
   const isCycleHormone = (title: string): boolean => /^fsh$|^lh$|^estradiol$|^e2$|^progesterone$/i.test(title.trim());
 
-  const filtered = medicalData.filter(r => {
+  const matches = (r: MedicalDataRow) => {
     if (!query.trim()) return true;
     const q = query.toLowerCase();
     return (r.title || '').toLowerCase().includes(q) || (r.notes || '').toLowerCase().includes(q);
-  });
+  };
+  // The same report uploaded twice lists its results once.
+  const filtered = withoutRepeatUploads(medicalData).filter(matches);
 
-  // Latest reading of each test only, same list as the Summary tab.
+  // Latest reading of each test only, same list as the Summary tab, worked
+  // out over ALL readings before the search: a search that matches only an
+  // old high reading must not bring it back as "out of range".
   // Older readings stay visible in the panel groups below.
-  const flagged = flaggedResults(filtered);
+  const flagged = flaggedResults(medicalData).filter(matches);
 
   const allRecent = [...filtered].sort((a, b) => {
     const ad = a.date_recorded ? new Date(a.date_recorded).getTime() : 0;

@@ -61,7 +61,7 @@ export function resultGauge(
  * test, same day, same value as printed, same unit. That is the same
  * report uploaded twice, not a second test. Undated rows are kept.
  */
-export function withoutRepeatUploads<T extends ResultRow>(rows: readonly T[]): T[] {
+export function withoutRepeatUploads<T extends TestRowLike & { value: string | number | null; unit: string | null; document_id: string | null }>(rows: readonly T[]): T[] {
   const firstDoc = new Map<string, string | null>();
   return rows.filter(r => {
     const day = dayOf(r.date_recorded);
