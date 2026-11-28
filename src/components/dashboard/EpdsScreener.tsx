@@ -244,8 +244,8 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
             Thinking about the <span className="font-medium text-foreground/80">past 7 days</span>, choose the option closest to how you've felt.
           </p>
           {QUESTIONS.map((q, qi) => (
-            <div key={qi} className="space-y-1.5">
-              <p className="text-xs font-medium">
+            <div key={qi} role="group" aria-labelledby={`epds-q${qi}`} className="space-y-1.5">
+              <p id={`epds-q${qi}`} className="text-xs font-medium">
                 <span className="text-muted-foreground mr-1">{qi + 1}.</span>
                 {q.text}
               </p>
@@ -254,6 +254,7 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
                   <button
                     key={oi}
                     type="button"
+                    aria-pressed={answers[qi] === oi}
                     onClick={() => setAnswers(prev => prev.map((v, i) => (i === qi ? oi : v)))}
                     className={`text-[11px] px-2 py-1 rounded border ${
                       answers[qi] === oi

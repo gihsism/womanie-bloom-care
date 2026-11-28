@@ -167,7 +167,7 @@ const PostpartumPelvicFloor = () => {
                     type="button"
                     onClick={() => removeSet(s.at)}
                     className="hover:text-destructive p-1 -m-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive rounded"
-                    aria-label="Remove entry"
+                    aria-label={`Remove set logged at ${formatTime(s.at)}`}
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>

@@ -38,6 +38,15 @@ import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 // Birth date lives in localStorage (same approach as DOB until the
 // profiles schema picks up a column for it).
 
+/** The latest valid 'YYYY-MM-DD' among the babies' birth dates (the youngest baby). */
+function youngestBirthDate(dates: Array<string | null | undefined>): string | null {
+  const days = dates
+    .map(d => (d ? String(d).slice(0, 10) : ''))
+    .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  return days.length ? days[days.length - 1] : null;
+}
+
 const lsKey = (userId: string) => `womanie_postpartum_birth_${userId}`;
 
 const recoveryMilestonesKey = (userId: string) => `postpartum:${userId}:milestones`;
@@ -92,6 +101,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
   const [birthDateStr, setBirthDateStr] = useState<string>('');
   const [showBirthForm, setShowBirthForm] = useState(false);
   const [pendingDate, setPendingDate] = useState('');
+  const [dateError, setDateError] = useState<string | null>(null);
 
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [ppdLastCheck, setPpdLastCheck] = useState<string | null>(null);
@@ -123,10 +133,11 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
         // No birth record yet, but the baby tracker knows the birthday
         // (the Home figure already counts "day N of life" from it) —
         // use it instead of asking again. Display only; nothing written.
-        const { data: babies } = await db.from('babies').select('birth_date')
-          .eq('user_id', userId).order('created_at', { ascending: true }).limit(1);
-        const bd = (babies?.[0] as { birth_date?: string | null } | undefined)?.birth_date;
-        if (bd) setBirthDateStr(String(bd).slice(0, 10));
+        // The youngest baby, as Home's postnatal-check row does: with an
+        // older child saved first, the first baby saved said "100 weeks".
+        const { data: babies } = await db.from('babies').select('birth_date').eq('user_id', userId);
+        const bd = youngestBirthDate(((babies ?? []) as Array<{ birth_date?: string | null }>).map(b => b.birth_date));
+        if (bd) setBirthDateStr(bd);
       }
     })();
     try {
@@ -175,9 +186,11 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
     const d = parseISO(pendingDate);
     if (Number.isNaN(d.getTime())) return;
     // Reject future dates and dates more than 2 years past — those
-    // are almost certainly typos.
+    // are almost certainly typos. Say why: Save used to do nothing.
     const days = differenceInDays(new Date(), d);
-    if (days < 0 || days > 730) return;
+    if (days < 0) { setDateError('The birth date cannot be in the future.'); return; }
+    if (days > 730) { setDateError('Enter a birth date within the last 2 years.'); return; }
+    setDateError(null);
     try { localStorage.setItem(lsKey(userId), pendingDate); } catch { /* ignore */ }
     setBirthDateStr(pendingDate);
     setShowBirthForm(false);
@@ -215,23 +228,26 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
           </div>
         </div>
         {showBirthForm ? (
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex-1 min-w-[9rem]">
               <Input aria-label="Baby's birth date"
                 type="date"
                 value={pendingDate}
-                onChange={e => setPendingDate(e.target.value)}
+                onChange={e => { setPendingDate(e.target.value); setDateError(null); }}
                 max={format(new Date(), 'yyyy-MM-dd')}
+                aria-invalid={dateError ? true : undefined}
+                aria-describedby={dateError ? 'birth-date-error' : undefined}
               />
             </div>
             <Button onClick={setBirth} size="sm" disabled={!pendingDate}>Save</Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowBirthForm(false)}>Cancel</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setShowBirthForm(false); setDateError(null); }}>Cancel</Button>
           </div>
         ) : (
           <Button onClick={() => setShowBirthForm(true)} size="sm" variant="outline">
             Set birth date
           </Button>
         )}
+        {showBirthForm && dateError && <BirthDateError text={dateError} />}
       </Card>
     );
   }
@@ -253,6 +269,11 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
     else if (weeksPp < r.weeksFrom) upcoming.push(r);
     else past.push(r);
   }
+
+  // Only the ones she ticked count as done: the ones whose weeks went by
+  // unticked are listed under "Already past / done" but were never done
+  // (30 weeks after the birth, nothing ticked, the badge said "9/9 done").
+  const doneCount = RECOVERY.filter(r => done[r.id]).length;
 
   // Lochia window: clinically 4–6 weeks. We surface a callout while
   // the patient is still in the window, plus the "if it gets heavier,
@@ -288,20 +309,22 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
               {weeksPp <= 6 ? 'fourth-trimester window' : weeksPp <= 26 ? 'early postpartum recovery' : weeksPp <= 52 ? 'first-year transition' : 'one-year-plus postpartum'}
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => { setPendingDate(birthDateStr); setShowBirthForm(true); }}>
+          <Button variant="ghost" size="sm" aria-label="Edit birth date" onClick={() => { setPendingDate(birthDateStr); setDateError(null); setShowBirthForm(true); }}>
             Edit
           </Button>
         </div>
 
         {showBirthForm && (
-          <div className="flex items-end gap-2 mt-3">
-            <div className="flex-1">
-              <Input aria-label="Baby's birth date" type="date" value={pendingDate} onChange={e => setPendingDate(e.target.value)} max={format(new Date(), 'yyyy-MM-dd')} />
+          <div className="flex flex-wrap items-end gap-2 mt-3">
+            <div className="flex-1 min-w-[9rem]">
+              <Input aria-label="Baby's birth date" type="date" value={pendingDate} onChange={e => { setPendingDate(e.target.value); setDateError(null); }} max={format(new Date(), 'yyyy-MM-dd')}
+                aria-invalid={dateError ? true : undefined} aria-describedby={dateError ? 'birth-date-error' : undefined} />
             </div>
             <Button onClick={setBirth} size="sm">Save</Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowBirthForm(false)}>Cancel</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setShowBirthForm(false); setDateError(null); }}>Cancel</Button>
           </div>
         )}
+        {showBirthForm && dateError && <BirthDateError text={dateError} />}
       </Card>
 
       {/* Lochia visualization — reads back the lochia field
@@ -352,7 +375,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
               </p>
             </div>
           </div>
-          <div className="flex gap-2 ml-6">
+          <div className="flex flex-wrap gap-2 ml-6">
             <Button size="sm" variant="outline" onClick={ackPpd}>
               <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
               I'm doing OK
@@ -367,17 +390,17 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
       )}
 
       {/* Recovery checklist */}
-      <Card className="p-4">
+      <Card className="p-4" data-testid="recovery-milestones">
         <div className="flex items-center justify-between mb-3">
           <h3 className="font-semibold flex items-center gap-2">
             <Activity className="h-4 w-4 text-primary" />
             Recovery milestones
           </h3>
           <Badge variant="outline" className="text-[10px]">
-            {past.length}/{RECOVERY.length} done
+            {doneCount}/{RECOVERY.length} done
           </Badge>
         </div>
-        <Progress value={(past.length / RECOVERY.length) * 100} className="h-1.5 mb-3" aria-label="Recovery milestones done" />
+        <Progress value={(doneCount / RECOVERY.length) * 100} className="h-1.5 mb-3" aria-label="Recovery milestones done" />
 
         {dueNow.length > 0 && (
           <div className="mb-3">
@@ -446,6 +469,10 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
     </div>
   );
 };
+
+const BirthDateError = ({ text }: { text: string }) => (
+  <p id="birth-date-error" role="alert" className="text-xs text-destructive mt-2">{text}</p>
+);
 
 const CATEGORY_TONE: Record<RecoveryItem['category'], string> = {
   visit: 'text-primary',

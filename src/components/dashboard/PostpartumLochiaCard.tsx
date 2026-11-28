@@ -162,11 +162,14 @@ export default function PostpartumLochiaCard({ birthDate }: Props) {
         {cells.map(c => {
           const today = format(c.date, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
           const lochiaClass = c.lochia ? COLOR[c.lochia] : 'bg-muted/20 border-dashed border';
+          const label = `Day ${c.day} (${format(c.date, DAY_MONTH_FMT)}): ${c.lochia ? LABEL[c.lochia] : 'no log'}`;
           return (
             <div
               key={c.day}
+              role="img"
+              aria-label={label}
               className={`h-5 w-5 rounded ${lochiaClass} ${today ? 'ring-2 ring-primary' : ''}`}
-              title={`Day ${c.day} (${format(c.date, DAY_MONTH_FMT)}): ${c.lochia ? LABEL[c.lochia] : 'no log'}`}
+              title={label}
             />
           );
         })}
