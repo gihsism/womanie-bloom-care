@@ -103,4 +103,12 @@ test.describe('west of UTC', () => {
     const card = page.locator('div.rounded-xl', { hasText: 'Kalium' }).first();
     await expect(card.getByText('📅 1 Mar 2026')).toBeVisible();
   });
+  test('the printable health record dates the flagged result 2026-03-01', async ({ page }) => {
+    const { tables } = accountFor('menopause');
+    await mockAccount(page, 'menopause', { tables: { current_extracted_data: [...tables.current_extracted_data, ...ROWS] } });
+    await page.goto('/dashboard/health-record/print');
+    const kalium = page.getByRole('row', { name: /Kalium/ }).first();
+    await expect(kalium).toContainText('2026-03-01');
+    await expect(kalium).not.toContainText('2026-02-28');
+  });
 });

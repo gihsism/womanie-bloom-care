@@ -1,5 +1,5 @@
 import { DATE_FMT } from '@/lib/dateFormat';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { differenceInDays, differenceInMonths, format, parseISO, subDays } from 'date-fns';
 import { getFriendlyName } from '@/lib/medical-utils';
-import { currentFlagged } from '@/lib/labFlags';
+import { currentFlagged, labFlag } from '@/lib/labFlags';
 import { lifeStageLabel } from '@/lib/lifeStageLabels';
 
 // Bring-to-the-doctor printout — everything Womanie has on the patient
@@ -277,7 +277,7 @@ export default function PrintHealthRecord() {
           <div className="text-sm text-gray-600 flex flex-wrap gap-x-3 gap-y-1">
             {user?.email && <span>{user.email}</span>}
             {profile?.life_stage && <span>· {lifeStageLabel(profile.life_stage)}</span>}
-            {profile?.pregnancy_due_date && <span>· pregnancy due {format(new Date(profile.pregnancy_due_date), DATE_FMT)}</span>}
+            {profile?.pregnancy_due_date && <span>· pregnancy due {format(parseISO(profile.pregnancy_due_date), DATE_FMT)}</span>}
             {profile?.ivf_phase && <span>· IVF {profile.ivf_phase}</span>}
             <span>· printed {today}</span>
           </div>
@@ -400,13 +400,14 @@ export default function PrintHealthRecord() {
                       {f.reference_range ?? '—'}
                     </td>
                     <td className={`py-1.5 text-right whitespace-nowrap ${
-                      f.status === 'critical' ? 'text-red-700 font-semibold' :
-                      f.status === 'abnormal' ? 'text-amber-700 font-semibold' : ''
+                      labFlag(f.status) === 'urgent' ? 'text-red-700 font-semibold' :
+                      labFlag(f.status) === 'outside' ? 'text-amber-700 font-semibold' : ''
                     }`}>
                       {f.status ? STATUS_LABEL[f.status] ?? f.status : '—'}
                     </td>
                     <td className="py-1.5 text-right text-gray-600 whitespace-nowrap">
-                      {f.date_recorded ? format(new Date(f.date_recorded), 'yyyy-MM-dd') : '—'}
+                      {/* The day printed on the report: new Date('2026-03-01') is UTC midnight, the day before west of UTC. */}
+                      {f.date_recorded ? (/^\d{4}-\d{2}-\d{2}/.exec(f.date_recorded)?.[0] ?? f.date_recorded) : '—'}
                     </td>
                   </tr>
                 ))}
@@ -507,8 +508,8 @@ export default function PrintHealthRecord() {
                         </thead>
                         <tbody>
                           {panelEntries.map(([panel, labs]) => (
-                            <>
-                              <tr key={`${doc.id}-${panel}-h`} className="bg-gray-50">
+                            <Fragment key={`${doc.id}-${panel}`}>
+                              <tr className="bg-gray-50">
                                 <td colSpan={4} className="py-1 pl-1 text-[10px] uppercase tracking-wide text-gray-500">
                                   {panel} · {labs.length}
                                 </td>
@@ -525,14 +526,14 @@ export default function PrintHealthRecord() {
                                     {lab.reference_range ?? '—'}
                                   </td>
                                   <td className={`py-1 text-right whitespace-nowrap ${
-                                    lab.status === 'critical' ? 'text-red-700 font-semibold' :
-                                    lab.status === 'abnormal' ? 'text-amber-700 font-semibold' : ''
+                                    labFlag(lab.status) === 'urgent' ? 'text-red-700 font-semibold' :
+                                    labFlag(lab.status) === 'outside' ? 'text-amber-700 font-semibold' : ''
                                   }`}>
                                     {lab.status ? STATUS_LABEL[lab.status] ?? lab.status : '—'}
                                   </td>
                                 </tr>
                               ))}
-                            </>
+                            </Fragment>
                           ))}
                         </tbody>
                       </table>
