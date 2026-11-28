@@ -9,9 +9,12 @@
 // critical; "within range" normal or expected.
 
 import { computeTrends, describeRun, formatLabDay, type ExtractedItem } from './health-trends';
+import { isOutsideRange } from './labFlags';
 
-const OUT = new Set(['critical', 'abnormal']);
+// "Outside" = the shared rule (labFlags: abnormal, critical, and the older
+// high / low / elevated / decreased words).
 const IN = new Set(['normal', 'expected']);
+const OUT = { has: (s: string) => isOutsideRange(s) };
 const day = (raw: string | null | undefined) => (raw ? /^(\d{4}-\d{2}-\d{2})/.exec(raw)?.[1] ?? null : null);
 
 export interface ReportChange {
@@ -52,8 +55,8 @@ export function changesSinceLastReport(
   const out: ReportChanges = { compared: trends.length, newlyOut: [], backInRange: [], steady: [] };
   for (const t of trends) {
     const u = t.unit?.trim() ? ` ${t.unit.trim()}` : '';
-    const now = (t.latestStatus ?? '').toLowerCase();
-    const prev = (t.prevStatus ?? '').toLowerCase();
+    const now = (t.latestStatus ?? '').trim().toLowerCase();
+    const prev = (t.prevStatus ?? '').trim().toLowerCase();
     const base = { title: nameOf(t.title), value: `${t.latestRawValue.trim()}${u}` };
     const was = `was ${t.prevRawValue.trim()}${u} on ${formatLabDay(day(t.prevDate) as string)}`;
     if (OUT.has(now) && IN.has(prev)) out.newlyOut.push({ ...base, detail: `${was} (within range)` });

@@ -13,6 +13,7 @@
 
 import { formatLabDay } from './health-trends';
 import { monthsBetween } from './monthsBetween';
+import { isOutsideRange, labFlag } from './labFlags';
 
 export interface RecheckRow {
   title: string;
@@ -46,7 +47,6 @@ export interface RecheckContext {
 
 export const MIN_MONTHS_SINCE = 3;
 export const PREGNANCY_ANAEMIA_SOURCE = { label: 'FIGO guidance, 2025', pmid: '41031541' };
-const OUT = new Set(['abnormal', 'critical']);
 
 // Order matters: HbA1c must not count as haemoglobin.
 const TESTS: Array<[RecheckHint['key'], RegExp]> = [
@@ -98,7 +98,9 @@ export function recheckHints(rows: RecheckRow[], ctx: RecheckContext = {}): Rech
     const name = row.title.trim();
     const head = `${name}: last checked ${monthsText(monthsAgo)} (${formatLabDay(day)}).`;
     const ask = 'Ask your doctor whether it should be checked again.';
-    const status = (row.status ?? '').toLowerCase();
+    // Same tiers as every other screen (labFlags): "high", "low", "elevated" are outside the range.
+    const outside = isOutsideRange(row.status);
+    const borderline = labFlag(row.status) === 'borderline';
 
     // Cited: a blood count again at 28 weeks; her last one is from before then.
     if (key === 'haemoglobin' && week28 && today >= week28 && when < week28) {
@@ -114,13 +116,13 @@ export function recheckHints(rows: RecheckRow[], ctx: RecheckContext = {}): Rech
       const before = when < start;
       out.push({
         key, name, lastDate: day, monthsAgo, reason: 'pregnancy-thyroid',
-        text: `${head}${before ? ' That was before this pregnancy.' : ''}${OUT.has(status) ? ' It was outside the lab\'s range then.' : ''} ${ask}`,
+        text: `${head}${before ? ' That was before this pregnancy.' : ''}${outside ? ' It was outside the lab\'s range then.' : ''} ${ask}`,
       });
       continue;
     }
-    if (OUT.has(status)) {
+    if (outside) {
       out.push({ key, name, lastDate: day, monthsAgo, reason: 'outside-range', text: `${head} It was outside the lab's range then. ${ask}` });
-    } else if (status === 'borderline') {
+    } else if (borderline) {
       out.push({ key, name, lastDate: day, monthsAgo, reason: 'borderline', text: `${head} It was marked borderline then. ${ask}` });
     }
   }

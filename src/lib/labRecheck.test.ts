@@ -43,6 +43,13 @@ describe('recheckHints', () => {
     expect(recheckHints([row('Ferritin', '2026-08-27', 'abnormal')], { now })).toHaveLength(1);
   });
 
+  it('older status words "high" / "low" / "elevated" are outside the range too (same rule as every other screen)', () => {
+    for (const status of ['high', 'Low', 'elevated', 'decreased', 'out of range', 'critical']) {
+      expect(recheckHints([row('Ferritin', '2026-04-12', status)], { now })[0]?.reason).toBe('outside-range');
+    }
+    expect(recheckHints([row('TSH', '2026-04-12', ' Borderline ')], { now })[0]?.reason).toBe('borderline');
+  });
+
   it('marks borderline results as borderline, not out of range', () => {
     const [h] = recheckHints([row('Vitamin D', '2026-01-10', 'borderline')], { now });
     expect(h.text).toContain('It was marked borderline then.');

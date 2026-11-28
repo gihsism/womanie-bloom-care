@@ -44,6 +44,24 @@ describe('changesSinceLastReport', () => {
     expect(changesSinceLastReport('nope', rows)).toBeNull();
   });
 
+  it('"high" / "low" (older or doctor-entered rows) count as outside the range, like everywhere else', () => {
+    const c = changesSinceLastReport('n2', [
+      lab('n1', 'Ferritin', '40', 'normal', '2026-06-01'),
+      lab('n2', 'Ferritin', '9', 'low', '2026-11-01'),
+      lab('n1', 'CRP', '12', 'High', '2026-06-01', 'mg/L'),
+      lab('n2', 'CRP', '2', 'normal', '2026-11-01', 'mg/L'),
+    ]);
+    expect(c?.newlyOut.map(x => x.title)).toEqual(['Ferritin']);
+    expect(c?.backInRange.map(x => x.title)).toEqual(['CRP']);
+  });
+
+  it('a re-upload of the same report is not "compared"', () => {
+    expect(changesSinceLastReport('n2', [
+      lab('n1', 'Ferritin', '40', 'normal', '2026-06-01'),
+      lab('n2', 'Ferritin', '40', 'normal', '2026-06-01'),
+    ])).toBeNull();
+  });
+
   it('uses the friendly name when given', () => {
     const c = changesSinceLastReport('d3', rows, t => `${t}!`)!;
     expect(c.newlyOut[0].title).toBe('Ferritin!');
