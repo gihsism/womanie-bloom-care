@@ -91,6 +91,28 @@ describe("computeTrends", () => {
     ]);
     expect(trends.map(t => t.title).sort()).toEqual(["Ferritin", "TSH"]);
   });
+
+  it("compares with the previous reading in the same unit, never across units", () => {
+    // Glucose 5.4 mmol/L after 90 mg/dL is not a 94% drop.
+    const g = (value: string, unit: string, date: string) => lab({ title: "Glucose", value, unit, date_recorded: date, document_id: date });
+    const [t] = computeTrends([g("5,1", "mmol/L", "2025-09-01"), g("92", "mg/dL", "2025-12-01"), g("5,4", "mmol/l", "2026-02-01")]);
+    expect(t.prevValue).toBe(5.1);
+    expect(t.prevDate).toBe("2025-09-01");
+    expect(t.count).toBe(2);
+    expect(t.pctChange).toBeCloseTo(5.88, 1);
+    // Only one reading in the latest unit: nothing to compare.
+    expect(computeTrends([g("90", "mg/dL", "2025-09-01"), g("5,4", "mmol/L", "2026-02-01")])).toEqual([]);
+  });
+
+  it("the same report uploaded twice is not a change", () => {
+    const dup = [lab({ document_id: "d1", date_recorded: "2026-01-15" }), lab({ document_id: "d2", date_recorded: "2026-01-15" })];
+    expect(computeTrends(dup)).toEqual([]);
+    // With an earlier report too, the earlier one is the comparison.
+    const [t] = computeTrends([...dup, lab({ value: "30", document_id: "d0", date_recorded: "2025-10-01" })]);
+    expect(t.prevValue).toBe(30);
+    expect(t.prevDate).toBe("2025-10-01");
+    expect(t.count).toBe(2);
+  });
 });
 
 describe("steady rise or fall across 3+ panels", () => {

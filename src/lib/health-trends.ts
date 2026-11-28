@@ -168,8 +168,17 @@ export function computeTrends(rows: ExtractedItem[]): TrendRow[] {
       .sort((a, b) => b.t - a.t);
     if (parsed.length < 2) continue;
 
+    // Compare like with like: only readings in the latest reading's unit
+    // (90 mg/dL -> 5.4 mmol/L is not a 94% drop), and the previous reading
+    // is from an earlier day (the same report uploaded twice is not a
+    // change). count = days with a reading in that unit.
     const latest = parsed[0];
-    const prev = parsed[1];
+    const unit = normUnit(latest.item.unit);
+    const sameUnit = parsed.filter(x => normUnit(x.item.unit) === unit);
+    const dayOf = (x: (typeof parsed)[number]) => String(x.item.date_recorded).slice(0, 10);
+    const prev = sameUnit.find(x => dayOf(x) !== dayOf(latest));
+    if (!prev) continue;
+    const days = new Set(sameUnit.map(dayOf)).size;
     const latestValue = latest.n as number;
     const prevValue = prev.n as number;
     const pctChange = prevValue === 0
@@ -199,7 +208,7 @@ export function computeTrends(rows: ExtractedItem[]): TrendRow[] {
       prevRawValue: String(prev.item.value),
       prevStatus: prev.item.status,
       prevDate: prev.item.date_recorded as string,
-      count: parsed.length,
+      count: days,
       direction,
       pctChange,
       statusShift: statusShift(prev.item.status, latest.item.status),
