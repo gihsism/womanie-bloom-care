@@ -7,7 +7,8 @@ import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
 import { getFriendlyName } from '@/lib/medical-utils';
-import { differenceInMonths } from 'date-fns';
+import { differenceInMonths, parseISO } from 'date-fns';
+import { normTestTitle } from '@/lib/labFlags';
 
 // Surfaces tests the user has tracked at least twice and hasn't seen
 // in over 12 months. Informational — not prescriptive ("you should
@@ -78,28 +79,32 @@ export default function OverdueTests() {
   const overdue = useMemo<OverdueRow[]>(() => {
     if (!loaded) return [];
     const now = new Date();
-    // Group by canonical title.
+    // One test = title trimmed / lower-cased (labFlags), so "TSH" and
+    // "tsh " from two labs are one history. Readings = distinct days: the
+    // same report uploaded twice is one reading, not "tracked before".
     const byTitle = new Map<string, ExtractedItem[]>();
     for (const item of items) {
-      if (!item.date_recorded) continue;
-      const list = byTitle.get(item.title) ?? [];
+      const day = item.date_recorded ? /^\d{4}-\d{2}-\d{2}/.exec(item.date_recorded)?.[0] : null;
+      if (!day || !normTestTitle(item.title)) continue;
+      const key = normTestTitle(item.title);
+      const list = byTitle.get(key) ?? [];
       list.push(item);
-      byTitle.set(item.title, list);
+      byTitle.set(key, list);
     }
     const out: OverdueRow[] = [];
-    for (const [title, list] of byTitle) {
-      if (list.length < MIN_PRIOR_READINGS) continue;
-      const sorted = [...list].sort(
-        (a, b) => Date.parse(b.date_recorded as string) - Date.parse(a.date_recorded as string)
-      );
-      const latest = sorted[0];
-      const months = differenceInMonths(now, new Date(latest.date_recorded as string));
+    for (const list of byTitle.values()) {
+      const days = [...new Set(list.map(i => (i.date_recorded as string).slice(0, 10)))].sort();
+      if (days.length < MIN_PRIOR_READINGS) continue;
+      const latestDay = days[days.length - 1];
+      const latest = list.find(i => (i.date_recorded as string).startsWith(latestDay)) ?? list[0];
+      // A date-only day is that local calendar day (parseISO), not UTC midnight.
+      const months = differenceInMonths(now, parseISO(latestDay));
       if (months < OVERDUE_THRESHOLD_MONTHS) continue;
       out.push({
-        title,
+        title: latest.title.trim(),
         panel: panelOf(latest),
         monthsAgo: months,
-        totalReadings: list.length,
+        totalReadings: days.length,
       });
     }
     // Most stale first.

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 const state = vi.hoisted(() => ({ rows: [] as unknown[] }));
@@ -24,6 +24,10 @@ const item = (title: string, date: string) => ({
   data_type: "lab_result",
   raw_data: null,
 });
+
+// The card starts empty while it loads: let the fake query resolve
+// before asserting that it stays empty.
+const settle = () => act(() => new Promise(r => setTimeout(r, 10)));
 
 function renderCard() {
   return render(
@@ -54,12 +58,34 @@ describe("OverdueTests", () => {
   it("hides a test with only one prior reading", async () => {
     state.rows = [item("Ferritin", "2025-01-01")];
     const { container } = renderCard();
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    await settle();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("hides a test seen within the last 12 months", async () => {
     state.rows = [item("Ferritin", "2026-03-01"), item("Ferritin", "2025-11-01")];
     const { container } = renderCard();
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    await settle();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("one test even when two reports spell it differently: a recent 'tsh' means TSH is not overdue", async () => {
+    state.rows = [item("TSH", "2024-01-01"), item("TSH", "2024-06-01"), item("tsh ", "2026-03-01")];
+    const { container } = renderCard();
+    await settle();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("the same report uploaded twice is one reading, not 'tracked before'", async () => {
+    state.rows = [item("Ferritin", "2025-01-01"), item("Ferritin", "2025-01-01")];
+    const { container } = renderCard();
+    await settle();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("counts readings on different days", async () => {
+    state.rows = [item("Ferritin", "2025-01-01"), item("Ferritin", "2025-01-01"), item("Ferritin", "2024-06-01"), item("Ferritin", "2024-01-01")];
+    renderCard();
+    expect(await screen.findByText(/3 prior readings/)).toBeInTheDocument();
   });
 });
