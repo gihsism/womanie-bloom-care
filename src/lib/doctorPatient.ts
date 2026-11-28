@@ -1,6 +1,7 @@
 // Pure helpers for the doctor's patient chart (PatientDetails).
 
 import { currentFlagged, isOutsideRange } from './labFlags';
+import { normalizeLifeStage } from './lifeStage';
 
 export interface LabRow {
   id: string;
@@ -46,6 +47,13 @@ export function pregnancyWeek(dueDate: string | null, now: number): { week: numb
   const daysToDue = Math.round((due - now) / 86_400_000);
   const week = Math.max(0, Math.min(42, Math.floor((280 - daysToDue) / 7)));
   return { week, daysToDue };
+}
+
+// The pregnancy week only while she is pregnant. Switching to "After
+// birth" (or any other stage) in Settings keeps the old due date on the
+// profile; the chart then said "After birth · Week 42 (60 days past due)".
+export function pregnancyWeekFor(lifeStage: string | null | undefined, dueDate: string | null, now: number): { week: number; daysToDue: number } | null {
+  return lifeStage && normalizeLifeStage(lifeStage) === 'pregnancy' ? pregnancyWeek(dueDate, now) : null;
 }
 
 // Last visit that happened (not cancelled / no-show) and the next booked one.

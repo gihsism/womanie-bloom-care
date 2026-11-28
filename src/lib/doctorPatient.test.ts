@@ -7,6 +7,7 @@ import {
   isFlagged,
   normalizePatientTab,
   pregnancyWeek,
+  pregnancyWeekFor,
   statusRank,
   visitSummary,
 } from './doctorPatient';
@@ -54,6 +55,14 @@ describe('pregnancyWeek', () => {
     expect(pregnancyWeek(due, NOW)).toEqual({ week: 24, daysToDue: 112 });
     expect(pregnancyWeek('nonsense', NOW)).toBeNull();
     expect(pregnancyWeek(null, NOW)).toBeNull();
+  });
+  it('only while she is pregnant: after the birth a due date left on the profile is not a week', () => {
+    const due = new Date(NOW - 60 * 86_400_000).toISOString();
+    expect(pregnancyWeekFor('postpartum', due, NOW)).toBeNull();
+    expect(pregnancyWeekFor('menstrual-cycle', due, NOW)).toBeNull();
+    expect(pregnancyWeekFor(null, due, NOW)).toBeNull();
+    expect(pregnancyWeekFor('pregnancy', due, NOW)?.week).toBe(42);
+    expect(pregnancyWeekFor('pregnant', due, NOW)?.week).toBe(42);
   });
 });
 

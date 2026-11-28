@@ -10,7 +10,7 @@ import { useRequireRole } from '@/hooks/useRequireRole';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PenLine } from 'lucide-react';
 import { stageLabel } from '@/lib/doctorDashboard';
-import { cycleDay, normalizePatientTab, pregnancyWeek, type PatientTab } from '@/lib/doctorPatient';
+import { cycleDay, normalizePatientTab, pregnancyWeekFor, type PatientTab } from '@/lib/doctorPatient';
 import PatientSummary from '@/components/doctor/patient/PatientSummary';
 import PatientResults from '@/components/doctor/patient/PatientResults';
 import PatientNotes from '@/components/doctor/patient/PatientNotes';
@@ -168,7 +168,7 @@ const PatientDetails = () => {
     );
   }
 
-  const preg = pregnancyWeek(patient?.pregnancy_due_date ?? null, Date.now());
+  const preg = pregnancyWeekFor(patient?.life_stage, patient?.pregnancy_due_date ?? null, Date.now());
   const day = preg ? null : cycleDay(periodRecords, patient?.life_stage ?? null, Date.now());
   const facts = [
     stageLabel(patient?.life_stage) ?? 'Life stage not set',

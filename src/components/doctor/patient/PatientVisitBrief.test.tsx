@@ -56,6 +56,22 @@ describe('PatientVisitBrief (doctor, before the visit)', () => {
     expect(screen.queryByLabelText('Worth a look')).toBeNull();
   });
 
+  it('after the birth: no pregnancy week from the due date she had before', () => {
+    render(
+      <PatientVisitBrief
+        now={NOW}
+        profile={{ id: 'p1', full_name: null, life_stage: 'postpartum', pregnancy_due_date: '2026-10-01', ivf_phase: null }}
+        appointments={[]}
+        periodRecords={[]}
+        signals={[]}
+        medicines={[]}
+        visitQuestions={[]}
+      />,
+    );
+    expect(screen.getByText('After birth')).toBeInTheDocument();
+    expect(screen.queryByText(/week \d+/)).toBeNull();
+  });
+
   it('lists the results worth raising by the prep-sheet rules (out of range, status change)', () => {
     const row = (id: string, title: string, value: string, status: string, date: string) => ({
       id, document_id: 'd', title, value, unit: 'ng/mL', reference_range: '30-400', status,

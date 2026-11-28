@@ -3,7 +3,7 @@ import { formatTime } from '@/lib/timeFormat';
 import { Card } from '@/components/ui/card';
 import { AlertTriangle, ClipboardList, FlaskConical, HeartPulse, MapPin, Pill } from 'lucide-react';
 import { stageLabel } from '@/lib/doctorDashboard';
-import { cycleDay, medicineLine, moodSummary, pregnancyWeek, visitSummary } from '@/lib/doctorPatient';
+import { cycleDay, medicineLine, moodSummary, pregnancyWeekFor, visitSummary } from '@/lib/doctorPatient';
 import { parseQuestions } from '@/lib/visitQuestions';
 import { resultsToDiscuss } from '@/lib/visitPrep';
 import { formatLabDay } from '@/lib/health-trends';
@@ -61,7 +61,7 @@ const Row = ({
 );
 
 function whereSheIs(profile: PatientProfile | null, periods: PeriodRecord[], now: number): string {
-  const preg = pregnancyWeek(profile?.pregnancy_due_date ?? null, now);
+  const preg = pregnancyWeekFor(profile?.life_stage, profile?.pregnancy_due_date ?? null, now);
   const day = preg ? null : cycleDay(periods, profile?.life_stage ?? null, now);
   return [
     stageLabel(profile?.life_stage) ?? 'Life stage not set',

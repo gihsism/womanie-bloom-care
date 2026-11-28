@@ -93,6 +93,11 @@ describe('newSinceParts / stageLineFor', () => {
     expect(stageLineFor(undefined, 'menopause', NOW)).toBeTruthy();
     expect(stageLineFor(undefined, null, NOW)).toBeNull();
   });
+  it('after the birth: no pregnancy week from a due date left on the profile', () => {
+    const due = new Date(NOW - 30 * 86_400_000).toISOString().slice(0, 10);
+    expect(stageLineFor({ life_stage: 'postpartum', pregnancy_due_date: due, ivf_phase: null }, null, NOW)).toBe('After birth');
+    expect(stageLineFor({ life_stage: 'pregnancy', pregnancy_due_date: due, ivf_phase: null }, null, NOW)).toMatch(/· week 42$/);
+  });
 });
 
 describe('newSinceLastVisit', () => {

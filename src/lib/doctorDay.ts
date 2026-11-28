@@ -2,7 +2,7 @@
 // dashboard and the "New since last visit" card in the patient chart.
 // Kept free of React so the rules are unit-tested.
 
-import { isFlagged, pregnancyWeek } from './doctorPatient';
+import { isFlagged, pregnancyWeekFor } from './doctorPatient';
 import { latestPerTest } from './labFlags';
 import { patientName, stageLabel, type DoctorAppointment, type DoctorPatientConnection } from './doctorDashboard';
 
@@ -69,7 +69,7 @@ export function stageLineFor(
   now: number,
 ): string | null {
   const stage = stageLabel(v?.life_stage ?? fallbackStage);
-  const preg = pregnancyWeek(v?.pregnancy_due_date ?? null, now);
+  const preg = pregnancyWeekFor(v?.life_stage ?? fallbackStage, v?.pregnancy_due_date ?? null, now);
   const parts = [stage, preg ? `week ${preg.week}` : null, v?.ivf_phase ? `IVF: ${v.ivf_phase}` : null].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
 }
