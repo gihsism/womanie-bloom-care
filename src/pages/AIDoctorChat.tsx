@@ -46,6 +46,7 @@ import { PastChats } from '@/components/chat/PastChats';
 import { chatDeleteTarget, groupIntoChats, newConversationId, type PastChat, type StoredChatMessage } from '@/lib/chatSessions';
 import { pickSuggestions, type FlaggedLab } from '@/lib/chatSuggestions';
 import { pregnancyWeek } from '@/lib/doctorPatient';
+import { daysSinceBirth } from '@/lib/postpartumRecovery';
 import type { RecordRef } from '@/lib/recordCitations';
 import { parseChatMeta, type ChatMeta } from '@/lib/chatMeta';
 import { flushPendingFeedback, newAnswerKey, readFeedback, saveFeedback, type FeedbackReason } from '@/lib/chatFeedback';
@@ -71,19 +72,22 @@ type Msg = {
   answerKey?: string;
 };
 
-// Completed weeks since birth, from the date the postpartum page keeps
-// in this browser (no schema column yet); null when unknown.
-function readPostpartumWeeks(userId: string): number | null {
+// Days since birth (birth day = 0, her own calendar days), from the date
+// the postpartum page keeps in this browser (no schema column yet); null
+// when unknown or more than two years ago.
+function readPostpartumDays(userId: string): number | null {
   try {
-    const raw = window.localStorage.getItem(`womanie_postpartum_birth_${userId}`);
-    if (!raw) return null;
-    const d = new Date(raw);
-    if (Number.isNaN(d.getTime())) return null;
-    const weeks = Math.floor((Date.now() - d.getTime()) / (7 * 24 * 60 * 60 * 1000));
-    return weeks >= 0 && weeks <= 104 ? weeks : null;
+    const days = daysSinceBirth(window.localStorage.getItem(`womanie_postpartum_birth_${userId}`));
+    return days !== null && days <= 104 * 7 + 6 ? days : null;
   } catch {
     return null;
   }
+}
+
+// Completed weeks since birth; null when unknown.
+function readPostpartumWeeks(userId: string): number | null {
+  const days = readPostpartumDays(userId);
+  return days === null ? null : Math.floor(days / 7);
 }
 
 
@@ -100,6 +104,7 @@ interface PersonalContext {
   amhSummary?: string | null;
   flags?: string | null;
   postpartumWeeks?: number | null;
+  postpartumDays?: number | null;
   cyclePhase?: string | null;
 }
 
@@ -614,7 +619,8 @@ export default function AIDoctorChat() {
      // backend so Claude can ground time-bound questions ("is this
      // bleeding normal at 5 weeks?") in the actual postpartum
      // window rather than asking the user to repeat herself.
-    const postpartumWeeks = readPostpartumWeeks(user.id);
+    const postpartumDays = readPostpartumDays(user.id);
+    const postpartumWeeks = postpartumDays === null ? null : Math.floor(postpartumDays / 7);
 
     // Current cycle phase, derived from recent periods. Suppressed for
     // postpartum users (their old period rows would read as a stale,
@@ -638,6 +644,7 @@ export default function AIDoctorChat() {
           amhSummary,
           flags: flagsBits.length > 0 ? flagsBits.join('; ') : null,
           postpartumWeeks,
+          postpartumDays,
           cyclePhase,
         }
       : undefined;

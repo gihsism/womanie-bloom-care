@@ -148,6 +148,22 @@ export function weekPostpartum(birthDate: Date | null, now: Date = new Date()): 
   return Math.floor(days / 7) + 1;
 }
 
+/**
+ * Whole calendar days since the birth in her own time zone (birth day = 0),
+ * from a stored 'YYYY-MM-DD' (or an ISO timestamp, read by its date part).
+ * null when unknown, unreadable or in the future. Read as local midnight:
+ * new Date('YYYY-MM-DD') is UTC midnight, an hour into the day in Zurich
+ * and the evening before in New York, which moved the week a day early or late.
+ */
+export function daysSinceBirth(raw: string | null | undefined, now: Date = new Date()): number | null {
+  const m = typeof raw === 'string' ? /^(\d{4})-(\d{2})-(\d{2})/.exec(raw) : null;
+  if (!m) return null;
+  const birth = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (Number.isNaN(birth.getTime())) return null;
+  const days = Math.round((startOfLocalDay(now) - birth.getTime()) / DAY_MS);
+  return days < 0 ? null : days;
+}
+
 export function inCheckinWindow(birthDate: Date | null, now: Date = new Date()): boolean {
   const w = weekPostpartum(birthDate, now);
   return w !== null && w <= CHECKIN_WEEKS;

@@ -361,11 +361,22 @@ describe('buildPersonalContextBlock', () => {
     expect(block).not.toContain('example.ch');
     // After birth: weeks since birth, and no cycle phase from old periods.
     const pp = buildPersonalContextBlock(STALE_PAGE_CONTEXT, 'postpartum');
-    expect(pp).toContain('Postpartum week 6 (42 days since birth)');
+    expect(pp).toContain('Postpartum week 6 (42 to 48 days since birth)');
     expect(pp).not.toContain('Cycle:');
     // No profile row yet: the page's own suppression decides (as before).
     expect(buildPersonalContextBlock(STALE_PAGE_CONTEXT, null)).toContain('Postpartum week 6');
     expect(buildPersonalContextBlock(STALE_PAGE_CONTEXT, null)).not.toContain('Cycle:');
+    // Days since birth: the exact count when the page sends it (day 20 is
+    // "week 2", not "14 days"); weeks only (an older page) never invents
+    // an exact day count.
+    expect(buildPersonalContextBlock({ postpartumWeeks: 2, postpartumDays: 20 }, 'postpartum'))
+      .toContain('Postpartum week 2 (20 days since birth)');
+    expect(buildPersonalContextBlock({ postpartumWeeks: 0, postpartumDays: 6 }, 'postpartum'))
+      .toContain('Postpartum week 0 (6 days since birth)');
+    expect(buildPersonalContextBlock({ postpartumWeeks: 2 }, 'postpartum'))
+      .toContain('Postpartum week 2 (14 to 20 days since birth)');
+    expect(buildPersonalContextBlock({ postpartumDays: 9000 }, 'postpartum')).toBe('');
+    expect(buildPersonalContextBlock({ postpartumDays: 20 }, 'pregnancy')).toBe('');
     expect(buildPersonalContextBlock({ cyclePhase: 'follicular' }, 'pregnancy')).toBe('');
     expect(buildPersonalContextBlock(null, 'pregnancy')).toBe('');
   });

@@ -28,8 +28,8 @@ export const STAGES_WITHOUT_CYCLE_PHASE = new Set(['pregnancy', 'postpartum', 'p
 export const DOCTOR_NOTE_MAX_CHARS = 800;
 
 /**
- * The page's small context block (age, AMH assessment, lab signals, weeks
- * since birth, cycle phase), validated field by field. Anything else in
+ * The page's small context block (age, AMH assessment, lab signals, days
+ * and weeks since birth, cycle phase), validated field by field. Anything else in
  * the payload is dropped. Stage anchors only for the stage she is in now:
  * no cycle phase in the stages above, and weeks since birth only after
  * birth (the page keeps the birth date in the browser; a new pregnancy
@@ -46,14 +46,28 @@ export function buildPersonalContextBlock(personalContext: unknown, lifeStage: s
   if (amhSummary) lines.push(`AMH context: ${amhSummary}`);
   const flags = typeof pc.flags === 'string' ? pc.flags.slice(0, 400) : null;
   if (flags) lines.push(`Lab signals: ${flags}`);
-  const postpartumWeeks = typeof pc.postpartumWeeks === 'number'
-    && pc.postpartumWeeks >= 0
-    && pc.postpartumWeeks <= 104
-    && (stage === '' || stage === 'postpartum')
-    ? Math.floor(pc.postpartumWeeks)
+  const ppStage = stage === '' || stage === 'postpartum';
+  // Exact days since birth when the page sends them; weeks alone (an
+  // older page) give the range, never an invented exact day count (day 20
+  // used to be sent as "14 days since birth", day 6 as "0 days").
+  const postpartumDays = typeof pc.postpartumDays === 'number'
+    && Number.isFinite(pc.postpartumDays)
+    && pc.postpartumDays >= 0
+    && pc.postpartumDays <= 104 * 7 + 6
+    && ppStage
+    ? Math.floor(pc.postpartumDays)
     : null;
+  const postpartumWeeks = postpartumDays !== null
+    ? Math.floor(postpartumDays / 7)
+    : typeof pc.postpartumWeeks === 'number'
+      && pc.postpartumWeeks >= 0
+      && pc.postpartumWeeks <= 104
+      && ppStage
+      ? Math.floor(pc.postpartumWeeks)
+      : null;
   if (postpartumWeeks !== null) {
-    lines.push(`Postpartum week ${postpartumWeeks} (${postpartumWeeks * 7} days since birth)`);
+    const days = postpartumDays !== null ? `${postpartumDays}` : `${postpartumWeeks * 7} to ${postpartumWeeks * 7 + 6}`;
+    lines.push(`Postpartum week ${postpartumWeeks} (${days} days since birth)`);
   }
   const cyclePhase = typeof pc.cyclePhase === 'string'
     && postpartumWeeks === null
