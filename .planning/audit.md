@@ -189,6 +189,26 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-11-29 — Test coverage: added CSRF and missing-code security-invariant tests for auth/callback
+auth/callback.ts is the Google OAuth callback handler. It carries three invariants that
+had no test coverage. First, the CSRF check: the `state` Google echoes back must match
+the HttpOnly cookie planted at /api/auth/google via safeEqual(); a mismatch is a login
+CSRF / session-fixation attempt and the handler redirects to bad_state before spending the
+one-time authorization code. If this check were removed, an attacker could feed a victim a
+callback URL bearing the attacker's own authorization code, causing the victim to be signed
+into the attacker's Google account. Second, a missing code parameter (user cancelled OAuth,
+or link corrupted) must redirect gracefully to no_code without touching the network or the
+database. Third, the CSRF state cookie must be cleared alongside the session cookie on a
+successful sign-in with Max-Age=0; a leftover cookie could be replayed in a subsequent
+callback request.
+Added three tests to api/_routes/auth/callback.test.ts: rejects a state mismatch without
+spending the code — CSRF guard (verifies fetch and query are never called when the state
+is tampered); redirects to no_code without fetch or DB when code is absent; and clears the
+CSRF state cookie alongside the session cookie on success (verifies the Set-Cookie array
+contains womanie_oauth_state= with Max-Age=0).
+Verified: tsc 0, eslint 0, 3095/3097 tests pass (2 pre-existing time-sensitive failures in
+useTodaySignals.visits.test.ts and todayItems.test.ts, 3 pre-existing skips), vite build clean.
+
 ### 2026-11-28 — Test coverage: added security-invariant tests for doctors/list
 doctors/list.ts is the patient-facing directory endpoint: it returns the joined view
 of verified, available doctors (doctor_profiles + consultation_settings + doctor_schedule)
