@@ -189,6 +189,28 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-11-30 — Test coverage: added security-invariant tests for auth/google
+auth/google.ts is the OAuth initiation handler: it mints a random CSRF state token,
+plants it in an HttpOnly cookie (womanie_oauth_state), and passes the same value to
+Google as the `state` query parameter, so auth/callback can verify the round-trip
+match before trusting the authorization code. The handler had no tests despite
+carrying the CSRF invariant that makes the callback's check meaningful.
+Added api/_routes/auth/google.test.ts with 8 tests covering: ROUTES registration
+guard confirming the handler is dispatched through api/router (no new top-level
+function); redirect goes to https://accounts.google.com/o/oauth2/v2/auth with status
+302; state-cookie pairing — the `state` query parameter in the redirect URL must equal
+the womanie_oauth_state cookie value (the core invariant: if the two values ever
+diverged the CSRF guard in callback would always fail or always pass, enabling login
+CSRF / session fixation); HttpOnly on the cookie (prevents XSS from reading the state
+token); Secure (ensures the cookie is only sent over HTTPS, blocking passive MITM
+replay); SameSite=Lax (prevents the cookie riding along on cross-site sub-resource
+requests while still flowing on the top-level Google redirect); Max-Age ≤ 600 seconds
+(bounds the replay window for a leaked token to at most 10 minutes); and state
+uniqueness (each call mints a fresh token — a static value would let an attacker who
+knows it craft a matching callback URL without intercepting any traffic).
+Verified: tsc 0, eslint 0, 3103/3108 tests pass (2 pre-existing time-sensitive failures
+in useTodaySignals.visits.test.ts and todayItems.test.ts, 3 pre-existing skips), vite build clean.
+
 ### 2026-11-29 — Test coverage: added CSRF and missing-code security-invariant tests for auth/callback
 auth/callback.ts is the Google OAuth callback handler. It carries three invariants that
 had no test coverage. First, the CSRF check: the `state` Google echoes back must match
