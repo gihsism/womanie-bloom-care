@@ -189,6 +189,29 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-01 — Test coverage: added security-invariant tests for newsletter/subscribe
+newsletter/subscribe.ts is the public footer-form endpoint that captures newsletter
+sign-ups. It had no tests despite carrying one genuinely critical invariant and several
+supporting ones. The critical invariant is email enumeration prevention: the endpoint
+uses INSERT ... ON CONFLICT DO NOTHING and always returns 200, so a subscriber list
+cannot be probed by watching for status changes — returning 409 on a duplicate would
+let any script determine which addresses are on the list, a privacy breach against
+subscribers who have not consented to their membership being disclosed. Supporting
+invariants: the per-IP rate limit (checkAndConsume) must fire before any database
+INSERT, so the DB is never hit when the limit is exhausted; email format and length
+(>254 chars) are validated before the INSERT; and emails are lowercased before storage
+so the ON CONFLICT slot is hit regardless of case.
+Added api/_routes/newsletter/subscribe.test.ts with 10 tests covering: ROUTES
+registration guard confirming the handler is dispatched through api/router (no new
+top-level function); 405 for non-POST methods (GET, PUT, DELETE, PATCH); rate-limit-
+before-DB invariant (query must not be called when checkAndConsume returns ok:false);
+429 with retryInSec when the rate limit is exhausted; 400 on missing, malformed, or
+overlong email; 200 on a fresh subscription; 200 on a duplicate email (the enumeration-
+prevention invariant — same response code as a new sign-up); and a normalisation guard
+confirming the stored email is lowercased.
+Verified: tsc 0, eslint 0, 3113/3118 tests pass (2 pre-existing time-sensitive failures
+in useTodaySignals.visits.test.ts and todayItems.test.ts, 3 pre-existing skips), vite build clean.
+
 ### 2026-11-30 — Test coverage: added security-invariant tests for auth/google
 auth/google.ts is the OAuth initiation handler: it mints a random CSRF state token,
 plants it in an HttpOnly cookie (womanie_oauth_state), and passes the same value to
