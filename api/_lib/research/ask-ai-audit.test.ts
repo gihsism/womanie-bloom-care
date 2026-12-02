@@ -1103,6 +1103,12 @@ describe('Research round 25: STIS and the BAG maternity item', () => {
     expect(it.summary).not.toMatch(/\bis safe\b/);
   });
 
+  it('the BAG vaccination item gives the Swiss pertussis window (weeks 13-26), not only "second trimester"', () => {
+    const it = byId.get(BAG_VACCINES)!;
+    expect([it.summary, ...it.keyPoints].join(' ')).toMatch(/weeks 13 to 26/);
+    expect(it.summary).toMatch(/until 14 days before the due date/);
+  });
+
   it('the BAG maternity item gives the midwife home visits', () => {
     expect(byId.get(BAG_MATERNITY)!.keyPoints.join(' ')).toMatch(/at most 16 after a first birth.*otherwise at most 10/);
   });
