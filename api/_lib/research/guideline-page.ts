@@ -876,6 +876,26 @@ PUBLISHERS.push({
   attribution: 'Source: Swiss Federal Council answer in the parliamentary database Curia Vista, parlament.ch.',
 });
 
+/**
+ * Round 22 (2026-12-02): the Swiss pharmacists' missed-pill table (IENK,
+ * the Swiss expert group on emergency contraception, with pharmaSuisse),
+ * hosted by Sexuelle Gesundheit Schweiz. Hand-written summary with a link.
+ */
+PUBLISHERS.push({
+  publisher: 'IENK / pharmaSuisse',
+  hosts: ['www.sexuelle-gesundheit.ch', 'sexuelle-gesundheit.ch'],
+  ingest: 'summary-only',
+  licence: {
+    name: '© IENK and pharmaSuisse (published by Sexuelle Gesundheit Schweiz)',
+    url: null,
+    termsUrl: 'https://www.sexuelle-gesundheit.ch/',
+    notes: SWISS_SUMMARY_ONLY,
+  },
+  evidenceLevel: 'guideline',
+  publicationType: 'Swiss expert-group guidance for pharmacists (IENK / pharmaSuisse)',
+  attribution: 'Source: IENK (Swiss expert group on emergency contraception) and pharmaSuisse, via Sexuelle Gesundheit Schweiz.',
+});
+
 export const HAND_WRITTEN_SUMMARISER = 'hand-written';
 
 export function publisherFor(url: string): PublisherPolicy | null {
