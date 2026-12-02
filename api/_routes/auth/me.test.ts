@@ -99,3 +99,65 @@ describe('GET /api/auth/me privacy consent status', () => {
     expect((body as U).user).toMatchObject({ consentRequired: false });
   });
 });
+
+// Signed out only when the session is really gone (2026-12-02): a database
+// or config failure answers 503 and keeps the cookie, so a blip no longer
+// signs everyone out (the app treats 503 as offline, src/lib/sessionCache.ts).
+describe('GET /api/auth/me when something fails', () => {
+  beforeEach(() => query.mockReset());
+
+  function call(cookie: string | undefined) {
+    const headers: Record<string, string> = {};
+    let body: unknown = null;
+    let status = 200;
+    const res = {
+      setHeader: vi.fn((k: string, v: string) => { headers[k] = v; }),
+      status: vi.fn((s: number) => { status = s; return res; }),
+      json: vi.fn((b: unknown) => { body = b; return res; }), end: vi.fn(),
+    } as unknown as VercelResponse;
+    const req = { method: 'GET', headers: cookie ? { cookie } : {} } as unknown as VercelRequest;
+    return (handler as (q: VercelRequest, r: VercelResponse) => Promise<unknown>)(req, res).then(() => ({ headers, body, status }));
+  }
+
+  it('database down: 503, cookie kept, not "no user"', async () => {
+    query.mockImplementation(async (raw: unknown) => { if (String(raw).startsWith('SELECT * FROM auth_sessions')) throw new Error('connect ETIMEDOUT'); return []; });
+    const r = await call('womanie_session=old.jwt');
+    expect(r.status).toBe(503);
+    expect(r.body).toEqual({ error: 'session_check_unavailable' });
+    expect(query.mock.calls.map(c => String(c[0]).slice(0, 30))).toEqual(['SELECT * FROM auth_sessions WH']);
+    expect(r.headers['Set-Cookie']).toBeUndefined();
+  });
+
+  it('server secret missing: 503, cookie kept', async () => {
+    const { getAuthSecret } = await import('../../_lib/auth.js');
+    vi.mocked(getAuthSecret).mockImplementationOnce(() => { throw new Error('AUTH_SECRET is missing'); });
+    const r = await call('womanie_session=old.jwt');
+    expect(r.status).toBe(503);
+    expect(r.headers['Set-Cookie']).toBeUndefined();
+  });
+
+  it('session expired or revoked: "no user" and the cookie cleared', async () => {
+    query.mockResolvedValue([]);
+    const r = await call('womanie_session=old.jwt');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ user: null });
+    expect(r.headers['Set-Cookie']).toMatch(/womanie_session=;.*Max-Age=0/);
+  });
+
+  it('forged or expired token: "no user", cookie cleared, database not asked', async () => {
+    const jose = await import('jose');
+    vi.mocked(jose.jwtVerify).mockRejectedValueOnce(new Error('signature verification failed'));
+    const r = await call('womanie_session=forged.jwt');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ user: null });
+    expect(r.headers['Set-Cookie']).toMatch(/Max-Age=0/);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('no cookie: "no user", nothing else touched', async () => {
+    const r = await call(undefined);
+    expect(r.body).toEqual({ user: null });
+    expect(r.headers['Set-Cookie']).toBeUndefined();
+    expect(query).not.toHaveBeenCalled();
+  });
+});
