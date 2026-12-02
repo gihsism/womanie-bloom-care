@@ -189,6 +189,31 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-02 — Test coverage: added security-invariant tests for predict-ovulation
+predict-ovulation.ts is the authenticated endpoint that algorithmically predicts a
+patient's ovulation date and fertile window from client-supplied cycle and symptom data.
+It had no dedicated test file despite carrying two untested security invariants. First,
+the auth invariant: an unauthenticated request must be rejected with 401 — only a
+signed-in user should receive a reproductive health prediction, even though the input
+arrives from the client. The existing tests in input-bounds.test.ts always ran with a
+mocked authenticated user, so no test ever confirmed that removing the auth check would
+be caught. Second, the method guard: non-POST methods (GET, PUT, DELETE, PATCH) must be
+rejected with 405 without ever calling getAuthUser — a stray GET to this URL should not
+trigger an auth lookup. A third supporting invariant is that OPTIONS preflights must
+succeed (200) before auth is consulted, since CORS preflight requests arrive without
+credentials and a 401 would block the browser from sending the real POST entirely.
+Added api/_routes/predict-ovulation.test.ts with 9 tests covering: a ROUTES registration
+guard confirming the handler is dispatched through api/router (no new top-level function);
+200 for OPTIONS without calling getAuthUser (preflight must not trigger auth); 405 for
+non-POST methods without calling getAuthUser; 401 when getAuthUser returns null (the
+auth invariant — the core missing coverage); 400 for missing cycleLength; 400 for
+cycleLength below minimum (17 → rejected); 400 for cycleLength above maximum (61 →
+rejected); 400 for missing lastPeriodStart; and 200 with a correctly computed prediction
+(28-day cycle from 2026-11-01 → ovulationDate 2026-11-15, fertileWindowStart 2026-11-11,
+fertileWindowEnd 2026-11-16).
+Verified: tsc 0, eslint 0, 3456/3461 tests pass (2 pre-existing time-sensitive failures
+in todayItems.test.ts and useTodaySignals.visits.test.ts, 3 pre-existing skips), vite build clean.
+
 ### 2026-12-01 — Test coverage: added security-invariant tests for newsletter/subscribe
 newsletter/subscribe.ts is the public footer-form endpoint that captures newsletter
 sign-ups. It had no tests despite carrying one genuinely critical invariant and several
