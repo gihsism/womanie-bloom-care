@@ -223,7 +223,8 @@ const ContractionTimer = () => {
 
       <p className="text-[11px] text-muted-foreground">
         Whatever the timer shows, call your maternity unit straight away if your waters break,
-        you bleed, the baby moves less than usual, or the pain is constant or severe.
+        you bleed, the baby moves less than usual, or the pain is constant or severe; also if a
+        contraction lasts longer than 2 minutes or you have 6 or more in 10 minutes (NHS).
       </p>
 
       {rows.length > 0 && (

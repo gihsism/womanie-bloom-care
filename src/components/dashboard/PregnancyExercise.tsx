@@ -27,7 +27,7 @@ const T1: PhaseTips = {
     'Continue what you did pre-pregnancy at slightly lower intensity',
     'Strength training — moderate weight, normal range of motion is fine',
     'Yoga (skip hot yoga and deep twists)',
-    'Swimming — feels easier on the body, helps with nausea for some',
+    'Swimming — feels easier on the body',
   ],
   caution: [
     'Skip if you have spotting, cramping, or your provider has flagged any concern',
@@ -62,9 +62,9 @@ const T3: PhaseTips = {
   description: 'Weeks 27–40. Goal is comfortable preparation for labour, not performance.',
   yes: [
     'Walking — still the highest-leverage option',
-    'Prenatal yoga + breathing practice (pays off in labour)',
+    'Prenatal yoga + breathing practice (many find it helps them relax)',
     'Swimming — buoyancy is a huge relief for back / pelvis',
-    'Cat-cow, hip openers, gentle squats (great labour prep)',
+    'Cat-cow, hip openers, gentle squats (comfortable for back and hips)',
     'Continue pelvic floor work — both contraction AND relaxation matter',
     'Perineal massage from about week 34 lowered tears and episiotomies in trials, mainly in a first vaginal birth (ask your midwife how)',
   ],

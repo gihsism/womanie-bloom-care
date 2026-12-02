@@ -25,6 +25,12 @@ import type { LifeStage } from './DashboardHeader';
 //   late_luteal (last 5 days of the cycle, the PMS window)
 //
 // Hidden in non-cycle modes (pregnancy / postpartum / menopause).
+//
+// Explanation lines: PMS and painful periods are linked with poorer sleep
+// (systematic review of 35 studies, library item pmid-37658359, 2023; a
+// link, not proof of cause). The earlier mechanism sentence (progesterone
+// drop, body temperature, bloating) had no source and was removed
+// 2026-12-02.
 
 type Phase = 'menstrual' | 'follicular' | 'fertile' | 'luteal' | 'late_luteal';
 
@@ -254,7 +260,7 @@ export default function SleepCycleCorrelation({ mode }: Props) {
             during your <span className="font-medium text-foreground/80">{PHASE_LABEL[result.worstPhase].toLowerCase()}</span> phase
             on average.{' '}
             {result.worstPhase === 'late_luteal'
-              ? 'Common in the PMS window — progesterone drops, plus body temperature and bloating affect sleep depth.'
+              ? 'Poorer sleep is often reported in the days before a period, especially with PMS; studies show a link, not the cause.'
               : result.worstPhase === 'menstrual'
                 ? 'Cramps and discomfort often disrupt sleep around your period.'
                 : 'Worth noting in your cycle log — patterns like this can be a useful conversation with your doctor.'}

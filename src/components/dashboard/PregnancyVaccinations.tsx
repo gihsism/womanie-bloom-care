@@ -7,12 +7,13 @@ import { differenceInDays, format, parseISO } from 'date-fns';
 import { Syringe, Check, Clock, Info } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
-import { PREGNANCY_VACCINES as VACCINES, PREG_VACCINES_KEY, type Vaccine, type VaccineState } from '@/lib/pregnancyVaccines';
+import { PREGNANCY_VACCINES as VACCINES, PREG_VACCINES_KEY, rsvFitsDueDate, type Vaccine, type VaccineState } from '@/lib/pregnancyVaccines';
 
-// Pregnancy vaccination checklist — Tdap (27–36w), flu (any
-// trimester, seasonal), RSV / Abrysvo (32–36w, seasonal), Hep B if
-// indicated. Following the ACOG 2026 Maternal Immunization Schedule
-// and CDC guidance. We can't dispense or schedule shots; what we can do is
+// Pregnancy vaccination checklist — Tdap (13–36w; Swiss plan ideally
+// 13–26w, ACOG 27–36w), flu (any trimester, seasonal), RSV / Abrysvo
+// (32–36w, only for a due date October to March), COVID-19. Following the
+// Swiss vaccination plan 2026 (BAG) and the ACOG 2026 Maternal
+// Immunization Schedule. We can't dispense or schedule shots; what we can do is
 // surface the window per shot, prompt at the right gestational
 // week, and let the patient mark what's been received so it stops
 // nudging.
@@ -74,7 +75,7 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
   };
 
   // Status per vaccine: received / declined / due-now / upcoming / past-due.
-  type StatusKey = 'received' | 'declined' | 'due_now' | 'upcoming' | 'past_due' | 'not_yet';
+  type StatusKey = 'received' | 'declined' | 'due_now' | 'upcoming' | 'past_due' | 'not_yet' | 'not_advised';
   const getStatus = (v: Vaccine): { key: StatusKey; label: string; color: string } => {
     if (state[v.key]?.receivedDate) {
       return {
@@ -92,6 +93,13 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
     }
     if (gestWeek === null) {
       return { key: 'not_yet', label: 'Due date needed', color: 'bg-muted text-muted-foreground' };
+    }
+    if (v.key === 'rsv' && !rsvFitsDueDate(dueDate)) {
+      return {
+        key: 'not_advised',
+        label: 'Not advised for an April–September due date: antibody for baby in October',
+        color: 'bg-muted text-muted-foreground',
+      };
     }
     if (gestWeek < v.windowStartWeek) {
       const weeksAway = v.windowStartWeek - gestWeek;
@@ -124,8 +132,9 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
       upcoming: 1,
       past_due: 2,
       not_yet: 3,
-      received: 4,
-      declined: 5,
+      not_advised: 4,
+      received: 5,
+      declined: 6,
     };
     return order[getStatus(a).key] - order[getStatus(b).key];
   });
@@ -139,7 +148,7 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold">Pregnancy vaccinations</p>
           <p className="text-[11px] text-muted-foreground">
-            ACOG / CDC recommendations · week {gestWeek}
+            Swiss vaccination plan (BAG) and ACOG · week {gestWeek}
           </p>
         </div>
       </div>

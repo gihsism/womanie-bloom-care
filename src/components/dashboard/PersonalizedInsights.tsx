@@ -612,10 +612,10 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'Both blood sugar markers are elevated',
       emoji: '🍬',
       connectedTests: ['HbA1c', 'Glucose'],
-      explanation: `Your HbA1c (${hba1c.value}%) and fasting glucose (${glucose.value}) are both above normal. HbA1c above 5.7% suggests prediabetes. Together, these strongly indicate insulin resistance.${lifeStage === 'pregnancy' ? ' During pregnancy, this increases risk of gestational diabetes.' : ''}`,
+      explanation: `Your HbA1c (${hba1c.value}%) and fasting glucose (${glucose.value}) are both above normal. The ADA counts an HbA1c from 5.7% as prediabetes (NICE in the UK from 6.0%). Together, they suggest your blood sugar runs higher than it should; your doctor can tell you what it means for you.${lifeStage === 'pregnancy' ? ' In pregnancy, tell your doctor or midwife about these results soon.' : ''}`,
       recommendation: lifeStage === 'pregnancy'
         ? 'You may need a glucose tolerance test (GTT). Gestational diabetes is manageable with diet, exercise, and sometimes medication.'
-        : 'Lifestyle changes can reverse prediabetes: reduce refined carbs and sugar, exercise 30 min/day, maintain healthy weight. Ask about metformin if lifestyle changes aren\'t enough.',
+        : 'In a large trial (Diabetes Prevention Program), more activity and modest weight loss lowered the chance of prediabetes turning into type 2 diabetes. Ask your doctor what fits you, including whether a medicine such as metformin makes sense.',
       severity: 'attention',
     });
   }

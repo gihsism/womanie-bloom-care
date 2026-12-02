@@ -398,7 +398,7 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
     const due = localDay(data.pregnancyDueDate);
     const state = appDataValue(data.pregVaccines);
     const vax = due
-      ? vaccinesDueNow((state && typeof state === 'object' ? state : {}) as VaccineState, gestationalWeek(due, nowWall))
+      ? vaccinesDueNow((state && typeof state === 'object' ? state : {}) as VaccineState, gestationalWeek(due, nowWall), due)
       : [];
     if (vax.length) {
       const keys = vax.map(v => v.key).sort().join(',');

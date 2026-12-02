@@ -77,15 +77,17 @@ export default function FertilityOutlookCard({ mode }: FertilityOutlookCardProps
     if (!ctx.loaded) return null;
     const out: Signal[] = [];
 
-    // 1. Age. Population fertility numbers from ACOG/ASRM. We don't
-    // assign probabilities — just color the bracket.
+    // 1. Age. ACOG/ASRM Committee Opinion 589 (PMID 24559617, checked
+    // 2026-12-02): fecundity falls gradually but significantly from about
+    // 32 and faster after 37. We don't assign probabilities — just color
+    // the bracket.
     if (ctx.age !== null) {
       let color: SignalColor;
       let detail: string;
-      if (ctx.age < 30) { color = 'green'; detail = 'Peak fertility window.'; }
-      else if (ctx.age < 35) { color = 'green'; detail = 'Still in the peak window; minimal age-related decline.'; }
-      else if (ctx.age < 38) { color = 'amber'; detail = 'Mid-30s — fecundity begins to decline gradually.'; }
-      else if (ctx.age < 41) { color = 'amber'; detail = 'Decline accelerates from 38 onward.'; }
+      if (ctx.age < 30) { color = 'green'; detail = 'Fertility is at its highest in these years.'; }
+      else if (ctx.age < 35) { color = 'green'; detail = 'Fertility starts to fall gradually from about 32.'; }
+      else if (ctx.age < 38) { color = 'amber'; detail = 'Mid-30s — fertility keeps falling gradually.'; }
+      else if (ctx.age < 41) { color = 'amber'; detail = 'The fall is faster after 37.'; }
       else if (ctx.age < 43) { color = 'red'; detail = 'Marked decline; consider fertility evaluation if not already.'; }
       else { color = 'red'; detail = 'Natural conception possible but increasingly uncommon; specialist consult advisable.'; }
       out.push({ label: 'Age', value: `${ctx.age}`, color, detail });
@@ -133,7 +135,7 @@ export default function FertilityOutlookCard({ mode }: FertilityOutlookCardProps
         const sd = Math.sqrt(gaps.map(v => (v - mean) ** 2).reduce((s, v) => s + v, 0) / gaps.length);
         let color: SignalColor;
         let detail: string;
-        if (sd < 3) { color = 'green'; detail = `Very regular (±${sd.toFixed(1)}d); ovulation is likely predictable.`; }
+        if (sd < 3) { color = 'green'; detail = `Very regular (±${sd.toFixed(1)}d); your fertile window is easier to estimate.`; }
         else if (sd < 7) { color = 'amber'; detail = `Some variability (±${sd.toFixed(1)}d); fertile window may shift cycle to cycle.`; }
         else { color = 'red'; detail = `High variability (±${sd.toFixed(1)}d); worth discussing with your doctor if trying to conceive.`; }
         out.push({ label: 'Cycle regularity', value: `±${sd.toFixed(0)}d`, color, detail });

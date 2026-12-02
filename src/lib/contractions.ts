@@ -5,14 +5,15 @@
 // are or aren't in labour):
 // - ACOG, "How to Tell When Labor Begins" (FAQ004): time contractions from
 //   the start of one to the start of the next; true labour contractions
-//   come at regular intervals, get closer together and last ~30-70 s.
-//   The widely taught "5-1-1" rule (every 5 minutes, lasting 1 minute,
-//   for 1 hour) is the usual point at which to call.
-// - NHS, "Signs that labour has begun": contact your midwife or maternity
-//   unit when contractions are regular, about 5 minutes apart and lasting
-//   about 60 seconds (first baby); sooner for a fast previous labour, if
-//   you live far away, or if your waters break, you bleed, or the baby
-//   moves less.
+//   come at regular intervals and get closer together. The widely taught
+//   "5-1-1" rule (every 5 minutes, lasting 1 minute, for 1 hour) is a
+//   common hospital rule, not an ACOG threshold.
+// - NHS, "Signs that labour has begun" (checked 2026-12-02): contact your
+//   midwife or maternity unit for guidance when regular contractions come
+//   every 5 minutes or more often; urgently if you have 6 or more in 10
+//   minutes or any lasts longer than 2 minutes, or if your waters break,
+//   you bleed, or the baby moves less. (The older "lasting about 60
+//   seconds" wording is no longer on the page.)
 // Clinics differ; the UI always says "follow your own midwife's or
 // hospital's advice".
 

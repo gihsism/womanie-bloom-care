@@ -1,7 +1,12 @@
-// Pregnancy vaccination schedule (ACOG 2026 Maternal Immunization
-// Schedule; CDC), with the Swiss timing added to each rationale where it
-// differs (BAG-Bulletin 35/2025 pertussis, BAG-Bulletin 36/2025 flu,
-// COVID-19 and RSV, both free on bag.admin.ch). Shared by the
+// Pregnancy vaccination schedule: Swiss vaccination plan 2026 (BAG/EKIF,
+// Schweizerischer Impfplan 2026, chapter 1.1a RSV and 3.2b pregnancy;
+// free on bag.admin.ch/de/schweizerischer-impfplan), with the ACOG 2026
+// Maternal Immunization Schedule / CDC timing added where it differs.
+// Checked against the plan on 2026-12-02: pertussis ideally weeks 13-26,
+// catch-up later in pregnancy; flu any trimester; COVID-19 2nd or 3rd
+// trimester; RSV (Abrysvo) weeks 32+0 to 36+0, only when the due date is
+// between early October and end of March, and only once (not again in a
+// later pregnancy). Shared by the
 // Pregnancy vaccinations card and Home's "Today" list. The patient's
 // received / "not now" marks live in womanie_preg_vaccinations_{uid}
 // (synced to the account, see lib/account-data.ts).
@@ -21,10 +26,10 @@ export const PREGNANCY_VACCINES: Vaccine[] = [
     key: 'tdap',
     label: 'Tdap',
     fullName: 'Tetanus / Diphtheria / Pertussis booster',
-    windowStartWeek: 27,
+    windowStartWeek: 13,
     windowEndWeek: 36,
     rationale:
-      'Given every pregnancy regardless of prior shots — antibodies cross the placenta and protect baby from pertussis (whooping cough) in the first months before they can be vaccinated. In Switzerland the BAG (2025) advises one dose in every pregnancy, ideally in the second trimester.',
+      'Given every pregnancy regardless of prior shots — antibodies cross the placenta and protect baby from pertussis (whooping cough) in the first months before they can be vaccinated. In Switzerland the vaccination plan (BAG 2026) advises one dose in every pregnancy, ideally in weeks 13 to 26; a later dose still protects well. ACOG (US) advises weeks 27 to 36.',
     cadence: 'every-pregnancy',
   },
   {
@@ -34,7 +39,7 @@ export const PREGNANCY_VACCINES: Vaccine[] = [
     windowStartWeek: 0,
     windowEndWeek: 40,
     rationale:
-      'Recommended at any gestational age during flu season. Pregnant patients are at higher risk for severe flu; vaccination also passes protection to baby. In Switzerland the BAG (2025) advises it in any trimester and in the 4 weeks after birth, from mid-October until the flu season starts.',
+      'Recommended at any gestational age during flu season. Pregnant patients are at higher risk for severe flu; vaccination also passes protection to baby. In Switzerland the BAG advises it in any trimester and in the 4 weeks after birth, from mid-October until the flu season starts.',
     cadence: 'once-per-season',
   },
   {
@@ -44,7 +49,7 @@ export const PREGNANCY_VACCINES: Vaccine[] = [
     windowStartWeek: 32,
     windowEndWeek: 36,
     rationale:
-      'Single-dose maternal RSV vaccine during the recommended window passes antibodies to baby. Alternative is monoclonal antibody (nirsevimab) for the infant after birth — discuss with your doctor or midwife which path fits. In Switzerland the BAG (2025) advises it at weeks 32 to 36 if your due date falls between early October and end of March; you choose between this and the antibody for your baby after birth.',
+      'Single-dose maternal RSV vaccine during the recommended window passes antibodies to baby. Alternative is monoclonal antibody (nirsevimab) for the infant after birth — discuss with your doctor or midwife which path fits. In Switzerland the vaccination plan (BAG 2026) advises it at weeks 32 to 36, ideally at least 5 weeks before the due date, only if your due date falls between early October and end of March, and only once: after an RSV vaccine in an earlier pregnancy, your baby gets the antibody instead. You choose between this and the antibody for your baby after birth.',
     cadence: 'once-per-season',
   },
   {
@@ -54,7 +59,7 @@ export const PREGNANCY_VACCINES: Vaccine[] = [
     windowStartWeek: 0,
     windowEndWeek: 40,
     rationale:
-      'ACOG (2026) recommends the current COVID-19 vaccine in any trimester. Since 2025 the CDC leaves it to a decision with your doctor. Pregnancy raises the risk of severe COVID-19. In Switzerland the BAG (2025) advises one dose, preferably in the second or third trimester.',
+      'ACOG (2026) recommends the current COVID-19 vaccine in any trimester. Since 2025 the CDC leaves it to a decision with your doctor. Pregnancy raises the risk of severe COVID-19. In Switzerland the vaccination plan (BAG 2026) advises it in the second or third trimester.',
     cadence: 'once-per-season',
   },
 ];
@@ -78,9 +83,22 @@ export function gestationalWeek(dueDate: Date | null, now = new Date()): number 
   return Math.floor(days / 7);
 }
 
+/**
+ * The maternal RSV vaccine is advised only for a due date between early
+ * October and end of March (Swiss vaccination plan 2026); a baby due in
+ * April to September gets the antibody in October instead. Unknown due
+ * date: true (no guess).
+ */
+export function rsvFitsDueDate(dueDate: Date | null | undefined): boolean {
+  if (!dueDate || Number.isNaN(dueDate.getTime())) return true;
+  const m = dueDate.getMonth();
+  return m >= 9 || m <= 2;
+}
+
 /** Vaccines in their window this week and not yet marked received or "not now". */
-export function vaccinesDueNow(state: VaccineState, week: number | null): Vaccine[] {
+export function vaccinesDueNow(state: VaccineState, week: number | null, dueDate?: Date | null): Vaccine[] {
   if (week == null) return [];
   return PREGNANCY_VACCINES.filter(v =>
-    !state[v.key]?.receivedDate && !state[v.key]?.declined && week >= v.windowStartWeek && week <= v.windowEndWeek);
+    !state[v.key]?.receivedDate && !state[v.key]?.declined && week >= v.windowStartWeek && week <= v.windowEndWeek
+    && (v.key !== 'rsv' || rsvFitsDueDate(dueDate)));
 }

@@ -3,7 +3,10 @@
 // sleep, mood). Red-flag guidance follows the NHS "your body after the
 // birth" and "postnatal check" pages: heavy bleeding, fever, a painful
 // swollen leg, chest pain or breathlessness, a sudden severe headache,
-// and thoughts of self-harm mean "call your doctor or 144 now".
+// and thoughts of self-harm mean "call your doctor or 144 now". The
+// bleeding and fever thresholds (a pad soaked in an hour, clots the size of
+// an egg or bigger, 38 °C) follow the AWHONN POST-BIRTH warning signs
+// (checked 2026-12-02; the earlier "larger than a plum" had no source).
 //
 // Mood is only a quick pulse here; the full mood check is the EPDS
 // screener on the same page (#mood-check), which this check links to.
@@ -111,7 +114,7 @@ export interface RedFlag {
 
 /** Asked every week as "Any of these right now?". */
 export const RED_FLAGS: RedFlag[] = [
-  { id: 'heavy-bleeding', label: 'Heavy bleeding: soaking a pad in an hour, or clots larger than a plum' },
+  { id: 'heavy-bleeding', label: 'Heavy bleeding: soaking a pad in an hour, or clots the size of an egg or bigger' },
   { id: 'fever', label: 'Fever of 38 °C or more, or shivering and feeling very unwell' },
   { id: 'leg', label: 'A painful, swollen, red or warm leg (often the calf)' },
   { id: 'chest', label: 'Chest pain, or sudden difficulty breathing' },
