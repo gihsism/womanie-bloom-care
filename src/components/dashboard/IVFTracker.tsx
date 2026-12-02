@@ -308,7 +308,7 @@ const IVFTracker = ({ ivfStartDate, ivfPhase, onSetIVFStart, onUpdatePhase, with
 
       {/* Tips */}
       <Card className="p-4 space-y-3">
-        <h4 className="font-semibold flex items-center gap-2">
+        <h4 aria-level={3} className="font-semibold flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" />
           Tips for {currentPhaseData.label}
         </h4>

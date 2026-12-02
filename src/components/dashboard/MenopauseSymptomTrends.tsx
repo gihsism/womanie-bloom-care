@@ -165,7 +165,7 @@ export default function MenopauseSymptomTrends({ mode }: Props) {
       <Card className="p-4">
         <div className="flex items-center gap-2 mb-1">
           <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />
-          <h3 className="text-sm font-semibold">Your symptoms over time</h3>
+          <h3 aria-level={2} className="text-sm font-semibold">Your symptoms over time</h3>
         </div>
         <p className="text-[11px] text-muted-foreground mb-3">Last {WINDOW_WEEKS} weeks, from your daily logs. Each bar is one week, oldest on the left.</p>
 

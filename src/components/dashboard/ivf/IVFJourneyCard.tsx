@@ -56,7 +56,7 @@ export default function IVFJourneyCard({ plan, tz, now, fallbackPhase, serverOk,
   return (
     <Card className="p-4 space-y-3" data-testid="ivf-journey">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="font-semibold flex items-center gap-2">
+        <h4 aria-level={2} className="font-semibold flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-primary" />
           Your IVF timeline
         </h4>

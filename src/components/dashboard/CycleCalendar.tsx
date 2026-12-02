@@ -523,7 +523,7 @@ const CycleCalendar = ({
             <ChevronLeft className="h-4 w-4" />
           </Button>
           
-          <h4 className="font-display text-base sm:text-lg whitespace-nowrap min-w-0 truncate" style={{ fontWeight: 500 }}>
+          <h4 aria-level={2} className="font-display text-base sm:text-lg whitespace-nowrap min-w-0 truncate" style={{ fontWeight: 500 }}>
             {format(currentMonth, 'MMMM yyyy')}
           </h4>
           
