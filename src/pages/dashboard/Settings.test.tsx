@@ -177,6 +177,33 @@ describe('Me (Settings as a list of rows)', () => {
     vi.unstubAllGlobals();
   });
 
+  it('Download my data saves the JSON; Readable summary saves an HTML page built from it', async () => {
+    const saved: Blob[] = [];
+    URL.createObjectURL = vi.fn((b: Blob) => { saved.push(b); return 'blob:x'; }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    const exportJson = { exported_at: '2026-12-02T00:00:00Z', period_tracking: [{ period_start_date: '2026-11-01' }] };
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => exportJson,
+      blob: async () => new Blob([JSON.stringify(exportJson)], { type: 'application/json' }),
+    })));
+    renderAt('/dashboard/settings#privacy');
+    fireEvent.click(screen.getByText('Download my data'));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].type).toBe('application/json');
+    fireEvent.click(screen.getByRole('button', { name: 'Readable summary' }));
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved[1].type).toBe('text/html');
+    const text = await new Promise<string>((resolve) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result));
+      fr.readAsText(saved[1]);
+    });
+    expect(text).toContain('<h2>Periods <span class="n">(1)</span></h2>');
+    vi.unstubAllGlobals();
+  });
+
   it('Delete my account says so when uploaded files could not be removed', async () => {
     toastFn.mockClear();
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
