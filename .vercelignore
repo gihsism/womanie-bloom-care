@@ -1,0 +1,6 @@
+# Vercel turns every file in api/ whose name doesn't start with "_" into a
+# serverless function, test files included (they were deployed as 5 broken
+# functions: api/*.test, api/summary/*.test). Tests never belong in a deploy.
+# `vercel build` should list only real functions under .vercel/output/functions.
+api/**/*.test.ts
+api/**/*.spec.ts
