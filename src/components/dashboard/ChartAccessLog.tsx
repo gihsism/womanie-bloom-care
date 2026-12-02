@@ -48,7 +48,7 @@ export default function ChartAccessLog() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle aria-level={2} className="flex items-center gap-2">
           <Eye className="h-5 w-5" />
           Chart Access History
         </CardTitle>

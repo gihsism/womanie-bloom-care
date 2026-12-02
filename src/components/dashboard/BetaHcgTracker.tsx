@@ -196,7 +196,7 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
   return (
     <Card className={`p-4 space-y-3 ${highlight ? 'border-primary/30 bg-primary/5' : ''}`}>
       <div className="flex items-center justify-between">
-        <h4 className="font-semibold flex items-center gap-2">
+        <h4 aria-level={3} className="font-semibold flex items-center gap-2">
           <Droplet className="h-4 w-4 text-primary" />
           Beta hCG tracker
         </h4>
@@ -279,7 +279,7 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
       {/* Draws list with doubling between */}
       {sorted.length > 0 && (
         <div className="space-y-1">
-          <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
+          <h5 aria-level={4} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
             <TrendingUp className="h-3 w-3" />
             Draws ({sorted.length})
           </h5>

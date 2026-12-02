@@ -125,7 +125,7 @@ export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) 
 
   return (
     <Card className="p-4 space-y-3 scroll-mt-4 md:scroll-mt-28" id="ivf-trigger" data-testid="ivf-trigger">
-      <h4 className="font-semibold flex items-center gap-2">
+      <h4 aria-level={3} className="font-semibold flex items-center gap-2">
         <AlarmClock className="h-4 w-4 text-primary" />
         Trigger shot
       </h4>

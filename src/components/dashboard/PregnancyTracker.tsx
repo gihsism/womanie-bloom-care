@@ -637,7 +637,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
 
       {/* Baby development */}
       <Card className="p-4 space-y-3">
-        <h4 className="font-semibold flex items-center gap-2">
+        <h4 aria-level={2} className="font-semibold flex items-center gap-2">
           <Baby className="h-4 w-4 text-primary" />
           Baby at Week {weeksPregnant}
         </h4>
@@ -779,7 +779,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
         </p>
 
         <div className="space-y-2">
-          <h5 className="text-sm font-medium text-muted-foreground">Key Developments</h5>
+          <h5 aria-level={3} className="text-sm font-medium text-muted-foreground">Key Developments</h5>
           {weekData.developments.map((dev, i) => (
             <div key={i} className="flex items-start gap-2 text-sm">
               <Sparkles className="h-3.5 w-3.5 text-primary mt-0.5 flex-shrink-0" />
@@ -789,7 +789,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
         </div>
 
         <div className="space-y-2">
-          <h5 className="text-sm font-medium text-muted-foreground">Tips This Week</h5>
+          <h5 aria-level={3} className="text-sm font-medium text-muted-foreground">Tips This Week</h5>
           {weekData.tips.map((tip, i) => (
             <div key={i} className="flex items-start gap-2 text-sm">
               <Heart className="h-3.5 w-3.5 text-secondary mt-0.5 flex-shrink-0" />

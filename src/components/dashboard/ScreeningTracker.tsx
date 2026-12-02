@@ -98,7 +98,7 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
   return (
     <Card className="p-4 space-y-3">
       <div className="flex items-center justify-between">
-        <h4 className="font-semibold flex items-center gap-2">
+        <h4 aria-level={3} className="font-semibold flex items-center gap-2">
           <Shield className="h-4 w-4 text-primary" />
           Preventive screening
         </h4>

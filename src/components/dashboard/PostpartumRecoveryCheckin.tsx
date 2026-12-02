@@ -120,7 +120,7 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
   return (
     <Card className="p-4 space-y-4" data-testid="recovery-checkin">
       <div className="flex items-center justify-between">
-        <h4 className="font-semibold flex items-center gap-2">
+        <h4 aria-level={3} className="font-semibold flex items-center gap-2">
           <HeartPulse className="h-4 w-4 text-primary" />
           Recovery check-in
         </h4>

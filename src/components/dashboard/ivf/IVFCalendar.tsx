@@ -67,7 +67,7 @@ const IVFCalendar = ({ events, onSelectDate, selectedDate }: IVFCalendarProps) =
   return (
     <Card className="p-4 space-y-3">
       <div className="flex items-center justify-between">
-        <h4 className="font-semibold text-sm">Treatment Calendar</h4>
+        <h4 aria-level={3} className="font-semibold text-sm">Treatment Calendar</h4>
         <div className="flex items-center gap-1">
           <Button aria-label="Previous month" variant="ghost" size="icon" className="h-7 w-7" onClick={() => setCurrentMonth(m => subMonths(m, 1))}>
             <ChevronLeft className="h-4 w-4" />
