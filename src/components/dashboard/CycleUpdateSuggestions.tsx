@@ -7,6 +7,7 @@ import { CalendarSync, Check, X, RefreshCw, Baby, Egg, AlertCircle } from 'lucid
 import { labNumber } from '@/lib/labValue';
 import { shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 import { isHighBy, isLowBy, labSide, type LabSide } from '@/lib/labRange';
+import { AMH_LOW_NG_ML, AMH_VERY_LOW_NG_ML } from '@/lib/labThresholds';
 
 interface LabResult {
   title: string;
@@ -172,7 +173,7 @@ function generateSuggestions(labs: LabResult[], lifeStage?: string | null): Cycl
   }
 
   // Low AMH flag for fertility planning
-  if (amh && isLowBy(amh.side, amh.value, 1) && (lifeStage === 'conception' || lifeStage === 'ivf' || lifeStage === 'menstrual-cycle')) {
+  if (amh && isLowBy(amh.side, amh.value, AMH_LOW_NG_ML) && (lifeStage === 'conception' || lifeStage === 'ivf' || lifeStage === 'menstrual-cycle')) {
     suggestions.push({
       id: 'amh_fertility',
       type: 'irregularity_flag',
@@ -181,7 +182,7 @@ function generateSuggestions(labs: LabResult[], lifeStage?: string | null): Cycl
       description: `Your AMH (${amh.shown}) indicates a lower egg reserve than average.`,
       actionLabel: 'Add fertility tracking',
       detail: 'If you\'re planning to conceive, time may be an important factor. Consider discussing egg freezing or accelerated timelines with a fertility specialist. Enhanced fertility tracking can help optimize your chances.',
-      confidence: amh.value < 0.5 ? 'high' : 'medium',
+      confidence: amh.value < AMH_VERY_LOW_NG_ML ? 'high' : 'medium',
       priority: 1,
     });
   }

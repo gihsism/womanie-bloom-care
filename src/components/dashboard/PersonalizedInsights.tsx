@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Sparkles, Link2 } from 'lucide-react';
 import { labNumber, parseLabRange } from '@/lib/labValue';
 import { isHighBy, isLowBy, labRangeWords, labSide, type LabSide } from '@/lib/labRange';
+import { AMH_HIGH_NG_ML, AMH_LOW_NG_ML, AMH_VERY_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, PROLACTIN_VERY_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
 import { lpaHigh, shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 import { fastingGlucoseHigh, hba1cPercent, homaIR as homaIRFrom, isHba1cIfcc, withUnit } from '@/lib/bloodSugar';
 
@@ -187,7 +188,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Blood sugar + hormones (PCOS link)
-  if (glucoseHigh && hi(testosterone, 50)) {
+  if (glucoseHigh && hi(testosterone, TESTOSTERONE_HIGH_NG_DL)) {
     insights.push({
       title: 'Elevated glucose + testosterone — possible PCOS pattern',
       emoji: '🔗',
@@ -359,8 +360,8 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     const connected = ['LH', 'FSH'];
     if (testosterone) connected.push('Testosterone');
     if (amh) connected.push('AMH');
-    const hasHighT = hi(testosterone, 86);
-    const hasHighAMH = hi(amh, 3.5);
+    const hasHighT = hi(testosterone, TESTOSTERONE_HIGH_NG_DL);
+    const hasHighAMH = hi(amh, AMH_HIGH_NG_ML);
     insights.push({
       title: 'LH/FSH ratio suggests possible PCOS pattern',
       emoji: '🔬',
@@ -416,7 +417,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // ═══ FERTILITY / OVARIAN RESERVE ═══
-  if (lo(amh, 1.1) && lifeStage !== 'menopause') {
+  if (lo(amh, AMH_LOW_NG_ML) && lifeStage !== 'menopause') {
     const connected = ['AMH'];
     if (fsh) connected.push('FSH');
     insights.push({
@@ -435,7 +436,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
 
   // Day 3 FSH elevated (fertility concern)
   if (fsh && fsh.value > 10 && lifeStage !== 'menopause' && lifeStage !== 'perimenopause') {
-    if (!amh || !lo(amh, 1.1)) { // Don't duplicate if already covered by AMH insight
+    if (!amh || !lo(amh, AMH_LOW_NG_ML)) { // Don't duplicate if already covered by AMH insight
       insights.push({
         title: fsh.value > 15 ? 'Elevated FSH — may indicate reduced ovarian reserve' : 'FSH is borderline — worth monitoring',
         emoji: '📈',
@@ -588,14 +589,14 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
 
   // ═══ PROLACTIN + HAIR/FERTILITY ═══
   const prolactin = findTest(data, ['Prolactin'], 'prolactin');
-  if (hi(prolactin, 29)) {
+  if (hi(prolactin, PROLACTIN_HIGH_NG_ML)) {
     insights.push({
       title: 'Elevated prolactin — may affect periods and hair',
       emoji: '💇',
       connectedTests: ['Prolactin'],
-      explanation: `Your prolactin is ${prolactin.shown} (${labRangeWords(prolactin.side, prolactin.raw.reference_range) || 'normal about 2-29 ng/mL, about 40-600 mIU/L'}). High prolactin can suppress ovulation, cause irregular or absent periods, and sometimes a milky discharge from the nipples. Common causes include stress, medications, and rarely, a pituitary adenoma.`,
+      explanation: `Your prolactin is ${prolactin.shown} (${labRangeWords(prolactin.side, prolactin.raw.reference_range) || 'many labs use an upper limit of about 25 ng/mL, about 530 mIU/L'}). High prolactin can suppress ovulation, cause irregular or absent periods, and sometimes a milky discharge from the nipples. Common causes include stress, medications, and rarely, a pituitary adenoma.`,
       recommendation: 'Discuss with your doctor. If significantly elevated, they may order a pituitary MRI. Medications (cabergoline or bromocriptine) are very effective at normalizing prolactin.',
-      severity: prolactin.value > 100 ? 'urgent' : 'attention',
+      severity: prolactin.value > PROLACTIN_VERY_HIGH_NG_ML ? 'urgent' : 'attention',
     });
   }
 

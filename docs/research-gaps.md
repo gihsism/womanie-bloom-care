@@ -1894,9 +1894,9 @@ covers values that cannot occur in the other unit. Correct.
 | Magnesium low | 1.7 mg/dL | 0.70 mmol/L | usual lower limit 0.66-0.75 | correct |
 | Calcium low | 8.5 mg/dL | 2.12 mmol/L | Swiss lab ranges about 2.10-2.55 | correct |
 | PTH high | 65 pg/mL | 6.9 pmol/L | usual upper limit | correct |
-| Prolactin high | 29 ng/mL (card), 25 (cycle card), 23 (context) | 615 / 530 / 488 mIU/L | assay-dependent female upper limits 23-29 ng/mL | within range; three different lines (open) |
-| Testosterone high | 50 ng/dL (insight), 70 (cycle card), 86 (PCOS pattern) | 1.7 / 2.4 / 3.0 nmol/L | female upper limits about 1.7-2.5 nmol/L by assay | within range; inconsistent (open) |
-| AMH low / high | 1.1 (insight), 1.0 (suggestion) / 3.5 or 5 ng/mL | 7.9 / 7.1 / 25 or 36 pmol/L | ESHRE poor-response 0.5-1.1 ng/mL; no agreed PCOS cut-off (2023 guideline) | worded as "on the low side for many labs"; inconsistent (open) |
+| Prolactin high | 29 ng/mL (card), 25 (cycle card), 23 (context) | 615 / 530 / 488 mIU/L | assay-dependent female upper limits 23-29 ng/mL | within range. **Fixed 2026-12-02:** one line, 25 ng/mL (Endocrine Society 2011), `src/lib/labThresholds.ts` |
+| Testosterone high | 50 ng/dL (insight), 70 (cycle card), 86 (PCOS pattern) | 1.7 / 2.4 / 3.0 nmol/L | female upper limits about 1.7-2.5 nmol/L by assay | within range. **Fixed 2026-12-02:** one line, 70 ng/dL (2.4 nmol/L, top of the female ranges), `labThresholds.ts` |
+| AMH low / high | 1.1 (insight), 1.0 (suggestion) / 3.5 or 5 ng/mL | 7.9 / 7.1 / 25 or 36 pmol/L | ESHRE poor-response 0.5-1.1 ng/mL; no agreed PCOS cut-off (2023 guideline) | worded as "on the low side for many labs". **Fixed 2026-12-02:** low 1.1 ng/mL everywhere (ESHRE Bologna); high 5 ng/mL as an app line (no agreed PCOS cut-off), `labThresholds.ts` |
 | Progesterone (ovulation) | > 5 ng/mL, high confidence > 10 | 16 / 32 nmol/L | mid-luteal > 3 ng/mL (about 10 nmol/L) usually taken as ovulation | stricter than needed, safe |
 | Estradiol | < 50, < 30, > 80, > 200 pg/mL | 184 / 110 / 294 / 734 pmol/L | day-3 estradiol > 80 pg/mL masks FSH (standard IVF teaching) | correct |
 | ApoB high | 100 mg/dL | 1.0 g/L | ESC/EAS 2019 | correct, both units shown |

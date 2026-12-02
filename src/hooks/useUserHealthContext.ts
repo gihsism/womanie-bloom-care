@@ -50,7 +50,7 @@ export interface UserHealthContext {
   highFsh: boolean | null;        // FSH > 10 IU/L (diminished reserve threshold)
   menopausalFsh: boolean | null;  // FSH > 25 IU/L
   pcosLhFshPattern: boolean | null; // LH/FSH > 2.0 with elevated LH
-  highProlactin: boolean | null;  // > 23 ng/mL (can suppress ovulation)
+  highProlactin: boolean | null;  // above PROLACTIN_HIGH_NG_ML, 25 ng/mL (can suppress ovulation)
   highTestosterone: boolean | null;
   amhAssessment: ReturnType<typeof assessAmh>;
 }

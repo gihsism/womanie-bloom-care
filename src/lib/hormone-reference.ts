@@ -12,6 +12,7 @@
 // Everything here is plain data + pure functions. No I/O, no React.
 
 import { labNumber, type LabParseContext } from './labValue';
+import { PROLACTIN_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL as TESTOSTERONE_TOTAL_HIGH_NG_DL } from './labThresholds';
 export type HormoneKey =
   | 'amh'
   | 'fsh'
@@ -85,11 +86,11 @@ export const TSH_RANGE = {
   source: 'NACB/AACE',
 };
 
-// Prolactin above this (ng/mL) can suppress ovulation and skip cycles.
-export const PROLACTIN_HIGH_NG_ML = 23;
-// Total testosterone above this (ng/dL) often co-occurs with cycle
-// irregularity (upper end of the typical female reference range).
-export const TESTOSTERONE_TOTAL_HIGH_NG_DL = 70;
+// Prolactin above this (ng/mL) can suppress ovulation and skip cycles;
+// total testosterone above this (ng/dL) often co-occurs with cycle
+// irregularity. One line per marker for every card: lib/labThresholds.ts.
+export { PROLACTIN_HIGH_NG_ML } from './labThresholds';
+export { TESTOSTERONE_HIGH_NG_DL as TESTOSTERONE_TOTAL_HIGH_NG_DL } from './labThresholds';
 // The PCOS ratio is only meaningful when LH itself is elevated, so we
 // also require LH above this floor before flagging the pattern.
 export const PCOS_LH_FLOOR = 10;

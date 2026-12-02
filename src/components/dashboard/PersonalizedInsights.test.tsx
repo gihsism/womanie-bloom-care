@@ -29,7 +29,7 @@ describe('PersonalizedInsights: blood sugar in Swiss units', () => {
   });
 
   it('glucose in mmol/L with high testosterone shows the PCOS pattern', () => {
-    render(<PersonalizedInsights medicalData={[lab('Glucose', '5.8', 'mmol/L'), lab('Testosterone', '60', 'ng/dL')]} />);
+    render(<PersonalizedInsights medicalData={[lab('Glucose', '5.8', 'mmol/L'), lab('Testosterone', '80', 'ng/dL')]} />);
     expect(screen.getByText(/Elevated glucose \+ testosterone/)).toBeInTheDocument();
   });
 
@@ -77,7 +77,7 @@ describe('PersonalizedInsights: every threshold in Swiss units', () => {
   });
 
   it('testosterone nmol/L with raised glucose', () => {
-    expect(shows([lab('Glucose', '5.8', 'mmol/L'), lab('Testosterone', '2.1', 'nmol/L')], /glucose \+ testosterone/)).toBe(true); // 61 ng/dL
+    expect(shows([lab('Glucose', '5.8', 'mmol/L'), lab('Testosterone', '2.6', 'nmol/L')], /glucose \+ testosterone/)).toBe(true); // 75 ng/dL
     expect(shows([lab('Glucose', '5.8', 'mmol/L'), lab('Testosterone', '1.2', 'nmol/L')], /glucose \+ testosterone/)).toBe(false);
   });
 
@@ -130,7 +130,7 @@ describe('PersonalizedInsights: every threshold in Swiss units', () => {
 
   it('prolactin mIU/L: raised above about 615 mIU/L (29 ng/mL)', () => {
     render(<PersonalizedInsights medicalData={[lab('Prolactin', '850', 'mIU/L')]} />);
-    expect(screen.getByText(/Your prolactin is 850 mIU\/L \(normal about 2-29 ng\/mL, about 40-600 mIU\/L\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Your prolactin is 850 mIU\/L \(many labs use an upper limit of about 25 ng\/mL, about 530 mIU\/L\)/)).toBeInTheDocument();
     expect(shows([lab('Prolactin', '400', 'mIU/L')], /Elevated prolactin/)).toBe(false); // read as 400 ng/mL ("urgent") before
   });
 

@@ -11,6 +11,7 @@ import {
 import { labNumber } from '@/lib/labValue';
 import { toConventional, type LabMarker } from '@/lib/labUnits';
 import { isHighBy, isLowBy, labSide, type LabSide } from '@/lib/labRange';
+import { AMH_HIGH_NG_ML, AMH_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
 
 interface LabResult {
   title: string;
@@ -332,7 +333,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // AMH (ovarian reserve)
   if (amh) {
-    if (isLowBy(amh.side, amh.conv, 1)) {
+    if (isLowBy(amh.side, amh.conv, AMH_LOW_NG_ML)) {
       insights.push({
         hormone: 'AMH',
         value: amh.value,
@@ -341,7 +342,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         impact: 'A lower AMH may mean fewer eggs remaining. If you\'re planning a family, consider discussing timeline and options with a fertility specialist.',
         severity: 'caution',
       });
-    } else if (isHighBy(amh.side, amh.conv, 5)) {
+    } else if (isHighBy(amh.side, amh.conv, AMH_HIGH_NG_ML)) {
       insights.push({
         hormone: 'AMH',
         value: amh.value,
@@ -364,7 +365,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // Prolactin
   if (prolactin) {
-    if (isHighBy(prolactin.side, prolactin.conv, 25)) {
+    if (isHighBy(prolactin.side, prolactin.conv, PROLACTIN_HIGH_NG_ML)) {
       insights.push({
         hormone: 'Prolactin',
         value: prolactin.value,
@@ -378,7 +379,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // Testosterone
   if (testosterone) {
-    if (isHighBy(testosterone.side, testosterone.conv, 70)) {
+    if (isHighBy(testosterone.side, testosterone.conv, TESTOSTERONE_HIGH_NG_DL)) {
       insights.push({
         hormone: 'Testosterone',
         value: testosterone.value,
