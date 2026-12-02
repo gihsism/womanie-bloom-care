@@ -23,6 +23,7 @@ import { assessCheckin, parseCheckins, RECOVERY_CHECKINS_KEY } from '@/lib/postp
 import { deviceTz } from '@/components/dashboard/ivf/ivfFormat';
 import { isVisitAhead } from '@/lib/visitAhead';
 import { currentFertileWindow, ttcTodayTasks } from '@/lib/ttc';
+import { SCREENINGS_KEY, parseScreeningRecords, screeningsDueForHome } from '@/lib/screenings';
 import type { SignalLike } from '@/lib/ovulation';
 
 type FlagRow = { id: string; title: string; status: string | null; data_type: string | null; date_recorded: string | null };
@@ -44,7 +45,8 @@ type FlagRow = { id: string; title: string; status: string | null; data_type: st
 // a warning sign logged in the two-week-wait log in the last 48 h;
 // postpartum, red flags in a recovery check-in saved today or yesterday.
 // Trying to conceive: today's ovulation test (fertile window, someone who
-// tests) and temperature (someone who charts) not logged yet.
+// tests) and temperature (someone who charts) not logged yet. Menopause
+// stages: a screening she logged before that is due again.
 // Read-only; the same endpoints and tables the old Home cards used
 // (the visit banner and list, DoctorNotesCard, useAttentionCount,
 // GettingStarted).
@@ -157,7 +159,8 @@ export function useTodaySignals(
   const vaxKey = uid ? PREG_VACCINES_KEY(uid) : null;
   const epdsKey = uid ? `womanie_epds_history_${uid}` : null;
   const recoveryKey = uid ? RECOVERY_CHECKINS_KEY(uid) : null;
-  const accountVersion = useAccountDataVersion([vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey]);
+  const screeningsKey = uid ? SCREENINGS_KEY(uid) : null;
+  const accountVersion = useAccountDataVersion([screeningsKey, vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -412,6 +415,16 @@ export function useTodaySignals(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, uid, visitTimes, birthDate, accountVersion, s]);
 
+  // Menopause stages: screenings she logged that are due again (the
+  // account-synced key the "Preventive screening" card writes).
+  const screeningsDue = useMemo(() => {
+    if ((mode !== 'menopause' && mode !== 'post-menopause') || !screeningsKey) return [];
+    return screeningsDueForHome(parseScreeningRecords(readJSON<unknown>(screeningsKey)), mode)
+      .map(({ name, overdue, nextDue }) => ({ name, overdue, nextDue }));
+    // `s` changes on data refreshes, so a date passing while Home stays open is picked up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, screeningsKey, accountVersion, s]);
+
   // Postpartum: red flags in a recovery check-in saved today or yesterday
   // (account-synced device key, same list the recovery card shows).
   const recoveryRedFlags = useMemo(() => {
@@ -469,6 +482,7 @@ export function useTodaySignals(
     ...tasks,
     ...ivf,
     vaccinesDue,
+    screeningsDue,
     lastMoodCheck,
     // Same whole-week count as the stage page (PostpartumDashboard).
     postpartumWeeks: mode === 'postpartum' && birthDate ? differenceInWeeks(new Date(), birthDate) : null,

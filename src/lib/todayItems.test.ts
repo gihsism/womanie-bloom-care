@@ -117,6 +117,22 @@ describe('todayItems', () => {
       expect(ids('contraception', { pill: pill({ takenToday: true }) })).toEqual([]);
     });
 
+    it('menopause stages: a screening due again opens the screening card; nothing on other stages', () => {
+      const target = `${STAGE_PAGE}#screening`;
+      const one = (sc: { name: string; overdue: boolean; nextDue: Date }) => todayItems('menopause', { now: NOW, screeningsDue: [sc] })[0];
+      expect(one({ name: 'Mammogram', overdue: true, nextDue: at(-10) })).toEqual({ id: 'screening-due', label: 'Mammogram is due again: time to book', target });
+      expect(one({ name: 'Mammogram', overdue: false, nextDue: at(18) }).label).toBe('Mammogram is due on 11 Dec: time to book');
+      expect(one({ name: 'Mammogram', overdue: false, nextDue: at(0) }).label).toBe('Mammogram is due today: time to book');
+      const two = todayItems('post-menopause', { now: NOW, screeningsDue: [
+        { name: 'Bone density scan', overdue: true, nextDue: at(-40) }, { name: 'Mammogram', overdue: false, nextDue: at(5) },
+      ] })[0];
+      expect(two).toEqual({ id: 'screening-due', label: '2 screenings due: Bone density scan, Mammogram', target });
+      expect(ids('menstrual-cycle', { screeningsDue: [{ name: 'Mammogram', overdue: true, nextDue: at(-1) }] })).toEqual([]);
+      // A heads-up: after a visit this week, before the weekly mood prompt.
+      expect(ids('menopause', { screeningsDue: [{ name: 'Mammogram', overdue: true, nextDue: at(-1) }], nextVisit: at(2), lastMoodLog: null }))
+        .toEqual(['visit-soon', 'screening-due', 'mood-weekly']);
+    });
+
     it('trying to conceive: one row for today\'s ovulation test and / or temperature, opening the test card', () => {
       const row = (ttc: { opkDue: boolean; bbtDue: boolean }) => todayItems('conception', { now: NOW, ttc })[0];
       expect(row({ opkDue: true, bbtDue: false })).toEqual({ id: 'ttc-log', label: "Fertile window: today's ovulation test not logged yet", target: `${STAGE_PAGE}#ovulation-tests` });

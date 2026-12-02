@@ -404,7 +404,10 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
 
       {/* Screening tracker — replaces the old static "annual check-ups"
           callout with a list the user can actually mark done. */}
-      <ScreeningTracker scope={isPostMenopause ? 'post-menopause' : 'menopause'} />
+      {/* id: Home's "Mammogram is due" row opens here. */}
+      <div id="screening" className="scroll-mt-4 md:scroll-mt-28">
+        <ScreeningTracker scope={isPostMenopause ? 'post-menopause' : 'menopause'} />
+      </div>
 
       {/* Hot-flash trend (menopause only — post-menopause focus shifts away from this) */}
       {!isPostMenopause && hotFlashStats.hasData && (

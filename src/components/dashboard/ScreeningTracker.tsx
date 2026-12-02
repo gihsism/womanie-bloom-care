@@ -6,7 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { Shield, Plus, Check, AlertCircle, CalendarClock } from 'lucide-react';
-import { format, addMonths, differenceInDays, parseISO } from 'date-fns';
+import { format, addMonths, parseISO } from 'date-fns';
+import { SCREENING_SCHEDULE, SCREENINGS_KEY, screeningStatus, type ScreeningRecord, type ScreeningScope } from '@/lib/screenings';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 
 // Screening tracker for post-menopause / general adult preventive
@@ -21,81 +22,23 @@ import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 interface ScreeningTrackerProps {
   // For post-menopause we use the full screening list; other modes
   // (menopause, pregnancy etc.) get a curated subset.
-  scope: 'post-menopause' | 'menopause' | 'general';
+  scope: ScreeningScope;
 }
 
-interface ScreeningType {
-  id: string;
-  label: string;
-  cadenceMonths: number;
-  description: string;
-  scopes: ScreeningTrackerProps['scope'][];
-}
+// Long descriptions (sources, Swiss insurance rules); the schedule and the
+// due rule are in lib/screenings.ts, shared with Home's Today list.
+const DESCRIPTIONS: Record<string, string> = {
+  'mammogram': 'Every 2 years from 40 to 74 (USPSTF 2024). In Switzerland, many cantons run programmes that invite women from 50 every 2 years; basic insurance pays for these programme mammograms with no deductible, the co-payment still applies (KLV Art. 12e). Can find breast cancer before it can be felt.',
+  'dexa': 'Bone density scan (DXA). Recommended from 65, and earlier after menopause if a risk check shows a higher fracture risk, e.g. smoking, low body weight, a parent with a hip fracture (USPSTF 2025). How often to repeat it depends on your result and treatment; no guideline sets one interval for everyone, so the 2-year reminder here is an app reminder. In Switzerland, basic insurance pays for DXA only for set reasons (e.g. a fracture after a minor fall, long-term cortisone, low sex hormones), and repeat scans at most every 2 years while the risk lasts (KLV Annex 1).',
+  'colonoscopy': 'Every 10 years from 45 if average risk (USPSTF 2021). In Switzerland, screening from 50 is covered by basic insurance (a colonoscopy every 10 years or a stool blood test every 2 years), and many cantons run programmes; ask your doctor about the age limits. More often if you have a family history of colorectal cancer.',
+  'pap': 'In Switzerland every 3 years from 21 to 70 if results are normal: a cell test (Pap) from 21 to 29, a Pap or an HPV test from 30; both together is not recommended (SGGG 2026). Basic insurance pays for the smear (yearly for the first two, then every 3 years) but not for an HPV test used for screening (KLV Art. 12e). Ask your gynaecologist what fits you.',
+  'cholesterol': 'Often checked about every 5 years in average-risk adults (guidelines differ, so this is an app reminder); more often if you have heart-disease risk factors.',
+  'blood-pressure': 'At least once a year from 40 (USPSTF 2021); home monitoring if your last reading was elevated.',
+  'thyroid': 'No routine test is recommended for adults without symptoms (USPSTF: not enough evidence), so the 5-year reminder is an app reminder. Ask for a test if you have symptoms such as tiredness or weight changes, or a family history of thyroid disease.',
+  'diabetes': 'About every 3 years from 35 (American Diabetes Association; USPSTF 2021 for adults 35-70 with overweight). Earlier and more often with overweight, a family history, earlier gestational diabetes or PCOS.',
+};
 
-const SCREENINGS: ScreeningType[] = [
-  {
-    id: 'mammogram',
-    label: 'Mammogram',
-    cadenceMonths: 24,
-    description: 'Every 2 years from 40 to 74 (USPSTF 2024). In Switzerland, many cantons run programmes that invite women from 50 every 2 years; basic insurance pays for these programme mammograms with no deductible, the co-payment still applies (KLV Art. 12e). Can find breast cancer before it can be felt.',
-    scopes: ['post-menopause', 'menopause', 'general'],
-  },
-  {
-    id: 'dexa',
-    label: 'DEXA bone density',
-    cadenceMonths: 24,
-    description: 'Bone density scan (DXA). Recommended from 65, and earlier after menopause if a risk check shows a higher fracture risk, e.g. smoking, low body weight, a parent with a hip fracture (USPSTF 2025). How often to repeat it depends on your result and treatment; no guideline sets one interval for everyone, so the 2-year reminder here is an app reminder. In Switzerland, basic insurance pays for DXA only for set reasons (e.g. a fracture after a minor fall, long-term cortisone, low sex hormones), and repeat scans at most every 2 years while the risk lasts (KLV Annex 1).',
-    scopes: ['post-menopause'],
-  },
-  {
-    id: 'colonoscopy',
-    label: 'Colonoscopy',
-    cadenceMonths: 120,
-    description: 'Every 10 years from 45 if average risk (USPSTF 2021). In Switzerland, screening from 50 is covered by basic insurance (a colonoscopy every 10 years or a stool blood test every 2 years), and many cantons run programmes; ask your doctor about the age limits. More often if you have a family history of colorectal cancer.',
-    scopes: ['post-menopause', 'general'],
-  },
-  {
-    id: 'pap',
-    label: 'Pap smear + HPV',
-    cadenceMonths: 36,
-    description: 'In Switzerland every 3 years from 21 to 70 if results are normal: a cell test (Pap) from 21 to 29, a Pap or an HPV test from 30; both together is not recommended (SGGG 2026). Basic insurance pays for the smear (yearly for the first two, then every 3 years) but not for an HPV test used for screening (KLV Art. 12e). Ask your gynaecologist what fits you.',
-    scopes: ['post-menopause', 'menopause', 'general'],
-  },
-  {
-    id: 'cholesterol',
-    label: 'Lipid panel',
-    cadenceMonths: 60,
-    description: 'Often checked about every 5 years in average-risk adults (guidelines differ, so this is an app reminder); more often if you have heart-disease risk factors.',
-    scopes: ['post-menopause', 'menopause', 'general'],
-  },
-  {
-    id: 'blood-pressure',
-    label: 'Blood pressure',
-    cadenceMonths: 12,
-    description: 'At least once a year from 40 (USPSTF 2021); home monitoring if your last reading was elevated.',
-    scopes: ['post-menopause', 'menopause', 'general'],
-  },
-  {
-    id: 'thyroid',
-    label: 'Thyroid (TSH)',
-    cadenceMonths: 60,
-    description: 'No routine test is recommended for adults without symptoms (USPSTF: not enough evidence), so the 5-year reminder is an app reminder. Ask for a test if you have symptoms such as tiredness or weight changes, or a family history of thyroid disease.',
-    scopes: ['post-menopause', 'menopause', 'general'],
-  },
-  {
-    id: 'diabetes',
-    label: 'Diabetes (HbA1c)',
-    cadenceMonths: 36,
-    description: 'About every 3 years from 35 (American Diabetes Association; USPSTF 2021 for adults 35-70 with overweight). Earlier and more often with overweight, a family history, earlier gestational diabetes or PCOS.',
-    scopes: ['post-menopause', 'menopause', 'general'],
-  },
-];
-
-interface ScreeningRecord {
-  lastDone: string | null;       // YYYY-MM-DD
-}
-
-const KEY = (uid: string) => `womanie_screenings_${uid}`;
+const KEY = SCREENINGS_KEY;
 
 const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
   const { user } = useAuth();
@@ -130,7 +73,7 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
 
   const markDone = (id: string, date: string) => {
     persist({ ...records, [id]: { lastDone: date } });
-    const screening = SCREENINGS.find(s => s.id === id);
+    const screening = SCREENING_SCHEDULE.find(s => s.id === id);
     if (screening) {
       const due = addMonths(parseISO(date), screening.cadenceMonths);
       toast({
@@ -140,22 +83,12 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
     }
   };
 
-  const relevant = SCREENINGS.filter(s => s.scopes.includes(scope));
+  const relevant = SCREENING_SCHEDULE.filter(s => s.scopes.includes(scope))
+    .map(s => ({ ...s, description: DESCRIPTIONS[s.id] ?? '' }));
 
-  // Compute status for each: never done / overdue / due soon / up to date.
+  // Status for each: never done / overdue / due soon / up to date.
   const today = new Date();
-  const items = relevant.map(s => {
-    const rec = records[s.id];
-    if (!rec?.lastDone) return { s, status: 'never' as const, lastDone: null, nextDue: null, daysUntilDue: 0 };
-    const last = parseISO(rec.lastDone);
-    const next = addMonths(last, s.cadenceMonths);
-    const days = differenceInDays(next, today);
-    let status: 'overdue' | 'due-soon' | 'up-to-date';
-    if (days < 0) status = 'overdue';
-    else if (days <= 60) status = 'due-soon';
-    else status = 'up-to-date';
-    return { s, status, lastDone: last, nextDue: next, daysUntilDue: days };
-  });
+  const items = relevant.map(s => ({ s, ...screeningStatus(records[s.id], s.cadenceMonths, today) }));
 
   // Sort: overdue first, then due-soon, then never (so user sees what
   // matters first), then up-to-date last.

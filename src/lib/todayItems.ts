@@ -100,6 +100,11 @@ export interface TodaySignals {
   ivfDates?: Array<{ key: string; label: string; daysUntil: number; time?: string | null }>;
   /** IVF: no clinic date and no phase yet. No Today row: the hero already says "Add your clinic's dates". */
   ivfSetupNeeded?: boolean;
+  /**
+   * Menopause / post-menopause: screenings she logged before that are due
+   * again (overdue, or due within 30 days), overdue first (lib/screenings.ts).
+   */
+  screeningsDue?: Array<{ name: string; overdue: boolean; nextDue: Date }>;
   /** Pregnancy vaccines in their window and not marked received / "not now". */
   vaccinesDue?: string[];
   /** Date of the last EPDS mood check; null = never taken; undefined = not known yet. */
@@ -140,6 +145,7 @@ const minutesOf = (hhmmStr: string) => {
 /** Trim to one row of at most 60 characters. */
 const fit = (label: string) => (label.length <= 60 ? label : `${label.slice(0, 59).trimEnd()}…`);
 
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 const daysBetween = (a: Date, b: Date) => Math.round((startOfDay(b) - startOfDay(a)) / DAY);
@@ -299,7 +305,8 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     }
   }
   // 5. Time-limited heads-ups: PMS in the next few days, a medicine running
-  // out (course / pack ends within 3 days), a visit within 7 days
+  // out (course / pack ends within 3 days), a visit within 7 days, a
+  // screening due again
   // Same window as the PMS card on the stage page: the 5 days before the period.
   tier = TIER.HEADS_UP;
   if (mode === 'menstrual-cycle' && pd != null && pd >= 3 && pd <= 7) {
@@ -321,6 +328,15 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     if (n >= 1 && n <= 7) {
       items.push({ id: 'visit-soon', label: `Visit ${visitWhen(now, s.nextVisit, visitOutside)}`, target: VISITS });
     }
+  }
+  // A screening she logged before is due again (menopause stages only, where the card lives).
+  const screens = mode === 'menopause' || mode === 'post-menopause' ? s.screeningsDue ?? [] : [];
+  if (screens.length === 1) {
+    const sc = screens[0];
+    const when = sc.overdue ? 'is due again' : daysBetween(now, sc.nextDue) <= 0 ? 'is due today' : `is due on ${sc.nextDue.getDate()} ${MONTH[sc.nextDue.getMonth()]}`;
+    items.push({ id: 'screening-due', label: fit(`${sc.name} ${when}: time to book`), target: `${STAGE_PAGE}#screening` });
+  } else if (screens.length > 1) {
+    items.push({ id: 'screening-due', label: fit(`${screens.length} screenings due: ${screens.map(x => x.name).join(', ')}`), target: `${STAGE_PAGE}#screening` });
   }
   // 5b. Nudges. The 2-weekly EPDS mood check (pregnancy, after the birth).
   tier = TIER.NUDGE;
