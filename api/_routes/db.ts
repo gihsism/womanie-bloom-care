@@ -90,6 +90,11 @@ const PROTECTED_COLUMNS: Record<string, string[]> = {
     'is_verified', 'verification_status', 'rating', 'review_count',
     // The admin's licence decision (migration 023): server-only.
     'verification_note', 'verified_at', 'verified_by',
+    // The licence (GLN) the admin checked. Set once by
+    // /api/auth/doctor-signup; nothing in the app edits it, and changing it
+    // after approval would keep the "verified" badge on a licence nobody
+    // checked. A correction goes through support.
+    'license_number',
   ],
   // "From Dr X": set only by /api/docs/from-doctor after its consent check,
   // so a patient can't label her own upload as coming from a doctor.

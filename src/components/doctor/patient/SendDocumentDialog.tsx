@@ -101,7 +101,9 @@ export default function SendDocumentDialog({ patientId, patientName, open, onOpe
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={sending}>Cancel</Button>
+          {/* Reset like closing with Esc: the file input is empty again on
+              reopen, so a kept `file` would send a file she cannot see. */}
+          <Button variant="outline" onClick={() => { reset(); onOpenChange(false); }} disabled={sending}>Cancel</Button>
           <Button onClick={send} disabled={!file || sending}>{sending ? 'Sending…' : 'Send to patient'}</Button>
         </DialogFooter>
       </DialogContent>

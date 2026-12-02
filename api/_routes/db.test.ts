@@ -88,6 +88,22 @@ describe('api/_routes/db security invariants', () => {
     expect((res._body as Record<string, string>).error).toMatch(/not writable/i);
   });
 
+  it('a doctor cannot change the licence number the admin verified, and the UPDATE never runs', async () => {
+    const res = mockRes();
+    await handler(
+      mockReq({
+        table: 'doctor_profiles',
+        operation: 'update',
+        updateData: { license_number: '7601000000000', bio: 'hi' },
+        filters: [['user_id', 'eq', SESSION_USER.id]],
+      }),
+      res,
+    );
+    expect(res._status).toBe(403);
+    expect((res._body as Record<string, string>).error).toMatch(/license_number/);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   // "From Dr X" is set only by /api/docs/from-doctor after its consent
   // check: a patient can't label her own upload (or edit a row) as coming
   // from a doctor.
