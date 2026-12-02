@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach } from 'vitest';
+import { clearDeviceDataFor } from './clearDeviceData';
+import { ACCOUNT_ITEMS } from './account-data';
+
+const UID = 'user_abc123';
+
+describe('clearDeviceDataFor (after account deletion)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('removes every synced account item and other keys carrying her id', () => {
+    for (const item of ACCOUNT_ITEMS) localStorage.setItem(item.template.replace('{uid}', UID), '{}');
+    localStorage.setItem(`womanie_pending_upserts_${UID}`, '[]');
+    localStorage.setItem(`womanie_kick_session_${UID}`, '{}');
+    sessionStorage.setItem(`chat_draft_${UID}`, 'hi');
+    clearDeviceDataFor(UID);
+    const left = Object.keys(localStorage).filter(k => k.includes(UID));
+    expect(left).toEqual([]);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('removes the keys that identify her without the id', () => {
+    localStorage.setItem('womanie_last_email', 'her@example.com');
+    localStorage.setItem('womanie_last_method', 'google');
+    localStorage.setItem('womanie-onboarding', '{"lifeStage":"pregnancy"}');
+    localStorage.setItem('womanie_baby_feed_active_b1', '123');
+    localStorage.setItem('womanie_baby_sleep_active_b1', '123');
+    clearDeviceDataFor(UID);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("leaves another account's keys and plain device settings alone", () => {
+    localStorage.setItem('womanie_basic_info_user_other999', '{}');
+    localStorage.setItem('womanie-install-dismissed', '1');
+    localStorage.setItem(`womanie_basic_info_${UID}`, '{}');
+    expect(clearDeviceDataFor(UID)).toBe(1);
+    expect(localStorage.getItem('womanie_basic_info_user_other999')).toBe('{}');
+    expect(localStorage.getItem('womanie-install-dismissed')).toBe('1');
+  });
+
+  it('matches her id as a whole key segment only', () => {
+    localStorage.setItem('womanie_basic_info_u12', '{}');
+    localStorage.setItem('postpartum:u12:milestones', '{}');
+    localStorage.setItem('postpartum:u1:milestones', '{}');
+    expect(clearDeviceDataFor('u1')).toBe(1);
+    expect(localStorage.getItem('womanie_basic_info_u12')).toBe('{}');
+  });
+
+  it('does nothing without a usable id (never clears everything by accident)', () => {
+    localStorage.setItem('womanie_basic_info_x', '{}');
+    expect(clearDeviceDataFor('')).toBe(0);
+    expect(clearDeviceDataFor(null)).toBe(0);
+    expect(localStorage.length).toBe(1);
+  });
+});

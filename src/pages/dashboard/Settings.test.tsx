@@ -4,7 +4,8 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
 const auth = { user: { id: 'u1', email: 'me@example.com', name: 'Lena', isAdmin: false } as Record<string, unknown> };
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+const toastFn = vi.fn();
+vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: toastFn }) }));
 vi.mock('@/hooks/useAttentionCount', () => ({ useAttentionCount: () => ({ total: 2 }) }));
 vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataVersion: () => 0 }));
 vi.mock('@/components/dashboard/MedicineLog', () => ({ default: () => <div>medicine-log</div> }));
@@ -145,5 +146,52 @@ describe('Me (Settings as a list of rows)', () => {
     fireEvent.change(box, { target: { value: '  Elena ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
     await waitFor(() => expect(update).toHaveBeenCalledWith({ full_name: 'Elena' }));
+  });
+
+  it('Delete my account: type-to-confirm, server erase, local copies removed', async () => {
+    toastFn.mockClear();
+    localStorage.setItem('womanie_basic_info_u1', '{"dob":"1990-01-01"}');
+    localStorage.setItem('womanie_last_email', 'me@example.com');
+    localStorage.setItem('womanie_basic_info_someone_else', '{}');
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => (url === '/api/me/delete-account' ? { success: true, files_removed: true } : {}),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderAt('/dashboard/settings#privacy');
+    fireEvent.click(screen.getByText('Delete my account'));
+    const go = await screen.findByRole('button', { name: 'Erase account' });
+    expect(go).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/type exactly/i), { target: { value: 'DELETE MY ACCOUNT' } });
+    fireEvent.click(go);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/me/delete-account', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ confirm: 'DELETE MY ACCOUNT' }),
+    })));
+    await waitFor(() => expect(toastFn).toHaveBeenCalledWith(expect.objectContaining({ title: 'Account deleted' })));
+    expect(localStorage.getItem('womanie_basic_info_u1')).toBeNull();
+    expect(localStorage.getItem('womanie_last_email')).toBeNull();
+    expect(localStorage.getItem('womanie_basic_info_someone_else')).toBe('{}');
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it('Delete my account says so when uploaded files could not be removed', async () => {
+    toastFn.mockClear();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => (url === '/api/me/delete-account' ? { success: true, files_removed: false } : {}),
+    })));
+    renderAt('/dashboard/settings#privacy');
+    fireEvent.click(screen.getByText('Delete my account'));
+    fireEvent.change(await screen.findByLabelText(/type exactly/i), { target: { value: 'DELETE MY ACCOUNT' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Erase account' }));
+    await waitFor(() => expect(toastFn).toHaveBeenCalledWith(expect.objectContaining({
+      title: expect.stringMatching(/files still to remove/),
+      description: expect.stringMatching(/privacy@womanie\.info/),
+    })));
+    vi.unstubAllGlobals();
   });
 });

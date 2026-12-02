@@ -1,5 +1,6 @@
 import { useConfirm } from '@/components/ConfirmDialog';
-import { deleteAccountConfirm } from '@/lib/confirmCopy';
+import { deleteAccountConfirm, deleteAccountDoneMessage } from '@/lib/confirmCopy';
+import { clearDeviceDataFor } from '@/lib/clearDeviceData';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -242,12 +243,14 @@ const Settings = () => {
         const err = await resp.json().catch(() => ({}));
         throw new Error(err.error || `HTTP ${resp.status}`);
       }
-      toast({
-        title: 'Account deleted',
-        description: 'Your data has been removed. Goodbye.',
-      });
-      // Full reload so AuthContext drops the now-invalid cookie.
-      window.location.href = '/';
+      const result = await resp.json().catch(() => ({})) as { files_removed?: boolean };
+      // The server copy is gone; remove the copies this browser keeps too.
+      clearDeviceDataFor(user?.id);
+      const message = deleteAccountDoneMessage(result.files_removed !== false);
+      toast(message);
+      // Full reload so AuthContext drops the now-invalid cookie. If some
+      // files could not be removed, give her time to read how to follow up.
+      setTimeout(() => { window.location.href = '/'; }, result.files_removed === false ? 8000 : 0);
     } catch (error) {
       toast({
         variant: 'destructive',

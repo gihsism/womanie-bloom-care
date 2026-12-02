@@ -133,10 +133,15 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       sql`DELETE FROM auth_users WHERE id = ${user.id}`,
     ]);
 
-    // Best-effort blob cleanup. We use @vercel/blob's `list` prefix to
-    // find everything under the user's namespace and delete in a
-    // batch. Swallow errors: the DB is already consistent, and an
-    // orphaned blob is not user-impacting.
+    // Uploaded files (Vercel Blob). /api/upload forces every upload path
+    // under `<user id>/`, so a prefix sweep finds all of them. Files are
+    // deleted by prefix only, never by the client-writable
+    // health_documents.file_path, so a row pointed at someone else's file
+    // cannot get that file erased. The database is already consistent
+    // here, so a failure does not undo the deletion; it is reported as
+    // files_removed: false so the app tells her honestly instead of
+    // saying everything is gone.
+    let filesRemoved = false;
     try {
       const token = process.env.BLOB_READ_WRITE_TOKEN;
       if (token) {
@@ -149,9 +154,11 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           if (urls.length > 0) {
             await del(urls, { token });
           }
-          if (!result.hasMore || !result.cursor) break;
+          if (!result.hasMore || !result.cursor) { filesRemoved = true; break; }
           cursor = result.cursor;
         }
+      } else {
+        console.warn('Blob cleanup after account delete skipped: BLOB_READ_WRITE_TOKEN is not set');
       }
     } catch (e) {
       console.warn('Blob cleanup after account delete failed:', e);
@@ -163,7 +170,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       'Set-Cookie',
       'womanie_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'
     );
-    return res.status(200).json({ success: true });
+    return res.status(200).json({ success: true, files_removed: filesRemoved });
   } catch (error) {
     console.error('me/delete-account error:', error);
     return res.status(500).json({ error: 'Delete failed. No data has been removed.' });
