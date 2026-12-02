@@ -8,5 +8,6 @@ Disallow: /doctor/
 Disallow: /admin/
 Disallow: /api/
 Disallow: /onboarding/
+Disallow: /auth/reset-password
 
 Sitemap: https://womanie.info/sitemap.xml

@@ -21,6 +21,7 @@ Vercel's default region (Washington D.C., `iad1`) unless the project settings sa
 |---|---|---|---|---|---|---|
 | Account: email, name, password hash (`auth_users`) | Sign-in | Neon US | Google (only for Google sign-in: Google sends us email + name) | Until account deletion | Yes (never the hash) | Deleted |
 | Sign-in sessions (`auth_sessions`) | Keep her signed in | Neon US | - | 30 days per session; expired rows are not cleaned up | Yes (without session id) | Deleted |
+| Password reset links (`password_reset_tokens`) | "Forgot password?": one-time link by email | Neon US | - | 1 hour per link (used or expired rows stay until the account is deleted) | No (only a one-way hash of the link, no personal content) | Deleted |
 | Profile: name, life stage (`profiles`), roles (`user_roles`) | App personalisation, patient/doctor access | Neon US | Approved doctors see the profile; Anthropic (life stage / name in AI prompts) | Until deletion | Yes | Deleted |
 | Consent log: policy version + time accepted (`consent_log`, migration 024) | Record of what she accepted | Neon US | - | Until deletion | Yes | Deleted |
 | Ask AI answer ratings: 👍/👎, reason from a fixed list, her optional comment (`chat_feedback`, migration 026; a copy stays in the browser until the server stores it) | Quality review of AI answers | Neon US (+ browser local storage) | - | Until deletion | Yes | Deleted |

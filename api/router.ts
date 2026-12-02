@@ -8,10 +8,12 @@ import authCallback from './_routes/auth/callback.js';
 import authChangePassword from './_routes/auth/change-password.js';
 import authDoctorInvite from './_routes/auth/doctor-invite.js';
 import authDoctorSignup from './_routes/auth/doctor-signup.js';
+import authForgotPassword from './_routes/auth/forgot-password.js';
 import authGoogle from './_routes/auth/google.js';
 import authLogin from './_routes/auth/login.js';
 import authLogout from './_routes/auth/logout.js';
 import authMe from './_routes/auth/me.js';
+import authResetPassword from './_routes/auth/reset-password.js';
 import authSignup from './_routes/auth/signup.js';
 import babyScalePhoto from './_routes/baby/scale-photo.js';
 import chatConversation from './_routes/chat/conversation.js';
@@ -75,10 +77,12 @@ export const ROUTES: Record<string, Handler> = {
   'auth/change-password': authChangePassword,
   'auth/doctor-invite': authDoctorInvite,
   'auth/doctor-signup': authDoctorSignup,
+  'auth/forgot-password': authForgotPassword,
   'auth/google': authGoogle,
   'auth/login': authLogin,
   'auth/logout': authLogout,
   'auth/me': authMe,
+  'auth/reset-password': authResetPassword,
   'auth/signup': authSignup,
   'baby/scale-photo': babyScalePhoto,
   'chat/conversation': chatConversation,

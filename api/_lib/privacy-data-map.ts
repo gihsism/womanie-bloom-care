@@ -30,6 +30,7 @@ export const PRIVACY_TABLES: Record<string, TableRule> = {
   // Account
   auth_users: { export: 'rows', erase: 'delete', why: 'password_hash is never exported' },
   auth_sessions: { export: 'rows', erase: 'delete', why: 'exported without the session id' },
+  password_reset_tokens: { export: 'excluded', erase: 'delete', why: 'migration 028; only a one-way hash of each emailed reset link and its times, no personal content, and a secret' },
   profiles: { export: 'rows', erase: 'delete' },
   user_roles: { export: 'rows', erase: 'delete' },
   consent_log: { export: 'rows', erase: 'delete', why: 'migration 024; deleted with the account (no processing remains to justify)' },
