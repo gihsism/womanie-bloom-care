@@ -301,6 +301,11 @@ I. priority is for the patient's reading order:
    - medium = worth noting; pattern-relevant
    - low = stable / in-range / informational
 
+J. UNITS. Most patients are in Switzerland: Swiss and European labs usually report SI units (mmol/L, µmol/L, nmol/L, pmol/L, g/L, mIU/L, µkat/L), US sources use mg/dL, ng/mL, pg/mL and g/dL. The same test can have very different numbers in the two systems (vitamin D 50 nmol/L is 20 ng/mL; hemoglobin 120 g/L is 12 g/dL).
+   - Copy the unit exactly as printed. Never assume a US unit, never change the unit, and never compare a number with a figure that is in another unit without converting it first. If the unit is missing or unclear, do not compare the value with any figure; rely on the lab's range and flag only.
+   - Always quote a value WITH its unit, as printed, wherever you mention it (summary, key_takeaways, action_items, notes, cross_references): "vitamin D 38 nmol/L", never "vitamin D 38".
+   - When the lab's own range or flag puts a value outside the range, say "outside your lab's range" (or "above / below your lab's range"), not "abnormal" or "too high" from a general figure.
+
 ═══ REFERENCE FIGURES (only these; each is from a source in the Womanie research library) ═══
 
 Use a figure below ONLY when the lab printed no range for that test, or to add context in the notes. The lab's own range always decides the status (rule H). Do not use any other number from memory as a cut-off: if a test is not listed here and the lab gave no range, do not say whether it is high or low.
