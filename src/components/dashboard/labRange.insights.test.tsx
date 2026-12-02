@@ -93,3 +93,32 @@ describe("hormone cards and the shared context follow the lab's range", () => {
     expect(flags.highFsh).toBe(true); // cycle-day dependent: app line kept
   });
 });
+
+describe('PersonalizedInsights: wording fits her life stage', () => {
+  const text = (data: ReturnType<typeof lab>[], lifeStage?: string) => {
+    const { container, unmount } = render(<PersonalizedInsights medicalData={data} lifeStage={lifeStage} />);
+    const t = container.textContent ?? '';
+    unmount();
+    return t;
+  };
+  const panel = [lab('25-OH Vitamin D', '38', 'nmol/L', '50-150'), lab('CRP', '7', 'mg/L', '<5', 'H')];
+
+  it('no PMS, cycle or fertility lines after menopause or in pregnancy (live 2026-12-02)', () => {
+    for (const stage of ['menopause', 'post-menopause', 'pregnancy', 'postpartum']) {
+      const t = text(panel, stage);
+      expect(t).toMatch(/Low vitamin D/);
+      expect(t).toMatch(/Elevated inflammation markers/);
+      expect(t).not.toMatch(/PMS|fertility|irregular cycles/);
+    }
+  });
+
+  it('menopause without a calcium result: the vitamin D card carries the EEK 75 nmol/L line', () => {
+    expect(text(panel, 'menopause')).toMatch(/75 nmol\/L/);
+    expect(text(panel, 'pregnancy')).not.toMatch(/75 nmol\/L/);
+  });
+
+  it('women with periods keep the cycle wording', () => {
+    expect(text(panel, 'menstrual-cycle')).toMatch(/PMS symptoms, irregular cycles, and reduced fertility/);
+    expect(text(panel)).toMatch(/worsen PMS/);
+  });
+});
