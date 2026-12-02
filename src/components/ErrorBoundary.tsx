@@ -38,7 +38,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      if (this.props.fallback) return this.props.fallback;
+      // `fallback={null}` means "render nothing" (e.g. the toaster), not "use the default card".
+      if (this.props.fallback !== undefined) return this.props.fallback;
       const stale = isStaleChunkError(this.state.error);
 
       return (
