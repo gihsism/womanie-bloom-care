@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { differenceInDays, format, subDays } from "date-fns";
 import { useCyclePrediction, type PeriodRecord } from "./useCyclePrediction";
@@ -236,5 +236,31 @@ describe("useCyclePrediction — personal ovulation", () => {
     });
     expect(p.currentCycleAnomaly).toBe(true);
     expect(p.anomalyMessage).toContain("Your period is 23 days late");
+  });
+});
+
+describe("useCyclePrediction: the due day itself", () => {
+  const regular = [rec("2026-11-04"), rec("2026-10-07", "2026-10-11"), rec("2026-09-09", "2026-09-13"), rec("2026-08-12", "2026-08-16")];
+
+  it("keeps today as the predicted start on the due day (does not roll a cycle ahead)", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 2, 4, 15)); // 2 Dec, 04:15 local
+      const p = predict({ periodRecords: regular, daySignals: {} });
+      expect(format(p.predictedPeriodStart, "yyyy-MM-dd")).toBe("2026-12-02");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("moves on to the next cycle the day after", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 3, 0, 5));
+      const p = predict({ periodRecords: regular, daySignals: {} });
+      expect(format(p.predictedPeriodStart, "yyyy-MM-dd")).toBe("2026-12-30");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

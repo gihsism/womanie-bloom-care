@@ -53,7 +53,10 @@ export default function CycleDialHero({
   // to day 2. Instead the dial stops on its last day and says she is late.
   const pd = periodDaysUntil({ lastPeriodStart, cycleLength }, now);
   const lateBy = pd != null && pd < 0 && pd >= -MAX_LATE_DAYS ? -pd : 0;
-  const late = lateBy > 0;
+  // Due today (Home's "Period likely today" row): same stop-on-the-last-day
+  // dial, otherwise it wrapped to "Day 1 of 28 · next period in 28 days".
+  const dueToday = pd === 0;
+  const late = lateBy > 0 || dueToday;
   const dialLen = late ? cycleLength : len;
   const dialNow = late ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - lateBy - 1) : now;
   const d = cycleDial(late ? lastPeriodStart : start, dialLen, dialNow, usable ? Math.min(p.averagePeriodLength, 8) : 5, late ? undefined : ovuDay);
@@ -66,7 +69,9 @@ export default function CycleDialHero({
 
   const inDays = (n: number) => (n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
   const toFertileEnd = d.fertileEnd - d.day;
-  const sentence = late
+  const sentence = dueToday
+    ? 'Period likely today. Log it if it started.'
+    : late
     ? `Period ${lateBy} day${lateBy === 1 ? '' : 's'} late? Log it if it started.`
     : ttc && d.daysToFertile === 0
     ? `Your fertile window ends ${inDays(toFertileEnd)}.`

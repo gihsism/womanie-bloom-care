@@ -101,9 +101,14 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <OnboardingProvider>
-        <Suspense fallback={null}>
-          <Toaster />
-        </Suspense>
+        {/* Own boundary: this sits outside the page boundary below, so if its
+            code file is missing right after a deploy, the error would
+            otherwise unmount the whole app and leave a blank screen. */}
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <Toaster />
+          </Suspense>
+        </ErrorBoundary>
         <Sonner />
         <OfflineIndicator />
         <PendingSync />

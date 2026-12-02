@@ -1,6 +1,6 @@
 import { DAY_MONTH_FMT, formatDayRange } from '@/lib/dateFormat';
 import { useMemo } from 'react';
-import { parseISO, differenceInDays, addDays, format, isSameDay } from 'date-fns';
+import { parseISO, differenceInDays, addDays, format, isSameDay, startOfDay } from 'date-fns';
 import type { UserHealthContext } from './useUserHealthContext';
 import { detectOvulation, learnLuteal, type OvulationEstimate, type LearnedCycle } from '@/lib/ovulation';
 
@@ -236,7 +236,11 @@ export function useCyclePrediction({
     const preciseCurrent = currentOvulation && currentOvulation.confidence !== 'low' ? currentOvulation : null;
 
     let predictedPeriodStart = addDays(lastCycleStart, avgCycleLength);
-    while (predictedPeriodStart < now) {
+    // Compare with the start of today, not this minute: the due day itself
+    // is still "today", not a reason to jump a whole cycle ahead (from 00:01
+    // on the due day Home said "Day 29 of 56, next period in 28 days" while
+    // its Today row said "Period likely today").
+    while (predictedPeriodStart < startOfDay(now)) {
       predictedPeriodStart = addDays(predictedPeriodStart, avgCycleLength);
     }
     // Ovulation seen this cycle → the period follows one luteal phase later.
