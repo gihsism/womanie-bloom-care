@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { labNumber } from '@/lib/labValue';
 import { toConventional, type LabMarker } from '@/lib/labUnits';
+import { isHighBy, isLowBy, labSide, type LabSide } from '@/lib/labRange';
 
 interface LabResult {
   title: string;
@@ -90,14 +91,14 @@ interface HormoneInsight {
  * phase ranges compare against (Swiss nmol/L, pmol/L, mIU/L converted,
  * lib/labUnits.ts).
  */
-function getLatestHormone(labResults: LabResult[], names: string[], marker?: LabMarker): { value: number; unit: string; conv: number; raw: LabResult } | null {
+function getLatestHormone(labResults: LabResult[], names: string[], marker?: LabMarker): { value: number; unit: string; conv: number; side: LabSide | null; raw: LabResult } | null {
   for (const name of names) {
     const match = labResults.find(
       l => l.title.toLowerCase().includes(name.toLowerCase()) && l.value && labNumber(l.value) !== null
     );
     if (match) {
       const value = labNumber(match.value) as number;
-      return { value, unit: match.unit || '', conv: marker ? toConventional(marker, value, match.unit).value : value, raw: match };
+      return { value, unit: match.unit || '', conv: marker ? toConventional(marker, value, match.unit).value : value, side: labSide(match), raw: match };
     }
   }
   return null;
@@ -298,7 +299,8 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // TSH and cycle impact
   if (tsh) {
-    if (tsh.value > 4.5) {
+    // Her lab's range or flag decides when the report gives one (lib/labRange.ts).
+    if (isHighBy(tsh.side, tsh.value, 4.5)) {
       insights.push({
         hormone: 'TSH',
         value: tsh.value,
@@ -307,7 +309,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         impact: 'An underactive thyroid can cause heavier periods, longer cycles, fatigue, and difficulty conceiving. Treatment can restore normal cycles.',
         severity: 'caution',
       });
-    } else if (tsh.value < 0.4) {
+    } else if (isLowBy(tsh.side, tsh.value, 0.4)) {
       insights.push({
         hormone: 'TSH',
         value: tsh.value,
@@ -330,7 +332,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // AMH (ovarian reserve)
   if (amh) {
-    if (amh.conv < 1) {
+    if (isLowBy(amh.side, amh.conv, 1)) {
       insights.push({
         hormone: 'AMH',
         value: amh.value,
@@ -339,7 +341,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         impact: 'A lower AMH may mean fewer eggs remaining. If you\'re planning a family, consider discussing timeline and options with a fertility specialist.',
         severity: 'caution',
       });
-    } else if (amh.conv > 5) {
+    } else if (isHighBy(amh.side, amh.conv, 5)) {
       insights.push({
         hormone: 'AMH',
         value: amh.value,
@@ -362,7 +364,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // Prolactin
   if (prolactin) {
-    if (prolactin.conv > 25) {
+    if (isHighBy(prolactin.side, prolactin.conv, 25)) {
       insights.push({
         hormone: 'Prolactin',
         value: prolactin.value,
@@ -376,7 +378,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // Testosterone
   if (testosterone) {
-    if (testosterone.conv > 70) {
+    if (isHighBy(testosterone.side, testosterone.conv, 70)) {
       insights.push({
         hormone: 'Testosterone',
         value: testosterone.value,

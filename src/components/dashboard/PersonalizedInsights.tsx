@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Sparkles, Link2 } from 'lucide-react';
-import { labNumber } from '@/lib/labValue';
+import { labNumber, parseLabRange } from '@/lib/labValue';
+import { isHighBy, isLowBy, labRangeWords, labSide, type LabSide } from '@/lib/labRange';
 import { lpaHigh, shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 import { fastingGlucoseHigh, hba1cPercent, homaIR as homaIRFrom, isHba1cIfcc, withUnit } from '@/lib/bloodSugar';
 
@@ -23,6 +24,8 @@ interface CrossInsight {
   explanation: string;
   recommendation: string;
   severity: 'positive' | 'neutral' | 'attention' | 'urgent';
+  /** "Ferritin 12 µg/L is below your lab's range (15-150)": the results behind it that her lab marks outside its own range. */
+  labRange?: string;
 }
 
 interface PersonalizedInsightsProps {
@@ -36,7 +39,7 @@ interface PersonalizedInsightsProps {
  * converted, lib/labUnits.ts); `shown` is her own value and unit for the
  * sentence she reads.
  */
-function findTest(data: LabResult[], names: string[], marker?: LabMarker): { value: number; shown: string; status: string | null; raw: LabResult } | null {
+function findTest(data: LabResult[], names: string[], marker?: LabMarker): { value: number; shown: string; side: LabSide | null; status: string | null; raw: LabResult } | null {
   for (const name of names) {
     const match = data.find(
       d => d.data_type === 'lab_result' && d.title.toLowerCase().includes(name.toLowerCase()) && d.value && labNumber(d.value) !== null
@@ -44,7 +47,7 @@ function findTest(data: LabResult[], names: string[], marker?: LabMarker): { val
     if (match) {
       const lab = labNumber(match.value) as number;
       const value = marker ? toConventional(marker, lab, match.unit).value : lab;
-      return { value, shown: shownValue(lab, match.unit, marker), status: match.status, raw: match };
+      return { value, shown: shownValue(lab, match.unit, marker), side: labSide(match), status: match.status, raw: match };
     }
   }
   return null;
@@ -56,6 +59,17 @@ const VIT_D_LOW_NG_ML = 20;
 
 function generateCrossInsights(data: LabResult[], lifeStage?: string | null): CrossInsight[] {
   const insights: CrossInsight[] = [];
+  // Below / above a line: her lab's own range or high / low flag decides
+  // when the report gives one (lib/labRange.ts), else the app's line.
+  const lo = (t: { value: number; side: LabSide | null } | null, line: number) => !!t && isLowBy(t.side, t.value, line);
+  // "More than twice the upper limit": twice her lab's upper limit when it printed one.
+  const twiceUpper = (t: { value: number; raw: LabResult } | null, line: number) => {
+    if (!t) return false;
+    const r = parseLabRange(t.raw.reference_range, { title: t.raw.title, unit: t.raw.unit ?? undefined });
+    const lab = labNumber(t.raw.value);
+    return r && !r.check && r.high != null && lab != null ? lab > 2 * r.high : t.value > line;
+  };
+  const hi = (t: { value: number; side: LabSide | null } | null, line: number) => !!t && isHighBy(t.side, t.value, line);
 
   const iron = findTest(data, ['Iron', 'Serum Iron'], 'iron');
   const ferritin = findTest(data, ['Ferritin']);
@@ -68,7 +82,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   const hba1c = findTest(data, ['HbA1c', 'Hemoglobin A1c', 'Glycated Hemoglobin']);
   // Swiss labs report glucose in mmol/L and HbA1c often in mmol/mol: the
   // thresholds below work on any of those units (lib/bloodSugar.ts).
-  const glucoseHigh = !!glucose && fastingGlucoseHigh(glucose.value, glucose.raw.unit);
+  const glucoseHigh = !!glucose && (glucose.side ? glucose.side === 'high' : fastingGlucoseHigh(glucose.value, glucose.raw.unit));
   const hba1cPct = hba1c ? hba1cPercent(hba1c.value, hba1c.raw.unit) : null;
   const cholesterol = findTest(data, ['Total Cholesterol', 'Cholesterol'], 'cholesterol');
   const ldl = findTest(data, ['LDL', 'LDL Cholesterol'], 'ldl');
@@ -83,12 +97,12 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   const wbc = findTest(data, ['White Blood Cells', 'WBC']);
 
   // Iron + Hemoglobin + Period connection
-  if (ferritin && ferritin.value < 30) {
+  if (lo(ferritin, 30)) {
     const relatedTests = ['Ferritin'];
     if (hemoglobin) relatedTests.push('Hemoglobin');
     if (iron) relatedTests.push('Iron');
 
-    const isAnemic = hemoglobin && hemoglobin.value < 12;
+    const isAnemic = lo(hemoglobin, 12);
     insights.push({
       title: isAnemic ? 'Low iron & anemia — may be linked to your periods' : 'Your iron stores are running low',
       emoji: '🩸',
@@ -104,21 +118,22 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Thyroid + Cycle irregularity
-  if (tsh && (tsh.value > 4.5 || tsh.value < 0.4)) {
+  const tshHigh = hi(tsh, 4.5);
+  if (tsh && (tshHigh || lo(tsh, 0.4))) {
     const connectedTests = ['TSH'];
     if (progesterone) connectedTests.push('Progesterone');
     if (estradiol) connectedTests.push('Estradiol');
 
     insights.push({
-      title: tsh.value > 4.5
+      title: tshHigh
         ? 'Underactive thyroid may be affecting your cycle'
         : 'Overactive thyroid may be affecting your cycle',
       emoji: '🦋',
       connectedTests,
-      explanation: tsh.value > 4.5
+      explanation: tshHigh
         ? 'A high TSH can mean an underactive thyroid. That slows your metabolism and can make periods heavier, longer, or irregular. It can also cause fatigue, weight gain, and difficulty conceiving.'
         : 'A low TSH can mean an overactive thyroid. That speeds up metabolism and can make periods lighter, shorter, or absent. It can also cause anxiety, weight loss, and irregular ovulation.',
-      recommendation: tsh.value > 4.5
+      recommendation: tshHigh
         ? 'Ask your doctor whether a re-test or treatment is needed; if the thyroid is underactive, treatment usually brings cycles back to normal. If you\'re trying to conceive, mention it early.'
         : 'Ask your doctor whether more thyroid tests are needed; if the thyroid is overactive, treatment can bring your cycle back to normal.',
       severity: 'attention',
@@ -128,7 +143,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   // Vitamin D + Mood + Cycle. Low = below 20 ng/mL (50 nmol/L, how Swiss
   // labs report it): the level BLV, EFSA and the US NIH treat as enough for
   // bone health; there is no agreed 30 ng/mL target (research round 3).
-  if (vitD && vitD.value < VIT_D_LOW_NG_ML) {
+  if (lo(vitD, VIT_D_LOW_NG_ML)) {
     insights.push({
       title: 'Low vitamin D — can affect mood, energy, and fertility',
       emoji: '☀️',
@@ -141,7 +156,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
 
   // B12 + Folate + Fertility
   if (lifeStage === 'conception' || lifeStage === 'ivf') {
-    if (folate && folate.value < 5) {
+    if (lo(folate, 5)) {
       insights.push({
         title: 'Low folate — important if you\'re trying to conceive',
         emoji: '🤰',
@@ -153,7 +168,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
         severity: 'urgent',
       });
     }
-    if (vitB12 && vitB12.value < 200) {
+    if (lo(vitB12, 200)) {
       insights.push({
         title: 'Low B12 — may affect fertility and pregnancy',
         emoji: '💊',
@@ -166,7 +181,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Blood sugar + hormones (PCOS link)
-  if (glucoseHigh && testosterone && testosterone.value > 50) {
+  if (glucoseHigh && hi(testosterone, 50)) {
     insights.push({
       title: 'Elevated glucose + testosterone — possible PCOS pattern',
       emoji: '🔗',
@@ -178,7 +193,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Cholesterol + Menopause
-  if ((lifeStage === 'menopause' || lifeStage === 'post-menopause') && ldl && ldl.value > 130) {
+  if ((lifeStage === 'menopause' || lifeStage === 'post-menopause') && hi(ldl, 130)) {
     insights.push({
       title: 'Rising LDL cholesterol — common after menopause',
       emoji: '❤️',
@@ -190,7 +205,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Calcium + Vitamin D + Bone health (menopause)
-  if ((lifeStage === 'menopause' || lifeStage === 'post-menopause') && vitD && vitD.value < VIT_D_LOW_NG_ML && calcium) {
+  if ((lifeStage === 'menopause' || lifeStage === 'post-menopause') && lo(vitD, VIT_D_LOW_NG_ML) && calcium) {
     insights.push({
       title: 'Low vitamin D with menopause — bone health risk',
       emoji: '🦴',
@@ -202,9 +217,9 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // CRP + Overall inflammation
-  if (crp && crp.value > 3) {
+  if (hi(crp, 3)) {
     const connected = ['CRP'];
-    if (wbc && wbc.value > 11) connected.push('White Blood Cells');
+    if (hi(wbc, 11)) connected.push('White Blood Cells');
     insights.push({
       title: 'Elevated inflammation markers',
       emoji: '🔥',
@@ -216,7 +231,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Magnesium + PMS
-  if (magnesium && magnesium.value < 1.7) {
+  if (lo(magnesium, 1.7)) {
     insights.push({
       title: 'Low magnesium — may worsen PMS and cramps',
       emoji: '💫',
@@ -233,10 +248,10 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     // below are the app's own check, not targets (there is no agreed
     // 30 ng/mL vitamin D target, see round 3), so no "need ≥" figures.
     const issues = [];
-    if (ferritin && ferritin.value < 30) issues.push(`ferritin ${ferritin.shown}`);
-    if (vitD && vitD.value < VIT_D_LOW_NG_ML) issues.push(`vitamin D ${vitD.shown}`);
-    if (folate && folate.value < 5) issues.push(`folate ${folate.shown}`);
-    if (vitB12 && vitB12.value < 200) issues.push(`B12 ${vitB12.shown}`);
+    if (lo(ferritin, 30)) issues.push(`ferritin ${ferritin.shown}`);
+    if (lo(vitD, VIT_D_LOW_NG_ML)) issues.push(`vitamin D ${vitD.shown}`);
+    if (lo(folate, 5)) issues.push(`folate ${folate.shown}`);
+    if (lo(vitB12, 200)) issues.push(`B12 ${vitB12.shown}`);
 
     if (issues.length >= 2) {
       insights.push({
@@ -274,8 +289,8 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   if (lifeStage === 'pregnancy') {
     const alt = findTest(data, ['ALT'], 'alt');
     const ast = findTest(data, ['AST'], 'ast');
-    const lowPlatelets = platelets && platelets.value < 150;
-    const highLiver = (alt && alt.value > 35) || (ast && ast.value > 35);
+    const lowPlatelets = lo(platelets, 150);
+    const highLiver = hi(alt, 35) || hi(ast, 35);
 
     if (lowPlatelets && highLiver) {
       insights.push({
@@ -290,7 +305,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Vitamin D + Calcium absorption
-  if (vitD && vitD.value < 20 && calcium && calcium.value < 8.5) {
+  if (lo(vitD, 20) && lo(calcium, 8.5)) {
     insights.push({
       title: 'Low vitamin D is impairing calcium absorption',
       emoji: '🦴',
@@ -302,7 +317,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Iron + B12 + Folate — triple deficiency = fatigue combo
-  if (ferritin && ferritin.value < 30 && vitB12 && vitB12.value < 300 && folate && folate.value < 10) {
+  if (lo(ferritin, 30) && lo(vitB12, 300) && lo(folate, 10)) {
     insights.push({
       // Research round 10: "energy should improve within 4-8 weeks" and the
       // three-supplement plan were unsourced; the doctor decides treatment.
@@ -316,7 +331,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Inflammation + Thyroid connection
-  if (crp && crp.value > 3 && tsh && tsh.value > 4) {
+  if (hi(crp, 3) && hi(tsh, 4)) {
     insights.push({
       title: 'Inflammation may be linked to your thyroid',
       emoji: '🔗',
@@ -338,8 +353,8 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     const connected = ['LH', 'FSH'];
     if (testosterone) connected.push('Testosterone');
     if (amh) connected.push('AMH');
-    const hasHighT = testosterone && testosterone.value > 86;
-    const hasHighAMH = amh && amh.value > 3.5;
+    const hasHighT = hi(testosterone, 86);
+    const hasHighAMH = hi(amh, 3.5);
     insights.push({
       title: 'LH/FSH ratio suggests possible PCOS pattern',
       emoji: '🔬',
@@ -366,12 +381,12 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Low SHBG amplifying androgens
-  if (shbg && shbg.value < 18) {
+  if (lo(shbg, 18)) {
     insights.push({
       title: 'Low SHBG — may amplify androgen effects',
       emoji: '🧬',
       connectedTests: ['SHBG', ...(testosterone ? ['Testosterone'] : [])],
-      explanation: `Your SHBG (Sex Hormone Binding Globulin) is ${shbg.value} nmol/L, which is below normal (<18). Low SHBG means more free testosterone is active in your body, even if total testosterone appears normal. This can cause acne, hirsutism, and hair loss.`,
+      explanation: `Your SHBG (Sex Hormone Binding Globulin) is ${shbg.shown}, which is ${labRangeWords(shbg.side, shbg.raw.reference_range) || 'below the usual range (<18 nmol/L)'}. Low SHBG means more free testosterone is active in your body, even if total testosterone appears normal. This can cause acne, hirsutism, and hair loss.`,
       recommendation: 'Low SHBG is often linked to insulin resistance. Addressing insulin resistance (exercise, dietary changes) can help raise SHBG naturally. Your doctor may calculate your Free Androgen Index for a clearer picture.',
       severity: 'attention',
     });
@@ -380,7 +395,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   // ═══ ENDOMETRIOSIS MARKERS ═══
   const ca125 = findTest(data, ['CA-125', 'CA125', 'Cancer Antigen 125']);
   const nlr = findTest(data, ['NLR', 'Neutrophil-to-Lymphocyte Ratio']);
-  if (ca125 && ca125.value > 35) {
+  if (hi(ca125, 35)) {
     const connected = ['CA-125'];
     if (crp) connected.push('CRP');
     if (nlr) connected.push('NLR');
@@ -388,14 +403,14 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'Raised CA-125: worth discussing with your doctor',
       emoji: '🔍',
       connectedTests: connected,
-      explanation: `Your CA-125 is ${ca125.value} U/mL (normal <35). CA-125 is often higher in endometriosis, mostly in more advanced stages, but it can also rise during a period, with ovarian cysts or with pelvic infection. A normal value does not rule endometriosis out.${crp && crp.value > 3 ? ' Your elevated CRP supports an inflammatory process.' : ''}`,
+      explanation: `Your CA-125 is ${ca125.shown} (${labRangeWords(ca125.side, ca125.raw.reference_range) || 'many labs use under 35 U/mL'}). CA-125 is often higher in endometriosis, mostly in more advanced stages, but it can also rise during a period, with ovarian cysts or with pelvic infection. A normal value does not rule endometriosis out.${hi(crp, 3) ? ' Your elevated CRP supports an inflammatory process.' : ''}`,
       recommendation: 'If you experience painful periods, chronic pelvic pain, or pain during intercourse, discuss endometriosis evaluation with your doctor. The ESHRE endometriosis guideline (2022) advises against using CA-125 or other blood tests to diagnose endometriosis.',
       severity: 'attention',
     });
   }
 
   // ═══ FERTILITY / OVARIAN RESERVE ═══
-  if (amh && amh.value < 1.1 && lifeStage !== 'menopause') {
+  if (lo(amh, 1.1) && lifeStage !== 'menopause') {
     const connected = ['AMH'];
     if (fsh) connected.push('FSH');
     insights.push({
@@ -414,7 +429,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
 
   // Day 3 FSH elevated (fertility concern)
   if (fsh && fsh.value > 10 && lifeStage !== 'menopause' && lifeStage !== 'perimenopause') {
-    if (!amh || amh.value >= 1.1) { // Don't duplicate if already covered by AMH insight
+    if (!amh || !lo(amh, 1.1)) { // Don't duplicate if already covered by AMH insight
       insights.push({
         title: fsh.value > 15 ? 'Elevated FSH — may indicate reduced ovarian reserve' : 'FSH is borderline — worth monitoring',
         emoji: '📈',
@@ -443,7 +458,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   const ctx = findTest(data, ['CTX', 'C-Telopeptide', 'Beta-CrossLaps'], 'ctx');
   const p1np = findTest(data, ['P1NP', 'Procollagen Type I']);
 
-  if (vitD && vitD.value < 20 && pth && pth.value > 65) {
+  if (lo(vitD, 20) && hi(pth, 65)) {
     insights.push({
       title: 'Low vitamin D is driving elevated PTH — bone loss risk',
       emoji: '🦴',
@@ -455,7 +470,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   if (ctx && p1np) {
-    if (ctx.value > 0.5 && p1np.value < 30) {
+    if (hi(ctx, 0.5) && lo(p1np, 30)) {
       insights.push({
         title: 'Bone resorption exceeds formation — net bone loss',
         emoji: '🦴',
@@ -472,26 +487,26 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   const rf = findTest(data, ['RF', 'Rheumatoid Factor']);
   const antiCCP = findTest(data, ['Anti-CCP', 'Cyclic Citrullinated Peptide']);
 
-  if (antiTPO && antiTPO.value > 35) {
+  if (hi(antiTPO, 35)) {
     const connected = ['Anti-TPO'];
     if (tsh) connected.push('TSH');
     insights.push({
       title: 'Positive thyroid antibodies — Hashimoto\'s thyroiditis',
       emoji: '🦋',
       connectedTests: connected,
-      explanation: `Your anti-TPO is ${antiTPO.value} IU/mL (positive >35). This indicates your immune system is attacking your thyroid gland (Hashimoto's). Hashimoto's is much more common in women than in men.${tsh && tsh.value > 4 ? ` Your elevated TSH (${tsh.value}) suggests the thyroid is already underperforming.` : ' Your thyroid function may still be normal now, but monitoring is important.'}`,
-      recommendation: tsh && tsh.value > 4
+      explanation: `Your anti-TPO is ${antiTPO.shown} (${labRangeWords(antiTPO.side, antiTPO.raw.reference_range) || 'positive above 35 IU/mL on many tests'}). This indicates your immune system is attacking your thyroid gland (Hashimoto's). Hashimoto's is much more common in women than in men.${hi(tsh, 4) ? ` Your elevated TSH (${tsh.value}) suggests the thyroid is already underperforming.` : ' Your thyroid function may still be normal now, but monitoring is important.'}`,
+      recommendation: hi(tsh, 4)
         // Research round 10: no medicine advice, recheck interval or TSH
         // target in the app's voice (none of them is sourced here).
         ? 'Ask your doctor whether you need thyroid medicine. If you start it, your doctor rechecks TSH to find the right dose. If you are trying to conceive or are pregnant, tell your doctor, as the targets are different then.'
         // Round 11: no fixed recheck interval (unsourced); "many ...
         // eventually" overstated how often the thyroid becomes underactive.
         : 'Ask your doctor when to recheck your TSH. Some people with positive antibodies develop an underactive thyroid over the years. If you notice tiredness, weight gain or irregular periods, ask for a check sooner.',
-      severity: tsh && tsh.value > 4 ? 'attention' : 'neutral',
+      severity: hi(tsh, 4) ? 'attention' : 'neutral',
     });
   }
 
-  if (rf && rf.value > 14 && antiCCP && antiCCP.value > 5) {
+  if (hi(rf, 14) && hi(antiCCP, 5)) {
     insights.push({
       title: 'Both RA markers positive — high specificity for rheumatoid arthritis',
       emoji: '🤲',
@@ -507,7 +522,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   const ab2gp = findTest(data, ['Anti-Beta-2 Glycoprotein', 'Anti-B2GP1', 'Beta-2 Glycoprotein']);
   const lupusAnticoag = data.find(d => d.title.toLowerCase().includes('lupus anticoagulant') && d.value?.toLowerCase() === 'positive');
 
-  if ((acl && acl.value > 40) || (ab2gp && ab2gp.value >= 20) || lupusAnticoag) {
+  if (hi(acl, 40) || (ab2gp && (ab2gp.side ? ab2gp.side === 'high' : ab2gp.value >= 20)) || lupusAnticoag) {
     const connected: string[] = [];
     if (acl) connected.push('Anticardiolipin');
     if (ab2gp) connected.push('Anti-Beta-2 Glycoprotein');
@@ -541,7 +556,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     });
   }
 
-  if (apoB && apoB.value > 100) {
+  if (hi(apoB, 100)) {
     if (!ldl || !hdl || ldl.value / hdl.value <= 3.5) { // Don't duplicate if cholesterol ratio already flagged
       insights.push({
         title: 'Elevated ApoB — a more precise cardiovascular marker',
@@ -554,12 +569,12 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     }
   }
 
-  if (homocysteine && homocysteine.value > 15) {
+  if (hi(homocysteine, 15)) {
     insights.push({
       title: 'Elevated homocysteine — cardiovascular and neural tube risk',
       emoji: '🧪',
       connectedTests: ['Homocysteine', ...(vitB12 ? ['Vitamin B12'] : []), ...(folate ? ['Folate'] : [])],
-      explanation: `Your homocysteine is ${homocysteine.value} μmol/L (many labs give about 15 as the upper limit). High homocysteine is linked with a higher risk of blood clots, heart disease and stroke.${vitB12 && vitB12.value < 300 ? ' Your low B12 is likely contributing.' : ''}${folate && folate.value < 10 ? ' Low folate is also a factor.' : ''}${lifeStage === 'conception' || lifeStage === 'pregnancy' ? ' High homocysteine in pregnancy is linked with neural tube defects in the baby; folic acid lowers that risk.' : ''}`,
+      explanation: `Your homocysteine is ${shownValue(homocysteine.value, homocysteine.raw.unit || "μmol/L")} (${labRangeWords(homocysteine.side, homocysteine.raw.reference_range) || 'many labs give about 15 μmol/L as the upper limit'}). High homocysteine is linked with a higher risk of blood clots, heart disease and stroke.${lo(vitB12, 300) ? ' Your low B12 is likely contributing.' : ''}${lo(folate, 10) ? ' Low folate is also a factor.' : ''}${lifeStage === 'conception' || lifeStage === 'pregnancy' ? ' High homocysteine in pregnancy is linked with neural tube defects in the baby; folic acid lowers that risk.' : ''}`,
       recommendation: 'B12 and folate usually lower homocysteine; ask your doctor which you need. A recheck about 3 months after starting is an app reminder, not a guideline.',
       severity: lifeStage === 'pregnancy' || lifeStage === 'conception' ? 'urgent' : 'attention',
     });
@@ -567,12 +582,12 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
 
   // ═══ PROLACTIN + HAIR/FERTILITY ═══
   const prolactin = findTest(data, ['Prolactin'], 'prolactin');
-  if (prolactin && prolactin.value > 29) {
+  if (hi(prolactin, 29)) {
     insights.push({
       title: 'Elevated prolactin — may affect periods and hair',
       emoji: '💇',
       connectedTests: ['Prolactin'],
-      explanation: `Your prolactin is ${prolactin.shown} (normal about 2-29 ng/mL, about 40-600 mIU/L). High prolactin can suppress ovulation, cause irregular or absent periods, and sometimes a milky discharge from the nipples. Common causes include stress, medications, and rarely, a pituitary adenoma.`,
+      explanation: `Your prolactin is ${prolactin.shown} (${labRangeWords(prolactin.side, prolactin.raw.reference_range) || 'normal about 2-29 ng/mL, about 40-600 mIU/L'}). High prolactin can suppress ovulation, cause irregular or absent periods, and sometimes a milky discharge from the nipples. Common causes include stress, medications, and rarely, a pituitary adenoma.`,
       recommendation: 'Discuss with your doctor. If significantly elevated, they may order a pituitary MRI. Medications (cabergoline or bromocriptine) are very effective at normalizing prolactin.',
       severity: prolactin.value > 100 ? 'urgent' : 'attention',
     });
@@ -581,7 +596,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   // ═══ LIVER ENZYMES + CONTRACEPTION ═══
   const alt = findTest(data, ['ALT', 'Alanine Aminotransferase', 'SGPT'], 'alt');
   const ast = findTest(data, ['AST', 'Aspartate Aminotransferase', 'SGOT'], 'ast');
-  if ((alt && alt.value > 70) || (ast && ast.value > 70)) {
+  if (twiceUpper(alt, 70) || twiceUpper(ast, 70)) {
     const hasContraceptionContext = data.some(d => d.data_type === 'medication' && d.title.toLowerCase().includes('contracepti'));
     if (hasContraceptionContext) {
       insights.push({
@@ -646,8 +661,8 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   const mcv = findTest(data, ['MCV', 'Mean Corpuscular Volume']);
   const mch = findTest(data, ['MCH', 'Mean Corpuscular Hemoglobin']);
   const hba2 = findTest(data, ['HbA2', 'Hemoglobin A2']);
-  if (mcv && mcv.value < 80 && mch && mch.value < 27) {
-    if (ferritin && ferritin.value >= 30) {
+  if (lo(mcv, 80) && lo(mch, 27)) {
+    if (ferritin && !lo(ferritin, 30)) {
       insights.push({
         title: 'Small red blood cells with normal iron — possible thalassemia trait',
         emoji: '🩸',
@@ -672,6 +687,19 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       recommendation: 'Keep doing what you\'re doing! Regular checkups and maintaining healthy habits will help you stay on track.',
       severity: 'positive',
     });
+  }
+
+  // Say which of the results behind each insight her own lab puts outside
+  // its range (the lab's range decides, see lo / hi above).
+  for (const ins of insights) {
+    const parts: string[] = [];
+    for (const name of ins.connectedTests) {
+      const r = data.find(d => d.data_type === 'lab_result' && d.title.toLowerCase().includes(name.toLowerCase()) && labNumber(d.value) !== null);
+      if (!r) continue;
+      const words = labRangeWords(labSide(r), r.reference_range);
+      if (words) parts.push(`${name} ${shownValue(labNumber(r.value) as number, r.unit)} is ${words}`);
+    }
+    if (parts.length) ins.labRange = `Outside your lab's range: ${parts.join('; ')}.`;
   }
 
   return insights;
@@ -723,6 +751,7 @@ export default function PersonalizedInsights({ medicalData, lifeStage }: Persona
 
                     <p className="text-sm text-foreground/80 leading-relaxed mb-3">
                       {insight.explanation}
+                      {insight.labRange && <span className="block mt-1 text-foreground/70">{insight.labRange}</span>}
                     </p>
 
                     <div className="bg-white/60 dark:bg-white/5 rounded-lg px-3 py-2.5 border border-border/30">

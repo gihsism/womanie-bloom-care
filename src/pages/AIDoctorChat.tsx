@@ -605,12 +605,12 @@ export default function AIDoctorChat() {
     // static range. Server validates the shape and ignores anything
     // outside what it expects.
     const flagsBits: string[] = [];
-    if (healthContext.tshOutOfRange && healthContext.labs.tsh) flagsBits.push(`TSH ${healthContext.labs.tsh.value} mIU/L (out of 0.4–4.0)`);
+    if (healthContext.tshOutOfRange && healthContext.labs.tsh) flagsBits.push(`TSH ${healthContext.labs.tsh.value} mIU/L (${healthContext.labs.tsh.labSide ? "outside her lab's range" : 'out of 0.4–4.0'})`);
     if (healthContext.menopausalFsh && healthContext.labs.fsh) flagsBits.push(`FSH ${healthContext.labs.fsh.value} IU/L (menopausal range)`);
     else if (healthContext.highFsh && healthContext.labs.fsh) flagsBits.push(`FSH ${healthContext.labs.fsh.value} IU/L (above 10 — diminished reserve threshold)`);
     if (healthContext.pcosLhFshPattern) flagsBits.push('LH/FSH > 2 with elevated LH (PCOS pattern)');
-    if (healthContext.highProlactin && healthContext.labs.prolactin) flagsBits.push(`prolactin ${healthContext.labs.prolactin.value} ng/mL (elevated)`);
-    if (healthContext.highTestosterone && healthContext.labs.testosterone_total) flagsBits.push(`testosterone ${healthContext.labs.testosterone_total.value} ng/dL (above range)`);
+    if (healthContext.highProlactin && healthContext.labs.prolactin) flagsBits.push(`prolactin ${healthContext.labs.prolactin.value} ng/mL (${healthContext.labs.prolactin.labSide ? "above her lab's range" : 'elevated'})`);
+    if (healthContext.highTestosterone && healthContext.labs.testosterone_total) flagsBits.push(`testosterone ${healthContext.labs.testosterone_total.value} ng/dL (${healthContext.labs.testosterone_total.labSide ? "above her lab's range" : 'above range'})`);
     const amhSummary = healthContext.amhAssessment && healthContext.labs.amh
       ? `${healthContext.labs.amh.value} ng/mL for ages ${healthContext.amhAssessment.ageBracket} — ${healthContext.amhAssessment.reserveLabel.replace(/_/g, ' ')} reserve (median ${healthContext.amhAssessment.median}, p5 ${healthContext.amhAssessment.p5} – p95 ${healthContext.amhAssessment.p95})`
       : null;
