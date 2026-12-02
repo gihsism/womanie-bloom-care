@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -140,6 +141,7 @@ const stages = [
 
 export default function MenopauseDashboard({ isPostMenopause = false, onNavigateToDoctorChat, withHero = false }: MenopauseDashboardProps) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const userId = user?.id;
   const scope = isPostMenopause ? 'post' : 'meno';
   const [trackedSymptoms, setTrackedSymptoms] = useState<Set<string>>(new Set());
@@ -561,25 +563,33 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
           <Card className="p-4">
             <div className="space-y-2">
               {(isPostMenopause ? [
-                { title: 'Osteoporosis Prevention', subtitle: 'DEXA scans, calcium, exercise, and medication options', emoji: '🦴' },
-                { title: 'Heart Health After Menopause', subtitle: 'Risk factors, prevention, and warning signs', emoji: '❤️' },
-                { title: 'Brain Health & Cognition', subtitle: 'Protecting memory and mental sharpness', emoji: '🧠' },
-                { title: 'Staying Active at Every Age', subtitle: 'Safe, effective exercise for post-menopause', emoji: '🏃‍♀️' },
-                { title: 'Nutrition for Longevity', subtitle: 'Key nutrients, supplements, and meal planning', emoji: '🥗' },
-                { title: 'Pelvic Floor Health', subtitle: 'Exercises and treatments for bladder health', emoji: '💪' },
-                { title: 'Cancer Screening Guide', subtitle: 'What tests to get and when', emoji: '🩺' },
-                { title: 'Thriving in Post-Menopause', subtitle: 'Mental health, relationships, and purpose', emoji: '🌻' },
+                { title: 'Bone health and osteoporosis', subtitle: 'Research summaries: bone density, calcium, vitamin D, exercise', emoji: '🦴', topic: 'bone-health' },
+                { title: 'Heart health after menopause', subtitle: 'Research summaries: weight, heart and metabolism', emoji: '❤️', topic: 'menopause-weight-heart' },
+                { title: 'Memory, joints and skin', subtitle: 'Research summaries on changes after menopause', emoji: '🧠', topic: 'menopause-cognition-joints' },
+                { title: 'Staying active', subtitle: 'Research summaries on physical activity for women', emoji: '🏃‍♀️', topic: 'physical-activity-women' },
+                { title: 'Healthy weight and diet', subtitle: 'Research summaries on diet and weight', emoji: '🥗', topic: 'weight-diet' },
+                { title: 'Pelvic floor health', subtitle: 'Research summaries: exercises and treatments for bladder health', emoji: '💪', topic: 'pelvic-floor' },
+                { title: 'Your cancer screenings', subtitle: 'Mammogram, smear test and bowel screening: your screening list on this page', emoji: '🩺', anchor: 'screening' },
+                { title: 'Mood and wellbeing', subtitle: 'Research summaries on mood in and after menopause', emoji: '🌻', topic: 'menopause-mood' },
               ] : [
-                { title: 'HRT: What You Need to Know', subtitle: 'Hormone replacement therapy options, risks and benefits', emoji: '💊' },
-                { title: 'Nutrition After 45', subtitle: 'Foods that support bone, heart, and brain health', emoji: '🥗' },
-                { title: 'Exercise for Menopause', subtitle: 'Best workouts for this life stage', emoji: '🏋️' },
-                { title: 'Managing Hot Flashes', subtitle: 'What helps and when to see a doctor', emoji: '🌡️' },
-                { title: 'Sleep Solutions', subtitle: 'Evidence-based tips for better rest', emoji: '🛏️' },
-                { title: 'Mental Health & Menopause', subtitle: 'Understanding mood changes and getting support', emoji: '🧠' },
-                { title: 'Bone Health Guide', subtitle: 'DEXA scans, calcium, and prevention strategies', emoji: '🦴' },
-                { title: 'When to See Your Doctor', subtitle: 'Warning signs and recommended screenings', emoji: '🩺' },
-              ]).map(resource => (
-                <button key={resource.title} className="w-full flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted/60 transition-colors text-left">
+                { title: 'HRT: benefits and risks', subtitle: 'Research summaries on hormone therapy', emoji: '💊', topic: 'hrt-benefits-risks' },
+                { title: 'Weight, heart and metabolism', subtitle: 'Research summaries on nutrition and heart health in menopause', emoji: '🥗', topic: 'menopause-weight-heart' },
+                { title: 'Staying active', subtitle: 'Research summaries on physical activity for women', emoji: '🏋️', topic: 'physical-activity-women' },
+                { title: 'Hot flushes and night sweats', subtitle: 'Research summaries: what helps', emoji: '🌡️', topic: 'hot-flushes' },
+                { title: 'Sleep in menopause', subtitle: 'Research summaries on sleep', emoji: '🛏️', topic: 'menopause-sleep' },
+                { title: 'Mood and brain fog', subtitle: 'Research summaries on mood changes and support', emoji: '🧠', topic: 'menopause-mood' },
+                { title: 'Bone health', subtitle: 'Research summaries: bone density, calcium, vitamin D', emoji: '🦴', topic: 'bone-health' },
+                { title: 'Your screenings', subtitle: 'Mammogram, smear test, blood pressure: your screening list on this page', emoji: '🩺', anchor: 'screening' },
+              ] as Array<{ title: string; subtitle: string; emoji: string; topic?: string; anchor?: string }>).map(resource => (
+                <button
+                  key={resource.title}
+                  type="button"
+                  onClick={() => {
+                    if (resource.topic) navigate(`/library?stage=all&topic=${resource.topic}`);
+                    else if (resource.anchor) document.getElementById(resource.anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="w-full flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted/60 transition-colors text-left"
+                >
                   <div className="flex items-center gap-3">
                     <span className="text-lg">{resource.emoji}</span>
                     <div>
