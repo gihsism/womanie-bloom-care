@@ -287,6 +287,19 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
+    // A revoked or rejected doctor cannot edit her directory profile. A
+    // pending one still can, so it is ready when the admin reviews it.
+    if (table === 'doctor_profiles' && (operation === 'update' || operation === 'upsert' || operation === 'delete')) {
+      const locked = await sql.query(
+        `SELECT 1 FROM doctor_profiles
+          WHERE user_id = $1 AND verification_status IN ('revoked', 'rejected') LIMIT 1`,
+        [user.id]
+      );
+      if (locked.length > 0) {
+        return res.status(403).json({ error: 'Your doctor account is not active, so the profile cannot be changed' });
+      }
+    }
+
     // Doctor-only rows: a patient account must not create a schedule or
     // consultation settings under its own id.
     if (
