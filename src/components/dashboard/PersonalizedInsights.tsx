@@ -77,6 +77,9 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     return r && !r.check && r.high != null && lab != null ? lab > 2 * r.high : t.value > line;
   };
   const hi = <T extends { value: number; side: LabSide | null }>(t: T | null, line: number): t is T => !!t && isHighBy(t.side, t.value, line);
+  // Stages with periods (PMS, cycle and fertility wording fits) vs not.
+  const menopausal = lifeStage === 'menopause' || lifeStage === 'post-menopause';
+  const cycling = !menopausal && lifeStage !== 'pregnancy' && lifeStage !== 'postpartum';
 
   const iron = findTest(data, ['Iron', 'Serum Iron'], 'iron');
   const ferritin = findTest(data, ['Ferritin']);
@@ -151,11 +154,19 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   // labs report it): the level BLV, EFSA and the US NIH treat as enough for
   // bone health; there is no agreed 30 ng/mL target (research round 3).
   if (lo(vitD, VIT_D_LOW_NG_ML)) {
+    // PMS, cycles and fertility only for women who have periods; after
+    // menopause the bone line (EEK 75 nmol/L) is what matters, unless the
+    // calcium insight below already says it.
+    const boneLine = menopausal && !calcium
+      ? ' For older people the Swiss Federal Commission for Nutrition (EEK 2012) considers about 75 nmol/L (30 ng/mL) desirable to help prevent falls and fractures.'
+      : '';
     insights.push({
-      title: 'Low vitamin D — can affect mood, energy, and fertility',
+      title: cycling ? 'Low vitamin D — can affect mood, energy, and fertility' : 'Low vitamin D — matters for your bones',
       emoji: '☀️',
       connectedTests: ['Vitamin D'],
-      explanation: `Your vitamin D (${vitD.shown}) is below 50 nmol/L (20 ng/mL), the level Swiss and European nutrition bodies (BLV, EFSA) and the US NIH count as enough for bone health. Vitamin D plays a role in mood regulation, immune function, and reproductive health. Low levels are linked to worse PMS symptoms, irregular cycles, and reduced fertility.`,
+      explanation: `Your vitamin D (${vitD.shown}) is below 50 nmol/L (20 ng/mL), the level Swiss and European nutrition bodies (BLV, EFSA) and the US NIH count as enough for bone health. ${cycling
+        ? 'Vitamin D plays a role in mood regulation, immune function, and reproductive health. Low levels are linked to worse PMS symptoms, irregular cycles, and reduced fertility.'
+        : 'Vitamin D also plays a role in muscle strength and immune function.'}${boneLine}`,
       recommendation: 'Ask your doctor whether you need a vitamin D supplement and how much; for a confirmed deficiency the doctor sets the dose. The everyday recommendation in Switzerland is 600 IU a day (800 IU over 65, BLV); do not take more than 4,000 IU a day without medical advice. Your doctor can tell you when to test again.',
       severity: 'attention',
     });
@@ -231,7 +242,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'Elevated inflammation markers',
       emoji: '🔥',
       connectedTests: connected,
-      explanation: 'Your C-reactive protein is elevated, indicating inflammation in your body. Chronic inflammation can worsen PMS, affect fertility, and increase risk of various conditions. It can be caused by infection, autoimmune conditions, or lifestyle factors.',
+      explanation: `Your C-reactive protein is elevated, indicating inflammation in your body. Chronic inflammation can ${cycling ? 'worsen PMS, affect fertility, and ' : ''}increase the risk of various conditions. It can be caused by infection, autoimmune conditions, or lifestyle factors.`,
       recommendation: 'CRP often rises for a short time with an infection or injury, so your doctor may repeat it. If it stays raised, they may look for the cause.',
       severity: 'attention',
     });

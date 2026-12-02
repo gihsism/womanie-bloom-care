@@ -271,8 +271,11 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           { onConflict: 'user_id,signal_date' }
         );
 
-      // First pill of a pack? Stamp the pack start.
-      if (!packStartDate && day === today) setPackStartDate(today);
+      // First pill of a pack? Stamp the pack start. Not for a missed pill:
+      // nothing was taken, and a pack day guessed from it would put the miss
+      // in "the first week" and show emergency-contraception steps that may
+      // not apply (seen live 2026-12-02). She can still tap "Start a pack".
+      if (!packStartDate && day === today && status !== 'missed') setPackStartDate(today);
 
       emitHealthDataChange();
       // A late or missed daily pill: show what to do now, by pill type.

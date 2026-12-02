@@ -43,7 +43,7 @@ const CATEGORIES: Category[] = [
   { name: 'Hormones & Cycle', icon: HeartPulse, color: 'text-primary', bgColor: 'bg-primary/5', barColor: 'bg-primary/60',
     tests: ['estradiol', 'progesterone', 'fsh', 'lh', 'hcg', 'amh', 'prolactin', 'testosterone', 'dhea', 'shbg'] },
   { name: 'Thyroid', icon: Zap, color: 'text-primary', bgColor: 'bg-primary/5', barColor: 'bg-primary/60',
-    tests: ['tsh', 't3', 't4', 'free t3', 'free t4', 'anti-tpo', 'anti-tg', 'thyroglobulin'] },
+    tests: ['tsh', 't3', 't4', 'ft3', 'ft4', 'free t3', 'free t4', 'anti-tpo', 'anti-tg', 'thyroglobulin'] },
   { name: 'Metabolic & Sugar', icon: Flame, color: 'text-primary', bgColor: 'bg-primary/5', barColor: 'bg-primary/60',
     tests: ['glucose', 'fasting glucose', 'hba1c', 'insulin', 'c-peptide', 'cholesterol', 'total cholesterol', 'ldl', 'hdl', 'triglycerides'] },
   { name: 'Liver', icon: Shield, color: 'text-primary', bgColor: 'bg-primary/5', barColor: 'bg-primary/60',
@@ -55,6 +55,19 @@ const CATEGORIES: Category[] = [
   { name: 'Immunity & Inflammation', icon: Brain, color: 'text-primary', bgColor: 'bg-primary/5', barColor: 'bg-primary/60',
     tests: ['crp', 'esr', 'ana', 'anti-tpo', 'anticardiolipin', 'd-dimer', 'fibrinogen', 'complement', 'immunoglobulin'] },
 ];
+
+/**
+ * Does a result's title belong to a test name in a category? Short names
+ * (ALT, AST, LH, ANA, MCH, T4...) must stand as their own word, otherwise
+ * "Fasting Glucose" counts as liver (f-AST-ing), "Health" as ALT and "MCHC" as
+ * MCH. Longer names match anywhere in the title ("Ferritin (serum)").
+ */
+export function titleHasTest(title: string, test: string): boolean {
+  const t = title.toLowerCase();
+  if (test.length > 3) return t.includes(test);
+  const esc = test.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z\u00c0-\u024f])${esc}($|[^a-z\u00c0-\u024f])`).test(t);
+}
 
 const statusDot = (s: string | null) =>
   s === 'critical' ? 'bg-destructive' : s === 'abnormal' ? 'bg-destructive/60' : s === 'expected' ? 'bg-foreground/50' : 'bg-foreground/25';
@@ -90,7 +103,7 @@ export default function HealthCategories({ medicalData }: HealthCategoriesProps)
 
     return CATEGORIES.map(cat => {
       const matchingLabs = labs.filter(lab =>
-        cat.tests.some(t => lab.title.toLowerCase().includes(t))
+        cat.tests.some(t => titleHasTest(lab.title, t))
       );
       if (matchingLabs.length === 0) return null;
 
