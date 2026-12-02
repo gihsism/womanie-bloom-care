@@ -110,3 +110,14 @@ export type PublicPath = keyof typeof PUBLIC_PAGE_META;
 
 export const describePage = (path: PublicPath) => PUBLIC_PAGE_META[path].parts.join(' ');
 export const canonicalUrl = (path: PublicPath) => `${SITE_ORIGIN}${path === '/' ? '/' : path}`;
+
+/** Everything the <head> carries for a public page (usePublicPageMeta sets
+ *  it in the browser; the build-time pre-render writes it into the HTML). */
+export function publicPageHead(path: PublicPath) {
+  const { title } = PUBLIC_PAGE_META[path];
+  return {
+    title: title ? `${title} — Womanie` : DEFAULT_TITLE,
+    description: describePage(path),
+    url: canonicalUrl(path),
+  };
+}

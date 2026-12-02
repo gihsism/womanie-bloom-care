@@ -1,5 +1,5 @@
 // Application root
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -99,7 +99,12 @@ function PageLoader() {
 
 const queryClient = new QueryClient();
 
-const App = () => (
+// The router is swappable only for the build-time pre-render of the public
+// pages (src/entry-prerender.tsx passes a StaticRouter); the browser always
+// uses BrowserRouter.
+type RouterComponent = ComponentType<{ children?: ReactNode }>;
+
+const App = ({ Router = BrowserRouter }: { Router?: RouterComponent } = {}) => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <OnboardingProvider>
@@ -116,7 +121,7 @@ const App = () => (
         <PendingSync />
         <PushZoneSync />
         <MaintenanceBanner />
-        <BrowserRouter>
+        <Router>
           <ScrollToTop />
           <InstallBanner />
           <ErrorBoundary>
@@ -191,7 +196,7 @@ const App = () => (
             </Suspense>
           </ErrorBoundary>
           <BottomNav />
-        </BrowserRouter>
+        </Router>
       </OnboardingProvider>
     </AuthProvider>
   </QueryClientProvider>

@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
+import { prerenderPublicPages } from "./scripts/vite-plugin-prerender";
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
@@ -11,8 +12,16 @@ export default defineConfig(() => ({
   },
   plugins: [
     react(),
+    // Public pages (landing, about, pricing...) as static HTML that hydrates;
+    // see src/lib/prerender.ts. Must come before VitePWA so the service
+    // worker precaches the pre-rendered files.
+    prerenderPublicPages({ root: __dirname, ssrPlugins: [react()] }),
     VitePWA({
       registerType: "autoUpdate",
+      // The registration script only waits for window "load" anyway; as a
+      // plain <script> in <head> it held up the first paint of the
+      // pre-rendered pages for nothing.
+      injectRegister: "script-defer",
       // og-image.png is only for link previews (crawlers): not precached.
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
       manifest: {
@@ -103,6 +112,11 @@ export default defineConfig(() => ({
         // most users never open. They are cached on first view instead
         // (runtimeCaching below), so they still work offline once seen.
         globIgnores: ["**/node_modules/**/*", "assets/*.{png,jpg,jpeg,webp}", "og-image.png"],
+        // index.html is the pre-rendered landing page now; every route that
+        // is not pre-rendered (dashboard, doctor area, auth...) opens the
+        // empty app shell, exactly as before. "/" and "/about" etc. are
+        // answered from the precache by their own files first.
+        navigateFallback: "app.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/~oauth/],
         runtimeCaching: [
           {

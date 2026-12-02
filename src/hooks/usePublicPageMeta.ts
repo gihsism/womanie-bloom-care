@@ -3,9 +3,7 @@ import {
   DEFAULT_DESCRIPTION,
   DEFAULT_OG_DESCRIPTION,
   DEFAULT_TITLE,
-  PUBLIC_PAGE_META,
-  canonicalUrl,
-  describePage,
+  publicPageHead,
   type PublicPath,
 } from '@/lib/publicPageMeta';
 
@@ -37,10 +35,7 @@ function setCanonical(href: string | null) {
  */
 export function usePublicPageMeta(path: PublicPath) {
   useEffect(() => {
-    const { title } = PUBLIC_PAGE_META[path];
-    const fullTitle = title ? `${title} — Womanie` : DEFAULT_TITLE;
-    const description = describePage(path);
-    const url = canonicalUrl(path);
+    const { title: fullTitle, description, url } = publicPageHead(path);
     document.title = fullTitle;
     setMeta('name', 'description', description);
     setMeta('property', 'og:title', fullTitle);

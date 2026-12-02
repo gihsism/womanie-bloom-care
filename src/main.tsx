@@ -1,5 +1,6 @@
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { canHydrate } from './lib/prerender';
 import './fonts.css';
 import './index.css';
 import { reloadOnceForStaleChunk } from './lib/staleChunk';
@@ -49,9 +50,16 @@ window.addEventListener("vite:preloadError", () => {
   reloadOnceForStaleChunk();
 });
 
-createRoot(document.getElementById("root")!).render(
-  <App />
-);
+// Public pages arrive pre-rendered (src/lib/prerender.ts): attach React to
+// the markup already on screen instead of drawing it again. Every other
+// route gets the empty app shell and renders from scratch, as before.
+const root = document.getElementById("root")!;
+if (canHydrate(root, window.location.pathname)) {
+  hydrateRoot(root, <App />);
+} else {
+  root.textContent = "";
+  createRoot(root).render(<App />);
+}
 
 // Fade out and remove the static launch splash (index.html) now that the
 // app has mounted. Two frames so the browser has painted the first React
