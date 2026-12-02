@@ -1736,6 +1736,99 @@ Checked against the BAG PDF (Schweizerischer Impfplan 2026, chapters 1.1a and
 - ACOG FAQ004 ("How to tell when labor begins") could not be opened (paywall);
   the timer's 5-1-1 rule is labelled a common hospital rule, not ACOG's.
 
+## Round 22 (2026-12-02)
+
+Areas not covered before: missed-pill rules against Swiss guidance, the new Home
+reminders (menopause screenings, trying-to-conceive tests), the chat assistant's
+system prompt, menopause stage text, and the 31 hand-written library items
+(non-PubMed). About 90 claims read against their source.
+
+### Missed-pill rules: Swiss guidance is stricter than the UK rules the app used
+
+The code said "Swiss practice uses the same hour limits". It does not. Checked:
+IENK / pharmaSuisse "Differenziertes Vorgehen bei fehlerhafter Anwendung einer
+hormonellen Verhütung" (Jan 2021, updated Oct 2021, sexuelle-gesundheit.ch; the
+table Swiss pharmacies use), the earlier pharmaSuisse/IENK table (2016), IENK
+recommendations May 2026, and German/Swiss combined-pill leaflets (12 hours).
+
+| Rule | App before (FSRH / CDC) | Swiss (IENK 2021) | Now |
+|---|---|---|---|
+| Combined pill counts as missed | 24 h late | more than 12 h late | 12 h; two pills missed after 36 h |
+| One missed, week 1 | EC "usually not needed" | EC if sex in the last 5 days + 7 days of condoms | Swiss |
+| One missed, week 3 | finish pack, normal break | no EC; run into next pack (or break of up to 7 days) | skip the break |
+| Two or more missed, week 2 | EC "not usually needed" | EC needed | EC needed, any week |
+| Desogestrel missed, condoms | 48 h | 7 days (also the Swiss leaflet) | 7 days |
+| Emergency pill for pill users | either type | levonorgestrel first; after ulipristal pause the pill 5 days (IENK 2026) | named in the EC note |
+
+Hour buttons on the sheet are now Under 3 h / 3-12 / 12-24 / 24-36 / more than
+36 h. Ring (3 h) and patch (24 h) rules already matched IENK. The library's CDC
+item now says Swiss rules are stricter, and the IENK table is a new library item
+(`gp-ienk-differenziertes-vorgehen-bei-fehlerhafte-57a835`, embedded offline) so the chat can cite it.
+
+Still open: IENK's May 2026 companion table ("Notfallkontrazeption bei hormoneller
+Verhütung") is not online; a trade article says the missed-pill definition was
+"made more precise". The 2021 table is the latest full version checked; recheck
+when the 2026 table is published.
+
+### Menopause screening reminders (`src/lib/screenings.ts`, new Home row)
+
+| Screening | Interval | Rests on | Guideline? |
+|---|---|---|---|
+| Mammogram | 2 years | Swiss cantonal programmes, every 2 years from 50 (upper limit 69 or 74 by canton; swisscancerscreening.ch); USPSTF 2024 40-74 | yes |
+| Smear test | 3 years | SGGG letter 97 (30 June 2026): every 3 years 21-70, cytology or HPV from 30, stop at 70 after normal results | yes |
+| Colonoscopy | 10 years | KLV Art. 12e: every 10 years (or stool test every 2) at 50-69; USPSTF from 45 | yes |
+| Blood pressure | 1 year | USPSTF 2021, from 40 | yes |
+| Diabetes (HbA1c) | 3 years | ADA; USPSTF 2021 (35-70 with overweight) | yes |
+| Bone density (DXA) | 2 years | no guideline sets one repeat interval; KLV Annex 1 pays a repeat at most every 2 years while the risk lasts | app reminder |
+| Cholesterol | 5 years | guidelines differ (ESC assesses risk, no repeat interval) | app reminder |
+| Thyroid (TSH) | 5 years | USPSTF: not enough evidence for routine tests without symptoms | no |
+
+Each row now carries `basis` ('guideline' / 'app' / 'not-routine'). Home no longer
+says "time to book" a thyroid test (the card still lists it as an app reminder).
+Still open: Home has no age, so a woman over 70 with normal smear history, or over
+69 for the colonoscopy, can still get the reminder; the card text gives the limits.
+
+### Trying-to-conceive reminders (`ttcTodayTasks`)
+
+Fertile window = 5 days before the estimated ovulation day to the day after
+(Wilcox: 6-day window ending on ovulation day); ovulation taken as the day after a
+first positive LH test (LH surge precedes ovulation by about a day). Testing
+reminders run only in that window and only for people who test. Matches standard
+advice; left. Limitation: if ovulation comes later than predicted, the reminder
+stops at the window's end while she has had no positive test.
+
+### Chat assistant system prompt
+
+Named 144 only. Added Tox Info Suisse 145 (poisoning or overdose, 24/7, checked on
+toxinfo.ch) and, for thoughts of harming herself or her baby, 144 or Die
+Dargebotene Hand 143 plus her doctor or midwife. Medicine and dose rules
+(`MEDICINE_RULES`) re-read: they make no factual claims of their own; left.
+
+### Menopause stage text (`MenopauseDashboard`)
+
+Unsourced lines softened: strength training "boosts metabolism, 2-3 sessions" ->
+at least 2 a week (WHO); "anti-inflammatory diet" -> balanced diet; bedroom
+"16-19 °C" -> a cool bedroom; "Mediterranean diet supports cognition" -> linked
+with better thinking skills in some studies; libido myth "HRT can help" -> talking
+it through, treating vaginal dryness and, for some, hormone treatment (the
+Menopause Society does not advise systemic HRT for libido alone); "protect
+cognitive function" -> "are linked with"; "Proven techniques" title -> "What
+helps". Note: the resource buttons on this page have no target (open, not a
+content issue).
+
+### Hand-written library items (31, non-PubMed)
+
+All summaries re-read against what was checked this round and in round 21: the
+BAG vaccination plan, SGGG letters 94 / 97 / 86, KLV, Swiss Cancer Screening, NHS
+pages agree with the sources opened. Fixed: the CDC missed-pill item said nothing
+about the stricter Swiss rule (now does). The other items were not re-opened one
+by one this round.
+
+### Blog page
+
+Six article teasers ("10 signs of ovulation", "optimize your fertility window")
+with no article behind them; no health figures. Left; open for a content round.
+
 ## Data-quality notes found during the audit
 
 These are not gaps. They are tagging problems in existing items. **Fixed
