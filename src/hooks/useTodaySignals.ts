@@ -372,7 +372,7 @@ export function useTodaySignals(
   const vaccinesDue = useMemo(() => {
     if (mode !== 'pregnancy' || !vaxKey) return [];
     const state = readJSON<VaccineState>(vaxKey) ?? {};
-    return vaccinesDueNow(state, gestationalWeek(pregnancyDueDate ?? null)).map(v => v.label);
+    return vaccinesDueNow(state, gestationalWeek(pregnancyDueDate ?? null), pregnancyDueDate ?? null).map(v => v.label);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, vaxKey, pregnancyDueDate, accountVersion, s]);
   const lastMoodCheck = useMemo(() => {

@@ -1,14 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { gestationalWeek, vaccinesDueNow } from './pregnancyVaccines';
+import { gestationalWeek, rsvFitsDueDate, vaccinesDueNow } from './pregnancyVaccines';
 import { pillPackDay, parsePillStatus } from './pillLog';
 import { lastMoodCheckFrom } from '@/hooks/useTodaySignals';
 
 describe('pregnancy vaccines due now', () => {
   it('lists vaccines in their window that are not marked received or "not now"', () => {
-    expect(vaccinesDueNow({}, 20).map(v => v.key)).toEqual(['flu', 'covid']);
+    // Swiss plan 2026: pertussis ideally from week 13 (ACOG from week 27).
+    expect(vaccinesDueNow({}, 12).map(v => v.key)).toEqual(['flu', 'covid']);
+    expect(vaccinesDueNow({}, 20).map(v => v.key)).toEqual(['tdap', 'flu', 'covid']);
     expect(vaccinesDueNow({}, 33).map(v => v.key)).toEqual(['tdap', 'flu', 'rsv', 'covid']);
     expect(vaccinesDueNow({ tdap: { receivedDate: '2026-11-01' }, flu: { declined: true } }, 33).map(v => v.key)).toEqual(['rsv', 'covid']);
     expect(vaccinesDueNow({}, null)).toEqual([]);
+  });
+
+  it('maternal RSV only for a due date between October and March (Swiss plan 2026)', () => {
+    expect(vaccinesDueNow({}, 33, new Date(2027, 0, 10)).map(v => v.key)).toEqual(['tdap', 'flu', 'rsv', 'covid']);
+    expect(vaccinesDueNow({}, 33, new Date(2027, 6, 10)).map(v => v.key)).toEqual(['tdap', 'flu', 'covid']);
+    expect(rsvFitsDueDate(new Date(2027, 9, 1))).toBe(true);
+    expect(rsvFitsDueDate(new Date(2027, 2, 31))).toBe(true);
+    expect(rsvFitsDueDate(new Date(2027, 3, 1))).toBe(false);
+    expect(rsvFitsDueDate(new Date(2027, 8, 30))).toBe(false);
+    expect(rsvFitsDueDate(null)).toBe(true);
   });
 
   it('gestational week from the due date', () => {
