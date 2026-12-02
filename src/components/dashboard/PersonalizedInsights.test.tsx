@@ -112,8 +112,8 @@ describe('PersonalizedInsights: every threshold in Swiss units', () => {
   });
 
   it('CTX in ng/L with low P1NP', () => {
-    expect(shows([lab('CTX', '650', 'ng/L'), lab('P1NP', '25', 'µg/L')], /Bone resorption exceeds formation/)).toBe(true);
-    expect(shows([lab('CTX', '350', 'ng/L'), lab('P1NP', '25', 'µg/L')], /Bone resorption exceeds formation/)).toBe(false);
+    expect(shows([lab('CTX', '650', 'ng/L'), lab('P1NP', '25', 'µg/L')], /Bone markers: breakdown on the high side/)).toBe(true);
+    expect(shows([lab('CTX', '350', 'ng/L'), lab('P1NP', '25', 'µg/L')], /Bone markers: breakdown on the high side/)).toBe(false);
   });
 
   it('AMH pmol/L: low below about 7.9 pmol/L (1.1 ng/mL); a normal 20 pmol/L is not "elevated" for PCOS', () => {

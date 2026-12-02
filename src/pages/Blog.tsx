@@ -1,73 +1,56 @@
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { usePublicPageMeta } from '@/hooks/usePublicPageMeta';
-import { Calendar, User, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
 
 const Blog = () => {
   usePublicPageMeta('/blog');
 
-  const articles = [
+  // Research round 23 (2026-12-02): the cards used to be teasers for
+  // articles that did not exist, signed with invented doctors' names, dates
+  // and reading times, with dead "Read more", category and "Load more"
+  // buttons. No articles are written here: each card now opens the
+  // research-library summaries (with their sources) for that topic.
+  const topics = [
     {
-      title: 'Understanding Your Menstrual Cycle: A Complete Guide',
-      excerpt: 'Learn about the four phases of your cycle and how to track them effectively for better health insights.',
-      author: 'Dr. Sarah Johnson',
-      date: 'March 15, 2024',
+      title: 'Your menstrual cycle and cycle tracking',
+      excerpt: 'Research summaries on how the cycle works and on tracking it, including fertility awareness.',
       category: 'Cycle Health',
-      readTime: '8 min read',
+      topic: 'cycle-tracking',
     },
     {
-      title: '10 Signs of Ovulation You Shouldn\'t Ignore',
-      excerpt: 'Discover the key indicators of ovulation and how to use them to optimize your fertility window.',
-      author: 'Dr. Emily Chen',
-      date: 'March 12, 2024',
+      title: 'Ovulation tests and timing',
+      excerpt: 'Research summaries on ovulation tests and the fertile days.',
       category: 'Fertility',
-      readTime: '6 min read',
+      topic: 'ovulation-tests',
     },
     {
-      title: 'PCOS: Symptoms, Diagnosis, and Management',
-      excerpt: 'A comprehensive guide to understanding and managing Polycystic Ovary Syndrome with lifestyle and medical interventions.',
-      author: 'Dr. Maria Rodriguez',
-      date: 'March 10, 2024',
+      title: 'PCOS: symptoms, diagnosis and treatment',
+      excerpt: 'Guidelines and reviews on polycystic ovary syndrome, including the 2023 international guideline.',
       category: 'Conditions',
-      readTime: '12 min read',
+      topic: 'pcos',
     },
     {
-      title: 'Nutrition for Hormonal Balance',
-      excerpt: 'How diet affects your hormones and what foods to eat for optimal menstrual health and energy.',
-      author: 'Lisa Thompson, RD',
-      date: 'March 8, 2024',
+      title: 'Healthy weight and diet',
+      excerpt: 'Research summaries on diet and weight in women.',
       category: 'Nutrition',
-      readTime: '10 min read',
+      topic: 'weight-diet',
     },
     {
-      title: 'Navigating Perimenopause: What to Expect',
-      excerpt: 'What changes in perimenopause, and what helps with the symptoms.',
-      author: 'Dr. Jennifer Lee',
-      date: 'March 5, 2024',
+      title: 'Perimenopause: what changes',
+      excerpt: 'Research summaries on perimenopause, its symptoms and how it is diagnosed.',
       category: 'Menopause',
-      readTime: '9 min read',
+      topic: 'perimenopause',
     },
     {
-      title: 'Mental Health and Your Cycle: The Connection',
-      excerpt: 'Exploring the relationship between hormonal fluctuations and mood, anxiety, and mental wellbeing.',
-      author: 'Dr. Amanda White',
-      date: 'March 1, 2024',
+      title: 'Mood and your cycle: PMS and PMDD',
+      excerpt: 'Research summaries on premenstrual symptoms and premenstrual dysphoric disorder.',
       category: 'Mental Health',
-      readTime: '7 min read',
+      topic: 'pms-pmdd',
     },
-  ];
-
-  const categories = [
-    'All Articles',
-    'Cycle Health',
-    'Fertility',
-    'Pregnancy',
-    'Menopause',
-    'Mental Health',
-    'Nutrition',
-    'Conditions',
   ];
 
   return (
@@ -89,66 +72,25 @@ const Blog = () => {
         </div>
       </section>
 
-      {/* Categories */}
-      <section className="py-8 border-b border-border">
-        <div className="container mx-auto px-4">
-          <div className="flex gap-3 overflow-x-auto pb-2">
-            {categories.map((category) => (
-              <Button
-                key={category}
-                variant="outline"
-                className="whitespace-nowrap"
-              >
-                {category}
-              </Button>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Articles Grid */}
       <section className="py-16">
         <div className="container mx-auto px-4">
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {articles.map((article) => (
-              <Card key={article.title} className="overflow-hidden flex flex-col">
-                <div className="h-48 bg-muted"></div>
+            {topics.map((t) => (
+              <Card key={t.topic} className="overflow-hidden flex flex-col">
                 <div className="p-6 flex-1 flex flex-col">
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground mb-3">
-                    <span className="text-primary font-medium">{article.category}</span>
-                    <span>•</span>
-                    <span>{article.readTime}</span>
-                  </div>
-                  <h3 className="text-xl font-semibold mb-3 line-clamp-2">
-                    {article.title}
-                  </h3>
-                  <p className="text-muted-foreground mb-4 line-clamp-3 flex-1">
-                    {article.excerpt}
-                  </p>
-                  <div className="flex items-center justify-between pt-4 border-t border-border">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <User className="h-4 w-4" />
-                      <span>{article.author}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Calendar className="h-4 w-4" />
-                      <span>{article.date}</span>
-                    </div>
-                  </div>
-                  <Button className="w-full mt-4 gap-2">
-                    Read More
-                    <ArrowRight className="h-4 w-4" />
+                  <div className="text-sm text-primary font-medium mb-3">{t.category}</div>
+                  <h3 className="text-xl font-semibold mb-3 line-clamp-2">{t.title}</h3>
+                  <p className="text-muted-foreground mb-4 line-clamp-3 flex-1">{t.excerpt}</p>
+                  <Button asChild className="w-full mt-4 gap-2">
+                    <Link to={`/library?stage=all&topic=${t.topic}`}>
+                      See the research summaries
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
                   </Button>
                 </div>
               </Card>
             ))}
-          </div>
-
-          {/* Load More */}
-          <div className="text-center mt-12">
-            <Button variant="outline" size="lg">
-              Load More Articles
-            </Button>
           </div>
         </div>
       </section>

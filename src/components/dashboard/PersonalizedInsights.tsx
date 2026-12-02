@@ -54,7 +54,13 @@ function findTest(data: LabResult[], names: string[], marker?: LabMarker): { val
 }
 
 
-/** Vitamin D counted as low: 20 ng/mL = 50 nmol/L (BLV, EFSA, US NIH: enough for bone health). */
+/**
+ * Vitamin D counted as low: 20 ng/mL = 50 nmol/L (checked 2026-12-02:
+ * Swiss Federal Commission for Nutrition EEK 2012 report on the BLV site,
+ * EFSA 2016, US NIH/IOM: at least 50 nmol/L for bone health). The EEK
+ * calls 75 nmol/L desirable in older people for fall and fracture prevention; the
+ * menopause insight mentions it. 1 ng/mL = 2.496 nmol/L.
+ */
 const VIT_D_LOW_NG_ML = 20;
 
 function generateCrossInsights(data: LabResult[], lifeStage?: string | null): CrossInsight[] {
@@ -210,7 +216,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'Low vitamin D with menopause — bone health risk',
       emoji: '🦴',
       connectedTests: ['Vitamin D', 'Calcium'],
-      explanation: 'After menopause, declining estrogen accelerates bone loss. Combined with low vitamin D, this increases your risk of osteoporosis and fractures.',
+      explanation: 'After menopause, declining estrogen accelerates bone loss. Combined with low vitamin D, this increases your risk of osteoporosis and fractures. For older people the Swiss Federal Commission for Nutrition (EEK 2012) considers about 75 nmol/L (30 ng/mL) desirable to help prevent falls and fractures.',
       recommendation: 'Ask your doctor how much calcium and vitamin D you need. Everyday amounts: calcium about 950 mg a day up to age 65 and 1000-1200 mg from 66, mainly from food and, if needed, supplements; vitamin D 600 IU a day up to age 65 and 800 IU from 66 (Swiss BLV recommendation). Weight-bearing exercise helps maintain bone density. Ask whether a bone density scan (DXA) makes sense for you.',
       severity: 'attention',
     });
@@ -225,7 +231,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       emoji: '🔥',
       connectedTests: connected,
       explanation: 'Your C-reactive protein is elevated, indicating inflammation in your body. Chronic inflammation can worsen PMS, affect fertility, and increase risk of various conditions. It can be caused by infection, autoimmune conditions, or lifestyle factors.',
-      recommendation: 'Anti-inflammatory foods (omega-3 fatty acids, turmeric, berries) can help. Reduce processed foods, sugar, and alcohol. If persistently elevated, your doctor may investigate the underlying cause.',
+      recommendation: 'CRP often rises for a short time with an infection or injury, so your doctor may repeat it. If it stays raised, they may look for the cause.',
       severity: 'attention',
     });
   }
@@ -472,10 +478,10 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   if (ctx && p1np) {
     if (hi(ctx, 0.5) && lo(p1np, 30)) {
       insights.push({
-        title: 'Bone resorption exceeds formation — net bone loss',
+        title: 'Bone markers: breakdown on the high side, building on the low side',
         emoji: '🦴',
         connectedTests: ['CTX', 'P1NP'],
-        explanation: `Your CTX (bone breakdown marker) is ${ctx.shown} while P1NP (bone building marker) is only ${p1np.value} μg/L. This uncoupled remodeling means you're losing bone faster than you're rebuilding it.`,
+        explanation: `Your CTX (bone breakdown marker) is ${ctx.shown} while P1NP (bone building marker) is only ${p1np.value} μg/L. This pattern can mean bone is being broken down faster than it is built, but these markers change with the time of day, food and recent fractures, and are mainly used to follow treatment, not to diagnose bone loss (IOF/IFCC); a bone density scan shows your bones directly.`,
         recommendation: 'Discuss osteoporosis prevention with your doctor. This may include calcium + vitamin D supplementation, weight-bearing exercise, and possibly medication. A DEXA scan can assess your current bone density.',
         severity: 'urgent',
       });

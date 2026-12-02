@@ -431,3 +431,34 @@ describe('round 21: claims checked against their sources', () => {
     expect(code(`${D}ivfPhases.ts`)).not.toMatch(/confirm doubling/);
   });
 });
+
+// Research round 23 (2026-12-02): menopause resource buttons and blog cards
+// open real research-library topics; no invented authors.
+describe('round 23: resource links point at library topics that exist', () => {
+  const lib = JSON.parse(read('api/_lib/research/library.json')) as { topics: Array<{ id: string }>; items: Array<{ topics: string[] }> };
+  const count = (t: string) => lib.items.filter((i) => i.topics.includes(t)).length;
+  const topicsIn = (src: string) => [...src.matchAll(/topic: '([a-z0-9-]+)'/g)].map((m) => m[1]);
+
+  it('every menopause resource button opens a topic with at least 10 summaries, or the screening list', () => {
+    const s = code(`${D}MenopauseDashboard.tsx`);
+    const ids = topicsIn(s);
+    expect(ids.length).toBeGreaterThanOrEqual(14);
+    for (const id of ids) expect(count(id), id).toBeGreaterThanOrEqual(10);
+    expect(s).toMatch(/anchor: 'screening'/);
+    expect(s).toMatch(/navigate\(`\/library\?stage=all&topic=\$\{resource\.topic\}`\)/);
+  });
+
+  it('blog cards open library topics and carry no invented authors or dates', () => {
+    const s = code('src/pages/Blog.tsx');
+    const ids = topicsIn(s);
+    expect(ids).toHaveLength(6);
+    for (const id of ids) expect(count(id), id).toBeGreaterThanOrEqual(10);
+    expect(s).not.toMatch(/Dr\. |RD'|readTime|Load More/);
+  });
+
+  it('bone-marker and CRP insights make no unsourced claims', () => {
+    const pi = code(`${D}PersonalizedInsights.tsx`);
+    expect(pi).not.toMatch(/uncoupled remodeling|turmeric/);
+    expect(pi).toMatch(/mainly used to follow treatment, not to diagnose bone loss \(IOF\/IFCC\)/);
+  });
+});

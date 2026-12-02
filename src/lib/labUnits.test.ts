@@ -88,3 +88,30 @@ describe('Lp(a) in its own unit', () => {
     expect(lpaHigh(130, null)).toBe(true);
   });
 });
+
+// Research round 23 (2026-12-02): each molar factor re-derived from the
+// molar mass (g/mol) of the analyte, independently of the table:
+// conventional = SI x molar mass x (unit scale). Within 0.5%.
+describe('every molar factor matches the molar mass of the analyte', () => {
+  const near = (a: number, b: number) => expect(Math.abs(a / b - 1)).toBeLessThan(0.005);
+  it.each([
+    ['vitaminD', 'nmol/L', 400.64 / 1000],      // 25-OH vitamin D3 -> ng/mL
+    ['b12', 'pmol/L', 1355.4 / 1000],           // cyanocobalamin -> pg/mL
+    ['folate', 'nmol/L', 441.4 / 1000],         // folic acid -> ng/mL
+    ['testosterone', 'nmol/L', 288.42 / 10],    // -> ng/dL
+    ['estradiol', 'pmol/L', 272.38 / 1000],     // -> pg/mL
+    ['progesterone', 'nmol/L', 314.46 / 1000],  // -> ng/mL
+    ['cholesterol', 'mmol/L', 386.65 / 10],     // -> mg/dL
+    ['triglycerides', 'mmol/L', 885.7 / 10],    // triolein -> mg/dL
+    ['calcium', 'mmol/L', 40.078 / 10],         // -> mg/dL
+    ['magnesium', 'mmol/L', 24.305 / 10],       // -> mg/dL
+    ['iron', 'umol/L', 55.845 / 10],            // -> µg/dL
+    ['hemoglobin', 'mmol/L', 16114.5 / 10000],  // haem monomer -> g/dL
+    ['pth', 'pmol/L', 9425 / 1000],             // PTH 1-84 -> pg/mL
+  ] as Array<[LabMarker, string, number]>)('%s %s', (m, u, f) => near(toConventional(m, 1, u).value, f));
+  it('AMH 1 ng/mL = 7.14 pmol/L (140 kDa); prolactin 1 ng/mL = 21.2 mIU/L (WHO 84/500); ALT 1 µkat/L = 60 U/L', () => {
+    near(toConventional('amh', 7.14, 'pmol/L').value, 1);
+    near(toConventional('prolactin', 21.2, 'mIU/L').value, 1);
+    near(toConventional('alt', 1, 'ukat/L').value, 60);
+  });
+});
