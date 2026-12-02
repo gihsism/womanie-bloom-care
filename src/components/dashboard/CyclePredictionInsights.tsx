@@ -87,7 +87,7 @@ export default function CyclePredictionInsights({ mode }: CyclePredictionInsight
             const q = `My cycle prediction has some uncertainty because of: ${factorList}. What does each of these mean for my cycle, and what would be worth doing about them?`;
             navigate(`/dashboard/ai-doctor?q=${encodeURIComponent(q)}`);
           }}
-          aria-label="Ask AI about these cycle factors"
+          aria-label="Ask AI about this: my cycle factors"
         >
           <MessageCircle className="h-3 w-3" />
           Ask AI about this

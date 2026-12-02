@@ -236,7 +236,7 @@ export default function AmhAgeContext({ mode }: AmhAgeContextProps) {
             const q = `My AMH is ${fmt(lab.value)} ${lab.unit || 'ng/mL'} at age ${ctx.age ?? '?'} — ${BUCKET_LABEL[a.percentileBucket].toLowerCase()} for the ${a.ageBracket} bracket${trendBit}. What does this mean for me and what would be worth discussing with my doctor?`;
             navigate(`/dashboard/ai-doctor?q=${encodeURIComponent(q)}`);
           }}
-          aria-label="Ask AI about my AMH"
+          aria-label="Ask AI about this: my AMH"
         >
           <MessageCircle className="h-3 w-3" />
           Ask AI about this

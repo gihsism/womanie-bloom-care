@@ -105,7 +105,7 @@ export function MoreForStage({ stage, rows, go }: { stage: string; rows: MoreRow
 // The one link a Home hero carries: to the stage's detail page.
 export function DetailsLink({ to, label = 'Details' }: { to: string; label?: string }) {
   return (
-    <Link to={to} className="inline-flex items-center gap-1 mt-2 text-sm font-medium text-primary hover:underline">
+    <Link to={to} className="tap-target inline-flex items-center gap-1 mt-2 text-sm font-medium text-primary hover:underline">
       {label}
       <ChevronRight className="h-4 w-4" aria-hidden="true" />
     </Link>
