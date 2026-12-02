@@ -12,7 +12,16 @@
   },
   "rewrites": [
     { "source": "/api/:path((?!router$).*)", "destination": "/api/router?__route=:path" },
-    { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/product", "destination": "/product.html" },
+    { "source": "/for-patients", "destination": "/for-patients.html" },
+    { "source": "/for-doctors", "destination": "/for-doctors.html" },
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/pricing", "destination": "/pricing.html" },
+    { "source": "/blog", "destination": "/blog.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/community", "destination": "/community.html" },
+    { "source": "/((?!api/|assets/).*)", "destination": "/app.html" }
   ],
   "headers": [
     {

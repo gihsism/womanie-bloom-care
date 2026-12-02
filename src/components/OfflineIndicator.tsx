@@ -10,12 +10,14 @@ import { WifiOff } from "lucide-react";
  * silently do nothing. Mounted once, app-wide.
  */
 export function OfflineIndicator() {
-  // navigator.onLine is the starting truth; events keep it current.
-  const [offline, setOffline] = useState(
-    typeof navigator !== "undefined" && navigator.onLine === false,
-  );
+  // navigator.onLine is the starting truth; events keep it current. Read
+  // right after mounting, not during the first render: the pre-rendered
+  // public pages were built "online", and the first render must match them
+  // (offline, the service worker serves those pages too).
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
+    if (navigator.onLine === false) setOffline(true);
     const goOffline = () => setOffline(true);
     const goOnline = () => setOffline(false);
     window.addEventListener("offline", goOffline);
