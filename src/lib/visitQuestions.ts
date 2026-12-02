@@ -63,3 +63,48 @@ export function visitDaysAway(when: Date, now = new Date()): string {
   if (n === 1) return 'tomorrow';
   return `in ${n} days`;
 }
+
+/** At most this many unasked questions come back from earlier visits. */
+export const MAX_CARRIED = 5;
+
+/**
+ * Questions she saved to a visit that is now over (or was cancelled) and
+ * never ticked as asked: they come back on the list for her next visit
+ * instead of being lost with the old visit. Newest visit first, no
+ * duplicates (by text), at most MAX_CARRIED. The rows of the next visit
+ * and of the "unscheduled" list are not earlier visits and are skipped;
+ * so is a row whose visit is not in her list or is still ahead.
+ */
+export function unaskedFromEarlierVisits(
+  rows: ReadonlyArray<{ appointment_id: string; questions: unknown }>,
+  visits: ReadonlyArray<{ id: string | number; scheduled_at: string; status?: string | null; duration?: number | null }>,
+  nextVisitId: string | null,
+  now: number = Date.now(),
+): VisitQuestion[] {
+  const byId = new Map(visits.map(v => [String(v.id), v]));
+  const earlier: Array<{ questions: unknown; start: number }> = [];
+  for (const r of rows) {
+    const id = String(r.appointment_id);
+    if (id === UNSCHEDULED_VISIT_ID || id === nextVisitId) continue;
+    const v = byId.get(id);
+    if (!v) continue;
+    const start = Date.parse(v.scheduled_at);
+    if (Number.isNaN(start)) continue;
+    const cancelled = String(v.status ?? '').toLowerCase() === 'cancelled';
+    if (!cancelled && start + (v.duration ?? 30) * 60_000 > now) continue;
+    earlier.push({ questions: r.questions, start });
+  }
+  earlier.sort((a, b) => b.start - a.start);
+  const out: VisitQuestion[] = [];
+  const seen = new Set<string>();
+  for (const { questions } of earlier) {
+    for (const q of parseQuestions(questions)) {
+      const key = q.text.toLowerCase();
+      if (q.asked || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ id: `earlier:${q.id}`, text: q.text, asked: false });
+      if (out.length >= MAX_CARRIED) return out;
+    }
+  }
+  return out;
+}

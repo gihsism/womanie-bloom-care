@@ -19,7 +19,7 @@ import type { LifeStage } from './DashboardHeader';
 import { getFriendlyName } from '@/lib/medical-utils';
 import { currentFlagged, flagRank } from '@/lib/labFlags';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
-import { UNSCHEDULED_VISIT_ID, addQuestion, fromSuggestions, parseQuestions, removeQuestion, toggleAsked, visitDaysAway, type VisitQuestion } from '@/lib/visitQuestions';
+import { UNSCHEDULED_VISIT_ID, addQuestion, fromSuggestions, parseQuestions, removeQuestion, toggleAsked, unaskedFromEarlierVisits, visitDaysAway, type VisitQuestion } from '@/lib/visitQuestions';
 
 // Generates a personalised "questions to bring to your doctor"
 // checklist from the user's recent data + mode. Patients
@@ -117,14 +117,17 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
   const [flagged, setFlagged] = useState<FlaggedRow[]>([]);
   const [signals, setSignals] = useState<SignalRow[]>([]);
   const [upcomingApt, setUpcomingApt] = useState<{ id: string; scheduled_at: string; doctor_name: string | null } | null>(null);
-  // Saved list for the upcoming visit: null = not saved; canSave = the
-  // table answered (migration applied) and there is a visit to save to.
+  // Saved list for the upcoming visit: null = not saved; tableOk = the
+  // table answered (migration applied), so lists can be saved at all.
   const [saved, setSaved] = useState<VisitQuestion[] | null>(null);
-  const [canSave, setCanSave] = useState(false);
-  // Questions saved before any visit was booked (e.g. from "Questions for
-  // your doctor about HRT"): shown first, and moved into the visit's list
-  // when she saves it.
+  const [tableOk, setTableOk] = useState(false);
+  // Questions saved before any visit was booked (her own, or from
+  // "Questions for your doctor about HRT"): shown first, and moved into
+  // the visit's list when she saves it.
   const [unscheduled, setUnscheduled] = useState<VisitQuestion[]>([]);
+  // Saved to an earlier visit (now over or cancelled) and never ticked as
+  // asked: they come back on this list, marked "Not asked last time".
+  const [earlier, setEarlier] = useState<VisitQuestion[]>([]);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState('');
   const [checked, setChecked] = useState<Record<string, boolean>>({});
@@ -174,24 +177,19 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
     const apts = Array.isArray(aptResp?.appointments) ? aptResp.appointments : [];
     const next = nextVisitAhead(apts as Array<{ id: string; scheduled_at: string; doctor_name: string | null; status?: string | null; duration?: number | null }>);
     setUpcomingApt(next ?? null);
-    const { data: unsched, error: unschedErr } = await db.from('visit_questions')
-      .select('questions')
-      .eq('user_id', user.id)
-      .eq('appointment_id', UNSCHEDULED_VISIT_ID)
-      .maybeSingle();
-    setUnscheduled(!unschedErr && unsched ? parseQuestions((unsched as { questions: unknown }).questions).filter(q => !q.asked) : []);
-    if (next?.id) {
-      const { data, error } = await db.from('visit_questions')
-        .select('questions')
-        .eq('user_id', user.id)
-        .eq('appointment_id', String(next.id))
-        .maybeSingle();
-      setCanSave(!error);
-      setSaved(!error && data ? parseQuestions((data as { questions: unknown }).questions) : null);
-    } else {
-      setCanSave(false);
-      setSaved(null);
-    }
+    // Every list she has saved, in one read: the next visit's, the
+    // "unscheduled" one, and those of earlier visits (their unasked
+    // questions come back for the next visit).
+    const { data: rowsData, error: rowsErr } = await db.from('visit_questions')
+      .select('appointment_id, questions')
+      .eq('user_id', user.id);
+    const rows = !rowsErr && Array.isArray(rowsData) ? rowsData as Array<{ appointment_id: string; questions: unknown }> : [];
+    const rowFor = (id: string) => rows.find(r => String(r.appointment_id) === id);
+    setTableOk(!rowsErr);
+    setUnscheduled(parseQuestions(rowFor(UNSCHEDULED_VISIT_ID)?.questions).filter(q => !q.asked));
+    setEarlier(unaskedFromEarlierVisits(rows, apts, next?.id ? String(next.id) : null));
+    const nextRow = next?.id ? rowFor(String(next.id)) : undefined;
+    setSaved(nextRow ? parseQuestions(nextRow.questions) : null);
     setLoaded(true);
   }, [user]);
 
@@ -283,10 +281,16 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
       }
     }
 
-    const own = unscheduled.map(q => ({ id: q.id, text: q.text }));
-    const ownTexts = new Set(own.map(q => q.text.toLowerCase()));
+    const own: Question[] = [];
+    const ownTexts = new Set<string>();
+    for (const q of [...unscheduled, ...earlier]) {
+      const key = q.text.toLowerCase();
+      if (ownTexts.has(key)) continue;
+      ownTexts.add(key);
+      own.push({ id: q.id, text: q.text });
+    }
     return [...own, ...out.filter(q => !ownTexts.has(q.text.toLowerCase())).slice(0, 6)];
-  }, [flagged, signals, ctx, mode, unscheduled]);
+  }, [flagged, signals, ctx, mode, unscheduled, earlier]);
 
   // Save (or re-save) the list to the upcoming visit.
   const store = async (next: VisitQuestion[]) => {
@@ -312,6 +316,24 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
     }
   };
 
+  // No visit booked: her own questions go to the "unscheduled" list,
+  // which moves to the visit when she books one and saves.
+  const storeUnscheduled = async (next: VisitQuestion[]) => {
+    if (!user) return;
+    const prev = unscheduled;
+    setUnscheduled(next);
+    setSaving(true);
+    const { error } = await db.from('visit_questions').upsert(
+      { user_id: user.id, appointment_id: UNSCHEDULED_VISIT_ID, questions: JSON.stringify(next), updated_at: new Date().toISOString() },
+      { onConflict: 'user_id,appointment_id' },
+    );
+    setSaving(false);
+    if (error) {
+      setUnscheduled(prev);
+      toast({ variant: 'destructive', title: 'Could not save', description: 'Check your connection and try again.' });
+    }
+  };
+
   const unshare = async () => {
     if (!user || !upcomingApt) return;
     if (!(await confirm(unshareVisitListConfirm()))) return;
@@ -325,7 +347,20 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
   // What the card shows: the saved list, or the suggestions with device ticks.
   const list: VisitQuestion[] = isSaved ? saved : fromSuggestions(questions, checked);
 
+  const canSave = tableOk && upcomingApt !== null;
+  const ownIds = new Set(unscheduled.map(q => q.id));
+  const earlierIds = new Set(earlier.map(q => q.id));
+
   const addOwn = () => {
+    if (!upcomingApt) {
+      // Duplicate check against everything on the card, then saved to her own list.
+      if (addQuestion(list, draft) === list) return;
+      const next = addQuestion(unscheduled, draft);
+      if (next === unscheduled) return;
+      setDraft('');
+      void storeUnscheduled(next);
+      return;
+    }
     const next = addQuestion(list, draft);
     if (next === list) return;
     setDraft('');
@@ -337,6 +372,22 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
 
   const totalChecked = list.filter(q => q.asked).length;
   const allChecked = list.length > 0 && totalChecked === list.length;
+
+  const addForm = (
+    <form className="flex gap-2" onSubmit={e => { e.preventDefault(); addOwn(); }}>
+      <Input
+        value={draft}
+        onChange={e => setDraft(e.target.value)}
+        placeholder="Add your own question"
+        aria-label="Add your own question"
+        maxLength={300}
+        className="h-8 text-xs"
+      />
+      <Button type="submit" size="sm" variant="outline" className="h-8 gap-1" disabled={!draft.trim() || saving}>
+        <Plus className="h-3.5 w-3.5" /> Add
+      </Button>
+    </form>
+  );
 
   const handleCopy = async () => {
     const text = list.map(q => `• ${q.text}`).join('\n');
@@ -384,6 +435,9 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
               </button>
               <p className={`text-xs leading-snug flex-1 ${isChecked ? 'line-through text-muted-foreground' : ''}`}>
                 {q.text}
+                {!isSaved && earlierIds.has(q.id) && !ownIds.has(q.id) && (
+                  <span className="block text-[10px] text-muted-foreground no-underline">Not asked last time</span>
+                )}
               </p>
               <button
                 type="button"
@@ -393,11 +447,11 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
               >
                 Ask AI
               </button>
-              {isSaved && (
+              {(isSaved || (!upcomingApt && ownIds.has(q.id))) && (
                 <button
                   type="button"
                   className="tap-target flex-shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  onClick={() => void store(removeQuestion(saved, q.id))}
+                  onClick={() => void (isSaved ? store(removeQuestion(saved, q.id)) : storeUnscheduled(removeQuestion(unscheduled, q.id)))}
                   aria-label={`Remove question: ${q.text}`}
                 >
                   <X className="h-3.5 w-3.5" />
@@ -408,21 +462,20 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
         })}
       </ul>
 
+      {tableOk && !upcomingApt && (
+        <div className="mb-3 space-y-2">
+          {addForm}
+          <p className="text-[11px] text-muted-foreground">
+            {unscheduled.length > 0
+              ? 'Your own questions are saved to your account. When you book a visit, you can save this list to it and your doctor will see it.'
+              : 'Questions you add are saved to your account, ready for your next visit.'}
+          </p>
+        </div>
+      )}
+
       {canSave && upcomingApt && (
         <div className="mb-3 space-y-2">
-          <form className="flex gap-2" onSubmit={e => { e.preventDefault(); addOwn(); }}>
-            <Input
-              value={draft}
-              onChange={e => setDraft(e.target.value)}
-              placeholder="Add your own question"
-              aria-label="Add your own question"
-              maxLength={300}
-              className="h-8 text-xs"
-            />
-            <Button type="submit" size="sm" variant="outline" className="h-8 gap-1" disabled={!draft.trim() || saving}>
-              <Plus className="h-3.5 w-3.5" /> Add
-            </Button>
-          </form>
+          {addForm}
           {isSaved ? (
             <p className="text-[11px] text-muted-foreground">
               Saved to your visit on {format(parseISO(upcomingApt.scheduled_at), WEEKDAY_DAY_MONTH_FMT)}. Your doctor can see this list.{' '}
