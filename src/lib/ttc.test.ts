@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parseOpk, setOpkInNotes, setBbtInNotes, parseTypedBbt, fertileWindow, windowHeadline, cycleChartPoints,
   ttcDoctorAdvice, thresholdMonthsFor, monthsBetween, ttcStartFromDuration, ymd, isTtcStartInput, ttcStartMin,
+  currentFertileWindow, ttcTodayTasks,
 } from './ttc';
 import { parseLH } from './ovulation';
 
@@ -110,5 +111,49 @@ describe('isTtcStartInput (the date field reports each keystroke of the year)', 
   it('accepts complete dates from 20 years back up to today', () => {
     expect(ttcStartMin(today)).toBe('2006-11-26');
     for (const v of ['2025-09-01', '2026-11-26', '2006-11-26']) expect(isTtcStartInput(v, today)).toBe(true);
+  });
+});
+
+describe("Home's trying-to-conceive reminders", () => {
+  const w = (signals: Record<string, { notes: string }>, today: Date) =>
+    currentFertileWindow({ periodStarts: ['2026-10-01'], cycleLength: 28, signals, today })!.window;
+
+  it('the current cycle starts at the latest period on record, else the profile date; none = no window', () => {
+    const r = currentFertileWindow({ periodStarts: ['2026-09-03', '2026-10-01T00:00:00Z'], lastPeriodStart: new Date(2026, 8, 1), cycleLength: 28, signals: {}, today: new Date(2026, 9, 10) });
+    expect(ymd(r!.cycleStart)).toBe(day(1));
+    expect(ymd(r!.window.start)).toBe(day(10));
+    const p = currentFertileWindow({ periodStarts: [], lastPeriodStart: new Date(2026, 9, 1, 15), cycleLength: 28, signals: {} });
+    expect(ymd(p!.cycleStart)).toBe(day(1));
+    expect(currentFertileWindow({ periodStarts: [], cycleLength: 28, signals: {} })).toBeNull();
+  });
+
+  it('ovulation test: only someone who tests, only in the window, until a positive test or today is logged', () => {
+    const tester = { '2026-09-14': { notes: 'LH test: negative' } };
+    const inWindow = new Date(2026, 9, 12);
+    expect(ttcTodayTasks({ window: w(tester, inWindow), signals: tester, today: inWindow }).opkDue).toBe(true);
+    // Never tested in the last 60 days: no reminder.
+    expect(ttcTodayTasks({ window: w({}, inWindow), signals: {}, today: inWindow }).opkDue).toBe(false);
+    // Before and after the window.
+    const before = new Date(2026, 9, 8);
+    expect(ttcTodayTasks({ window: w(tester, before), signals: tester, today: before }).opkDue).toBe(false);
+    const after = new Date(2026, 9, 17);
+    expect(ttcTodayTasks({ window: w(tester, after), signals: tester, today: after }).opkDue).toBe(false);
+    // Today's test logged.
+    const logged = { ...tester, [day(12)]: { notes: 'LH test: negative' } };
+    expect(ttcTodayTasks({ window: w(logged, inWindow), signals: logged, today: inWindow }).opkDue).toBe(false);
+    // A positive test yesterday: the surge is found, no more tests asked for.
+    const positive = { ...tester, [day(11)]: { notes: 'LH test: positive' } };
+    expect(ttcTodayTasks({ window: w(positive, inWindow), signals: positive, today: inWindow }).opkDue).toBe(false);
+    // No window (no period on record).
+    expect(ttcTodayTasks({ window: null, signals: tester, today: inWindow }).opkDue).toBe(false);
+  });
+
+  it('temperature: someone who charts (3 of the last 7 days) and has no reading today', () => {
+    const today = new Date(2026, 9, 20);
+    const charted = { [day(19)]: { notes: 'BBT: 36.5°C' }, [day(17)]: { notes: 'BBT: 36.4°C' }, [day(14)]: { notes: 'BBT: 97.6°F' } };
+    expect(ttcTodayTasks({ window: null, signals: charted, today }).bbtDue).toBe(true);
+    expect(ttcTodayTasks({ window: null, signals: { ...charted, [day(20)]: { notes: 'BBT: 36.6°C' } }, today }).bbtDue).toBe(false);
+    const twoOnly = { [day(19)]: { notes: 'BBT: 36.5°C' }, [day(12)]: { notes: 'BBT: 36.4°C' }, [day(13)]: { notes: 'BBT: 36.4°C' } };
+    expect(ttcTodayTasks({ window: null, signals: twoOnly, today }).bbtDue).toBe(false);
   });
 });

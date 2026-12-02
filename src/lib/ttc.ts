@@ -13,7 +13,7 @@
 // next two. A temperature rise (BBT "3 over 6") confirms ovulation has
 // happened and closes the window.
 
-import { detectOvulation, parseBbtC, type OvulationEstimate, type SignalLike } from './ovulation';
+import { detectOvulation, learnLuteal, parseBbtC, type OvulationEstimate, type SignalLike } from './ovulation';
 
 export type OpkResult = 'negative' | 'positive' | 'peak';
 
@@ -147,6 +147,69 @@ export function cycleChartPoints(cycleStart: Date, signals: Record<string, Signa
     if (opk) opks.push({ day: i + 1, date, result: opk });
   }
   return { temps, opks, days };
+}
+
+// ─── Home's "Today" reminders ───────────────────────────────────────
+//
+// The ovulation-test card, rebuilt from the same rows: the current cycle
+// starts at the latest period on record (else the profile's), her luteal
+// length is learned from her own cycles, and the window moves with a
+// positive test or a confirmed temperature rise.
+
+/** The current cycle's start and fertile window, exactly as the ovulation-test card works them out; null without a period on record. */
+export function currentFertileWindow(params: {
+  periodStarts: string[];
+  lastPeriodStart?: Date | null;
+  cycleLength: number;
+  signals: Record<string, SignalLike>;
+  today?: Date;
+}): { cycleStart: Date; window: FertileWindow } | null {
+  const latest = [...params.periodStarts].map(s => s.slice(0, 10)).sort().pop();
+  const lp = params.lastPeriodStart;
+  const cycleStart = latest ? parseYmd(latest) : lp ? dayStart(lp) : null;
+  if (!cycleStart) return null;
+  const luteal = learnLuteal(params.periodStarts, params.signals).lutealLength;
+  return {
+    cycleStart,
+    window: fertileWindow({ cycleStart, cycleLength: params.cycleLength, lutealLength: luteal, signals: params.signals, today: params.today }),
+  };
+}
+
+/** She counts as someone who tests / takes her temperature when she logged one in this many days. */
+export const OPK_TESTER_DAYS = 60;
+/** ...and as a temperature charter with a reading on at least BBT_MIN_DAYS of the last BBT_RECENT_DAYS days before today. */
+export const BBT_RECENT_DAYS = 7;
+export const BBT_MIN_DAYS = 3;
+
+/**
+ * What Home reminds a trying-to-conceive user to log today. Only for
+ * people who already use the tools, so nobody is nagged about tests she
+ * doesn't do:
+ *   - ovulation test: she logged a test in the last 60 days, today is in
+ *     the fertile window, no positive test yet this cycle and ovulation
+ *     not confirmed, and nothing logged for today;
+ *   - temperature: a reading on at least 3 of the 7 days before today and
+ *     none today (charting goes on all cycle, so this is not tied to the
+ *     window).
+ */
+export function ttcTodayTasks(params: {
+  window: FertileWindow | null;
+  signals: Record<string, SignalLike>;
+  today?: Date;
+}): { opkDue: boolean; bbtDue: boolean } {
+  const { window: w, signals } = params;
+  const t = dayStart(params.today ?? new Date());
+  const notesOn = (offset: number) => signals[ymd(addD(t, offset))]?.notes;
+
+  let tests = false;
+  for (let i = 0; i < OPK_TESTER_DAYS && !tests; i++) tests = parseOpk(notesOn(-i)) != null;
+  const opkDue = !!w && tests && w.source === 'predicted' && t >= w.start && t <= w.end && parseOpk(notesOn(0)) == null;
+
+  let readings = 0;
+  for (let i = 1; i <= BBT_RECENT_DAYS; i++) if (parseBbtC(notesOn(-i)) != null) readings++;
+  const bbtDue = readings >= BBT_MIN_DAYS && parseBbtC(notesOn(0)) == null;
+
+  return { opkDue, bbtDue };
 }
 
 // ─── When to see a doctor ───────────────────────────────────────────

@@ -22,6 +22,8 @@ import { hasAnyDate, ivfTodayDates, localDateTime, parseIvfPlan, recentWarningSi
 import { assessCheckin, parseCheckins, RECOVERY_CHECKINS_KEY } from '@/lib/postpartumRecovery';
 import { deviceTz } from '@/components/dashboard/ivf/ivfFormat';
 import { isVisitAhead } from '@/lib/visitAhead';
+import { currentFertileWindow, ttcTodayTasks } from '@/lib/ttc';
+import type { SignalLike } from '@/lib/ovulation';
 
 type FlagRow = { id: string; title: string; status: string | null; data_type: string | null; date_recorded: string | null };
 
@@ -41,6 +43,8 @@ type FlagRow = { id: string; title: string; status: string | null; data_type: st
 // list): results the lab marked critical (latest reading per test); IVF,
 // a warning sign logged in the two-week-wait log in the last 48 h;
 // postpartum, red flags in a recovery check-in saved today or yesterday.
+// Trying to conceive: today's ovulation test (fertile window, someone who
+// tests) and temperature (someone who charts) not logged yet.
 // Read-only; the same endpoints and tables the old Home cards used
 // (the visit banner and list, DoctorNotesCard, useAttentionCount,
 // GettingStarted).
@@ -141,6 +145,8 @@ export function useTodaySignals(
   const [minute, setMinute] = useState(0);
   const [birthDate, setBirthDate] = useState<Date | null>(null);
   const [tasks, setTasks] = useState<Pick<TodaySignals, 'medicinesDue' | 'medicinesRunningOut' | 'pill' | 'babyVaccines' | 'lastMoodLog' | 'contraceptionDue' | 'methodMissing'>>({});
+  // Trying to conceive: tests / temperatures by day and period starts; null = not loaded.
+  const [ttcData, setTtcData] = useState<{ signals: Record<string, SignalLike>; starts: string[] } | null>(null);
   // IVF: her treatment dates (ivf_plans, device copy first); null = not loaded.
   const [ivfPlan, setIvfPlan] = useState<IvfPlan | null>(null);
   // IVF: two-week-wait log entries of the last 48 h (warning signs).
@@ -300,6 +306,23 @@ export function useTodaySignals(
         setBirthDate(pickBirthDate(rec?.birth_at ?? null, babies.map(b => b.birth_date), deviceBirth));
       } else if (mode === 'pregnancy') {
         setTasks(t => ({ ...t, babyVaccines: [], lastMoodLog: undefined }));
+      } else if (mode === 'conception') {
+        // Same rows as the ovulation-test card: 200 days of tests and
+        // temperatures (her luteal length is learned from earlier cycles)
+        // and her period starts.
+        const [sigRes, perRes] = await Promise.all([
+          db.from('daily_health_signals').select('signal_date, mood, notes, discharge')
+            .eq('user_id', uid).gte('signal_date', format(subDays(now, 200), 'yyyy-MM-dd')),
+          db.from('period_tracking').select('period_start_date').eq('user_id', uid),
+        ]);
+        const rows = (Array.isArray(sigRes.data) ? sigRes.data : []) as Array<{ signal_date: string; mood?: unknown; notes: string | null; discharge: string | null }>;
+        const signals: Record<string, SignalLike> = {};
+        for (const r of rows) signals[String(r.signal_date).slice(0, 10)] = { notes: r.notes, discharge: r.discharge };
+        const starts = ((Array.isArray(perRes.data) ? perRes.data : []) as Array<{ period_start_date: string }>)
+          .map(r => String(r.period_start_date).slice(0, 10));
+        setTtcData({ signals, starts });
+        const since = format(subDays(now, 35), 'yyyy-MM-dd');
+        setTasks(t => ({ ...t, babyVaccines: [], lastMoodLog: lastMoodLogFrom(rows.filter(r => String(r.signal_date).slice(0, 10) >= since)) }));
       } else {
         const { data } = await db.from('daily_health_signals').select('signal_date, mood')
           .eq('user_id', uid).gte('signal_date', format(subDays(now, 35), 'yyyy-MM-dd'));
@@ -425,6 +448,21 @@ export function useTodaySignals(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, ivfPlan, ivfPhase, s, tasks]);
 
+  // Trying to conceive: today's test / temperature still to log. Worked
+  // out at render time with the current cycle length; `tasks` changes on
+  // the 5-minute refresh, so it moves on after midnight too.
+  const ttc = useMemo(() => {
+    if (mode !== 'conception' || !ttcData) return null;
+    const current = currentFertileWindow({
+      periodStarts: ttcData.starts,
+      lastPeriodStart: period?.lastPeriodStart ?? null,
+      cycleLength: period?.cycleLength ?? 28,
+      signals: ttcData.signals,
+    });
+    return ttcTodayTasks({ window: current?.window ?? null, signals: ttcData.signals });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, ttcData, period?.lastPeriodStart?.getTime(), period?.cycleLength, tasks]);
+
   const hasName = !!profileName?.trim();
   return {
     ...s,
@@ -437,6 +475,7 @@ export function useTodaySignals(
     postnatalCheckDue: postnatal,
     recoveryRedFlags,
     ivfWarningSign,
+    ttc,
     setup: s.setup ? { ...s.setup, done: s.setup.done + Number(hasName), nameMissing: !hasName } : s.setup,
     // Settings -> Reminders, the in-app switches (the phone has its own per-device ones):
     // "Visit rows in the app" hides the day-of and upcoming visit rows,

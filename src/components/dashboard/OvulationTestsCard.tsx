@@ -8,9 +8,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/integrations/db/client';
 import { onHealthDataChange, emitHealthDataChange } from '@/lib/data-events';
-import { learnLuteal, parseBbtC, METHOD_TEXT, type SignalLike } from '@/lib/ovulation';
+import { parseBbtC, METHOD_TEXT, type SignalLike } from '@/lib/ovulation';
 import {
-  fertileWindow, windowHeadline, cycleChartPoints, parseOpk, setOpkInNotes, setBbtInNotes,
+  currentFertileWindow, windowHeadline, cycleChartPoints, parseOpk, setOpkInNotes, setBbtInNotes,
   parseTypedBbt, parseYmd, ymd, type OpkResult, type FertileWindow,
 } from '@/lib/ttc';
 import { cn } from '@/lib/utils';
@@ -76,18 +76,14 @@ export default function OvulationTestsCard({ lastPeriodStart, cycleLength }: Pro
   const todayBbt = parseBbtC(todayRow?.notes);
   useEffect(() => { setBbtInput(todayBbt != null ? String(Math.round(todayBbt * 100) / 100) : ''); }, [todayBbt]);
 
-  // The current cycle: the latest period start on record (or the profile's).
-  const cycleStart = useMemo(() => {
-    const latest = [...starts].sort().pop();
-    if (latest) return parseYmd(latest);
-    return lastPeriodStart ? new Date(lastPeriodStart.getFullYear(), lastPeriodStart.getMonth(), lastPeriodStart.getDate()) : null;
-  }, [starts, lastPeriodStart]);
-
-  const fw = useMemo<FertileWindow | null>(() => {
-    if (!cycleStart) return null;
-    const luteal = learnLuteal(starts, signals).lutealLength;
-    return fertileWindow({ cycleStart, cycleLength, lutealLength: luteal, signals });
-  }, [cycleStart, cycleLength, starts, signals]);
+  // The current cycle (latest period start on record, or the profile's)
+  // and its window; Home's test / temperature reminder uses the same helper.
+  const current = useMemo(
+    () => currentFertileWindow({ periodStarts: starts, lastPeriodStart, cycleLength, signals }),
+    [starts, lastPeriodStart, cycleLength, signals],
+  );
+  const cycleStart = current?.cycleStart ?? null;
+  const fw: FertileWindow | null = current?.window ?? null;
 
   const saveNotes = async (change: (notes: string | null) => string | null, done: string) => {
     if (!user) return;

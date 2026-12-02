@@ -77,6 +77,12 @@ export interface TodaySignals {
    */
   pill?: { reminderTime: string; takenToday: boolean; takenYesterday: boolean | null; packDay?: number | null } | null;
   /**
+   * Trying to conceive: today's ovulation test (in the fertile window,
+   * for someone who tests) and today's temperature (for someone who
+   * charts it) not logged yet (lib/ttc.ts ttcTodayTasks).
+   */
+  ttc?: { opkDue: boolean; bbtDue: boolean } | null;
+  /**
    * Contraception, methods other than the pill: change / check /
    * replacement rows from the dates she entered (lib/contraceptionSchedule.ts).
    * urgent rows rank with the stage tasks, the rest as heads-ups.
@@ -228,7 +234,9 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     items.push({ id: 'flagged-results', label: n === 1 ? '1 result to talk to your doctor about' : `${n} results to talk to your doctor about`, target: RECORDS });
   }
   // 4. A due stage task: missed pill, medicine due, vaccination due,
-  //    6-week postnatal check, baby vaccination age, mood check due, period due in the next 2 days or late.
+  //    ovulation test / temperature to log (trying to conceive), 6-week
+//    postnatal check, baby vaccination age, mood check due, period due in
+//    the next 2 days or late.
   const pill = s.pill;
   if (mode === 'contraception' && pill && !(pill.packDay != null && pill.packDay > 21)) {
     const due = minutesOf(pill.reminderTime);
@@ -238,6 +246,14 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     } else if (pill.takenYesterday === false && !(pill.packDay != null && pill.packDay === 1)) {
       items.push({ id: 'pill-missed', label: "Yesterday's pill not ticked. Missed it?", target: `${STAGE_PAGE}#contraception` });
     }
+  }
+  // Trying to conceive: one row for what is still to log today.
+  const ttc = mode === 'conception' ? s.ttc : null;
+  if (ttc && (ttc.opkDue || ttc.bbtDue)) {
+    const label = ttc.opkDue && ttc.bbtDue ? "Today's ovulation test and temperature not logged yet"
+      : ttc.opkDue ? "Fertile window: today's ovulation test not logged yet"
+      : "Today's temperature not logged yet";
+    items.push({ id: 'ttc-log', label, target: `${STAGE_PAGE}#ovulation-tests` });
   }
   const method = methodRows.filter(r => !r.overdue);
   for (const r of method.filter(r => r.urgent)) items.push({ id: r.id, label: fit(r.label), target: `${STAGE_PAGE}#contraception` });

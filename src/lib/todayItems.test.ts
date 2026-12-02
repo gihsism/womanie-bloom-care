@@ -117,6 +117,19 @@ describe('todayItems', () => {
       expect(ids('contraception', { pill: pill({ takenToday: true }) })).toEqual([]);
     });
 
+    it('trying to conceive: one row for today\'s ovulation test and / or temperature, opening the test card', () => {
+      const row = (ttc: { opkDue: boolean; bbtDue: boolean }) => todayItems('conception', { now: NOW, ttc })[0];
+      expect(row({ opkDue: true, bbtDue: false })).toEqual({ id: 'ttc-log', label: "Fertile window: today's ovulation test not logged yet", target: `${STAGE_PAGE}#ovulation-tests` });
+      expect(row({ opkDue: false, bbtDue: true }).label).toBe("Today's temperature not logged yet");
+      expect(row({ opkDue: true, bbtDue: true }).label).toBe("Today's ovulation test and temperature not logged yet");
+      expect(ids('conception', { ttc: { opkDue: false, bbtDue: false } })).toEqual([]);
+      // Only on the trying-to-conceive stage.
+      expect(ids('menstrual-cycle', { ttc: { opkDue: true, bbtDue: true } })).toEqual([]);
+      // A due stage task: below the doctor's note, above a visit this week.
+      expect(ids('conception', { ttc: { opkDue: true, bbtDue: false }, nextVisit: at(3), newDoctorNotes: 1 }))
+        .toEqual(['doctor-note', 'ttc-log', 'visit-soon']);
+    });
+
     it('missed pill: yesterday unticked, only for someone who ticks, never in the pill-free week', () => {
       const late = pill({ reminderTime: '21:00', takenYesterday: false });
       expect(todayItems('contraception', { now: NOW, pill: late })[0].label).toBe("Yesterday's pill not ticked. Missed it?");
