@@ -1086,3 +1086,44 @@ describe.skipIf(!hasModel)('Research round 20: sources the chat sends (bundled m
     expect(want as readonly string[]).toContain((await sources(q, stage))[0]);
   }, 60_000);
 });
+
+// Round 25 (docs/research-gaps.md): the Swiss Teratogen Information Service
+// (STIS, CHUV) leads general "medicines in pregnancy / breastfeeding"
+// questions; a named medicine keeps its own source first; the BAG maternity
+// item answers the midwife home-visit question.
+const STIS = 'gp-stis-patientes-135c46';
+
+describe('Research round 25: STIS and the BAG maternity item', () => {
+  const byId = new Map(getLibrary().items.map((i) => [i.id, i]));
+
+  it('the STIS item names the route to advice and gives no safety verdict', () => {
+    const it = byId.get(STIS)!;
+    expect(it.tags).toContain('switzerland');
+    expect(it.summary).toMatch(/does not take questions from patients directly/);
+    expect(it.summary).not.toMatch(/\bis safe\b/);
+  });
+
+  it('the BAG maternity item gives the midwife home visits', () => {
+    expect(byId.get(BAG_MATERNITY)!.keyPoints.join(' ')).toMatch(/at most 16 after a first birth.*otherwise at most 10/);
+  });
+});
+
+describe.skipIf(!hasModel)('Research round 25: sources the chat sends (bundled model)', () => {
+  const sources = async (q: string, stage: string | null) =>
+    (await selectChatSourcesHybrid(q, stage, { timeoutMs: 20_000 })).map((i) => i.id);
+
+  it.each([
+    ['Is it safe to take medication while pregnant?', 'pregnancy', STIS],
+    ['I took a medicine before I knew I was pregnant, is that a problem?', 'pregnancy', STIS],
+    ['Which medicines can I take while breastfeeding?', 'postpartum', STIS],
+    ['Can I take ibuprofen while breastfeeding?', 'postpartum', 'pmid-30000045'],
+    ['How many midwife home visits does insurance pay after birth?', 'postpartum', BAG_MATERNITY],
+  ] as const)('%s -> first source %s', async (q, stage, want) => {
+    expect((await sources(q, stage))[0]).toBe(want);
+  }, 60_000);
+
+  it('a named medicine keeps its own source first; unrelated questions do not get STIS', async () => {
+    expect((await sources('Is paracetamol safe in pregnancy?', 'pregnancy'))[0]).not.toBe(STIS);
+    expect(await sources('Is coffee safe in pregnancy?', 'pregnancy')).not.toContain(STIS);
+  }, 60_000);
+});

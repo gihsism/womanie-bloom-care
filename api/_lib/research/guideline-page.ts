@@ -916,6 +916,26 @@ PUBLISHERS.push({
   attribution: 'Source: hepa.ch, Swiss health-enhancing physical activity network, Federal Office of Sport (BASPO).',
 });
 
+/**
+ * Round 25 (2026-12-02): the Swiss Teratogen Information Service (STIS,
+ * clinical pharmacology, CHUV Lausanne), Switzerland's advice service on
+ * medicines in pregnancy and breastfeeding. Hand-written summary with a link.
+ */
+PUBLISHERS.push({
+  publisher: 'STIS (CHUV)',
+  hosts: ['www.chuv.ch', 'chuv.ch'],
+  ingest: 'summary-only',
+  licence: {
+    name: '© CHUV, Lausanne University Hospital',
+    url: null,
+    termsUrl: 'https://www.chuv.ch/fr/chuv-home/mentions-legales',
+    notes: SWISS_SUMMARY_ONLY,
+  },
+  evidenceLevel: 'guideline',
+  publicationType: 'Swiss medicines-in-pregnancy advice service (STIS, CHUV)',
+  attribution: 'Source: Swiss Teratogen Information Service (STIS), Clinical Pharmacology, CHUV Lausanne.',
+});
+
 export const HAND_WRITTEN_SUMMARISER = 'hand-written';
 
 export function publisherFor(url: string): PublisherPolicy | null {
