@@ -1976,6 +1976,91 @@ insight rules use, with the SI equivalent (factors from `src/lib/labUnits.ts`).
   life) would need a new PubMed topic search plus summaries; that is the paid
   `build-library.mjs --only <topic>` path, not done.
 
+## Round 25 (2026-12-02)
+
+After-birth, baby, PCOS / endometriosis and chat medicine content that rounds
+1-24 had not reached. About 40 claims read against their source. No paid calls,
+no library build. Regression tests: round 25 block in `src/lib/healthClaims.test.ts`.
+
+### What the app actually says (scope check first)
+
+- **Baby screens** (`BabyTracker`, `BabyStatsTab`, `BabyHomeCard`) are logs only:
+  no feeding volumes, no safe-sleep / SIDS advice, no fever-by-age thresholds. The
+  only medical lines are "8-12 feeds a day" (checked round 21) and the vaccine
+  schedule (checked 2026-11-28 against the Swiss plan 2026). Nothing to correct;
+  see "Still open" for the content that is missing.
+- **Postnatal contraception timing** and **return to exercise**: no figures in the
+  app beyond round 3's pelvic-floor / NHS lines. Nothing to check.
+- **Birth plan, hospital bag, after-birth check-in red flags**: preference
+  wording and the round-21 AWHONN / NHS signs (38 °C, pad an hour, egg-sized clots).
+  Correct.
+- **IVF phase text**: checked rounds 6 and 21, no change.
+
+### After-birth recovery milestones (`PostpartumDashboard`)
+
+The list followed a US schedule. Ids kept, so saved ticks survive.
+
+| Before | Source checked | Now |
+|---|---|---|
+| "First pediatrician check (2-3 days)" | Pädiatrie Schweiz, Checkliste Vorsorgeuntersuchungen (cdn.paediatrieschweiz.ch, 2017 form): check-ups in the 1st week, then 1, 2, 4, 6, 9, 12, 18, 24 months | "First baby check-up (first week)", usually in hospital or birth centre |
+| "1-2 week newborn visit: confirms baby has regained birth weight" | NHS "Baby height and weight": most babies are at or above birth weight by 3 weeks; BAG maternity benefits: midwife home visits up to day 56, max 16 (first birth, caesarean, premature, multiple) or 10 | "Midwife home visits: baby's weight", with the BAG numbers and "most back to birth weight by about 3 weeks (NHS)" |
+| "Lactation/feeding consult" | BAG: three breastfeeding counselling sessions covered (one may be before the birth) | says so |
+| "6-week postnatal visit", weeks 5-8 | BAG: one postnatal check between weeks 6 and 10 covered | "Postnatal check-up for you (weeks 6-10)", window to week 10; Home's "booked yet?" nudge stays at weeks 5-8 (to book it), comment in `api/_lib/postnatal-check.ts` updated |
+| "6-month wellness check (you)"; "postpartum thyroiditis peaks ~3-6 months" | No such Swiss visit. American Thyroid Association patient page: overactive phase 1-4 months, underactive 4-8 months after delivery | "Check in on yourself (~6 months)", labelled an app reminder, ATA phases |
+| "1 in 7 mothers (ACOG)", baby blues past 2 weeks | ACOG / NHS | correct, unchanged |
+
+### Baby vitamin D (`PostpartumNutrition`)
+
+"Breastfed babies get their own vitamin D drops" implied formula-fed babies do not.
+The Federal Commission for Nutrition (paediatric amendment 2016 to the EEK vitamin D
+report, edi.admin.ch PDF): 400 IU a day in the first year as drops, for every baby,
+600 IU afterwards for risk groups. Now "400 IU a day in the first year for every
+baby, breastfed or not".
+
+### PCOS (`PersonalizedInsights`, comment in `hormone-reference.ts`)
+
+Checked against the full text of the 2023 international PCOS guideline (PMC10477934;
+library `pmid-37589624`).
+
+| Before | Guideline | Now |
+|---|---|---|
+| Evaluation "uses hyperandrogenism + ovulatory dysfunction + ovarian morphology/AMH" (reads as all three) | two of three, AMH instead of ultrasound in adults only, other causes excluded | "two of three ... once other causes are ruled out" |
+| "regular exercise, reducing refined carbs can significantly help" (twice) | rec 3.3.1: no evidence for one diet composition over another; healthy eating and activity | "healthy eating and regular physical activity, with no one diet shown to be better than another" |
+| "Insulin resistance drives up testosterone" | practice point 1.9.12: insulin resistance is a pathophysiological factor | "is common in PCOS and is thought to add to high testosterone" |
+| Metformin "may be discussed" | 4.3.1: consider in adults with BMI 25 or more | kept |
+| Code comment: LH/FSH > 2 is a "Rotterdam criteria supportive marker" | not in Rotterdam or 2023 criteria | comment corrected (the card already said so) |
+
+Endometriosis: the only claim is CA-125 (round 2, ESHRE 2022): unchanged.
+
+### Swiss help instead of a UK "health visitor"
+
+`BabyStatsTab`, `BabyTracker` and the chat system prompt told her to ask a "health
+visitor" (a UK NHS role). Switzerland has the free Mütter- und Väterberatung
+(parents of children 0-4, all cantons; sf-mvb.ch, Gesundheitsförderung Schweiz
+parent-support flyer 2021). Now named in all three.
+
+### Chat medicine rules (`MEDICINE_RULES`, `buildChatSystemPrompt`)
+
+Re-read: a safety verdict only when a numbered source states it for that medicine,
+doses only as reported from a source, prescription doses left to the prescriber,
+pharmacist / doctor named, 145 for poisoning. Sound; no change.
+
+### Still open
+
+- **Missing baby safety content** (product decision, new medical text): safe sleep
+  (back to sleep, own cot, no smoking), fever thresholds by age and when to call
+  (figures not checked this round; check before writing). If written, use
+  Pädiatrie Schweiz parent pages and the Swiss SIDS advice; the library has no
+  Swiss source on these yet (a free hand-written item via
+  `scripts/research/swiss-sources.mjs` would do, no paid build).
+- **Breastfeeding and first-foods guidance** (how long to breastfeed, when to start
+  solids; Stillförderung Schweiz, SGE / BLV): not in the app; figures not checked
+  this round; same free path if wanted.
+- A Swiss source for medicines in pregnancy and breastfeeding (Swiss Teratogen
+  Information Service, CHUV) is not in the library; free hand-written item possible.
+- The library's BAG maternity item could add the 16 / 10 home visits and the 3
+  breastfeeding sessions (summary edit + offline re-embed).
+
 ## Data-quality notes found during the audit
 
 These are not gaps. They are tagging problems in existing items. **Fixed

@@ -186,7 +186,7 @@ export default function BabyStatsTab({ babyId, onGoTo }: { babyId: string; onGoT
           </tbody>
         </table>
       )}
-      <p className="text-[10px] text-muted-foreground">Every baby is different. If feeding or nappies worry you, talk to your midwife, health visitor or paediatrician.</p>
+      <p className="text-[10px] text-muted-foreground">Every baby is different. If feeding or nappies worry you, talk to your midwife, the free parent advice service (Mütter- und Väterberatung) or your paediatrician.</p>
     </div>
   );
 }

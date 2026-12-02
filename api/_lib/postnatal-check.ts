@@ -2,9 +2,10 @@
 // the postpartum stage. Pure, so the window and the "already has a visit"
 // rule are unit-tested.
 //
-// Window: weeks 5 to 8 after the birth, the same window as the
-// "6-week postnatal visit" recovery milestone on the stage page
-// (PostpartumDashboard, id 'six-week-visit'). Hidden when:
+// Window: weeks 5 to 8 after the birth, inside the window of the
+// "Postnatal check-up for you (weeks 6-10)" recovery milestone on the stage
+// page (PostpartumDashboard, id 'six-week-visit'; BAG: one check between
+// weeks 6 and 10), early enough to book it. Hidden when:
 //   - the birth date is unknown,
 //   - she ticked that milestone as done,
 //   - any visit (booked or past, not cancelled) is dated after the birth:

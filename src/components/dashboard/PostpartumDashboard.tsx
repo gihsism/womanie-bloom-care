@@ -63,16 +63,20 @@ interface RecoveryItem {
   why: string;
 }
 
+// Swiss schedule (round 25): baby check-ups per Pädiatrie Schweiz (first week,
+// then 1, 2, 4, 6, 9, 12 months; Checkliste Vorsorgeuntersuchungen); midwife home
+// visits, 3 breastfeeding sessions and one postnatal check in weeks 6-10 per BAG
+// "Krankenversicherung: Leistungen bei Mutterschaft". Ids unchanged (saved ticks).
 const RECOVERY: RecoveryItem[] = [
-  { id: 'pediatrician-2-3-days', label: 'First pediatrician check (2–3 days)', weeksFrom: 0, weeksTo: 1, category: 'baby', why: 'Newborn weight check + jaundice screen.' },
-  { id: 'lactation-week-1', label: 'Lactation/feeding consult if you want one', weeksFrom: 0, weeksTo: 2, category: 'baby', why: 'Earliest help is the highest leverage if feeding is hard.' },
+  { id: 'pediatrician-2-3-days', label: 'First baby check-up (first week)', weeksFrom: 0, weeksTo: 1, category: 'baby', why: 'Usually done in the hospital or birth centre before you go home (Pädiatrie Schweiz): weight, jaundice and a full check.' },
+  { id: 'lactation-week-1', label: 'Breastfeeding / feeding help if you want it', weeksFrom: 0, weeksTo: 2, category: 'baby', why: 'Basic insurance pays for three breastfeeding counselling sessions (BAG); your midwife helps too. Early help is easiest if feeding is hard.' },
   { id: 'lochia-resolves', label: 'Lochia (postpartum bleeding) gradually lightens', weeksFrom: 1, weeksTo: 6, category: 'physical', why: 'Soaking a pad in an hour or less, or clots bigger than an egg, is an urgent warning sign (CDC): get medical help now.' },
-  { id: 'pediatrician-1-2-weeks', label: '1–2 week newborn visit', weeksFrom: 1, weeksTo: 2, category: 'baby', why: 'Confirms baby has regained birth weight.' },
+  { id: 'pediatrician-1-2-weeks', label: "Midwife home visits: baby's weight", weeksFrom: 1, weeksTo: 3, category: 'baby', why: 'Basic insurance pays for midwife home visits up to 56 days after the birth: up to 16 after a first birth, a caesarean, a premature or multiple birth, otherwise 10 (BAG). Babies lose some weight at first; most are back to their birth weight by about 3 weeks (NHS).' },
   { id: 'mood-check-2-weeks', label: 'Baby-blues / mood self-check (~2 weeks)', weeksFrom: 1, weeksTo: 3, category: 'emotional', why: 'Brief sad/tearful days are common. If they persist past 2 weeks → screen for PPD.' },
-  { id: 'six-week-visit', label: '6-week postnatal visit (you, not baby)', weeksFrom: 5, weeksTo: 8, category: 'visit', why: 'Pelvic floor, mood, contraception, healing of any tear or incision.' },
+  { id: 'six-week-visit', label: 'Postnatal check-up for you (weeks 6–10)', weeksFrom: 5, weeksTo: 10, category: 'visit', why: "Basic insurance pays for one check between weeks 6 and 10 (BAG): pelvic floor, mood, contraception, healing of any tear or incision. Baby's own check-ups are at 1, 2, 4, 6, 9 and 12 months (Pädiatrie Schweiz)." },
   { id: 'iron-recheck', label: 'Iron recheck if you bled heavily', weeksFrom: 5, weeksTo: 12, category: 'physical', why: 'Low ferritin from delivery blood loss can linger — fatigue you might be blaming on the baby.' },
   { id: 'pelvic-floor', label: 'Pelvic floor exercises / PT referral', weeksFrom: 4, weeksTo: 16, category: 'physical', why: 'Gentle pelvic floor exercises once you feel up to it (after a caesarean, ask first); PT if leaking, heaviness, or pain stays.' },
-  { id: 'six-month-visit', label: '6-month wellness check (you)', weeksFrom: 22, weeksTo: 28, category: 'visit', why: 'Sleep, mood, thyroid (postpartum thyroiditis peaks ~3–6 months).' },
+  { id: 'six-month-visit', label: 'Check in on yourself (~6 months)', weeksFrom: 22, weeksTo: 28, category: 'visit', why: 'An app reminder, not a set Swiss visit: sleep, mood and tiredness. Postpartum thyroiditis can cause an overactive phase 1–4 months and an underactive phase 4–8 months after birth (American Thyroid Association); ask your doctor if you feel unusually tired, low or jittery.' },
 ];
 
 const PPD_FLAGS = [

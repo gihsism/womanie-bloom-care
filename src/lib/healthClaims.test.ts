@@ -462,3 +462,39 @@ describe('round 23: resource links point at library topics that exist', () => {
     expect(pi).toMatch(/mainly used to follow treatment, not to diagnose bone loss \(IOF\/IFCC\)/);
   });
 });
+
+// Research round 25 (2026-12-02): after-birth schedule follows the Swiss
+// rules (BAG maternity benefits, Pädiatrie Schweiz check-ups), baby vitamin D
+// follows the Federal Commission for Nutrition, PCOS advice follows the 2023
+// international guideline, Swiss parent advice instead of a UK health visitor.
+describe('round 25: after birth, baby and PCOS claims', () => {
+  it('recovery milestones use the Swiss schedule and keep their ids', () => {
+    const s = code(`${D}PostpartumDashboard.tsx`);
+    for (const id of ['pediatrician-2-3-days', 'lactation-week-1', 'pediatrician-1-2-weeks', 'six-week-visit', 'six-month-visit']) expect(s).toContain(`id: '${id}'`);
+    expect(s).toMatch(/between weeks 6 and 10 \(BAG\)/);
+    expect(s).toMatch(/up to 16 after a first birth.*otherwise 10 \(BAG\)/);
+    expect(s).toMatch(/three breastfeeding counselling sessions \(BAG\)/);
+    expect(s).toMatch(/by about 3 weeks \(NHS\)/);
+    expect(s).toMatch(/1–4 months and an underactive phase 4–8 months/);
+    expect(s).not.toMatch(/First pediatrician check|Confirms baby has regained birth weight|wellness check/);
+  });
+
+  it('baby vitamin D: every baby, 400 IU in the first year', () => {
+    expect(code(`${D}PostpartumNutrition.tsx`)).toMatch(/400 IU a day in the first year for every baby, breastfed or not/);
+  });
+
+  it('PCOS: two of three criteria, no diet better than another, no refined-carb claim', () => {
+    const pi = code(`${D}PersonalizedInsights.tsx`);
+    expect(pi).toMatch(/with two of three/);
+    expect(pi).toMatch(/no one diet shown to be better than another/);
+    expect(pi).not.toMatch(/refined carbs|significantly help|drives up testosterone/);
+  });
+
+  it('no UK health visitor; the Swiss parent advice service instead', () => {
+    for (const f of [`${D}BabyStatsTab.tsx`, `${D}BabyTracker.tsx`, 'api/_lib/research/chat-prompt.ts']) {
+      const s = code(f);
+      expect(s, f).not.toMatch(/health visitor/);
+      expect(s, f).toMatch(/Mütter- und Väterberatung/);
+    }
+  });
+});

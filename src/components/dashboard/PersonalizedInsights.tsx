@@ -193,8 +193,8 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'Elevated glucose + testosterone — possible PCOS pattern',
       emoji: '🔗',
       connectedTests: ['Glucose', 'Testosterone'],
-      explanation: `Your testosterone is ${testosterone!.shown} (${labRangeWords(testosterone!.side, testosterone!.raw.reference_range) || 'above about 2.0 nmol/L (58 ng/dL), the usual upper limit for women on mass-spec tests (Haring 2012); immunoassays read higher, so compare with your lab\'s range'}). The combination of high blood sugar and elevated testosterone is often seen in PCOS (Polycystic Ovary Syndrome). Insulin resistance drives up testosterone, which can cause irregular periods, acne, and excess hair growth.`,
-      recommendation: 'Ask your doctor about a PCOS evaluation. Lifestyle changes (regular exercise, reducing refined carbs) can significantly help. Medications like metformin may also be discussed.',
+      explanation: `Your testosterone is ${testosterone!.shown} (${labRangeWords(testosterone!.side, testosterone!.raw.reference_range) || 'above about 2.0 nmol/L (58 ng/dL), the usual upper limit for women on mass-spec tests (Haring 2012); immunoassays read higher, so compare with your lab\'s range'}). The combination of high blood sugar and elevated testosterone is often seen in PCOS (Polycystic Ovary Syndrome). Insulin resistance is common in PCOS and is thought to add to high testosterone, which can cause irregular periods, acne, and excess hair growth.`,
+      recommendation: 'Ask your doctor about a PCOS evaluation. The 2023 international PCOS guideline recommends healthy eating and regular physical activity, with no one diet shown to be better than another; metformin may also be discussed.',
       severity: 'attention',
     });
   }
@@ -368,7 +368,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       emoji: '🔬',
       connectedTests: connected,
       explanation: `Your LH/FSH ratio is ${(lh.value / fsh.value).toFixed(1)} (a ratio above about 2 is sometimes seen in PCOS, but it is not one of the diagnostic criteria of the 2023 international PCOS guideline).${hasHighT ? ' Combined with elevated testosterone, this strengthens a PCOS pattern.' : ''}${hasHighAMH ? ` Your lab flags your AMH of ${amh!.shown} as high, which is common in PCOS (the 2023 guideline sets no AMH cut-off, so your lab's range is the guide).` : ''} PCOS affects roughly 1 in 10 women (about 8 to 12 in 100 depending on the criteria used; 2026 global review, library pmid-41528735) and can cause irregular periods, acne, excess hair growth, and fertility challenges.`,
-      recommendation: 'Ask your doctor about a full PCOS evaluation (2023 International Guideline uses hyperandrogenism + ovulatory dysfunction + ovarian morphology/AMH). Lifestyle changes — regular exercise and reducing refined carbs — can significantly help manage symptoms.',
+      recommendation: 'Ask your doctor about a full PCOS evaluation (the 2023 international guideline diagnoses PCOS in adults with two of three: high androgens or their signs, irregular or absent ovulation, polycystic ovaries on ultrasound or a high AMH, once other causes are ruled out). It recommends healthy eating and regular physical activity, with no one diet shown to be better than another.',
       severity: 'attention',
     });
   }

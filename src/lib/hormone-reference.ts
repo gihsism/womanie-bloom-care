@@ -72,8 +72,8 @@ export const FSH_DAY3_THRESHOLDS = {
   menopausal: { low: 25, high: 200, unit: 'IU/L' },
 } as const;
 
-// LH/FSH ratio > 2 with elevated LH suggests PCOS (Rotterdam criteria
-// supportive marker, not diagnostic on its own).
+// LH/FSH ratio > 2 with elevated LH is sometimes seen in PCOS. It is not one
+// of the Rotterdam / 2023 international guideline criteria; a hint only.
 export const PCOS_LH_FSH_RATIO_THRESHOLD = 2.0;
 
 // TSH reference range that affects cycle timing. NACB/AACE adult
