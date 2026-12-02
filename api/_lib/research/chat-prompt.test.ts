@@ -101,6 +101,20 @@ describe('buildChatSystemPrompt: Swiss sources, doses, who to ask', () => {
     expect(p).toMatch(/Never give a diagnosis/);
   });
 
+  // Live audit 2026-12-02 (round 26): answers led with a US / UAE figure
+  // (pertussis weeks 27-36, vitamin D 2000 IU) ahead of the Swiss one, and
+  // one spoke of "her records".
+  it('leads with the Swiss figure and speaks to her as "you"', () => {
+    expect(p).toMatch(/lead with the Swiss figure and its source/);
+    expect(p).toMatch(/never about her in the third person/);
+  });
+
+  it('points to STIS for medicines in pregnancy, never as proof of safety', () => {
+    const full = buildChatSystemPrompt('', buildSourcesPrompt([]));
+    expect(full).toMatch(/Swiss Teratogen Information Service \(STIS, CHUV Lausanne\)/);
+    expect(full).toMatch(/never as proof that a medicine is safe/);
+  });
+
   it('keeps the dose rule when the evidence block has no sources', () => {
     const full = buildChatSystemPrompt('', buildSourcesPrompt([]));
     expect(full).toMatch(/Never give a dose, amount or schedule that no source above states/);
