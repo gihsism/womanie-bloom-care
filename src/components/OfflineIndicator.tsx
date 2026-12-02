@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 
 /**
  * A slim banner that appears when the device goes offline and clears
@@ -28,7 +29,12 @@ export function OfflineIndicator() {
     };
   }, []);
 
-  if (!offline) return null;
+  // Also when the session check could not reach the server although the
+  // browser thinks it is online (a dead zone): she is in the app on the
+  // session saved on this device (AuthContext).
+  const { offline: sessionUnverified } = useAuth();
+
+  if (!offline && !sessionUnverified) return null;
 
   return (
     <div

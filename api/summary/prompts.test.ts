@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../_lib/sentry.js', () => ({ withSentry: (h: unknown) => h }));
 
-import { SYSTEM_PROMPT as GENERATE } from './generate';
-import { SYSTEM_PROMPT as PANEL } from './panel';
-import { STATIC_RULES as ANALYZE } from '../analyze-document';
+import { SYSTEM_PROMPT as GENERATE } from './generate.js';
+import { SYSTEM_PROMPT as PANEL } from './panel.js';
+import { STATIC_RULES as ANALYZE } from '../analyze-document.js';
 
 // Uploaded documents are the patient's, but their text is not trusted: a
 // PDF can carry lines that read like instructions to the model. Every

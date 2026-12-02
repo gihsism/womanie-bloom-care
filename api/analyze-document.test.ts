@@ -16,7 +16,7 @@ vi.mock('./_lib/anthropic.js', () => ({
   replyText: () => undefined,
 }));
 
-import handler from './analyze-document';
+import handler from './analyze-document.js';
 import { getAuthUser } from './_lib/auth.js';
 
 const USER = { id: 'user_attacker', email: 'a@test.com', sessionId: 's1' };

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { syncAccountData } from '@/lib/account-data';
+import { classifySessionResponse, clearCachedUser, readCachedUser, writeCachedUser } from '@/lib/sessionCache';
 
 interface AuthUser {
   id: string;
@@ -21,6 +22,8 @@ interface AuthContextType {
   user: AuthUser | null;
   session: { access_token: string } | null;
   loading: boolean;
+  /** The server could not be reached: `user` is the last session confirmed on this device. */
+  offline: boolean;
   /** Called by the consent screen once the server recorded her acceptance. */
   markConsentAccepted: () => void;
 }
@@ -29,6 +32,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   session: null,
   loading: true,
+  offline: false,
   markConsentAccepted: () => {},
 });
 
@@ -43,45 +47,79 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+
+    const check = (request: Promise<Response>) =>
+      request
+        .then(r => classifySessionResponse(r), () => classifySessionResponse(null))
+        .then(result => {
+          if (cancelled) return;
+          if (result.kind === 'signed-in') {
+            const data = result.user as {
+              id: string; email?: string; name?: string; isAdmin?: boolean; hasPassword?: boolean;
+              created_at?: string | null; consentRequired?: boolean; consentReason?: 'new' | 'updated' | null;
+            };
+            // Remembered so the login page can pre-fill it next time.
+            try {
+              if (data.email) localStorage.setItem('womanie_last_email', data.email);
+              // Google-only accounts have no password: the login page then leads with Google.
+              if (data.hasPassword === false) localStorage.setItem('womanie_last_method', 'google');
+            } catch { /* storage blocked */ }
+            const next: AuthUser = {
+              id: data.id,
+              email: data.email,
+              name: data.name,
+              isAdmin: Boolean(data.isAdmin),
+              hasPassword: data.hasPassword !== false,
+              created_at: data.created_at ?? undefined,
+              consentRequired: data.consentRequired === true,
+              consentReason: data.consentReason ?? null,
+              user_metadata: { full_name: data.name },
+            };
+            setUser(next);
+            setOffline(false);
+            writeCachedUser(next);
+            // Bring device-only personal data into the account (only where
+            // the account has nothing yet) and refresh the local copy from it.
+            // Not before she accepted the privacy policy: copying health data
+            // up to the server is processing she has not agreed to yet, so the
+            // consent screen starts the sync once she ticks (markConsentAccepted).
+            if (data.consentRequired !== true) void syncAccountData(next.id);
+          } else if (result.kind === 'signed-out') {
+            // Only the server signs her out.
+            clearCachedUser();
+            setUser(null);
+            setOffline(false);
+          } else {
+            // Could not reach the server (offline, dead zone, server error):
+            // keep the last confirmed session and show the offline banner.
+            const cached = readCachedUser();
+            if (cached) {
+              setUser(u => u ?? cached);
+              setOffline(true);
+            }
+          }
+        })
+        .finally(() => { if (!cancelled) setLoading(false); });
+
     // Check session on mount. index.html already started this exact request
     // before the JS bundle downloaded (saves a full round trip on a cold
     // load over mobile data); use it once, else fetch as usual.
     const w = window as unknown as { __womanieMe?: Promise<Response> };
     const early = w.__womanieMe;
     w.__womanieMe = undefined;
-    (early ?? fetch('/api/auth/me', { credentials: 'include' }))
-      .then(r => r.json())
-      .then(data => {
-        if (data.user) {
-          // Remembered so the login page can pre-fill it next time.
-          try {
-            if (data.user.email) localStorage.setItem('womanie_last_email', data.user.email);
-            // Google-only accounts have no password: the login page then leads with Google.
-            if (data.user.hasPassword === false) localStorage.setItem('womanie_last_method', 'google');
-          } catch { /* storage blocked */ }
-          setUser({
-            id: data.user.id,
-            email: data.user.email,
-            name: data.user.name,
-            isAdmin: Boolean(data.user.isAdmin),
-            hasPassword: data.user.hasPassword !== false,
-            created_at: data.user.created_at ?? undefined,
-            consentRequired: data.user.consentRequired === true,
-            consentReason: data.user.consentReason ?? null,
-            user_metadata: { full_name: data.user.name },
-          });
-          // Bring device-only personal data into the account (only where
-          // the account has nothing yet) and refresh the local copy from it.
-          // Not before she accepted the privacy policy: copying health data
-          // up to the server is processing she has not agreed to yet, so the
-          // consent screen starts the sync once she ticks (markConsentAccepted).
-          if (data.user.consentRequired !== true) void syncAccountData(data.user.id);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    void check(early ?? fetch('/api/auth/me', { credentials: 'include' }));
+
+    // Back online: confirm the saved session with the server.
+    const recheck = () => { void check(fetch('/api/auth/me', { credentials: 'include' })); };
+    window.addEventListener('online', recheck);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', recheck);
+    };
   }, []);
 
   const markConsentAccepted = useCallback(() => {
@@ -93,7 +131,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const session = user ? { access_token: user.id } : null;
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, markConsentAccepted }}>
+    <AuthContext.Provider value={{ user, session, loading, offline, markConsentAccepted }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,0 +1,22 @@
+{
+  // The type check Vercel runs on the serverless functions at deploy time
+  // (@vercel/node): the ROOT tsconfig.json's compilerOptions (not
+  // tsconfig.api.json), with module/moduleResolution NodeNext and strict
+  // off because the root sets no "module" (fixConfig in @vercel/node), and
+  // every file in api/ that is not under an "_" name is a function entry
+  // (test files included). Its errors don't fail the deploy, so this is in
+  // `npm run typecheck` to catch them before they reach the build log.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": false,
+    "esModuleInterop": true,
+    "target": "ES2021",
+    "allowJs": true,
+    "noEmit": true
+  },
+  "files": [],
+  "include": ["api/**/*.ts"],
+  "exclude": ["api/_*/**", "api/**/_*", "api/**/_*/**", "node_modules"]
+}
