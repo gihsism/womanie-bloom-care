@@ -9,8 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { PREGNANCY_VACCINES as VACCINES, PREG_VACCINES_KEY, rsvFitsDueDate, type Vaccine, type VaccineState } from '@/lib/pregnancyVaccines';
 
-// Pregnancy vaccination checklist — Tdap (13–36w; Swiss plan ideally
-// 13–26w, ACOG 27–36w), flu (any trimester, seasonal), RSV / Abrysvo
+// Pregnancy vaccination checklist — Tdap (Swiss plan ideally 13–26w,
+// catch-up until 2 weeks before the due date, i.e. through week 37; ACOG 27–36w), flu (any trimester, seasonal), RSV / Abrysvo
 // (32–36w, only for a due date October to March), COVID-19. Following the
 // Swiss vaccination plan 2026 (BAG) and the ACOG 2026 Maternal
 // Immunization Schedule. We can't dispense or schedule shots; what we can do is
@@ -118,7 +118,8 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
     }
     return {
       key: 'due_now',
-      label: 'Due now',
+      // Past the ideal weeks but still in the Swiss catch-up window (Tdap).
+      label: v.idealEndWeek != null && gestWeek > v.idealEndWeek ? 'Due now: catch-up dose' : 'Due now',
       color: 'bg-primary/5 text-primary',
     };
   };
@@ -169,7 +170,7 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
               </div>
               <p className="text-[11px] text-muted-foreground mb-2">
                 <Clock className="h-3 w-3 inline mr-1 -mt-0.5" />
-                {v.windowStartWeek === 0 ? 'Any week of pregnancy' : `Weeks ${v.windowStartWeek}–${v.windowEndWeek}`}
+                {v.windowText ?? (v.windowStartWeek === 0 ? 'Any week of pregnancy' : `Weeks ${v.windowStartWeek}–${v.windowEndWeek}`)}
                 {' · '}{v.cadence === 'every-pregnancy' ? 'every pregnancy' : v.cadence === 'once-per-season' ? 'once per season' : 'as indicated'}
               </p>
               <p className="text-[11px] text-muted-foreground mb-2">{v.rationale}</p>

@@ -13,6 +13,16 @@ describe('pregnancy vaccines due now', () => {
     expect(vaccinesDueNow({}, null)).toEqual([]);
   });
 
+  it('whooping cough (Tdap): Swiss catch-up until 2 weeks before the due date, i.e. through week 37', () => {
+    const tdap = (week: number) => vaccinesDueNow({}, week).some(v => v.key === 'tdap');
+    expect(tdap(26)).toBe(true);
+    expect(tdap(36)).toBe(true);
+    expect(tdap(37)).toBe(true); // stopped at 36 before (ACOG)
+    expect(tdap(38)).toBe(false); // 2 weeks before the due date
+    expect(gestationalWeek(new Date(2027, 0, 15), new Date(2027, 0, 1))).toBe(38); // 14 days before due
+    expect(gestationalWeek(new Date(2027, 0, 15), new Date(2026, 11, 31))).toBe(37);
+  });
+
   it('maternal RSV only for a due date between October and March (Swiss plan 2026)', () => {
     expect(vaccinesDueNow({}, 33, new Date(2027, 0, 10)).map(v => v.key)).toEqual(['tdap', 'flu', 'rsv', 'covid']);
     expect(vaccinesDueNow({}, 33, new Date(2027, 6, 10)).map(v => v.key)).toEqual(['tdap', 'flu', 'covid']);

@@ -1724,11 +1724,14 @@ Checked against the BAG PDF (Schweizerischer Impfplan 2026, chapters 1.1a and
 
 ### Still open
 
-- `PersonalizedInsights` blood-sugar rule triggers on fasting glucose > 100, i.e.
-  mg/dL; a Swiss result in mmol/L (5.6-6.9) never reaches it. A unit fix, not a
-  wording one; left for a code round.
-- Tdap window ends at week 36 (ACOG); the Swiss plan allows a catch-up up to 2
-  weeks before birth. After week 36 the card says "ask your doctor or midwife".
+- ~~`PersonalizedInsights` blood-sugar rule triggers on fasting glucose > 100, i.e.
+  mg/dL; a Swiss result in mmol/L (5.6-6.9) never reaches it.~~ Fixed 2026-12-02
+  (9747d8c): mmol/L from 5.6, HbA1c in mmol/mol converted, HOMA-IR unit-aware
+  (`src/lib/bloodSugar.ts`).
+- ~~Tdap window ends at week 36 (ACOG); the Swiss plan allows a catch-up up to 2
+  weeks before birth.~~ Fixed 2026-12-02: the window runs through week 37 ("Ideally
+  weeks 13–26; catch-up until 2 weeks before the due date"), weeks 27-37 show "Due
+  now: catch-up dose"; Home's row and the phone reminder follow the same rule.
 - RSV: a mark "had RSV vaccine in an earlier pregnancy" does not exist, so the
   card cannot hide RSV for a second pregnancy; the text says it is once only.
 - The kick counter (count to 10) and NHS advice not to count kicks differ; a

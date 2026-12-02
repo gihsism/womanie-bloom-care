@@ -3,7 +3,8 @@
 // free on bag.admin.ch/de/schweizerischer-impfplan), with the ACOG 2026
 // Maternal Immunization Schedule / CDC timing added where it differs.
 // Checked against the plan on 2026-12-02: pertussis ideally weeks 13-26,
-// catch-up later in pregnancy; flu any trimester; COVID-19 2nd or 3rd
+// catch-up later in pregnancy up to 2 weeks before the due date (so the
+// window runs to the end of week 37; ACOG's 27-36 sits inside it); flu any trimester; COVID-19 2nd or 3rd
 // trimester; RSV (Abrysvo) weeks 32+0 to 36+0, only when the due date is
 // between early October and end of March, and only once (not again in a
 // later pregnancy). Shared by the
@@ -16,7 +17,12 @@ export interface Vaccine {
   label: string;
   fullName: string;
   windowStartWeek: number;
+  /** Last whole week of the window (inclusive). */
   windowEndWeek: number;
+  /** End of the ideal part of the window; later weeks are a catch-up. */
+  idealEndWeek?: number;
+  /** How the card words the window, when "Weeks a-b" would mislead. */
+  windowText?: string;
   rationale: string;
   cadence: 'every-pregnancy' | 'once-per-season' | 'as-indicated';
 }
@@ -27,9 +33,12 @@ export const PREGNANCY_VACCINES: Vaccine[] = [
     label: 'Tdap',
     fullName: 'Tetanus / Diphtheria / Pertussis booster',
     windowStartWeek: 13,
-    windowEndWeek: 36,
+    // Swiss plan: catch-up up to 2 weeks before the due date = through week 37.
+    windowEndWeek: 37,
+    idealEndWeek: 26,
+    windowText: 'Ideally weeks 13–26; catch-up until 2 weeks before the due date',
     rationale:
-      'Given every pregnancy regardless of prior shots — antibodies cross the placenta and protect baby from pertussis (whooping cough) in the first months before they can be vaccinated. In Switzerland the vaccination plan (BAG 2026) advises one dose in every pregnancy, ideally in weeks 13 to 26; a later dose still protects well. ACOG (US) advises weeks 27 to 36.',
+      'Given every pregnancy regardless of prior shots — antibodies cross the placenta and protect baby from pertussis (whooping cough) in the first months before they can be vaccinated. In Switzerland the vaccination plan (BAG 2026) advises one dose in every pregnancy, ideally in weeks 13 to 26; if it was missed, a catch-up dose is still advised later in pregnancy, up to 2 weeks before the due date. ACOG (US) advises weeks 27 to 36.',
     cadence: 'every-pregnancy',
   },
   {
