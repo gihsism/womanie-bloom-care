@@ -7,7 +7,7 @@ import { differenceInDays, format, parseISO } from 'date-fns';
 import { Syringe, Check, Clock, Info } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
-import { PREGNANCY_VACCINES as VACCINES, PREG_VACCINES_KEY, rsvFitsDueDate, type Vaccine, type VaccineState } from '@/lib/pregnancyVaccines';
+import { PREGNANCY_VACCINES as VACCINES, PREG_VACCINES_KEY, gestationalDay, rsvFitsDueDate, windowPassed, type Vaccine, type VaccineState } from '@/lib/pregnancyVaccines';
 
 // Pregnancy vaccination checklist — Tdap (Swiss plan ideally 13–26w,
 // catch-up until 2 weeks before the due date, i.e. through week 37; ACOG 27–36w), flu (any trimester, seasonal), RSV / Abrysvo
@@ -109,7 +109,7 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
         color: 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-300',
       };
     }
-    if (gestWeek > v.windowEndWeek) {
+    if (windowPassed(v, gestWeek, gestationalDay(dueDate))) {
       return {
         key: 'past_due',
         label: 'Window passed — ask your doctor or midwife',

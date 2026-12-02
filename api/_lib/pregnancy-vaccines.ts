@@ -5,8 +5,11 @@
 // Checked against the plan on 2026-12-02: pertussis ideally weeks 13-26,
 // catch-up later in pregnancy up to 2 weeks before the due date (so the
 // window runs to the end of week 37; ACOG's 27-36 sits inside it); flu any trimester; COVID-19 2nd or 3rd
-// trimester; RSV (Abrysvo) weeks 32+0 to 36+0, only when the due date is
-// between early October and end of March, and only once (not again in a
+// trimester; RSV (Abrysvo) weeks 32+0 to 36+0 (BAG Bulletin "Update 2026",
+// 29 Sep 2026: "zwischen der 32+0 und 36+0 SSW", at least 14 days and
+// ideally 5 weeks or more before the due date), so the window closes ON day
+// 36+0 (windowEndDay 252), not at the end of week 36; only when the due date
+// is between early October and end of March, and only once (not again in a
 // later pregnancy). Shared by the
 // Pregnancy vaccinations card and Home's "Today" list. The patient's
 // received / "not now" marks live in womanie_preg_vaccinations_{uid}
@@ -19,6 +22,8 @@ export interface Vaccine {
   windowStartWeek: number;
   /** Last whole week of the window (inclusive). */
   windowEndWeek: number;
+  /** When the window ends on a day, not a week's end: last gestational day (inclusive; 36+0 = 252). */
+  windowEndDay?: number;
   /** End of the ideal part of the window; later weeks are a catch-up. */
   idealEndWeek?: number;
   /** How the card words the window, when "Weeks a-b" would mislead. */
@@ -56,7 +61,10 @@ export const PREGNANCY_VACCINES: Vaccine[] = [
     label: 'RSV (Abrysvo)',
     fullName: 'Maternal RSV (Pfizer Abrysvo)',
     windowStartWeek: 32,
+    // Swiss plan: 32+0 to 36+0, so from 36+1 the window has passed.
     windowEndWeek: 36,
+    windowEndDay: 36 * 7,
+    windowText: 'Weeks 32+0 to 36+0',
     rationale:
       'Single-dose maternal RSV vaccine during the recommended window passes antibodies to baby. Alternative is monoclonal antibody (nirsevimab) for the infant after birth — discuss with your doctor or midwife which path fits. In Switzerland the vaccination plan (BAG 2026) advises it at weeks 32 to 36, ideally at least 5 weeks before the due date, only if your due date falls between early October and end of March, and only once: after an RSV vaccine in an earlier pregnancy, your baby gets the antibody instead. You choose between this and the antibody for your baby after birth.',
     cadence: 'once-per-season',
@@ -92,6 +100,20 @@ export function gestationalWeek(dueDate: Date | null, now = new Date()): number 
   return Math.floor(days / 7);
 }
 
+/** Gestational day from the due date (36+0 = 252; null outside 0–320 days). */
+export function gestationalDay(dueDate: Date | null | undefined, now = new Date()): number | null {
+  if (!dueDate || Number.isNaN(dueDate.getTime())) return null;
+  const start = new Date(dueDate);
+  start.setDate(start.getDate() - 280);
+  const days = Math.floor((now.getTime() - start.getTime()) / 86_400_000);
+  return days < 0 || days > 320 ? null : days;
+}
+
+/** Past the end of the window: after its last week, or after its last day when it ends on a day. */
+export function windowPassed(v: Vaccine, week: number, day: number | null): boolean {
+  return week > v.windowEndWeek || (v.windowEndDay != null && day != null && day > v.windowEndDay);
+}
+
 /**
  * The maternal RSV vaccine is advised only for a due date between early
  * October and end of March (Swiss vaccination plan 2026); a baby due in
@@ -105,9 +127,10 @@ export function rsvFitsDueDate(dueDate: Date | null | undefined): boolean {
 }
 
 /** Vaccines in their window this week and not yet marked received or "not now". */
-export function vaccinesDueNow(state: VaccineState, week: number | null, dueDate?: Date | null): Vaccine[] {
+export function vaccinesDueNow(state: VaccineState, week: number | null, dueDate?: Date | null, now = new Date()): Vaccine[] {
   if (week == null) return [];
+  const day = gestationalDay(dueDate, now);
   return PREGNANCY_VACCINES.filter(v =>
-    !state[v.key]?.receivedDate && !state[v.key]?.declined && week >= v.windowStartWeek && week <= v.windowEndWeek
+    !state[v.key]?.receivedDate && !state[v.key]?.declined && week >= v.windowStartWeek && !windowPassed(v, week, day)
     && (v.key !== 'rsv' || rsvFitsDueDate(dueDate)));
 }

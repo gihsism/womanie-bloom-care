@@ -13,7 +13,7 @@ import {
 // One test's history, shown inside that test's row on Records → Results.
 // It replaces three separate page sections ("Results Breakdown", "How
 // your results are changing", "Test Trends Over Time"): the change
-// sentence, the chart with the healthy range and the predicted next
+// sentence, the chart with her lab's range and the predicted next
 // value now sit with the test they describe.
 
 export interface TrendPoint {
@@ -90,7 +90,7 @@ export default function TestTrend({ info, summary }: TestTrendProps) {
                   <p className={isPredicted ? 'text-primary font-medium' : ''}>
                     {isPredicted ? '🔮 Predicted' : d.date}: <span className="font-medium">{d.value}{info.unit ? ` ${info.unit}` : ''}</span>
                   </p>
-                  {d.refLow !== null && <p className="text-muted-foreground">Healthy range: {d.refLow}–{d.refHigh}</p>}
+                  {d.refLow !== null && <p className="text-muted-foreground">Your lab's range: {d.refLow}–{d.refHigh}</p>}
                 </div>
               );
             }}
@@ -110,13 +110,13 @@ export default function TestTrend({ info, summary }: TestTrendProps) {
           />
         </ComposedChart>
       </ResponsiveContainer>
-      <p className="text-[10px] text-muted-foreground mt-1">Shaded area = healthy range. Faded dot = predicted next value.</p>
+      <p className="text-[10px] text-muted-foreground mt-1">Shaded area = your lab's range. Faded dot = predicted next value.</p>
       {predictedNext !== null && (
         <p className="text-[10px] text-muted-foreground mt-1">
           <span className="text-primary">🔮</span> We predict your next result could be around <span className="font-medium whitespace-nowrap">{predictedNext}{info.unit ? ` ${info.unit}` : ''}</span>{' '}
           {hasRefRange && refLow !== undefined && refHigh !== undefined && (
             <span className={predictedNext >= refLow && predictedNext <= refHigh ? 'text-muted-foreground' : 'text-destructive'}>
-              ({predictedNext >= refLow && predictedNext <= refHigh ? 'in the healthy range' : 'outside healthy range'})
+              ({predictedNext >= refLow && predictedNext <= refHigh ? "inside your lab's range" : "outside your lab's range"})
             </span>
           )}
         </p>
