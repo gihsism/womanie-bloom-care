@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, startTransition, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { syncAccountData } from '@/lib/account-data';
-import { classifySessionResponse, clearCachedUser, readCachedUser, writeCachedUser } from '@/lib/sessionCache';
+import { classifySessionResponse, clearCachedUser, readCachedUser, writeCachedUser, type SessionCheck } from '@/lib/sessionCache';
 
 interface AuthUser {
   id: string;
@@ -57,53 +57,63 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         .then(r => classifySessionResponse(r), () => classifySessionResponse(null))
         .then(result => {
           if (cancelled) return;
-          if (result.kind === 'signed-in') {
-            const data = result.user as {
-              id: string; email?: string; name?: string; isAdmin?: boolean; hasPassword?: boolean;
-              created_at?: string | null; consentRequired?: boolean; consentReason?: 'new' | 'updated' | null;
-            };
-            // Remembered so the login page can pre-fill it next time.
-            try {
-              if (data.email) localStorage.setItem('womanie_last_email', data.email);
-              // Google-only accounts have no password: the login page then leads with Google.
-              if (data.hasPassword === false) localStorage.setItem('womanie_last_method', 'google');
-            } catch { /* storage blocked */ }
-            const next: AuthUser = {
-              id: data.id,
-              email: data.email,
-              name: data.name,
-              isAdmin: Boolean(data.isAdmin),
-              hasPassword: data.hasPassword !== false,
-              created_at: data.created_at ?? undefined,
-              consentRequired: data.consentRequired === true,
-              consentReason: data.consentReason ?? null,
-              user_metadata: { full_name: data.name },
-            };
-            setUser(next);
-            setOffline(false);
-            writeCachedUser(next);
-            // Bring device-only personal data into the account (only where
-            // the account has nothing yet) and refresh the local copy from it.
-            // Not before she accepted the privacy policy: copying health data
-            // up to the server is processing she has not agreed to yet, so the
-            // consent screen starts the sync once she ticks (markConsentAccepted).
-            if (data.consentRequired !== true) void syncAccountData(next.id);
-          } else if (result.kind === 'signed-out') {
-            // Only the server signs her out.
-            clearCachedUser();
-            setUser(null);
-            setOffline(false);
-          } else {
-            // Could not reach the server (offline, dead zone, server error):
-            // keep the last confirmed session and show the offline banner.
-            const cached = readCachedUser();
-            if (cached) {
-              setUser(u => u ?? cached);
-              setOffline(true);
-            }
-          }
+          // A transition, not an urgent update: on a pre-rendered public page
+          // the answer often arrives while the page's code is still loading,
+          // and an urgent context change then makes React throw away the
+          // ready-made page and draw it again (React error #421). As a
+          // transition it waits until the page has been taken over.
+          startTransition(() => apply(result));
         })
-        .finally(() => { if (!cancelled) setLoading(false); });
+        .catch(() => { /* apply() never throws; keep the chain quiet */ })
+        .finally(() => { if (!cancelled) startTransition(() => setLoading(false)); });
+
+    const apply = (result: SessionCheck) => {
+      if (result.kind === 'signed-in') {
+        const data = result.user as {
+          id: string; email?: string; name?: string; isAdmin?: boolean; hasPassword?: boolean;
+          created_at?: string | null; consentRequired?: boolean; consentReason?: 'new' | 'updated' | null;
+        };
+        // Remembered so the login page can pre-fill it next time.
+        try {
+          if (data.email) localStorage.setItem('womanie_last_email', data.email);
+          // Google-only accounts have no password: the login page then leads with Google.
+          if (data.hasPassword === false) localStorage.setItem('womanie_last_method', 'google');
+        } catch { /* storage blocked */ }
+        const next: AuthUser = {
+          id: data.id,
+          email: data.email,
+          name: data.name,
+          isAdmin: Boolean(data.isAdmin),
+          hasPassword: data.hasPassword !== false,
+          created_at: data.created_at ?? undefined,
+          consentRequired: data.consentRequired === true,
+          consentReason: data.consentReason ?? null,
+          user_metadata: { full_name: data.name },
+        };
+        setUser(next);
+        setOffline(false);
+        writeCachedUser(next);
+        // Bring device-only personal data into the account (only where
+        // the account has nothing yet) and refresh the local copy from it.
+        // Not before she accepted the privacy policy: copying health data
+        // up to the server is processing she has not agreed to yet, so the
+        // consent screen starts the sync once she ticks (markConsentAccepted).
+        if (data.consentRequired !== true) void syncAccountData(next.id);
+      } else if (result.kind === 'signed-out') {
+        // Only the server signs her out.
+        clearCachedUser();
+        setUser(null);
+        setOffline(false);
+      } else {
+        // Could not reach the server (offline, dead zone, server error):
+        // keep the last confirmed session and show the offline banner.
+        const cached = readCachedUser();
+        if (cached) {
+          setUser(u => u ?? cached);
+          setOffline(true);
+        }
+      }
+    };
 
     // Check session on mount. index.html already started this exact request
     // before the JS bundle downloaded (saves a full round trip on a cold
