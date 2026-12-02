@@ -9,6 +9,8 @@ import { isMaintenanceOn } from '../../_lib/maintenance.js';
 import { POLICY_VERSIONS } from '../../_lib/policy-versions.js';
 import { privacyConsentStatus, type ConsentStatus } from '../../_lib/consent-status.js';
 
+const CLEAR_COOKIE = 'womanie_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
+
 async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -21,8 +23,16 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const token = readCookie(req.headers.cookie, 'womanie_session');
     if (!token) return res.status(200).json({ user: null });
 
-    // Verify JWT
-    const { payload } = await jose.jwtVerify(token, getAuthSecret(), { algorithms: ['HS256'] });
+    // Verify JWT. Only a token that is itself bad (forged, expired, malformed)
+    // means "no user"; a missing server secret is our fault, not hers.
+    const secret = getAuthSecret();
+    let payload: jose.JWTPayload;
+    try {
+      ({ payload } = await jose.jwtVerify(token, secret, { algorithms: ['HS256'] }));
+    } catch {
+      res.setHeader('Set-Cookie', CLEAR_COOKIE);
+      return res.status(200).json({ user: null });
+    }
 
     // Check session still exists and not expired
     const sql = neon(process.env.DATABASE_URL!);
@@ -33,7 +43,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (sessions.length === 0) {
       // Session expired or deleted
-      res.setHeader('Set-Cookie', 'womanie_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+      res.setHeader('Set-Cookie', CLEAR_COOKIE);
       return res.status(200).json({ user: null });
     }
 
@@ -139,9 +149,13 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       },
     });
   } catch (error) {
-    // Invalid token
-    res.setHeader('Set-Cookie', 'womanie_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
-    return res.status(200).json({ user: null });
+    // The database (or the server's config) failed, so we could not check
+    // the session: say so and KEEP the cookie. Answering "no user" here
+    // signed everyone out during a database blip; the app treats 503 as
+    // "offline" and keeps her in on the session saved on her device.
+    console.error('me: session check failed', error);
+    res.setHeader('Retry-After', '5');
+    return res.status(503).json({ error: 'session_check_unavailable' });
   }
 }
 
