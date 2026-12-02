@@ -4,6 +4,7 @@ import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
 import { toConventional, type LabMarker } from '@/lib/labUnits';
+import { labSide, type LabSide } from '@/lib/labRange';
 import {
   AMH_BY_AGE,
   assessAmh,
@@ -31,6 +32,8 @@ export interface LatestLab {
   unit: string | null;
   /** Her result as the lab reported it, when it was converted. */
   reported?: { value: number; unit: string | null };
+  /** Her lab's own verdict from its printed range or high / low flag (lib/labRange.ts); null = none given. */
+  labSide?: LabSide | null;
   status: string | null;
   dateRecorded: string | null;
 }
@@ -94,6 +97,24 @@ const MARKER_FOR: Partial<Record<HormoneKey, LabMarker>> = {
   amh: 'amh', estradiol: 'estradiol', progesterone: 'progesterone', testosterone_total: 'testosterone', prolactin: 'prolactin',
 };
 
+/**
+ * TSH, prolactin and testosterone: her lab's own range or high / low flag
+ * replaces the app's fixed line when the report gives one. (FSH and the
+ * LH/FSH pattern change with the cycle day, so they keep the app's lines.)
+ */
+export function withLabRanges<F extends { tshOutOfRange: boolean | null; highProlactin: boolean | null; highTestosterone: boolean | null }>(
+  flags: F,
+  labs: Partial<Record<HormoneKey, LatestLab>>,
+): F {
+  const side = (k: HormoneKey) => labs[k]?.labSide ?? null;
+  return {
+    ...flags,
+    tshOutOfRange: side('tsh') ? side('tsh') !== 'in' : flags.tshOutOfRange,
+    highProlactin: side('prolactin') ? side('prolactin') === 'high' : flags.highProlactin,
+    highTestosterone: side('testosterone_total') ? side('testosterone_total') === 'high' : flags.highTestosterone,
+  };
+}
+
 /** One lab for the context, in the conventional unit (AMH 20 pmol/L -> 2.8 ng/mL). */
 export function labLatest(key: HormoneKey, title: string, value: number, unit: string | null, status: string | null, dateRecorded: string | null): LatestLab {
   const marker = MARKER_FOR[key];
@@ -117,13 +138,14 @@ export function useUserHealthContext(): UserHealthContext {
     try {
       const { data } = await db
         .from('current_extracted_data')
-        .select('title, value, unit, status, date_recorded')
+        .select('title, value, unit, reference_range, status, date_recorded')
         .eq('user_id', user.id)
         .eq('data_type', 'lab_result');
       const rows = (data ?? []) as Array<{
         title: string;
         value: string | number | null;
         unit: string | null;
+        reference_range?: string | null;
         status: string | null;
         date_recorded: string | null;
       }>;
@@ -136,7 +158,7 @@ export function useUserHealthContext(): UserHealthContext {
         const value = parseLabValue(r.value);
         if (value === null) continue;
         const prev = labs[key];
-        const candidate = labLatest(key, r.title, value, r.unit, r.status, r.date_recorded);
+        const candidate = { ...labLatest(key, r.title, value, r.unit, r.status, r.date_recorded), labSide: labSide(r) };
         if (!prev) {
           labs[key] = candidate;
         } else {
@@ -148,7 +170,7 @@ export function useUserHealthContext(): UserHealthContext {
 
       // Derived flags (pure, shared logic — see deriveLabFlags).
       const { tshOutOfRange, highFsh, menopausalFsh, pcosLhFshPattern, highProlactin, highTestosterone } =
-        deriveLabFlags(labs);
+        withLabRanges(deriveLabFlags(labs), labs);
       const amhAssessment = labs.amh ? assessAmh(labs.amh.value, age) : null;
 
       setState({

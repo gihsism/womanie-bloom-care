@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { CalendarSync, Check, X, RefreshCw, Baby, Egg, AlertCircle } from 'lucide-react';
 import { labNumber } from '@/lib/labValue';
 import { shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
+import { isHighBy, isLowBy, labSide, type LabSide } from '@/lib/labRange';
 
 interface LabResult {
   title: string;
@@ -39,7 +40,7 @@ export interface CycleSuggestion {
  * against (Swiss nmol/L, pmol/L converted, lib/labUnits.ts); `shown` is
  * her own value and unit for the sentence.
  */
-function getHormone(labs: LabResult[], names: string[], marker?: LabMarker, fallbackUnit = ''): { value: number; shown: string; date: string | null } | null {
+function getHormone(labs: LabResult[], names: string[], marker?: LabMarker, fallbackUnit = ''): { value: number; shown: string; side: LabSide | null; date: string | null } | null {
   for (const name of names) {
     const match = labs.find(
       l => l.title.toLowerCase().includes(name.toLowerCase()) && l.value && labNumber(l.value) !== null
@@ -50,6 +51,7 @@ function getHormone(labs: LabResult[], names: string[], marker?: LabMarker, fall
       return {
         value: marker ? toConventional(marker, lab, match.unit).value : lab,
         shown: shownValue(lab, unit, marker),
+        side: labSide(match),
         date: match.date_recorded,
       };
     }
@@ -149,17 +151,19 @@ function generateSuggestions(labs: LabResult[], lifeStage?: string | null): Cycl
   }
 
   // Thyroid affecting cycle length
-  if (tsh && (tsh.value > 4.5 || tsh.value < 0.4)) {
+  // Her lab's range or flag decides when the report gives one (lib/labRange.ts).
+  const tshHigh = !!tsh && isHighBy(tsh.side, tsh.value, 4.5);
+  if (tsh && (tshHigh || isLowBy(tsh.side, tsh.value, 0.4))) {
     suggestions.push({
       id: 'thyroid_cycle',
       type: 'cycle_length_adjust',
       title: 'Thyroid may be affecting your cycle length',
       emoji: '🦋',
-      description: tsh.value > 4.5
+      description: tshHigh
         ? 'Hypothyroidism can make cycles longer and heavier. Your predictions may be less accurate until thyroid is treated.'
         : 'Hyperthyroidism can make cycles shorter and lighter. Your predictions may be less accurate until thyroid is treated.',
       actionLabel: 'Adjust prediction confidence',
-      detail: tsh.value > 4.5
+      detail: tshHigh
         ? 'Consider adding a few extra days to your expected cycle length until thyroid treatment normalizes your levels. We\'ll lower prediction confidence automatically.'
         : 'Your cycles may be shorter than usual. We\'ll adjust prediction confidence until your thyroid levels normalize.',
       confidence: 'medium',
@@ -168,7 +172,7 @@ function generateSuggestions(labs: LabResult[], lifeStage?: string | null): Cycl
   }
 
   // Low AMH flag for fertility planning
-  if (amh && amh.value < 1 && (lifeStage === 'conception' || lifeStage === 'ivf' || lifeStage === 'menstrual-cycle')) {
+  if (amh && isLowBy(amh.side, amh.value, 1) && (lifeStage === 'conception' || lifeStage === 'ivf' || lifeStage === 'menstrual-cycle')) {
     suggestions.push({
       id: 'amh_fertility',
       type: 'irregularity_flag',
