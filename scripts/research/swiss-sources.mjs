@@ -502,6 +502,31 @@ SWISS_SOURCES.push({
   keywords: ['switzerland', 'swiss', 'exercise', 'physical activity', 'how much exercise', 'minutes per week', 'strength training', 'muscle strengthening', 'balance', 'falls', 'walking', 'after menopause', 'older women', 'bone', 'hepa', 'baspo'],
 });
 
+// Round 26 (2026-12-02): the live chat answered "When should I get the RSV
+// vaccine in pregnancy?" from the US MMWR and said it had no Swiss source,
+// although the BAG schedule item gives the window inside a long summary. A
+// dedicated item from the BAG Bulletin RSV update 2026 (29 September 2026).
+SWISS_SOURCES.push({
+  url: 'https://www.bag.admin.ch/de/bag-bulletin-2026-1-36',
+  title: 'RSV vaccine in pregnancy (Abrysvo) or an antibody for the baby: Swiss recommendations, update 2026 (BAG Bulletin)',
+  year: 2026,
+  fetchedAt: '2026-12-02T12:00:00.000Z',
+  summary:
+    'The Swiss Federal Office of Public Health (BAG) and the vaccination commission updated their RSV recommendations in September 2026. Pregnant women aged 18 or over can have one dose of the RSV vaccine Abrysvo between weeks 32+0 and 36+0 of pregnancy when the due date falls between early October and the end of March, unless the baby is going to get an RSV antibody injection instead; the two ways of protecting the baby are considered equivalent. The vaccine should be given at least 14 days before the birth, ideally 5 weeks or more before; if the baby is born within 14 days of the vaccine, the baby should get the antibody after birth. The vaccine is recommended once only for now: a woman who had it in an earlier pregnancy should not have it again, and her baby gets the antibody instead. The vaccine in pregnancy is paid by basic insurance. Babies born from October to March who are not protected through the mother get one antibody dose in their first week of life; babies born from April to September get it in October. Babies of vaccinated mothers may still need the antibody in special situations, such as birth before 37 weeks or vaccination less than 14 days before birth.',
+  keyPoints: [
+    'RSV vaccine (Abrysvo) in pregnancy: one dose between weeks 32+0 and 36+0 if the due date is between early October and end of March, from age 18.',
+    'At least 14 days before the birth, ideally 5 weeks or more; born within 14 days of the vaccine: the baby gets the antibody.',
+    'Once only for now: not again in a later pregnancy; that baby gets the antibody instead.',
+    'Mother\'s vaccine or the baby\'s antibody injection (nirsevimab or clesrovimab): considered equivalent; usually one or the other, not both.',
+    'Babies born October to March without protection from the mother: antibody in the first week of life; born April to September: in October.',
+    'The RSV vaccine in pregnancy is paid by basic insurance.',
+  ],
+  lifeStages: ['pregnancy', 'postpartum'],
+  topics: ['vaccines-pregnancy'],
+  tags: ['switzerland', 'rsv', 'abrysvo', 'nirsevimab', 'vaccination'],
+  keywords: ['switzerland', 'swiss', 'rsv', 'rsv vaccine', 'abrysvo', 'respiratory syncytial virus', 'nirsevimab', 'beyfortus', 'clesrovimab', 'antibody for baby', 'when rsv vaccine', 'rsv vaccine timing', 'rsv in pregnancy'],
+});
+
 // Round 25 (2026-12-02): who in Switzerland answers "can I take this medicine
 // while pregnant or breastfeeding?". Read on chuv.ch/fr/stis, /en-bref and
 // /patientes. It names a service and the route to it; it makes no safety
@@ -685,6 +710,29 @@ export const OTHER_SOURCES = [
     topics: ['ovarian-cysts'],
     tags: ['ovarian cancer', 'ovarian cancer symptoms', 'bloating', 'ca125'],
     keywords: ['ovarian cancer', 'ovarian cancer symptoms', 'bloating', 'persistent bloating', 'bloated all the time', 'swollen tummy', 'feeling full quickly', 'pelvic pain', 'ca125', 'ca-125', 'cancer of the ovary'],
+  },
+  // Round 26 (2026-12-02): bleeding in early pregnancy had no direct source
+  // (live chat audit: only the ACR imaging criteria fitted). NHS page read in
+  // full on 2026-12-02 (reviewed 17 February 2026). UK emergency numbers are
+  // left out of our text; the chat prompt gives the Swiss 144.
+  {
+    url: 'https://www.nhs.uk/pregnancy/related-conditions/common-symptoms/vaginal-bleeding/',
+    title: 'Vaginal bleeding in pregnancy, including early pregnancy: possible causes, when to get help the same day and when it is an emergency (NHS, reviewed February 2026)',
+    year: 2026,
+    fetchedAt: '2026-12-02T12:00:00.000Z',
+    summary:
+      'The NHS says bleeding from the vagina in pregnancy is not always serious but can sometimes need urgent treatment. It can be spotting (pink, red or brown marks), light bleeding that needs a pad, or heavy bleeding that soaks a pad, sometimes with clots, and it may come and go. Possible causes in early pregnancy include implantation bleeding, changes in the blood vessels of the cervix (for example after sex), an infection, a miscarriage, an ectopic pregnancy or a molar pregnancy; later in pregnancy, problems with the placenta such as placenta praevia, or a "show" at the start of labour. Sometimes no cause is found. With light bleeding or spotting and no pain or only mild tummy pain, the NHS advises contacting the maternity unit or, before 20 weeks, an early pregnancy unit the same day. It is an emergency when bleeding comes with severe tummy pain, shoulder pain, feeling sick, faint or dizzy or passing out, or heavy bleeding that soaks a pad soon after it is put on. Assessment usually includes questions about the symptoms and the pregnancy, an examination, an ultrasound scan (on the tummy or inside the vagina), blood tests and a urine test; what happens next depends on the cause and how far along the pregnancy is, and if the bleeding is not serious and the pregnancy is healthy, no treatment may be needed.',
+    keyPoints: [
+      'Bleeding in pregnancy is not always serious, but it can sometimes need urgent treatment.',
+      'Possible causes in early pregnancy: implantation bleeding, cervical changes (for example after sex), infection, miscarriage, ectopic pregnancy, molar pregnancy; sometimes no cause is found.',
+      'Light bleeding or spotting with no or mild pain: contact the maternity unit or, before 20 weeks, an early pregnancy service the same day.',
+      'Emergency: bleeding with severe tummy pain, shoulder pain, feeling faint, dizzy or passing out, or heavy bleeding that soaks a pad soon after it is put on.',
+      'Checks usually include an examination, an ultrasound scan, blood and urine tests; if the pregnancy is healthy and the bleeding not serious, no treatment may be needed.',
+    ],
+    lifeStages: ['pregnancy'],
+    topics: ['miscarriage', 'ectopic-pregnancy'],
+    tags: ['bleeding in pregnancy', 'early pregnancy bleeding', 'spotting', 'miscarriage warning signs', 'ectopic pregnancy warning signs'],
+    keywords: ['bleeding', 'bleeding in pregnancy', 'bleeding while pregnant', 'bleeding in early pregnancy', 'first trimester bleeding', 'spotting', 'spotting in pregnancy', 'brown discharge', 'blood when pregnant', 'implantation bleeding', 'pregnant and bleeding', 'weeks pregnant bleeding', 'miscarriage signs', 'ectopic', 'shoulder pain'],
   },
   // Round 19 (2026-11-28): swelling in pregnancy had no source (Ask AI
   // prompt harness gap): what is normal, what helps and when sudden

@@ -107,6 +107,7 @@ describe('buildChatSystemPrompt: Swiss sources, doses, who to ask', () => {
   it('leads with the Swiss figure and speaks to her as "you"', () => {
     expect(p).toMatch(/lead with the Swiss figure and its source/);
     expect(p).toMatch(/never about her in the third person/);
+    expect(p).toMatch(/Before saying you have no Swiss source, read the Finding and Key points of every numbered source/);
   });
 
   it('points to STIS for medicines in pregnancy, never as proof of safety', () => {
