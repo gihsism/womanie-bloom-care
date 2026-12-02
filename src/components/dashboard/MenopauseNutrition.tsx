@@ -99,7 +99,7 @@ export default function MenopauseNutrition({ postmenopausal }: Props) {
               <span className="text-muted-foreground">— {t.amount}</span>
             </div>
             <p className="text-muted-foreground leading-snug">{t.rationale}</p>
-            <p className="text-[11px] text-muted-foreground/80 leading-snug mt-0.5">
+            <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">
               <span className="font-medium">Food:</span> {t.food}
             </p>
           </li>

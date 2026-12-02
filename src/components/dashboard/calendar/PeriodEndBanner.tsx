@@ -38,7 +38,7 @@ const PeriodEndBanner = ({ periodRecords, avgPeriodLength, onEndPeriod, onStillG
               <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
                 Your period seems longer than usual ({daysSinceStart} days since it started)
               </p>
-              <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-1">
                 Womanie has stopped marking days as bleeding on the calendar — tap below to confirm when it actually ended.
               </p>
               <div className="flex gap-2 mt-3">

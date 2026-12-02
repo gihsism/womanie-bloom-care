@@ -194,7 +194,7 @@ const CalendarGrid = ({
 
     // 5) Predicted ovulation
     if (predictedOvulationSet.has(dateKey) && !isConfirmedPeriod) {
-      return { type: 'predicted-ovulation' as const, bgClass: 'bg-secondary/50', textClass: 'text-secondary-foreground', dashed: true, active: false };
+      return { type: 'predicted-ovulation' as const, bgClass: 'bg-secondary/50', textClass: 'text-foreground', dashed: true, active: false };
     }
 
     // 6) Future predicted period
@@ -260,9 +260,14 @@ const CalendarGrid = ({
                 </div>
               )}
               {week.map((date) => {
-                const dayInfo = getDayType(date);
+                const dayType = getDayType(date);
                 const isToday = isSameDay(date, today);
                 const inCurrentMonth = isSameMonth(date, currentMonth);
+                // Days of the previous / next month: plain grey numbers, readable
+                // (4.5:1), instead of a faded coloured cell (1.9:1, axe 2026-12-02).
+                const dayInfo = inCurrentMonth
+                  ? dayType
+                  : { ...dayType, type: 'regular' as const, bgClass: 'bg-transparent', textClass: 'text-muted-foreground', dashed: false, active: false };
                 const isSelected = selectedDate && isSameDay(date, selectedDate);
                 const dateKey = format(date, 'yyyy-MM-dd');
                 const hasSignals = daySignals[dateKey];
@@ -277,12 +282,11 @@ const CalendarGrid = ({
                     key={date.toISOString()}
                     type="button"
                     onClick={() => onSelectDate(date)}
-                    aria-label={calendarDayLabel(date, { type: dayInfo.type, isToday, logged: !!hasAnyData })}
+                    aria-label={calendarDayLabel(date, { type: dayType.type, isToday, logged: !!hasAnyData })}
                     aria-current={isToday ? 'date' : undefined}
                     className={cn(
                       "relative aspect-square flex flex-col items-center justify-center rounded-full transition-all duration-200",
                       "hover:scale-105 active:scale-95",
-                      inCurrentMonth ? 'opacity-100' : 'opacity-30',
                       dayInfo.bgClass,
                       dayInfo.dashed && 'border-2 border-dashed border-primary/40',
                       dayInfo.type === 'predicted-ovulation' && 'border-2 border-dashed border-secondary/60',

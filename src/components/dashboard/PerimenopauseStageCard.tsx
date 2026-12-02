@@ -197,7 +197,7 @@ export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardP
             STRAW+10 staging from your tracked cycles{ctx.labs.fsh ? ' + FSH' : ''}
           </p>
         </div>
-        <span className="text-[10px] px-2 py-1 rounded-full bg-primary/10 text-primary font-medium">
+        <span className="text-[10px] px-2 py-1 rounded-full bg-primary/5 text-primary font-medium">
           {def.label}
         </span>
       </div>

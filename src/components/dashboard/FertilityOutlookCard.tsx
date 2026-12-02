@@ -225,7 +225,7 @@ export default function FertilityOutlookCard({ mode }: FertilityOutlookCardProps
             const q = `Given ${desc}, what would you suggest I think about as I try to conceive?`;
             navigate(`/dashboard/ai-doctor?q=${encodeURIComponent(q)}`);
           }}
-          aria-label="Ask AI about my fertility outlook"
+          aria-label="Ask AI about this: my fertility outlook"
         >
           <MessageCircle className="h-3 w-3" />
           Ask AI about this

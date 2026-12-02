@@ -109,7 +109,7 @@ const HospitalBagChecklist = ({ weeksPregnant }: HospitalBagChecklistProps) => {
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
           <span>{progress.percent}% complete</span>
           <span className="flex items-center gap-3">
-            <button onClick={() => setEditing(e => !e)} className="inline-flex items-center gap-1 hover:text-foreground">
+            <button type="button" onClick={() => setEditing(e => !e)} className="tap-target inline-flex items-center gap-1 hover:text-foreground">
               <Pencil className="h-3 w-3" />
               {editing ? 'Done editing' : 'Edit list'}
             </button>
