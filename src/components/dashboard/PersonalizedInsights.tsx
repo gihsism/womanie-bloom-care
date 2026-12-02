@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Sparkles, Link2 } from 'lucide-react';
 import { labNumber, parseLabRange } from '@/lib/labValue';
 import { isHighBy, isLowBy, labRangeWords, labSide, type LabSide } from '@/lib/labRange';
-import { AMH_HIGH_NG_ML, AMH_LOW_NG_ML, AMH_VERY_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, PROLACTIN_VERY_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
+import { AMH_LOW_NG_ML, AMH_VERY_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
 import { lpaHigh, shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 import { fastingGlucoseHigh, hba1cPercent, homaIR as homaIRFrom, isHba1cIfcc, withUnit } from '@/lib/bloodSugar';
 
@@ -193,7 +193,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'Elevated glucose + testosterone — possible PCOS pattern',
       emoji: '🔗',
       connectedTests: ['Glucose', 'Testosterone'],
-      explanation: 'The combination of high blood sugar and elevated testosterone is often seen in PCOS (Polycystic Ovary Syndrome). Insulin resistance drives up testosterone, which can cause irregular periods, acne, and excess hair growth.',
+      explanation: `Your testosterone is ${testosterone!.shown} (${labRangeWords(testosterone!.side, testosterone!.raw.reference_range) || 'above about 2.0 nmol/L (58 ng/dL), the usual upper limit for women on mass-spec tests (Haring 2012); immunoassays read higher, so compare with your lab\'s range'}). The combination of high blood sugar and elevated testosterone is often seen in PCOS (Polycystic Ovary Syndrome). Insulin resistance drives up testosterone, which can cause irregular periods, acne, and excess hair growth.`,
       recommendation: 'Ask your doctor about a PCOS evaluation. Lifestyle changes (regular exercise, reducing refined carbs) can significantly help. Medications like metformin may also be discussed.',
       severity: 'attention',
     });
@@ -361,12 +361,13 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     if (testosterone) connected.push('Testosterone');
     if (amh) connected.push('AMH');
     const hasHighT = hi(testosterone, TESTOSTERONE_HIGH_NG_DL);
-    const hasHighAMH = hi(amh, AMH_HIGH_NG_ML);
+    // No fixed AMH line (2023 PCOS guideline: no agreed cut-off): only her lab's own high flag.
+    const hasHighAMH = amh?.side === 'high';
     insights.push({
       title: 'LH/FSH ratio suggests possible PCOS pattern',
       emoji: '🔬',
       connectedTests: connected,
-      explanation: `Your LH/FSH ratio is ${(lh.value / fsh.value).toFixed(1)} (a ratio above about 2 is sometimes seen in PCOS, but it is not one of the diagnostic criteria of the 2023 international PCOS guideline).${hasHighT ? ' Combined with elevated testosterone, this strengthens a PCOS pattern.' : ''}${hasHighAMH ? ` Your AMH of ${amh.shown} is also elevated, which is common in PCOS.` : ''} PCOS affects roughly 1 in 10 women (about 8 to 12 in 100 depending on the criteria used; 2026 global review, library pmid-41528735) and can cause irregular periods, acne, excess hair growth, and fertility challenges.`,
+      explanation: `Your LH/FSH ratio is ${(lh.value / fsh.value).toFixed(1)} (a ratio above about 2 is sometimes seen in PCOS, but it is not one of the diagnostic criteria of the 2023 international PCOS guideline).${hasHighT ? ' Combined with elevated testosterone, this strengthens a PCOS pattern.' : ''}${hasHighAMH ? ` Your lab flags your AMH of ${amh!.shown} as high, which is common in PCOS (the 2023 guideline sets no AMH cut-off, so your lab's range is the guide).` : ''} PCOS affects roughly 1 in 10 women (about 8 to 12 in 100 depending on the criteria used; 2026 global review, library pmid-41528735) and can cause irregular periods, acne, excess hair growth, and fertility challenges.`,
       recommendation: 'Ask your doctor about a full PCOS evaluation (2023 International Guideline uses hyperandrogenism + ovulatory dysfunction + ovarian morphology/AMH). Lifestyle changes — regular exercise and reducing refined carbs — can significantly help manage symptoms.',
       severity: 'attention',
     });
@@ -594,9 +595,9 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'Elevated prolactin — may affect periods and hair',
       emoji: '💇',
       connectedTests: ['Prolactin'],
-      explanation: `Your prolactin is ${prolactin.shown} (${labRangeWords(prolactin.side, prolactin.raw.reference_range) || 'many labs use an upper limit of about 25 ng/mL, about 530 mIU/L'}). High prolactin can suppress ovulation, cause irregular or absent periods, and sometimes a milky discharge from the nipples. Common causes include stress, medications, and rarely, a pituitary adenoma.`,
-      recommendation: 'Discuss with your doctor. If significantly elevated, they may order a pituitary MRI. Medications (cabergoline or bromocriptine) are very effective at normalizing prolactin.',
-      severity: prolactin.value > PROLACTIN_VERY_HIGH_NG_ML ? 'urgent' : 'attention',
+      explanation: `Your prolactin is ${prolactin.shown} (${labRangeWords(prolactin.side, prolactin.raw.reference_range) || 'many labs use an upper limit of about 25 ng/mL, about 530 mIU/L (Endocrine Society guideline)'}). High prolactin can suppress ovulation, cause irregular or absent periods, and sometimes a milky discharge from the nipples. Common causes include stress, medications, and rarely, a pituitary adenoma.`,
+      recommendation: 'Discuss it with your doctor; a raised result is often repeated first, because stress, sleep and some medicines can lift it. Only clearly high levels point strongly to a pituitary cause (the Endocrine Society guideline names levels above about 250 ng/mL), and then a pituitary MRI may be ordered. Medications (cabergoline or bromocriptine) are very effective at normalizing prolactin.',
+      severity: 'attention',
     });
   }
 

@@ -130,7 +130,7 @@ describe('PersonalizedInsights: every threshold in Swiss units', () => {
 
   it('prolactin mIU/L: raised above about 615 mIU/L (29 ng/mL)', () => {
     render(<PersonalizedInsights medicalData={[lab('Prolactin', '850', 'mIU/L')]} />);
-    expect(screen.getByText(/Your prolactin is 850 mIU\/L \(many labs use an upper limit of about 25 ng\/mL, about 530 mIU\/L\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Your prolactin is 850 mIU\/L \(many labs use an upper limit of about 25 ng\/mL, about 530 mIU\/L \(Endocrine Society guideline\)\)/)).toBeInTheDocument();
     expect(shows([lab('Prolactin', '400', 'mIU/L')], /Elevated prolactin/)).toBe(false); // read as 400 ng/mL ("urgent") before
   });
 

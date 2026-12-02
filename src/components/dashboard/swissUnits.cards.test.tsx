@@ -35,8 +35,8 @@ describe('CycleImpactSection: Swiss hormone units', () => {
 
   it('AMH 20 pmol/L (2.8 ng/mL) is not "high"; prolactin 400 mIU/L (19 ng/mL) is not raised', () => {
     render(<CycleImpactSection labResults={[lab('AMH', '20', 'pmol/L'), lab('Prolactin', '400', 'mIU/L'), lab('FSH', '6', 'IU/L')]} lifeStage="menstrual-cycle" />);
-    expect(screen.queryByText(/Your AMH is elevated/)).toBeNull();
-    expect(screen.getByText(/Your AMH is in a healthy range/)).toBeInTheDocument();
+    expect(screen.queryByText(/AMH is elevated|AMH as high/)).toBeNull();
+    expect(screen.getByText(/Your AMH is not in the low range/)).toBeInTheDocument();
     expect(screen.queryByText(/Your prolactin is elevated/)).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ import {
 import { labNumber } from '@/lib/labValue';
 import { toConventional, type LabMarker } from '@/lib/labUnits';
 import { isHighBy, isLowBy, labSide, type LabSide } from '@/lib/labRange';
-import { AMH_HIGH_NG_ML, AMH_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
+import { AMH_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
 
 interface LabResult {
   title: string;
@@ -342,13 +342,14 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         impact: 'A lower AMH may mean fewer eggs remaining. If you\'re planning a family, consider discussing timeline and options with a fertility specialist.',
         severity: 'caution',
       });
-    } else if (isHighBy(amh.side, amh.conv, AMH_HIGH_NG_ML)) {
+    } else if (amh.side === 'high') {
+      // No fixed "high" line (2023 PCOS guideline: no agreed cut-off): only her lab's flag.
       insights.push({
         hormone: 'AMH',
         value: amh.value,
         unit: amh.unit,
-        meaning: 'Your AMH is elevated, suggesting a high ovarian reserve.',
-        impact: 'Very high AMH can be associated with PCOS. It also suggests good fertility potential if you\'re planning to conceive.',
+        meaning: 'Your lab flags your AMH as high, which usually means a larger egg reserve.',
+        impact: 'A high AMH is sometimes seen with PCOS, but it cannot show PCOS on its own; there is no agreed AMH cut-off, so your doctor reads it with your cycles and other results.',
         severity: 'info',
       });
     } else {
@@ -356,7 +357,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         hormone: 'AMH',
         value: amh.value,
         unit: amh.unit,
-        meaning: 'Your AMH is in a healthy range for your age.',
+        meaning: amh.side === 'in' ? 'Your AMH is within your lab\'s range.' : 'Your AMH is not in the low range.',
         impact: 'This suggests a good egg supply. Your ovarian reserve looks healthy.',
         severity: 'good',
       });
@@ -384,7 +385,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         hormone: 'Testosterone',
         value: testosterone.value,
         unit: testosterone.unit,
-        meaning: 'Your testosterone is higher than typical for women.',
+        meaning: 'Your testosterone is higher than typical for women (above about 2.0 nmol/L, 58 ng/dL, unless your lab gives its own range).',
         impact: 'Elevated testosterone can cause acne, excess hair growth, and irregular cycles. This is commonly seen in PCOS.',
         severity: 'caution',
       });
