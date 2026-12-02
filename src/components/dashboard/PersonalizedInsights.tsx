@@ -3,6 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Sparkles, Link2 } from 'lucide-react';
 import { labNumber } from '@/lib/labValue';
+import { lpaHigh, shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 import { fastingGlucoseHigh, hba1cPercent, homaIR as homaIRFrom, isHba1cIfcc, withUnit } from '@/lib/bloodSugar';
 
 interface LabResult {
@@ -29,26 +30,39 @@ interface PersonalizedInsightsProps {
   lifeStage?: string | null;
 }
 
-function findTest(data: LabResult[], names: string[]): { value: number; status: string | null; raw: LabResult } | null {
+/**
+ * The first result matching one of the names. With a marker, `value` is in
+ * the conventional unit the rules below compare against (Swiss SI units
+ * converted, lib/labUnits.ts); `shown` is her own value and unit for the
+ * sentence she reads.
+ */
+function findTest(data: LabResult[], names: string[], marker?: LabMarker): { value: number; shown: string; status: string | null; raw: LabResult } | null {
   for (const name of names) {
     const match = data.find(
       d => d.data_type === 'lab_result' && d.title.toLowerCase().includes(name.toLowerCase()) && d.value && labNumber(d.value) !== null
     );
-    if (match) return { value: (labNumber(match.value) as number), status: match.status, raw: match };
+    if (match) {
+      const lab = labNumber(match.value) as number;
+      const value = marker ? toConventional(marker, lab, match.unit).value : lab;
+      return { value, shown: shownValue(lab, match.unit, marker), status: match.status, raw: match };
+    }
   }
   return null;
 }
 
 
+/** Vitamin D counted as low: 20 ng/mL = 50 nmol/L (BLV, EFSA, US NIH: enough for bone health). */
+const VIT_D_LOW_NG_ML = 20;
+
 function generateCrossInsights(data: LabResult[], lifeStage?: string | null): CrossInsight[] {
   const insights: CrossInsight[] = [];
 
-  const iron = findTest(data, ['Iron', 'Serum Iron']);
+  const iron = findTest(data, ['Iron', 'Serum Iron'], 'iron');
   const ferritin = findTest(data, ['Ferritin']);
-  const hemoglobin = findTest(data, ['Hemoglobin', 'Hb', 'Hgb']);
-  const vitD = findTest(data, ['Vitamin D', '25-OH Vitamin D', '25-Hydroxyvitamin D']);
-  const vitB12 = findTest(data, ['Vitamin B12', 'B12', 'Cobalamin']);
-  const folate = findTest(data, ['Folate', 'Folic Acid']);
+  const hemoglobin = findTest(data, ['Hemoglobin', 'Hb', 'Hgb'], 'hemoglobin');
+  const vitD = findTest(data, ['Vitamin D', '25-OH Vitamin D', '25-Hydroxyvitamin D'], 'vitaminD');
+  const vitB12 = findTest(data, ['Vitamin B12', 'B12', 'Cobalamin'], 'b12');
+  const folate = findTest(data, ['Folate', 'Folic Acid'], 'folate');
   const tsh = findTest(data, ['TSH']);
   const glucose = findTest(data, ['Glucose', 'Fasting Glucose']);
   const hba1c = findTest(data, ['HbA1c', 'Hemoglobin A1c', 'Glycated Hemoglobin']);
@@ -56,15 +70,15 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   // thresholds below work on any of those units (lib/bloodSugar.ts).
   const glucoseHigh = !!glucose && fastingGlucoseHigh(glucose.value, glucose.raw.unit);
   const hba1cPct = hba1c ? hba1cPercent(hba1c.value, hba1c.raw.unit) : null;
-  const cholesterol = findTest(data, ['Total Cholesterol', 'Cholesterol']);
-  const ldl = findTest(data, ['LDL', 'LDL Cholesterol']);
-  const hdl = findTest(data, ['HDL', 'HDL Cholesterol']);
-  const crp = findTest(data, ['CRP', 'C-Reactive Protein', 'hs-CRP']);
-  const testosterone = findTest(data, ['Testosterone', 'Free Testosterone']);
-  const progesterone = findTest(data, ['Progesterone']);
-  const estradiol = findTest(data, ['Estradiol', 'E2']);
-  const calcium = findTest(data, ['Calcium']);
-  const magnesium = findTest(data, ['Magnesium']);
+  const cholesterol = findTest(data, ['Total Cholesterol', 'Cholesterol'], 'cholesterol');
+  const ldl = findTest(data, ['LDL', 'LDL Cholesterol'], 'ldl');
+  const hdl = findTest(data, ['HDL', 'HDL Cholesterol'], 'hdl');
+  const crp = findTest(data, ['CRP', 'C-Reactive Protein', 'hs-CRP'], 'crp');
+  const testosterone = findTest(data, ['Testosterone', 'Free Testosterone'], 'testosterone');
+  const progesterone = findTest(data, ['Progesterone'], 'progesterone');
+  const estradiol = findTest(data, ['Estradiol', 'E2'], 'estradiol');
+  const calcium = findTest(data, ['Calcium'], 'calcium');
+  const magnesium = findTest(data, ['Magnesium'], 'magnesium');
   const platelets = findTest(data, ['Platelets']);
   const wbc = findTest(data, ['White Blood Cells', 'WBC']);
 
@@ -111,13 +125,15 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     });
   }
 
-  // Vitamin D + Mood + Cycle
-  if (vitD && vitD.value < 30) {
+  // Vitamin D + Mood + Cycle. Low = below 20 ng/mL (50 nmol/L, how Swiss
+  // labs report it): the level BLV, EFSA and the US NIH treat as enough for
+  // bone health; there is no agreed 30 ng/mL target (research round 3).
+  if (vitD && vitD.value < VIT_D_LOW_NG_ML) {
     insights.push({
       title: 'Low vitamin D — can affect mood, energy, and fertility',
       emoji: '☀️',
       connectedTests: ['Vitamin D'],
-      explanation: 'Your vitamin D is below the optimal range. Vitamin D plays a role in mood regulation, immune function, and reproductive health. Low levels are linked to worse PMS symptoms, irregular cycles, and reduced fertility.',
+      explanation: `Your vitamin D (${vitD.shown}) is below 50 nmol/L (20 ng/mL), the level Swiss and European nutrition bodies (BLV, EFSA) and the US NIH count as enough for bone health. Vitamin D plays a role in mood regulation, immune function, and reproductive health. Low levels are linked to worse PMS symptoms, irregular cycles, and reduced fertility.`,
       recommendation: 'Ask your doctor whether you need a vitamin D supplement and how much; for a confirmed deficiency the doctor sets the dose. The everyday recommendation in Switzerland is 600 IU a day (800 IU over 65, BLV); do not take more than 4,000 IU a day without medical advice. Your doctor can tell you when to test again.',
       severity: 'attention',
     });
@@ -174,7 +190,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Calcium + Vitamin D + Bone health (menopause)
-  if ((lifeStage === 'menopause' || lifeStage === 'post-menopause') && vitD && vitD.value < 30 && calcium) {
+  if ((lifeStage === 'menopause' || lifeStage === 'post-menopause') && vitD && vitD.value < VIT_D_LOW_NG_ML && calcium) {
     insights.push({
       title: 'Low vitamin D with menopause — bone health risk',
       emoji: '🦴',
@@ -217,10 +233,10 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     // below are the app's own check, not targets (there is no agreed
     // 30 ng/mL vitamin D target, see round 3), so no "need ≥" figures.
     const issues = [];
-    if (ferritin && ferritin.value < 30) issues.push(`ferritin ${ferritin.value}`);
-    if (vitD && vitD.value < 30) issues.push(`vitamin D ${vitD.value}`);
-    if (folate && folate.value < 5) issues.push(`folate ${folate.value}`);
-    if (vitB12 && vitB12.value < 200) issues.push(`B12 ${vitB12.value}`);
+    if (ferritin && ferritin.value < 30) issues.push(`ferritin ${ferritin.shown}`);
+    if (vitD && vitD.value < VIT_D_LOW_NG_ML) issues.push(`vitamin D ${vitD.shown}`);
+    if (folate && folate.value < 5) issues.push(`folate ${folate.shown}`);
+    if (vitB12 && vitB12.value < 200) issues.push(`B12 ${vitB12.shown}`);
 
     if (issues.length >= 2) {
       insights.push({
@@ -256,8 +272,8 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
 
   // Pregnancy: Platelets + Liver enzymes (HELLP risk)
   if (lifeStage === 'pregnancy') {
-    const alt = findTest(data, ['ALT']);
-    const ast = findTest(data, ['AST']);
+    const alt = findTest(data, ['ALT'], 'alt');
+    const ast = findTest(data, ['AST'], 'ast');
     const lowPlatelets = platelets && platelets.value < 150;
     const highLiver = (alt && alt.value > 35) || (ast && ast.value > 35);
 
@@ -314,7 +330,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   // ═══ PCOS PATTERN (expanded) ═══
   const lh = findTest(data, ['LH', 'Luteinizing Hormone']);
   const fsh = findTest(data, ['FSH', 'Follicle Stimulating Hormone', 'Follicle-Stimulating Hormone']);
-  const amh = findTest(data, ['AMH', 'Anti-Mullerian Hormone', 'Anti-Müllerian Hormone']);
+  const amh = findTest(data, ['AMH', 'Anti-Mullerian Hormone', 'Anti-Müllerian Hormone'], 'amh');
   const shbg = findTest(data, ['SHBG', 'Sex Hormone Binding Globulin']);
   const insulin = findTest(data, ['Insulin', 'Fasting Insulin']);
 
@@ -328,7 +344,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'LH/FSH ratio suggests possible PCOS pattern',
       emoji: '🔬',
       connectedTests: connected,
-      explanation: `Your LH/FSH ratio is ${(lh.value / fsh.value).toFixed(1)} (a ratio above about 2 is sometimes seen in PCOS, but it is not one of the diagnostic criteria of the 2023 international PCOS guideline).${hasHighT ? ' Combined with elevated testosterone, this strengthens a PCOS pattern.' : ''}${hasHighAMH ? ` Your AMH of ${amh.value} ng/mL is also elevated, which is common in PCOS.` : ''} PCOS affects roughly 1 in 10 women (about 8 to 12 in 100 depending on the criteria used; 2026 global review, library pmid-41528735) and can cause irregular periods, acne, excess hair growth, and fertility challenges.`,
+      explanation: `Your LH/FSH ratio is ${(lh.value / fsh.value).toFixed(1)} (a ratio above about 2 is sometimes seen in PCOS, but it is not one of the diagnostic criteria of the 2023 international PCOS guideline).${hasHighT ? ' Combined with elevated testosterone, this strengthens a PCOS pattern.' : ''}${hasHighAMH ? ` Your AMH of ${amh.shown} is also elevated, which is common in PCOS.` : ''} PCOS affects roughly 1 in 10 women (about 8 to 12 in 100 depending on the criteria used; 2026 global review, library pmid-41528735) and can cause irregular periods, acne, excess hair growth, and fertility challenges.`,
       recommendation: 'Ask your doctor about a full PCOS evaluation (2023 International Guideline uses hyperandrogenism + ovulatory dysfunction + ovarian morphology/AMH). Lifestyle changes — regular exercise and reducing refined carbs — can significantly help manage symptoms.',
       severity: 'attention',
     });
@@ -388,7 +404,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       connectedTests: connected,
       // Research round 10: "the low threshold of 1.1 ng/mL" removed (no
       // source in the library; labs and ages differ, so her lab's range wins).
-      explanation: `Your AMH is ${amh.value} ng/mL, which is on the low side for many labs. AMH falls with age and labs use different methods, so compare it with your lab's range and talk it through with your doctor.${fsh && fsh.value > 10 ? ` Combined with your elevated FSH (${fsh.value}), this suggests diminished ovarian reserve.` : ''} AMH reflects the number of remaining eggs and declines before FSH rises, making it an early indicator.`,
+      explanation: `Your AMH is ${amh.shown}, which is on the low side for many labs. AMH falls with age and labs use different methods, so compare it with your lab's range and talk it through with your doctor.${fsh && fsh.value > 10 ? ` Combined with your elevated FSH (${fsh.value}), this suggests diminished ovarian reserve.` : ''} AMH reflects the number of remaining eggs and declines before FSH rises, making it an early indicator.`,
       recommendation: lifeStage === 'conception' || lifeStage === 'ivf'
         ? 'Discuss your fertility timeline with a reproductive endocrinologist. Low AMH doesn\'t mean you can\'t conceive, but earlier intervention may be beneficial. IVF protocols can be adjusted for lower reserve.'
         : 'If you\'re considering having children in the future, this is worth discussing with your doctor sooner rather than later. Egg freezing may be an option to preserve fertility.',
@@ -403,7 +419,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
         title: fsh.value > 15 ? 'Elevated FSH — may indicate reduced ovarian reserve' : 'FSH is borderline — worth monitoring',
         emoji: '📈',
         connectedTests: ['FSH', ...(estradiol ? ['Estradiol'] : [])],
-        explanation: `Your FSH is ${fsh.value} IU/L.${fsh.value > 15 ? ' Results above 15 can go with a lower egg reserve; on their own they don\'t tell you your chances.' : ' Results of 10-15 are worth keeping an eye on.'}${estradiol && estradiol.value > 80 ? ` Note: your estradiol is ${estradiol.value} pg/mL which may be masking an even higher FSH — these must be interpreted together.` : ''}`,
+        explanation: `Your FSH is ${fsh.value} IU/L.${fsh.value > 15 ? ' Results above 15 can go with a lower egg reserve; on their own they don\'t tell you your chances.' : ' Results of 10-15 are worth keeping an eye on.'}${estradiol && estradiol.value > 80 ? ` Note: your estradiol is ${estradiol.shown} which may be masking an even higher FSH — these must be interpreted together.` : ''}`,
         recommendation: 'If you\'re planning pregnancy, discuss these results with a fertility specialist. AMH and antral follicle count provide a more complete picture of ovarian reserve.',
         severity: fsh.value > 15 ? 'attention' : 'neutral',
       });
@@ -416,15 +432,15 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'Your hormone levels suggest perimenopause or menopause transition',
       emoji: '🌙',
       connectedTests: ['FSH', 'Estradiol'],
-      explanation: `Your FSH (${fsh.value} IU/L) is elevated and estradiol (${estradiol.value} pg/mL) is declining. This pattern indicates your ovaries are producing less estrogen.${fsh.value > 30 && estradiol.value < 30 ? ' Menopause is defined as 12 months without a period, so if that applies to you, this fits; your doctor can confirm.' : ' With erratic cycles, this is consistent with perimenopause.'}`,
+      explanation: `Your FSH (${fsh.value} IU/L) is elevated and estradiol (${estradiol.shown}) is declining. This pattern indicates your ovaries are producing less estrogen.${fsh.value > 30 && estradiol.value < 30 ? ' Menopause is defined as 12 months without a period, so if that applies to you, this fits; your doctor can confirm.' : ' With erratic cycles, this is consistent with perimenopause.'}`,
       recommendation: 'Discuss symptom management options with your doctor. Consider bone density screening, cardiovascular risk assessment, and whether hormone therapy might be appropriate for you.',
       severity: 'attention',
     });
   }
 
   // ═══ BONE HEALTH (menopause + general) ═══
-  const pth = findTest(data, ['PTH', 'Parathyroid Hormone', 'Intact PTH']);
-  const ctx = findTest(data, ['CTX', 'C-Telopeptide', 'Beta-CrossLaps']);
+  const pth = findTest(data, ['PTH', 'Parathyroid Hormone', 'Intact PTH'], 'pth');
+  const ctx = findTest(data, ['CTX', 'C-Telopeptide', 'Beta-CrossLaps'], 'ctx');
   const p1np = findTest(data, ['P1NP', 'Procollagen Type I']);
 
   if (vitD && vitD.value < 20 && pth && pth.value > 65) {
@@ -432,7 +448,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       title: 'Low vitamin D is driving elevated PTH — bone loss risk',
       emoji: '🦴',
       connectedTests: ['Vitamin D', 'PTH', ...(calcium ? ['Calcium'] : [])],
-      explanation: `Your vitamin D is very low (${vitD.value} ng/mL) and your PTH is elevated (${pth.value} pg/mL). When vitamin D is low, PTH can rise to keep blood calcium steady, partly by taking calcium from the bones (secondary hyperparathyroidism).`,
+      explanation: `Your vitamin D is very low (${vitD.shown}) and your PTH is elevated (${pth.shown}). When vitamin D is low, PTH can rise to keep blood calcium steady, partly by taking calcium from the bones (secondary hyperparathyroidism).`,
       recommendation: 'Ask your doctor about treating the low vitamin D: for a confirmed deficiency the doctor sets the dose (often higher than the everyday amount) and the target level. Raising vitamin D usually lowers PTH again, which can reduce the pull on your bones. The everyday recommendation in Switzerland is 600 IU a day (800 IU over 65, BLV); do not take more than 4,000 IU a day without medical advice (EFSA and US NIH upper limit). A recheck in about 3 months is an app reminder, not a guideline.',
       severity: 'attention',
     });
@@ -444,7 +460,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
         title: 'Bone resorption exceeds formation — net bone loss',
         emoji: '🦴',
         connectedTests: ['CTX', 'P1NP'],
-        explanation: `Your CTX (bone breakdown marker) is ${ctx.value} ng/mL while P1NP (bone building marker) is only ${p1np.value} μg/L. This uncoupled remodeling means you're losing bone faster than you're rebuilding it.`,
+        explanation: `Your CTX (bone breakdown marker) is ${ctx.shown} while P1NP (bone building marker) is only ${p1np.value} μg/L. This uncoupled remodeling means you're losing bone faster than you're rebuilding it.`,
         recommendation: 'Discuss osteoporosis prevention with your doctor. This may include calcium + vitamin D supplementation, weight-bearing exercise, and possibly medication. A DEXA scan can assess your current bone density.',
         severity: 'urgent',
       });
@@ -511,15 +527,15 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
 
   // ═══ CARDIOVASCULAR (WOMEN-SPECIFIC) ═══
   const lpa = findTest(data, ['Lp(a)', 'Lipoprotein(a)', 'Lipoprotein a']);
-  const apoB = findTest(data, ['ApoB', 'Apolipoprotein B']);
+  const apoB = findTest(data, ['ApoB', 'Apolipoprotein B'], 'apoB');
   const homocysteine = findTest(data, ['Homocysteine']);
 
-  if (lpa && lpa.value >= 125) {
+  if (lpa && lpaHigh(lpa.value, lpa.raw.unit)) {
     insights.push({
       title: 'High Lp(a) — an inherited cardiovascular risk factor',
       emoji: '❤️',
       connectedTests: ['Lp(a)', ...(crp && crp.value >= 2 ? ['hs-CRP'] : [])],
-      explanation: `Your Lp(a) is ${lpa.value} nmol/L (high risk >=125). Lp(a) is largely genetic and doesn't respond well to diet or exercise. Levels tend to rise after menopause (about 27% higher in a large Danish study, Simony 2022).${crp && crp.value >= 2 ? ' Combined with your elevated hs-CRP, this compounds your cardiovascular risk.' : ''}`,
+      explanation: `Your Lp(a) is ${shownValue(lpa.value, lpa.raw.unit ?? 'nmol/L')} (high risk from 125 nmol/L or 50 mg/dL). Lp(a) is largely genetic and doesn't respond well to diet or exercise. Levels tend to rise after menopause (about 27% higher in a large Danish study, Simony 2022).${crp && crp.value >= 2 ? ' Combined with your elevated hs-CRP, this compounds your cardiovascular risk.' : ''}`,
       recommendation: 'Discuss with your doctor. While Lp(a) itself is hard to lower, aggressively managing other risk factors (LDL, blood pressure, smoking) becomes even more important. New targeted therapies are in development.',
       severity: 'attention',
     });
@@ -531,7 +547,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
         title: 'Elevated ApoB — a more precise cardiovascular marker',
         emoji: '❤️',
         connectedTests: ['ApoB', ...(ldl ? ['LDL Cholesterol'] : [])],
-        explanation: `Your ApoB is ${apoB.value} mg/dL (European ESC/EAS 2019 goals: under 100, or under 80 or 65 at higher heart risk). The 2026 ACC/AHA cholesterol guideline says ApoB reflects heart risk more accurately than LDL alone, especially when LDL looks normal, triglycerides are high or you have diabetes.`,
+        explanation: `Your ApoB is ${apoB.shown} (European ESC/EAS 2019 goals: under 100 mg/dL (1.0 g/L), or under 80 or 65 mg/dL at higher heart risk). The 2026 ACC/AHA cholesterol guideline says ApoB reflects heart risk more accurately than LDL alone, especially when LDL looks normal, triglycerides are high or you have diabetes.`,
         recommendation: 'Discuss statin or other lipid-lowering therapy with your doctor. Lifestyle measures (Mediterranean diet, exercise, weight management) also help lower ApoB.',
         severity: 'attention',
       });
@@ -550,21 +566,21 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // ═══ PROLACTIN + HAIR/FERTILITY ═══
-  const prolactin = findTest(data, ['Prolactin']);
+  const prolactin = findTest(data, ['Prolactin'], 'prolactin');
   if (prolactin && prolactin.value > 29) {
     insights.push({
       title: 'Elevated prolactin — may affect periods and hair',
       emoji: '💇',
       connectedTests: ['Prolactin'],
-      explanation: `Your prolactin is ${prolactin.value} ng/mL (normal 2-29). High prolactin can suppress ovulation, cause irregular or absent periods, and sometimes a milky discharge from the nipples. Common causes include stress, medications, and rarely, a pituitary adenoma.`,
+      explanation: `Your prolactin is ${prolactin.shown} (normal about 2-29 ng/mL, about 40-600 mIU/L). High prolactin can suppress ovulation, cause irregular or absent periods, and sometimes a milky discharge from the nipples. Common causes include stress, medications, and rarely, a pituitary adenoma.`,
       recommendation: 'Discuss with your doctor. If significantly elevated, they may order a pituitary MRI. Medications (cabergoline or bromocriptine) are very effective at normalizing prolactin.',
       severity: prolactin.value > 100 ? 'urgent' : 'attention',
     });
   }
 
   // ═══ LIVER ENZYMES + CONTRACEPTION ═══
-  const alt = findTest(data, ['ALT', 'Alanine Aminotransferase', 'SGPT']);
-  const ast = findTest(data, ['AST', 'Aspartate Aminotransferase', 'SGOT']);
+  const alt = findTest(data, ['ALT', 'Alanine Aminotransferase', 'SGPT'], 'alt');
+  const ast = findTest(data, ['AST', 'Aspartate Aminotransferase', 'SGOT'], 'ast');
   if ((alt && alt.value > 70) || (ast && ast.value > 70)) {
     const hasContraceptionContext = data.some(d => d.data_type === 'medication' && d.title.toLowerCase().includes('contracepti'));
     if (hasContraceptionContext) {

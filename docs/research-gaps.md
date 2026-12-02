@@ -1739,6 +1739,26 @@ Checked against the BAG PDF (Schweizerischer Impfplan 2026, chapters 1.1a and
 - ACOG FAQ004 ("How to tell when labor begins") could not be opened (paywall);
   the timer's 5-1-1 rule is labelled a common hospital rule, not ACOG's.
 
+### Code round 2026-12-02: Swiss lab units in every insight threshold
+
+Every numeric lab rule (`PersonalizedInsights`, `CycleImpactSection`,
+`CycleUpdateSuggestions`, `DocumentCycleAlert`, the health context behind
+the AMH-by-age card, the prolactin / testosterone flags and the AI
+assistant) now converts the lab's unit before comparing
+(`src/lib/labUnits.ts`, factors listed there): hemoglobin g/L, vitamin D
+nmol/L, B12 pmol/L, folate nmol/L, testosterone nmol/L, estradiol pmol/L,
+progesterone nmol/L, AMH pmol/L, prolactin mIU/L, cholesterol / LDL / HDL /
+triglycerides mmol/L, calcium and magnesium mmol/L, ApoB g/L, PTH pmol/L, CTX
+ng/L, CRP mg/dL, ALT / AST µkat/L, iron µmol/L. Ferritin, TSH, FSH, LH, hCG,
+SHBG, homocysteine and bile acids read the same in both systems. Lp(a) has no
+exact conversion: compared in its own unit (125 nmol/L or 50 mg/dL, ESC/EAS
+2022). The sentences show her own value and unit.
+
+One reference value changed: vitamin D counts as low below 20 ng/mL
+(50 nmol/L) instead of 30 ng/mL, in line with the vitamin D round above (20
+ng/mL covers bone needs for BLV, EFSA and NIH; no agreed 30 target). The
+generic card now says so with her value. **For the librarian to confirm.**
+
 ## Data-quality notes found during the audit
 
 These are not gaps. They are tagging problems in existing items. **Fixed

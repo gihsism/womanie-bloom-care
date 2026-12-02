@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { AlertTriangle, Baby, Flame, HeartPulse } from 'lucide-react';
 import { lifeStageLabel } from '@/lib/lifeStageLabels';
 import { labNumber } from '@/lib/labValue';
+import { shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 
 interface LabResult {
   title: string;
@@ -18,22 +19,37 @@ interface DocumentCycleAlertProps {
   onSwitchMode: (mode: string) => void;
 }
 
-function getVal(data: LabResult[], names: string[]): number | null {
+/**
+ * `value` in the conventional unit the rules compare against (Swiss
+ * pmol/L, nmol/L converted with a marker, lib/labUnits.ts); `shown` is her
+ * own value and unit for the sentence.
+ */
+function getVal(data: LabResult[], names: string[], marker?: LabMarker, fallbackUnit = ''): { value: number; shown: string } | null {
   for (const name of names) {
     const match = data.find(d =>
       d.data_type === 'lab_result' && d.title.toLowerCase().includes(name.toLowerCase()) && d.value && labNumber(d.value) !== null
     );
-    if (match) return (labNumber(match.value) as number);
+    if (match) {
+      const lab = labNumber(match.value) as number;
+      return {
+        value: marker ? toConventional(marker, lab, match.unit).value : lab,
+        shown: shownValue(lab, match.unit || (marker ? null : fallbackUnit), marker),
+      };
+    }
   }
   return null;
 }
 
 export default function DocumentCycleAlert({ medicalData, lifeStage, onSwitchMode }: DocumentCycleAlertProps) {
   const alert = useMemo(() => {
-    const hcg = getVal(medicalData, ['HCG', 'hCG', 'Beta-HCG', 'Beta HCG']);
-    const fsh = getVal(medicalData, ['FSH']);
-    const estradiol = getVal(medicalData, ['Estradiol', 'E2']);
-    const progesterone = getVal(medicalData, ['Progesterone']);
+    const hcgLab = getVal(medicalData, ['HCG', 'hCG', 'Beta-HCG', 'Beta HCG'], undefined, 'mIU/mL');
+    const fshLab = getVal(medicalData, ['FSH']);
+    const e2Lab = getVal(medicalData, ['Estradiol', 'E2'], 'estradiol');
+    const progLab = getVal(medicalData, ['Progesterone'], 'progesterone');
+    const hcg = hcgLab?.value ?? null;
+    const fsh = fshLab?.value ?? null;
+    const estradiol = e2Lab?.value ?? null;
+    const progesterone = progLab?.value ?? null;
 
     // Detect pregnancy from documents when not in pregnancy mode
     if (hcg && hcg > 25 && lifeStage !== 'pregnancy') {
@@ -42,7 +58,7 @@ export default function DocumentCycleAlert({ medicalData, lifeStage, onSwitchMod
         color: 'bg-primary/5 border-primary/20',
         iconColor: 'text-primary',
         title: 'Your documents indicate pregnancy',
-        description: `Your HCG level (${hcg} mIU/mL) indicates pregnancy, but your app is set to "${lifeStageLabel(lifeStage) || 'Period tracking'}". Switch to Pregnancy for week-by-week tracking, prenatal tips, and pregnancy-specific health analysis.`,
+        description: `Your HCG level (${hcgLab?.shown}) indicates pregnancy, but your app is set to "${lifeStageLabel(lifeStage) || 'Period tracking'}". Switch to Pregnancy for week-by-week tracking, prenatal tips, and pregnancy-specific health analysis.`,
         action: 'Switch to Pregnancy',
         mode: 'pregnancy',
       };
@@ -55,7 +71,7 @@ export default function DocumentCycleAlert({ medicalData, lifeStage, onSwitchMod
         color: 'bg-destructive/5 border-destructive/20',
         iconColor: 'text-destructive',
         title: 'Your hormones suggest perimenopause',
-        description: `Your FSH (${fsh}) is elevated and estradiol (${estradiol}) is low — this pattern indicates perimenopause. Switch to Menopause for symptom tracking, hot flash logging, and menopause-specific health insights.`,
+        description: `Your FSH (${fshLab?.shown}) is elevated and estradiol (${e2Lab?.shown}) is low — this pattern indicates perimenopause. Switch to Menopause for symptom tracking, hot flash logging, and menopause-specific health insights.`,
         action: 'Switch to Menopause',
         mode: 'menopause',
       };
@@ -68,7 +84,7 @@ export default function DocumentCycleAlert({ medicalData, lifeStage, onSwitchMod
         color: 'bg-primary/5 border-primary/20',
         iconColor: 'text-primary',
         title: 'Ovulation confirmed by your lab results',
-        description: `Your progesterone level (${progesterone} ng/mL) confirms that ovulation occurred recently. This is a great sign for fertility! Your cycle predictions have been updated.`,
+        description: `Your progesterone level (${progLab?.shown}) confirms that ovulation occurred recently. This is a great sign for fertility! Your cycle predictions have been updated.`,
         action: null,
         mode: null,
       };

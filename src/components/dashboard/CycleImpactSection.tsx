@@ -9,6 +9,7 @@ import {
   HeartPulse,
 } from 'lucide-react';
 import { labNumber } from '@/lib/labValue';
+import { toConventional, type LabMarker } from '@/lib/labUnits';
 
 interface LabResult {
   title: string;
@@ -83,13 +84,20 @@ interface HormoneInsight {
   severity: 'info' | 'good' | 'caution' | 'warning';
 }
 
-function getLatestHormone(labResults: LabResult[], names: string[]): { value: number; unit: string; raw: LabResult } | null {
+/**
+ * `value` and `unit` are hers, as on the report (shown on the card); with a
+ * marker, `conv` is the value in the conventional unit the rules and the
+ * phase ranges compare against (Swiss nmol/L, pmol/L, mIU/L converted,
+ * lib/labUnits.ts).
+ */
+function getLatestHormone(labResults: LabResult[], names: string[], marker?: LabMarker): { value: number; unit: string; conv: number; raw: LabResult } | null {
   for (const name of names) {
     const match = labResults.find(
       l => l.title.toLowerCase().includes(name.toLowerCase()) && l.value && labNumber(l.value) !== null
     );
     if (match) {
-      return { value: (labNumber(match.value) as number), unit: match.unit || '', raw: match };
+      const value = labNumber(match.value) as number;
+      return { value, unit: match.unit || '', conv: marker ? toConventional(marker, value, match.unit).value : value, raw: match };
     }
   }
   return null;
@@ -174,19 +182,19 @@ function detectPhase(hormones: {
 function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | null): HormoneInsight[] {
   const insights: HormoneInsight[] = [];
 
-  const progesterone = getLatestHormone(labResults, ['Progesterone']);
-  const estradiol = getLatestHormone(labResults, ['Estradiol', 'E2', 'Oestradiol']);
+  const progesterone = getLatestHormone(labResults, ['Progesterone'], 'progesterone');
+  const estradiol = getLatestHormone(labResults, ['Estradiol', 'E2', 'Oestradiol'], 'estradiol');
   const fsh = getLatestHormone(labResults, ['FSH', 'Follicle Stimulating Hormone']);
   const lh = getLatestHormone(labResults, ['LH', 'Luteinizing Hormone']);
   const hcg = getLatestHormone(labResults, ['HCG', 'hCG', 'Beta-HCG', 'Beta HCG']);
   const tsh = getLatestHormone(labResults, ['TSH', 'Thyroid Stimulating Hormone']);
-  const amh = getLatestHormone(labResults, ['AMH', 'Anti-Mullerian Hormone', 'Anti-Müllerian']);
-  const prolactin = getLatestHormone(labResults, ['Prolactin', 'PRL']);
-  const testosterone = getLatestHormone(labResults, ['Testosterone', 'Free Testosterone']);
+  const amh = getLatestHormone(labResults, ['AMH', 'Anti-Mullerian Hormone', 'Anti-Müllerian'], 'amh');
+  const prolactin = getLatestHormone(labResults, ['Prolactin', 'PRL'], 'prolactin');
+  const testosterone = getLatestHormone(labResults, ['Testosterone', 'Free Testosterone'], 'testosterone');
 
   // Progesterone insights
   if (progesterone) {
-    if (progesterone.value > 10) {
+    if (progesterone.conv > 10) {
       insights.push({
         hormone: 'Progesterone',
         value: progesterone.value,
@@ -195,7 +203,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         impact: 'You are likely in your luteal phase. If you\'re trying to conceive, this is a good sign that your body released an egg.',
         severity: 'good',
       });
-    } else if (progesterone.value > 1.5) {
+    } else if (progesterone.conv > 1.5) {
       insights.push({
         hormone: 'Progesterone',
         value: progesterone.value,
@@ -204,7 +212,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         impact: 'This may indicate early luteal phase or that ovulation is approaching. Track your symptoms for a clearer picture.',
         severity: 'info',
       });
-    } else if (progesterone.value < 0.5) {
+    } else if (progesterone.conv < 0.5) {
       insights.push({
         hormone: 'Progesterone',
         value: progesterone.value,
@@ -218,7 +226,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // Estradiol insights
   if (estradiol) {
-    if (estradiol.value > 200) {
+    if (estradiol.conv > 200) {
       insights.push({
         hormone: 'Estradiol',
         value: estradiol.value,
@@ -227,7 +235,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         impact: 'High estradiol can cause breast tenderness and mood changes. If you\'re tracking fertility, a follicle may be mature.',
         severity: 'info',
       });
-    } else if (estradiol.value < 30) {
+    } else if (estradiol.conv < 30) {
       insights.push({
         hormone: 'Estradiol',
         value: estradiol.value,
@@ -322,7 +330,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // AMH (ovarian reserve)
   if (amh) {
-    if (amh.value < 1) {
+    if (amh.conv < 1) {
       insights.push({
         hormone: 'AMH',
         value: amh.value,
@@ -331,7 +339,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
         impact: 'A lower AMH may mean fewer eggs remaining. If you\'re planning a family, consider discussing timeline and options with a fertility specialist.',
         severity: 'caution',
       });
-    } else if (amh.value > 5) {
+    } else if (amh.conv > 5) {
       insights.push({
         hormone: 'AMH',
         value: amh.value,
@@ -354,7 +362,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // Prolactin
   if (prolactin) {
-    if (prolactin.value > 25) {
+    if (prolactin.conv > 25) {
       insights.push({
         hormone: 'Prolactin',
         value: prolactin.value,
@@ -368,7 +376,7 @@ function generateHormoneInsights(labResults: LabResult[], lifeStage?: string | n
 
   // Testosterone
   if (testosterone) {
-    if (testosterone.value > 70) {
+    if (testosterone.conv > 70) {
       insights.push({
         hormone: 'Testosterone',
         value: testosterone.value,
@@ -392,8 +400,8 @@ const severityConfig = {
 
 export default function CycleImpactSection({ labResults, lifeStage }: CycleImpactProps) {
   const hormoneData = useMemo(() => {
-    const estradiol = getLatestHormone(labResults, ['Estradiol', 'E2', 'Oestradiol']);
-    const progesterone = getLatestHormone(labResults, ['Progesterone']);
+    const estradiol = getLatestHormone(labResults, ['Estradiol', 'E2', 'Oestradiol'], 'estradiol');
+    const progesterone = getLatestHormone(labResults, ['Progesterone'], 'progesterone');
     const fsh = getLatestHormone(labResults, ['FSH', 'Follicle Stimulating Hormone']);
     const lh = getLatestHormone(labResults, ['LH', 'Luteinizing Hormone']);
 
@@ -401,8 +409,8 @@ export default function CycleImpactSection({ labResults, lifeStage }: CycleImpac
     if (!hasAnyHormone) return null;
 
     const phase = detectPhase({
-      estradiol: estradiol?.value,
-      progesterone: progesterone?.value,
+      estradiol: estradiol?.conv,
+      progesterone: progesterone?.conv,
       fsh: fsh?.value,
       lh: lh?.value,
     });

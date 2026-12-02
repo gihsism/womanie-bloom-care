@@ -3,6 +3,7 @@ import { differenceInYears, parseISO } from 'date-fns';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
+import { toConventional, type LabMarker } from '@/lib/labUnits';
 import {
   AMH_BY_AGE,
   assessAmh,
@@ -25,8 +26,11 @@ import {
 export interface LatestLab {
   key: HormoneKey;
   title: string;
+  /** In the conventional unit the flags and texts use (ng/mL, pg/mL, ng/dL); Swiss SI results are converted (labLatest). */
   value: number;
   unit: string | null;
+  /** Her result as the lab reported it, when it was converted. */
+  reported?: { value: number; unit: string | null };
   status: string | null;
   dateRecorded: string | null;
 }
@@ -83,6 +87,23 @@ function readAgeFromLocal(userId: string): number | null {
   }
 }
 
+// The hormones whose Swiss units differ from the conventional ones the
+// thresholds (lib/hormone-reference.ts) and the texts use. FSH, LH, TSH
+// and DHEA-S read the same in both, or are not compared.
+const MARKER_FOR: Partial<Record<HormoneKey, LabMarker>> = {
+  amh: 'amh', estradiol: 'estradiol', progesterone: 'progesterone', testosterone_total: 'testosterone', prolactin: 'prolactin',
+};
+
+/** One lab for the context, in the conventional unit (AMH 20 pmol/L -> 2.8 ng/mL). */
+export function labLatest(key: HormoneKey, title: string, value: number, unit: string | null, status: string | null, dateRecorded: string | null): LatestLab {
+  const marker = MARKER_FOR[key];
+  const conv = marker ? toConventional(marker, value, unit) : null;
+  if (conv?.converted) {
+    return { key, title, value: Math.round(conv.value * 100) / 100, unit: conv.unit, reported: { value, unit }, status, dateRecorded };
+  }
+  return { key, title, value, unit, status, dateRecorded };
+}
+
 export function useUserHealthContext(): UserHealthContext {
   const { user } = useAuth();
   const [state, setState] = useState<UserHealthContext>(EMPTY);
@@ -115,14 +136,7 @@ export function useUserHealthContext(): UserHealthContext {
         const value = parseLabValue(r.value);
         if (value === null) continue;
         const prev = labs[key];
-        const candidate: LatestLab = {
-          key,
-          title: r.title,
-          value,
-          unit: r.unit,
-          status: r.status,
-          dateRecorded: r.date_recorded,
-        };
+        const candidate = labLatest(key, r.title, value, r.unit, r.status, r.date_recorded);
         if (!prev) {
           labs[key] = candidate;
         } else {
