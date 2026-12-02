@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Public pages only. Kept in step with src/lib/publicPageMeta.ts by
+     src/lib/sitemap.test.ts (every page here has its own title and
+     description; a new public page must be added here or listed as
+     not-for-search in that test). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://womanie.info/</loc><priority>1.0</priority></url>
+  <url><loc>https://womanie.info/product</loc><priority>0.8</priority></url>
+  <url><loc>https://womanie.info/for-patients</loc><priority>0.8</priority></url>
+  <url><loc>https://womanie.info/for-doctors</loc><priority>0.8</priority></url>
+  <url><loc>https://womanie.info/library</loc><priority>0.7</priority></url>
+  <url><loc>https://womanie.info/about</loc><priority>0.6</priority></url>
+  <url><loc>https://womanie.info/pricing</loc><priority>0.6</priority></url>
+  <url><loc>https://womanie.info/blog</loc><priority>0.6</priority></url>
+  <url><loc>https://womanie.info/community</loc><priority>0.5</priority></url>
+  <url><loc>https://womanie.info/install</loc><priority>0.5</priority></url>
+  <url><loc>https://womanie.info/privacy</loc><priority>0.5</priority></url>
+  <url><loc>https://womanie.info/auth/signup</loc><priority>0.5</priority></url>
+  <url><loc>https://womanie.info/auth/doctor-signup</loc><priority>0.4</priority></url>
+</urlset>

@@ -1,14 +1,12 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
+# Public pages are open to every search engine and link preview.
+# The signed-in app, the doctor area, admin and the API are private:
+# nothing there to index (and it all needs a login anyway).
 User-agent: *
 Allow: /
+Disallow: /dashboard
+Disallow: /doctor/
+Disallow: /admin/
+Disallow: /api/
+Disallow: /onboarding/
+
+Sitemap: https://womanie.info/sitemap.xml
