@@ -1092,6 +1092,8 @@ describe.skipIf(!hasModel)('Research round 20: sources the chat sends (bundled m
 // questions; a named medicine keeps its own source first; the BAG maternity
 // item answers the midwife home-visit question.
 const STIS = 'gp-stis-patientes-135c46';
+const NHS_BLEEDING = 'gp-nhs-vaginal-bleeding-5850d0';
+const BAG_RSV = 'gp-bag-bag-bulletin-2026-1-36-604e87';
 
 describe('Research round 25: STIS and the BAG maternity item', () => {
   const byId = new Map(getLibrary().items.map((i) => [i.id, i]));
@@ -1126,6 +1128,16 @@ describe.skipIf(!hasModel)('Research round 25: sources the chat sends (bundled m
     ['How many midwife home visits does insurance pay after birth?', 'postpartum', BAG_MATERNITY],
   ] as const)('%s -> first source %s', async (q, stage, want) => {
     expect((await sources(q, stage))[0]).toBe(want);
+  }, 60_000);
+
+  // Round 26 (live chat audit): early-pregnancy bleeding (NHS) and the BAG
+  // RSV update 2026 as their own items.
+  it.each([
+    ['I am 10 weeks pregnant and have some bleeding today. Is that normal?', 'pregnancy', NHS_BLEEDING],
+    ['Spotting in early pregnancy, should I worry?', 'pregnancy', NHS_BLEEDING],
+    ['When should I get the RSV vaccine in pregnancy?', 'pregnancy', BAG_RSV],
+  ] as const)('round 26: %s -> %s among the first two', async (q, stage, want) => {
+    expect((await sources(q, stage)).slice(0, 2)).toContain(want);
   }, 60_000);
 
   it('a named medicine keeps its own source first; unrelated questions do not get STIS', async () => {

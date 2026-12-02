@@ -2133,12 +2133,41 @@ the repo (scratchpad `chat-audit.js`).
 
 ### Still open
 
-- **First-trimester bleeding / miscarriage**: no direct source (only the ACR imaging
-  criteria). A free hand-written NHS or SGGG item would close it.
+- ~~**First-trimester bleeding / miscarriage**: no direct source.~~ NHS item added,
+  see below.
 - **Baby fever and other baby-safety questions**: no source; the answer was right
   from general knowledge, uncited. Waits for Alena's decision on baby content.
-- The audit re-run after these fixes was not done (4 more calls, questions 0, 6, 8
-  and 9); worth doing once deployed.
+- ~~The audit re-run after these fixes was not done.~~ Done, see below.
+
+### Re-run on production (after a24b7ca was live)
+
+Questions 0, 6, 8 and 9 asked again (4 calls; chats deleted, stage put back).
+
+| # | Now |
+|---|---|
+| 0 Missed pill | Fixed: "you", Swiss 12-hour rule first, pharmacist today |
+| 6 Vitamin D | Fixed: Swiss 600 IU (BLV) first, UAE 2000 IU after it, named as another country |
+| 9 Pertussis | Fixed: Swiss weeks 13-26, catch-up to 14 days before the due date, US 27-36 named as later |
+| 8 RSV | **Still wrong**: "the research here is from the US, not Switzerland", although the BAG schedule item [1] gives the Swiss window (it was even cited for pertussis in the same answer) |
+
+Fix for 8: a dedicated item from the BAG Bulletin RSV update 2026 (29 Sept 2026):
+Abrysvo once, weeks 32+0 to 36+0, due date early October to end of March, at least
+14 days (ideally 5+ weeks) before birth, not again in a later pregnancy, equivalent to
+the baby's antibody (nirsevimab / clesrovimab: first week of life for Oct-Mar births,
+October for Apr-Sep births), paid by basic insurance. Prompt: before saying there is
+no Swiss source, read every Swiss source's Finding and Key points. Not re-asked live
+yet (needs this commit deployed; 1 call).
+
+Also added: **NHS "Vaginal bleeding in pregnancy"** (reviewed 17 Feb 2026), causes in
+early pregnancy, same-day contact for light bleeding, emergency signs (severe pain,
+shoulder pain, faint or dizzy, pad soaked soon after), usual checks. UK numbers left
+out (the prompt gives 144). Retrieval pinned: the 10-week bleeding and spotting
+questions get it among the first two; the RSV question gets the new BAG item among the
+first two.
+
+Note: the test account's life stage changed between runs without this script (another
+session uses it too). The script restores what it found; parallel audits on the same
+account should be avoided.
 
 ## Data-quality notes found during the audit
 
