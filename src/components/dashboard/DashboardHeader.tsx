@@ -10,6 +10,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { stageLabel } from '@/lib/stageLabels';
+import { greetingFor } from '@/lib/greeting';
 
 export type LifeStage =
   | 'pre-menstrual'
@@ -32,12 +33,7 @@ interface DashboardHeaderProps {
 // stage), so this links there instead of offering its own dropdown.
 // No Back arrow, logo, menu or action pills: the tab bar covers those.
 const DashboardHeader = ({ userName, selectedMode }: DashboardHeaderProps) => {
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  };
+  const getGreeting = () => greetingFor(new Date().getHours());
 
   return (
     <div>
