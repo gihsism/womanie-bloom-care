@@ -99,9 +99,9 @@ const postSymptoms = [
 ];
 
 const menoWellness = [
-  { icon: Dumbbell, title: 'Strength Training', tip: 'Protects bone density and boosts metabolism. 2-3 sessions weekly.', priority: 'Essential' },
-  { icon: Salad, title: 'Anti-Inflammatory Diet', tip: 'Omega-3s, leafy greens, berries. Reduce sugar and alcohol.', priority: 'Essential' },
-  { icon: Moon, title: 'Sleep Hygiene', tip: 'Cool bedroom (16–19 °C), breathable bedding, consistent schedule.', priority: 'Essential' },
+  { icon: Dumbbell, title: 'Strength Training', tip: 'Helps keep bone and muscle. At least 2 sessions a week (WHO).', priority: 'Essential' },
+  { icon: Salad, title: 'Balanced Diet', tip: 'Vegetables, fruit, whole grains, fish, nuts and olive oil. Less sugar and alcohol.', priority: 'Essential' },
+  { icon: Moon, title: 'Sleep Hygiene', tip: 'A cool bedroom, breathable bedding and a regular sleep schedule.', priority: 'Essential' },
   { icon: Brain, title: 'Stress Management', tip: 'Meditation and yoga can help with stress and sleep. For hot flashes, CBT and clinical hypnosis have the best evidence among non-hormonal approaches (Menopause Society 2023).', priority: 'High' },
   { icon: Bone, title: 'Bone Health', tip: 'Calcium mainly from food: about 950 mg a day up to 65, 1000-1200 mg from 66; vitamin D 600 IU a day up to 65, 800 IU from 66 (Swiss BLV). Ask whether a bone density scan makes sense for you.', priority: 'Essential' },
   { icon: Heart, title: 'Heart Health', tip: 'Monitor blood pressure, cholesterol. Stay active.', priority: 'High' },
@@ -111,7 +111,7 @@ const postWellness = [
   { icon: Bone, title: 'Bone Protection', tip: 'Weight-bearing exercise helps. Calcium mainly from food (Swiss BLV: about 950 mg a day up to 65, 1000-1200 mg from 66). A bone density scan (DXA) is recommended from 65, earlier with risk factors; how often to repeat it depends on your result (USPSTF 2025).', priority: 'Critical' },
   { icon: HeartPulse, title: 'Cardiovascular Care', tip: 'Blood pressure check at least once a year; cholesterol as often as your doctor advises. At least 150 min of moderate exercise a week (WHO).', priority: 'Critical' },
   { icon: Dumbbell, title: 'Strength & Balance', tip: 'Strength training on at least 2 days a week. From 65, WHO advises balance and strength exercise on 3 or more days a week, which helps prevent falls (WHO 2020).', priority: 'Essential' },
-  { icon: Brain, title: 'Brain Health', tip: 'Stay socially active, learn new skills, do puzzles. Mediterranean diet supports cognition.', priority: 'Essential' },
+  { icon: Brain, title: 'Brain Health', tip: 'Stay socially active, learn new skills, do puzzles. A Mediterranean-style diet is linked with better thinking skills in some studies.', priority: 'Essential' },
   { icon: Shield, title: 'Cancer Screening', tip: 'Regular mammograms, colonoscopy, skin checks. Follow your doctor\'s schedule.', priority: 'Critical' },
   { icon: Eye, title: 'Eye & Dental Health', tip: 'Regular eye checks: glaucoma and macular degeneration become more common with age; ask your eye doctor how often. Look after your gums and teeth too.', priority: 'High' },
   { icon: Salad, title: 'Nutrition Focus', tip: 'Protein at every meal for muscle. Vitamin B12, D, calcium. Fiber for gut health.', priority: 'Essential' },
@@ -122,14 +122,14 @@ const menoMyths = [
   { myth: 'Menopause means getting old', fact: 'It\'s a natural transition, not aging. Many women feel more empowered after.' },
   { myth: 'Weight gain is inevitable', fact: 'Strength training and nutrition adjustments can maintain healthy weight.' },
   { myth: 'Hot flashes last forever', fact: 'They often last several years (a large US study found a median of about 7 years), but they do ease, and many treatments reduce them.' },
-  { myth: 'Libido disappears completely', fact: 'Desire may change but doesn\'t disappear. Communication and HRT can help.' },
+  { myth: 'Libido disappears completely', fact: 'Desire may change but doesn\'t disappear. Talking it through, treating vaginal dryness and, for some women, hormone treatment can help: ask your doctor.' },
 ];
 
 const postMyths = [
   { myth: 'Post-menopause means declining health', fact: 'With proactive care, many women are healthier and more active than ever.' },
   { myth: 'It\'s too late for exercise to help', fact: 'Starting exercise at any age builds bone, muscle, and heart health.' },
   { myth: 'You don\'t need to see a gynecologist anymore', fact: 'Regular screenings remain important for cervical, breast, and pelvic health.' },
-  { myth: 'Memory loss is inevitable', fact: 'Active lifestyle, social connection, and mental stimulation protect cognitive function.' },
+  { myth: 'Memory loss is inevitable', fact: 'An active lifestyle, social connection and mental stimulation are linked with better memory and thinking with age.' },
 ];
 
 const stages = [
@@ -573,7 +573,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
                 { title: 'HRT: What You Need to Know', subtitle: 'Hormone replacement therapy options, risks and benefits', emoji: '💊' },
                 { title: 'Nutrition After 45', subtitle: 'Foods that support bone, heart, and brain health', emoji: '🥗' },
                 { title: 'Exercise for Menopause', subtitle: 'Best workouts for this life stage', emoji: '🏋️' },
-                { title: 'Managing Hot Flashes', subtitle: 'Proven techniques and when to see a doctor', emoji: '🌡️' },
+                { title: 'Managing Hot Flashes', subtitle: 'What helps and when to see a doctor', emoji: '🌡️' },
                 { title: 'Sleep Solutions', subtitle: 'Evidence-based tips for better rest', emoji: '🛏️' },
                 { title: 'Mental Health & Menopause', subtitle: 'Understanding mood changes and getting support', emoji: '🧠' },
                 { title: 'Bone Health Guide', subtitle: 'DEXA scans, calcium, and prevention strategies', emoji: '🦴' },

@@ -84,6 +84,11 @@ describe('buildChatSystemPrompt: Swiss sources, doses, who to ask', () => {
     expect(p).toMatch(/emergency in Switzerland the number is 144/);
   });
 
+  it('names the Swiss poison line (145) and the talk line (143) for self-harm thoughts', () => {
+    expect(p).toMatch(/Tox Info Suisse is 145/);
+    expect(p).toMatch(/harming herself or her baby[\s\S]*143/);
+  });
+
   it('never gives a dose of its own; only a source-stated one, with a pharmacist/doctor check', () => {
     expect(p).toMatch(/never tell her how much of a medicine or supplement to take/);
     expect(p).toMatch(/only exception is reporting a standard dose that a numbered research source states/);
