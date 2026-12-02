@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
+import NewsletterForm from '@/components/NewsletterForm';
 
 const Blog = () => {
   usePublicPageMeta('/blog');
@@ -99,23 +100,19 @@ const Blog = () => {
       <section className="py-16 bg-muted/30">
         <div className="container mx-auto px-4">
           <Card className="p-8 max-w-2xl mx-auto text-center">
-            <h2 className="text-3xl font-bold mb-4">Weekly email</h2>
+            {/* Same sign-up as the footer (saved with /api/newsletter/subscribe).
+                No newsletter is sent yet, so no schedule or "newest articles"
+                promise (research round 23). */}
+            <h2 className="text-3xl font-bold mb-4">Email updates</h2>
             <p className="text-muted-foreground mb-6">
-              One email a week with the newest articles. Unsubscribe in one click.
+              Short notes on women's health and on what we have added to the app
             </p>
-            <div className="flex gap-2 max-w-md mx-auto">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="flex-1 px-4 py-2 rounded-md border border-input bg-background"
-              />
-              <Button>Subscribe</Button>
-            </div>
+            <NewsletterForm />
           </Card>
         </div>
       </section>
 
-      <Footer />
+      <Footer showNewsletter={false} />
     </div>
   );
 };

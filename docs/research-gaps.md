@@ -1924,8 +1924,11 @@ Both had no target. No articles were written:
   ovulation tests 10, PCOS 34, healthy weight and diet 26, perimenopause 49, PMS
   and PMDD 30); authors, dates, category filter and "Load more" removed. "Nutrition
   for hormonal balance" became "Healthy weight and diet" (no source supports
-  "hormonal balance" eating). Still open: the blog's weekly-email box has no
-  working subscribe action and promises "the newest articles".
+  "hormonal balance" eating). ~~Still open: the blog's weekly-email box has no
+  working subscribe action and promises "the newest articles".~~ Fixed 2026-12-02:
+  the box saves the address with the footer's working endpoint and uses the
+  footer's wording ("Email updates", occasional short notes, no schedule); the
+  footer form is not repeated on the blog page.
 
 ## Data-quality notes found during the audit
 

@@ -1,37 +1,9 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { useToast } from '@/hooks/use-toast';
+import NewsletterForm from '@/components/NewsletterForm';
 
-const Footer = () => {
+/** showNewsletter: false on a page that has its own sign-up box (the blog), so the form isn't there twice. */
+const Footer = ({ showNewsletter = true }: { showNewsletter?: boolean }) => {
   const navigate = useNavigate();
-  const { toast } = useToast();
-  const [email, setEmail] = useState('');
-  const [subscribing, setSubscribing] = useState(false);
-
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      toast({ variant: 'destructive', title: 'Invalid email', description: 'Please enter a valid email address.' });
-      return;
-    }
-    setSubscribing(true);
-    try {
-      const resp = await fetch('/api/newsletter/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      if (!resp.ok) throw new Error(`subscribe failed (${resp.status})`);
-      toast({ title: 'You are subscribed', description: 'Thank you. Expect an email now and then, not every day.' });
-      setEmail('');
-    } catch {
-      toast({ variant: 'destructive', title: 'Something went wrong', description: 'Could not subscribe right now — please try again later.' });
-    } finally {
-      setSubscribing(false);
-    }
-  };
 
   const footerLinks = {
     Company: [
@@ -64,25 +36,17 @@ const Footer = () => {
     <footer className="bg-muted/30 border-t border-border">
       <div className="container mx-auto px-4 py-12 lg:py-16">
         {/* Newsletter */}
+        {showNewsletter && (
         <div className="mb-12 pb-12 border-b border-border">
           <div className="max-w-2xl mx-auto text-center">
             <h3 className="text-2xl font-bold mb-2">Email updates</h3>
             <p className="text-muted-foreground mb-6">
               Short notes on women's health and on what we have added to the app
             </p>
-            <form onSubmit={handleSubscribe} className="flex gap-2 max-w-md mx-auto">
-              <Input
-                type="email"
-                placeholder="Enter your email"
-                className="flex-1"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                aria-label="Email address for newsletter"
-              />
-              <Button type="submit" disabled={subscribing}>{subscribing ? 'Subscribing…' : 'Subscribe'}</Button>
-            </form>
+            <NewsletterForm />
           </div>
         </div>
+        )}
 
         {/* Links */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-12">
