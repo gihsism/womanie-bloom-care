@@ -480,6 +480,27 @@ SWISS_SOURCES.push({
   keywords: ['switzerland', 'swiss', 'missed pill', 'forgot pill', 'forgot my pill', 'forgotten pill', 'late pill', 'pill late', '12 hours', 'emergency contraception', 'morning after pill', 'pille danach', 'pharmacy', 'pharmacist', 'desogestrel', 'mini-pill', 'condoms', 'ring'],
 });
 
+SWISS_SOURCES.push({
+  url: 'https://www.hepa.admin.ch/dam/it/sd-web/8KsUSAtC2WiI/hepa_Bro_Bewegungsempfehlungen_Grundlagen_EN.pdf',
+  title: 'Swiss physical activity guidelines for adults, older adults and women after menopause: how much aerobic, strength and balance activity (hepa.ch / BASPO core document, 2022)',
+  year: 2022,
+  fetchedAt: '2026-12-02T12:00:00.000Z',
+  summary:
+    'The Swiss physical activity guidelines, published by hepa.ch, the health-enhancing physical activity network at the Federal Office of Sport (BASPO), follow the WHO 2020 guidelines. Adults and older adults are advised to do 150 to 300 minutes a week of moderate aerobic activity (for example brisk walking, cycling or gardening), or 75 to 150 minutes of vigorous activity (for example jogging, fast cycling, swimming or cross-country skiing), or a mix of both, and to limit and regularly break up time spent sitting. Every bout of movement counts; the old rule of at least 10 minutes at a time no longer applies. Muscle-strengthening activity for all major muscle groups is advised on at least two days a week, for example squats, exercises with elastic bands or climbing stairs. From 65, activities that train balance and coordination are added, because they help prevent falls; leg strength and balance exercises matter most for people who have fallen before or walk with difficulty. The guidelines say regular activity in older adults lowers the risk of early death, heart disease, high blood pressure, type 2 diabetes and some cancers, helps bone health, mood (fewer symptoms of anxiety and depression), thinking and sleep, and helps people stay independent. Any activity is better than none, and people with health problems should adapt the amount with expert advice.',
+  keyPoints: [
+    'Adults and older adults: 150 to 300 minutes a week of moderate activity, or 75 to 150 minutes of vigorous activity, or a mix.',
+    'Muscle-strengthening activity for all major muscle groups on at least two days a week.',
+    'From 65: add balance and coordination exercises to help prevent falls.',
+    'Every bout counts; limit and break up long periods of sitting.',
+    'Benefits named: lower risk of heart disease, high blood pressure, type 2 diabetes and some cancers; better bone health, mood, thinking, sleep and independence.',
+    'Any activity is better than none; with health problems, adapt the amount with expert advice.',
+  ],
+  lifeStages: ['menopause', 'post-menopause', 'general'],
+  topics: ['healthy-ageing', 'physical-activity-women'],
+  tags: ['switzerland', 'physical activity', 'exercise', 'strength training', 'balance', 'falls', 'older adults'],
+  keywords: ['switzerland', 'swiss', 'exercise', 'physical activity', 'how much exercise', 'minutes per week', 'strength training', 'muscle strengthening', 'balance', 'falls', 'walking', 'after menopause', 'older women', 'bone', 'hepa', 'baspo'],
+});
+
 export const OTHER_SOURCES = [
   {
     url: 'https://www.cosrh.org/Common/Uploaded%20files/documents/fsrh-guideline-combined-hormonal-contraception-october-2023.pdf',

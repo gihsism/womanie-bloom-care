@@ -896,6 +896,26 @@ PUBLISHERS.push({
   attribution: 'Source: IENK (Swiss expert group on emergency contraception) and pharmaSuisse, via Sexuelle Gesundheit Schweiz.',
 });
 
+/**
+ * Round 24 (2026-12-02): the Swiss physical activity guidelines (hepa.ch,
+ * the Swiss health-enhancing physical activity network at the Federal
+ * Office of Sport BASPO, with the BAG). Hand-written summary with a link.
+ */
+PUBLISHERS.push({
+  publisher: 'hepa.ch (BASPO)',
+  hosts: ['www.hepa.admin.ch', 'hepa.admin.ch'],
+  ingest: 'summary-only',
+  licence: {
+    name: 'Copyright, Swiss federal authorities (reproduction needs written consent)',
+    url: null,
+    termsUrl: 'https://www.admin.ch/gov/de/start/rechtliches.html',
+    notes: SWISS_SUMMARY_ONLY,
+  },
+  evidenceLevel: 'guideline',
+  publicationType: 'Swiss physical activity guidelines (hepa.ch / BASPO)',
+  attribution: 'Source: hepa.ch, Swiss health-enhancing physical activity network, Federal Office of Sport (BASPO).',
+});
+
 export const HAND_WRITTEN_SUMMARISER = 'hand-written';
 
 export function publisherFor(url: string): PublisherPolicy | null {

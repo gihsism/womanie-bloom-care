@@ -566,7 +566,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
                 { title: 'Bone health and osteoporosis', subtitle: 'Research summaries: bone density, calcium, vitamin D, exercise', emoji: '🦴', topic: 'bone-health' },
                 { title: 'Heart health after menopause', subtitle: 'Research summaries: weight, heart and metabolism', emoji: '❤️', topic: 'menopause-weight-heart' },
                 { title: 'Memory, joints and skin', subtitle: 'Research summaries on changes after menopause', emoji: '🧠', topic: 'menopause-cognition-joints' },
-                { title: 'Staying active', subtitle: 'Research summaries on physical activity for women', emoji: '🏃‍♀️', topic: 'physical-activity-women' },
+                { title: 'Exercise, strength and balance', subtitle: 'Research summaries on exercise after menopause, including the Swiss guidelines', emoji: '🏃‍♀️', topic: 'healthy-ageing' },
                 { title: 'Healthy weight and diet', subtitle: 'Research summaries on diet and weight', emoji: '🥗', topic: 'weight-diet' },
                 { title: 'Pelvic floor health', subtitle: 'Research summaries: exercises and treatments for bladder health', emoji: '💪', topic: 'pelvic-floor' },
                 { title: 'Your cancer screenings', subtitle: 'Mammogram, smear test and bowel screening: your screening list on this page', emoji: '🩺', anchor: 'screening' },
@@ -574,7 +574,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
               ] : [
                 { title: 'HRT: benefits and risks', subtitle: 'Research summaries on hormone therapy', emoji: '💊', topic: 'hrt-benefits-risks' },
                 { title: 'Weight, heart and metabolism', subtitle: 'Research summaries on nutrition and heart health in menopause', emoji: '🥗', topic: 'menopause-weight-heart' },
-                { title: 'Staying active', subtitle: 'Research summaries on physical activity for women', emoji: '🏋️', topic: 'physical-activity-women' },
+                { title: 'Exercise and strength', subtitle: 'Research summaries on exercise in and after menopause, including the Swiss guidelines', emoji: '🏋️', topic: 'healthy-ageing' },
                 { title: 'Hot flushes and night sweats', subtitle: 'Research summaries: what helps', emoji: '🌡️', topic: 'hot-flushes' },
                 { title: 'Sleep in menopause', subtitle: 'Research summaries on sleep', emoji: '🛏️', topic: 'menopause-sleep' },
                 { title: 'Mood and brain fog', subtitle: 'Research summaries on mood changes and support', emoji: '🧠', topic: 'menopause-mood' },

@@ -1942,6 +1942,37 @@ insight rules use, with the SI equivalent (factors from `src/lib/labUnits.ts`).
 | AMH, low | **below 1.1 ng/mL** | 7.9 pmol/L | ESHRE Bologna criteria for an abnormal ovarian reserve test: AMH below 0.5-1.1 ng/mL (Ferraretti 2011, PMID 21505041, full text; the abstract gives no figure) | "on the low side for many labs" (already used); replaces the 1.0 in CycleUpdateSuggestions |
 | AMH, high | **no fixed line** | | 2023 international PCOS guideline (library `pmid-37589624`): AMH can stand in for ovary scan findings in adults, but no agreed cut-off; assays differ | do not flag "elevated / PCOS" from a fixed number (replaces 3.5 and 5 ng/mL); if a card must mention it, only when the lab flags it high |
 
+### The two round-23 "gaps": mostly already covered
+
+- **Exercise after menopause** was not a gap. The library has a topic
+  `healthy-ageing` ("Exercise, strength and healthy ageing", 41 items, all for
+  menopause / post-menopause: resistance training and bone density, blood pressure,
+  body composition, balance, falls). Round 23 linked the menopause "Staying active"
+  buttons to the general women's activity topic instead; both buttons now open
+  `healthy-ageing`.
+  Added (free, hand-written summary via `scripts/research/swiss-sources.mjs`,
+  embedded offline): the **Swiss physical activity guidelines** (hepa.ch / BASPO
+  core document 2022): 150-300 min moderate or 75-150 min vigorous activity a week,
+  strength on 2 or more days, balance from 65 to prevent falls; new publisher
+  "hepa.ch (BASPO)".
+- **Post-menopause wellbeing**: the `menopause-mood` topic already holds 36 items
+  that apply after menopause (FIGO 2026 mental-health recommendations, depression
+  risk by menopausal stage, psychosocial interventions, exercise and mood), but the
+  topic was listed for the menopause stage only, so on the library page under
+  "Post-menopause" its chip did not show. The topic now lists both stages
+  (`library.json` and `scripts/research/topics.mjs`).
+  Added: the menopause page's line "loneliness and social isolation are linked with
+  a higher risk of dementia" had no library source. Added the Luchetti 2024
+  meta-analysis (`pmid-39802418`, about 608,000 people: loneliness linked with about
+  31% higher dementia risk, a link not proof), summary written from the abstract.
+  The 2024 Lancet Commission on dementia was considered, but its PubMed record has
+  no abstract, which the library requires.
+- **Needs a paid build:** none. Both additions used the free paths (hand-written
+  summaries from the official page or the PubMed abstract, offline embedding).
+  A broader "wellbeing after menopause" topic (purpose, relationships, quality of
+  life) would need a new PubMed topic search plus summaries; that is the paid
+  `build-library.mjs --only <topic>` path, not done.
+
 ## Data-quality notes found during the audit
 
 These are not gaps. They are tagging problems in existing items. **Fixed

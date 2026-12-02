@@ -500,7 +500,8 @@
    "id": "menopause-mood",
    "label": "Mood and brain fog in menopause",
    "stages": [
-    "menopause"
+    "menopause",
+    "post-menopause"
    ]
   },
   {
@@ -135532,6 +135533,152 @@
     "summariser": "hand-written",
     "chunks": 0
    }
+  },
+  {
+   "id": "gp-hepa-hepa-bro-bewegungsempfehlungen-grundlage-5ec41a",
+   "pmid": "",
+   "doi": null,
+   "title": "Swiss physical activity guidelines for adults, older adults and women after menopause: how much aerobic, strength and balance activity (hepa.ch / BASPO core document, 2022)",
+   "source": "hepa.ch (BASPO)",
+   "journal": "hepa.ch (BASPO)",
+   "organisation": "hepa.ch (BASPO)",
+   "year": 2022,
+   "publicationTypes": [
+    "Swiss physical activity guidelines (hepa.ch / BASPO)"
+   ],
+   "evidenceLevel": "guideline",
+   "url": "https://www.hepa.admin.ch/dam/it/sd-web/8KsUSAtC2WiI/hepa_Bro_Bewegungsempfehlungen_Grundlagen_EN.pdf",
+   "summary": "The Swiss physical activity guidelines, published by hepa.ch, the health-enhancing physical activity network at the Federal Office of Sport (BASPO), follow the WHO 2020 guidelines. Adults and older adults are advised to do 150 to 300 minutes a week of moderate aerobic activity (for example brisk walking, cycling or gardening), or 75 to 150 minutes of vigorous activity (for example jogging, fast cycling, swimming or cross-country skiing), or a mix of both, and to limit and regularly break up time spent sitting. Every bout of movement counts; the old rule of at least 10 minutes at a time no longer applies. Muscle-strengthening activity for all major muscle groups is advised on at least two days a week, for example squats, exercises with elastic bands or climbing stairs. From 65, activities that train balance and coordination are added, because they help prevent falls; leg strength and balance exercises matter most for people who have fallen before or walk with difficulty. The guidelines say regular activity in older adults lowers the risk of early death, heart disease, high blood pressure, type 2 diabetes and some cancers, helps bone health, mood (fewer symptoms of anxiety and depression), thinking and sleep, and helps people stay independent. Any activity is better than none, and people with health problems should adapt the amount with expert advice.",
+   "keyPoints": [
+    "Adults and older adults: 150 to 300 minutes a week of moderate activity, or 75 to 150 minutes of vigorous activity, or a mix.",
+    "Muscle-strengthening activity for all major muscle groups on at least two days a week.",
+    "From 65: add balance and coordination exercises to help prevent falls.",
+    "Every bout counts; limit and break up long periods of sitting.",
+    "Benefits named: lower risk of heart disease, high blood pressure, type 2 diabetes and some cancers; better bone health, mood, thinking, sleep and independence.",
+    "Any activity is better than none; with health problems, adapt the amount with expert advice."
+   ],
+   "certainty": "not stated",
+   "lifeStages": [
+    "menopause",
+    "post-menopause",
+    "general"
+   ],
+   "topics": [
+    "healthy-ageing",
+    "physical-activity-women"
+   ],
+   "tags": [
+    "switzerland",
+    "physical activity",
+    "exercise",
+    "strength training",
+    "balance",
+    "falls",
+    "older adults"
+   ],
+   "keywords": [
+    "switzerland",
+    "swiss",
+    "exercise",
+    "physical activity",
+    "how much exercise",
+    "minutes per week",
+    "strength training",
+    "muscle strengthening",
+    "balance",
+    "falls",
+    "walking",
+    "after menopause",
+    "older women",
+    "bone",
+    "hepa",
+    "baspo"
+   ],
+   "sourceType": "guideline-page",
+   "page": {
+    "publisher": "hepa.ch (BASPO)",
+    "url": "https://www.hepa.admin.ch/dam/it/sd-web/8KsUSAtC2WiI/hepa_Bro_Bewegungsempfehlungen_Grundlagen_EN.pdf",
+    "fetchedAt": "2026-12-02T12:00:00.000Z",
+    "published": null,
+    "lastUpdated": null,
+    "lastReviewed": null,
+    "nextReview": null,
+    "licence": {
+     "name": "Copyright, Swiss federal authorities (reproduction needs written consent)",
+     "url": null,
+     "termsUrl": "https://www.admin.ch/gov/de/start/rechtliches.html",
+     "notes": "Summary-only: the library item is a hand-written summary in our own words, with a link to the official page. No page text is copied, fetched or stored.",
+     "pageCopyright": null
+    },
+    "attribution": "Source: hepa.ch, Swiss health-enhancing physical activity network, Federal Office of Sport (BASPO).",
+    "refreshDays": null,
+    "robots": {
+     "allowed": true,
+     "rule": null,
+     "checkedAt": "2026-12-02T12:00:00.000Z"
+    },
+    "contentHash": "5a856b78",
+    "summariser": "hand-written",
+    "chunks": 0
+   }
+  },
+  {
+   "id": "pmid-39802418",
+   "pmid": "39802418",
+   "doi": "10.1038/s44220-024-00328-9",
+   "title": "A Meta-analysis of Loneliness and Risk of Dementia using Longitudinal Data from >600,000 Individuals.",
+   "source": "Nature Mental Health",
+   "journal": "Nature Mental Health",
+   "organisation": null,
+   "year": 2024,
+   "publicationTypes": [
+    "Journal Article",
+    "Meta-Analysis"
+   ],
+   "evidenceLevel": "systematic review",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/39802418/",
+   "summary": "This meta-analysis combined long-term data from ageing studies and published research, with 21 groups of people (about 608,000 adults) for dementia and 16 groups (about 103,000) for milder memory and thinking problems. People who felt lonely were more likely to develop dementia later: about 31% higher risk of dementia of any kind, about 39% higher for Alzheimer's disease (5 groups) and about 74% higher for vascular dementia (3 groups), and about 15% higher risk of cognitive impairment. The link remained when the studies took depression, social isolation or other changeable dementia risk factors into account. The studies differed a lot, partly in how they measured loneliness and memory problems. These are observational studies, so they show a link, not proof that loneliness causes dementia; the authors call for research on interventions.",
+   "keyPoints": [
+    "Loneliness was linked with about 31% higher risk of dementia of any kind (21 groups, about 608,000 people).",
+    "About 39% higher risk of Alzheimer's disease and about 74% higher risk of vascular dementia (fewer studies).",
+    "About 15% higher risk of milder memory and thinking problems (cognitive impairment).",
+    "The link remained after taking depression and social isolation into account.",
+    "Observational data: a link, not proof of cause; studies measured loneliness differently."
+   ],
+   "certainty": "not stated",
+   "lifeStages": [
+    "post-menopause",
+    "general"
+   ],
+   "topics": [
+    "menopause-cognition-joints",
+    "anxiety-depression-women"
+   ],
+   "tags": [
+    "loneliness",
+    "social isolation",
+    "dementia",
+    "memory",
+    "older adults",
+    "wellbeing"
+   ],
+   "keywords": [
+    "loneliness",
+    "lonely",
+    "social isolation",
+    "social connection",
+    "friends",
+    "dementia",
+    "dementia risk",
+    "alzheimer",
+    "memory",
+    "brain health",
+    "cognition",
+    "thinking",
+    "older women",
+    "after menopause",
+    "wellbeing"
+   ]
   }
  ]
 }
