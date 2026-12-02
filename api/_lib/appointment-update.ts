@@ -10,7 +10,13 @@
 //
 // Rules:
 // - The update must target one appointment by id (every call above does).
-// - The doctor of the visit keeps the close-out actions above.
+// - The doctor of the visit has exactly the actions above, each in the
+//   state her dashboard offers it (checkDoctorUpdate): cancel an upcoming,
+//   still-active visit with a "Cancelled by doctor: <reason>" note; mark a
+//   visit that has started completed / no-show; undo that close-out. She
+//   cannot reopen a cancelled visit (the patient's own cancellation, or a
+//   slot that may have been booked since), close out a visit that has not
+//   happened yet, or overwrite the patient's booking note.
 // - The patient may only cancel her own UPCOMING, still-active visit
 //   (optionally with a note), and undo HER OWN cancellation of a visit
 //   that is still upcoming and whose slot has not been taken since. She
@@ -18,7 +24,10 @@
 //   cancellation, or edit notes outside a cancellation.
 
 export const DOCTOR_CANCEL_PREFIX = 'Cancelled by doctor';
-const DOCTOR_STATUSES = new Set(['scheduled', 'cancelled', 'completed', 'no_show']);
+// The doctor's reason box takes 500 characters, plus the prefix.
+const MAX_DOCTOR_CANCEL_NOTE = 600;
+const DOCTOR_CANCEL_NOTE = /^Cancelled by doctor:\s*\S/i;
+const DOCTOR_STATUSES =new Set(['scheduled', 'cancelled', 'completed', 'no_show']);
 const CLOSED = new Set(['cancelled', 'completed', 'no_show', 'no-show']);
 
 type Query = (text: string, params: unknown[]) => Promise<unknown[]>;
@@ -60,15 +69,16 @@ export async function checkAppointmentUpdate(
   const next = 'status' in data ? data.status : undefined;
   const notes = 'notes' in data ? data.notes : undefined;
 
+  const upcoming = new Date(apt.scheduled_at).getTime() > now.getTime();
+
   if (apt.doctor_id === userId) {
     if (next !== undefined && (typeof next !== 'string' || !DOCTOR_STATUSES.has(next))) {
       return deny(400, 'Invalid appointment status');
     }
-    return { ok: true };
+    return checkDoctorUpdate(current, next as string | undefined, notes, upcoming);
   }
 
   // The caller is the patient.
-  const upcoming = new Date(apt.scheduled_at).getTime() > now.getTime();
   if (notes !== undefined) {
     if (next !== 'cancelled') return deny(403, 'Notes can only be added when cancelling');
     if (notes !== null && typeof notes !== 'string') return deny(400, 'Invalid notes');
@@ -106,4 +116,42 @@ export async function checkAppointmentUpdate(
   }
 
   return deny(403, 'Patients can only cancel an upcoming appointment');
+}
+
+// The doctor's side of the rules above; `next` is already one of
+// DOCTOR_STATUSES or undefined.
+function checkDoctorUpdate(
+  current: string,
+  next: string | undefined,
+  notes: unknown,
+  upcoming: boolean,
+): AppointmentUpdateCheck {
+  if (notes !== undefined && next !== 'cancelled') {
+    return deny(403, 'Notes can only be added when cancelling');
+  }
+  if (next === undefined) return deny(403, 'Nothing you can change on this appointment');
+
+  if (next === 'cancelled') {
+    if (!upcoming) return deny(403, 'Only upcoming appointments can be cancelled');
+    if (CLOSED.has(current)) return deny(409, `This appointment is already ${current.replace('_', '-')}`);
+    // The patient is told why: a reason is required, with the prefix her
+    // Appointments page reads.
+    if (typeof notes !== 'string' || !DOCTOR_CANCEL_NOTE.test(notes)) {
+      return deny(400, 'Add a short reason so the patient understands why');
+    }
+    if (notes.length > MAX_DOCTOR_CANCEL_NOTE) return deny(400, 'The reason is too long');
+    return { ok: true };
+  }
+
+  if (next === 'completed' || next === 'no_show') {
+    if (upcoming) return deny(403, 'This visit has not happened yet');
+    if (current === 'cancelled') return deny(409, 'This appointment was cancelled');
+    return { ok: true };
+  }
+
+  // next === 'scheduled': only the Undo of a close-out.
+  if (current !== 'completed' && current !== 'no_show' && current !== 'no-show') {
+    return deny(403, 'Only a completed or no-show visit can be reopened');
+  }
+  return { ok: true };
 }

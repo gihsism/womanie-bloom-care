@@ -91,14 +91,64 @@ describe('checkAppointmentUpdate', () => {
   });
 
   describe('doctor (DoctorAppointments.tsx)', () => {
-    it('keeps cancel-with-reason, complete, no-show and reopen', async () => {
+    it('keeps cancel-with-reason on an upcoming visit', async () => {
+      const r = await checkAppointmentUpdate(q(row()), DOCTOR, byId, { status: 'cancelled', notes: 'Cancelled by doctor: ill' }, NOW);
+      expect(r).toEqual({ ok: true });
+    });
+
+    it('keeps complete and no-show on a visit that has happened', async () => {
+      for (const status of ['completed', 'no_show']) {
+        expect(await checkAppointmentUpdate(q(row({ scheduled_at: PAST })), DOCTOR, byId, { status }, NOW)).toEqual({ ok: true });
+      }
+    });
+
+    it('keeps Undo of a close-out', async () => {
+      for (const current of ['completed', 'no_show']) {
+        const r = await checkAppointmentUpdate(q(row({ scheduled_at: PAST, status: current })), DOCTOR, byId, { status: 'scheduled' }, NOW);
+        expect(r).toEqual({ ok: true });
+      }
+    });
+
+    it('needs a reason to cancel (the patient sees it)', async () => {
       for (const data of [
-        { status: 'cancelled', notes: 'Cancelled by doctor: ill' },
-        { status: 'completed' },
-        { status: 'no_show' },
-        { status: 'scheduled' },
+        { status: 'cancelled' },
+        { status: 'cancelled', notes: '' },
+        { status: 'cancelled', notes: 'Cancelled by doctor:   ' },
+        { status: 'cancelled', notes: 'ill' },
+        { status: 'cancelled', notes: `Cancelled by doctor: ${'x'.repeat(700)}` },
       ]) {
-        expect(await checkAppointmentUpdate(q(row({ scheduled_at: PAST })), DOCTOR, byId, data, NOW)).toEqual({ ok: true });
+        const r = await checkAppointmentUpdate(q(row()), DOCTOR, byId, data, NOW);
+        expect(r).toMatchObject({ ok: false, status: 400 });
+      }
+    });
+
+    it('may not cancel a past or already closed visit', async () => {
+      const past = await checkAppointmentUpdate(q(row({ scheduled_at: PAST })), DOCTOR, byId, { status: 'cancelled', notes: 'Cancelled by doctor: x' }, NOW);
+      expect(past).toMatchObject({ ok: false, status: 403 });
+      const again = await checkAppointmentUpdate(q(row({ status: 'cancelled' })), DOCTOR, byId, { status: 'cancelled', notes: 'Cancelled by doctor: x' }, NOW);
+      expect(again).toMatchObject({ ok: false, status: 409 });
+    });
+
+    it("may not reopen a cancelled visit (hers or the patient's)", async () => {
+      for (const notes of [null, 'Cancelled by doctor: away', 'Sick']) {
+        const r = await checkAppointmentUpdate(q(row({ status: 'cancelled', notes })), DOCTOR, byId, { status: 'scheduled' }, NOW);
+        expect(r).toMatchObject({ ok: false, status: 403 });
+      }
+    });
+
+    it('may not close out a visit that has not happened yet, or a cancelled one', async () => {
+      for (const status of ['completed', 'no_show']) {
+        const future = await checkAppointmentUpdate(q(row()), DOCTOR, byId, { status }, NOW);
+        expect(future).toMatchObject({ ok: false, status: 403 });
+        const cancelled = await checkAppointmentUpdate(q(row({ scheduled_at: PAST, status: 'cancelled' })), DOCTOR, byId, { status }, NOW);
+        expect(cancelled).toMatchObject({ ok: false, status: 409 });
+      }
+    });
+
+    it("may not overwrite the patient's booking note", async () => {
+      for (const data of [{ notes: 'edited' }, { status: 'completed', notes: 'x' }]) {
+        const r = await checkAppointmentUpdate(q(row({ scheduled_at: PAST })), DOCTOR, byId, data, NOW);
+        expect(r).toMatchObject({ ok: false, status: 403 });
       }
     });
 
