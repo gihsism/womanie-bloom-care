@@ -2,9 +2,10 @@ import { Card } from '@/components/ui/card';
 import { Heart, Target, Users, Award, Shield } from 'lucide-react';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
-import alenaPhoto from '@/assets/alena-photo.png';
-import marinaPhoto from '@/assets/marina-photo.jpg';
-import johnPhoto from '@/assets/john-photo.png';
+// Shown as 96 px circles: 3x-size WebP copies (the originals were up to 1.1 MB).
+import alenaPhoto from '@/assets/alena-photo.webp';
+import marinaPhoto from '@/assets/marina-photo.webp';
+import johnPhoto from '@/assets/john-photo.webp';
 import { usePublicPageMeta } from '@/hooks/usePublicPageMeta';
 
 const About = () => {
@@ -109,7 +110,11 @@ const About = () => {
             {/* Alena */}
             <Card className="p-8 text-center hover:shadow-lg transition-shadow">
               <img 
-                src={alenaPhoto} 
+                src={alenaPhoto}
+                width={96}
+                height={96}
+                loading="lazy"
+                decoding="async"
                 alt="Alena - CEO & Co-Founder" 
                 className="w-24 h-24 mx-auto mb-6 rounded-full object-cover object-top"
               />
@@ -126,7 +131,11 @@ const About = () => {
             {/* Marina */}
             <Card className="p-8 text-center hover:shadow-lg transition-shadow">
               <img 
-                src={marinaPhoto} 
+                src={marinaPhoto}
+                width={96}
+                height={96}
+                loading="lazy"
+                decoding="async"
                 alt="Marina - CMO & Co-Founder" 
                 className="w-24 h-24 mx-auto mb-6 rounded-full object-cover object-top"
               />
@@ -143,12 +152,16 @@ const About = () => {
             {/* John */}
             <Card className="p-8 text-center hover:shadow-lg transition-shadow">
               <img 
-                src={johnPhoto} 
+                src={johnPhoto}
+                width={96}
+                height={96}
+                loading="lazy"
+                decoding="async"
                 alt="John - CTO & Co-Founder" 
                 className="w-24 h-24 mx-auto mb-6 rounded-full object-cover object-top"
               />
               <h3 className="text-xl font-bold mb-1">John</h3>
-              <p className="text-accent font-semibold mb-4">CTO & Co-Founder</p>
+              <p className="text-primary font-semibold mb-4">CTO & Co-Founder</p>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 Serial entrepreneur bridging IT and healthcare, with an impressive track record spanning Roche, Oxford University, 
                 NHS, and businesses across the globe. John brings world-class technical expertise and a 
