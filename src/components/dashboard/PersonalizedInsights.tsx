@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Sparkles, Link2 } from 'lucide-react';
 import { labNumber, parseLabRange } from '@/lib/labValue';
 import { isHighBy, isLowBy, labRangeWords, labSide, type LabSide } from '@/lib/labRange';
-import { AMH_LOW_NG_ML, AMH_VERY_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
+import { AMH_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
 import { lpaHigh, shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 import { fastingGlucoseHigh, hba1cPercent, homaIR as homaIRFrom, isHba1cIfcc, withUnit } from '@/lib/bloodSugar';
 
@@ -68,7 +68,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   const insights: CrossInsight[] = [];
   // Below / above a line: her lab's own range or high / low flag decides
   // when the report gives one (lib/labRange.ts), else the app's line.
-  const lo = (t: { value: number; side: LabSide | null } | null, line: number) => !!t && isLowBy(t.side, t.value, line);
+  const lo = <T extends { value: number; side: LabSide | null }>(t: T | null, line: number): t is T => !!t && isLowBy(t.side, t.value, line);
   // "More than twice the upper limit": twice her lab's upper limit when it printed one.
   const twiceUpper = (t: { value: number; raw: LabResult } | null, line: number) => {
     if (!t) return false;
@@ -76,7 +76,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     const lab = labNumber(t.raw.value);
     return r && !r.check && r.high != null && lab != null ? lab > 2 * r.high : t.value > line;
   };
-  const hi = (t: { value: number; side: LabSide | null } | null, line: number) => !!t && isHighBy(t.side, t.value, line);
+  const hi = <T extends { value: number; side: LabSide | null }>(t: T | null, line: number): t is T => !!t && isHighBy(t.side, t.value, line);
 
   const iron = findTest(data, ['Iron', 'Serum Iron'], 'iron');
   const ferritin = findTest(data, ['Ferritin']);

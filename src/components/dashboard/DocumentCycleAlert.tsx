@@ -9,6 +9,7 @@ import { shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 interface LabResult {
   title: string;
   value: string | null;
+  unit?: string | null;
   status: string | null;
   data_type: string;
 }
