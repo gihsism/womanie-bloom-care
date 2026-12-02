@@ -3,6 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Sparkles, Link2 } from 'lucide-react';
 import { labNumber } from '@/lib/labValue';
+import { fastingGlucoseHigh, hba1cPercent, homaIR as homaIRFrom, isHba1cIfcc, withUnit } from '@/lib/bloodSugar';
 
 interface LabResult {
   title: string;
@@ -51,6 +52,10 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   const tsh = findTest(data, ['TSH']);
   const glucose = findTest(data, ['Glucose', 'Fasting Glucose']);
   const hba1c = findTest(data, ['HbA1c', 'Hemoglobin A1c', 'Glycated Hemoglobin']);
+  // Swiss labs report glucose in mmol/L and HbA1c often in mmol/mol: the
+  // thresholds below work on any of those units (lib/bloodSugar.ts).
+  const glucoseHigh = !!glucose && fastingGlucoseHigh(glucose.value, glucose.raw.unit);
+  const hba1cPct = hba1c ? hba1cPercent(hba1c.value, hba1c.raw.unit) : null;
   const cholesterol = findTest(data, ['Total Cholesterol', 'Cholesterol']);
   const ldl = findTest(data, ['LDL', 'LDL Cholesterol']);
   const hdl = findTest(data, ['HDL', 'HDL Cholesterol']);
@@ -145,7 +150,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // Blood sugar + hormones (PCOS link)
-  if (glucose && glucose.value > 100 && testosterone && testosterone.value > 50) {
+  if (glucoseHigh && testosterone && testosterone.value > 50) {
     insights.push({
       title: 'Elevated glucose + testosterone — possible PCOS pattern',
       emoji: '🔗',
@@ -331,7 +336,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
 
   // Insulin resistance pattern
   if (insulin && glucose && insulin.value > 0 && glucose.value > 0) {
-    const homaIR = (insulin.value * glucose.value) / 405;
+    const homaIR = homaIRFrom(insulin.value, insulin.raw.unit, glucose.value, glucose.raw.unit);
     if (homaIR >= 2.0) {
       insights.push({
         title: `HOMA-IR ${homaIR.toFixed(1)}: a possible sign of insulin resistance`,
@@ -607,12 +612,13 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   }
 
   // HbA1c + Glucose together
-  if (hba1c && hba1c.value > 5.7 && glucose && glucose.value > 100) {
+  if (hba1c && hba1cPct !== null && hba1cPct > 5.7 && glucose && glucoseHigh) {
+    const hba1cText = isHba1cIfcc(hba1c.value, hba1c.raw.unit) ? `${hba1c.value} mmol/mol, ${hba1cPct.toFixed(1)}%` : `${hba1cPct.toFixed(1)}%`;
     insights.push({
       title: 'Both blood sugar markers are elevated',
       emoji: '🍬',
       connectedTests: ['HbA1c', 'Glucose'],
-      explanation: `Your HbA1c (${hba1c.value}%) and fasting glucose (${glucose.value}) are both above normal. The ADA counts an HbA1c from 5.7% as prediabetes (NICE in the UK from 6.0%). Together, they suggest your blood sugar runs higher than it should; your doctor can tell you what it means for you.${lifeStage === 'pregnancy' ? ' In pregnancy, tell your doctor or midwife about these results soon.' : ''}`,
+      explanation: `Your HbA1c (${hba1cText}) and fasting glucose (${withUnit(glucose.value, glucose.raw.unit)}) are both above normal. The ADA counts an HbA1c from 5.7% as prediabetes (NICE in the UK from 6.0%). Together, they suggest your blood sugar runs higher than it should; your doctor can tell you what it means for you.${lifeStage === 'pregnancy' ? ' In pregnancy, tell your doctor or midwife about these results soon.' : ''}`,
       recommendation: lifeStage === 'pregnancy'
         ? 'You may need a glucose tolerance test (GTT). Gestational diabetes is manageable with diet, exercise, and sometimes medication.'
         : 'In a large trial (Diabetes Prevention Program), more activity and modest weight loss lowered the chance of prediabetes turning into type 2 diabetes. Ask your doctor what fits you, including whether a medicine such as metformin makes sense.',
