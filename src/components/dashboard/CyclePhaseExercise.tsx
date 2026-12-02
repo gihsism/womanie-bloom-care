@@ -15,6 +15,18 @@ import type { LifeStage } from './DashboardHeader';
 // this conservatively as "what tends to feel best" rather than
 // prescriptive performance optimisation.
 //
+// Evidence (checked 2026-12-02): a meta-analysis of 78 studies found
+// performance at most trivially lower in the early follicular phase
+// (around the period) and no basis for general phase-by-phase training
+// rules; it advises going by how each woman responds (McNulty 2020, Sports
+// Med, PMID 32661839). A 2023 review found no effect of cycle phase on
+// strength or resistance-training gains (Colenso-Semple, PMID 37033884).
+// So the card names what many women notice, not "peak" windows. Removed
+// as unsourced: "strength gains track best", "coordination is at its
+// sharpest", "peak day for PRs", ice baths / omega-3 recovery, "heat
+// more than ice", "tissues are slightly stiffer", "reduce volume by
+// 20-30%". Heat for period cramps: NHS "Period pain".
+//
 // Hides unless we can classify the current cycle phase.
 
 type Phase = 'menstrual' | 'follicular' | 'ovulation' | 'luteal';
@@ -33,36 +45,36 @@ const GUIDANCE: Record<Phase, PhaseGuidance> = {
     description: 'Days 1–5: lower hormones, often lower energy. Listen to what you can.',
     focus: [
       'Gentle walks, yoga, stretching — most accessible options',
-      'Lighter strength if you feel up to it; reduce volume by 20–30%',
+      'Lighter strength if you feel up to it',
       'Avoid high-intensity HIIT if cramping is significant',
-      'Heat (warm compress, sauna) can reduce cramping more than ice',
+      'Heat (a hot-water bottle or warm compress) can ease cramps',
     ],
     tone: 'bg-primary/10 text-primary',
     rationale: 'Estrogen + progesterone are both low. Energy varies — there\'s no medal for pushing through real cramps; light movement often helps more than rest or intensity.',
   },
   follicular: {
     label: 'Follicular phase',
-    description: 'Post-period, rising estrogen. Strength + skill acquisition window.',
+    description: 'Post-period, rising estrogen. Energy often returns.',
     focus: [
-      'Heavy lifting / progressive overload — strength gains track best here',
-      'Try new movement patterns / sports — coordination is at its sharpest',
+      'Heavy lifting / progressive overload if you feel good',
+      'A good time to try something new if your energy is up',
       'HIIT and intensity-focused conditioning',
-      'Recovery is faster — you can tolerate more frequency',
+      'Build back up gradually if you went lighter during your period',
     ],
     tone: 'bg-foreground/5 text-foreground/80',
-    rationale: 'Estrogen rises through this phase. Multiple studies show greater training response, faster recovery, and higher pain tolerance compared to the late luteal phase.',
+    rationale: 'Estrogen rises through this phase. Studies have not found clear training benefits in any one phase (reviews 2020, 2023); go by how you feel.',
   },
   ovulation: {
     label: 'Ovulation',
-    description: 'Estrogen peak. Most explosive output of the cycle.',
+    description: 'Estrogen peak. Train as you feel.',
     focus: [
-      'Peak day for PRs — sprint, lift heavy, jump',
-      'Anti-inflammatory recovery: ice baths, contrast, omega-3',
+      'Train as usual if you feel well; no need to change your plan',
+      'Usual recovery: sleep, food, rest days',
       'Note: collagen turnover changes near ovulation — be mindful of ACL/ankle on lateral sports if you have injury history',
       'Hydrate well — high estrogen + warm weather can hit harder',
     ],
     tone: 'bg-secondary/20 text-secondary-foreground',
-    rationale: 'Estrogen peak shortly before ovulation correlates with maximum strength + explosive output in trained women. Tendon/ligament laxity also peaks — caution if you have ACL/ankle history.',
+    rationale: 'Estrogen peaks shortly before ovulation. Reviews do not show a reliable strength or performance peak at this point; some studies link this time with more knee-ligament injuries, so take care if you have an injury history.',
   },
   luteal: {
     label: 'Luteal phase',
@@ -74,10 +86,10 @@ const GUIDANCE: Record<Phase, PhaseGuidance> = {
       // 5 days before a period is the PMS window in ACOG's definition.
       'The 5 days or so before your period (when PMS is common): ease off if you need to, prioritise sleep',
       'Hot environment + intensity is harder — body temperature is already elevated by ~0.3 °C',
-      'Stretching + mobility work pays off here; tissues are slightly stiffer',
+      'Stretching + mobility work if it helps you feel good',
     ],
     tone: 'bg-primary/5 text-primary/90',
-    rationale: 'Progesterone elevates core body temperature and resting heart rate; perceived effort at the same intensity is higher. Strength stays mostly intact but high-end conditioning often suffers in the last week.',
+    rationale: 'Progesterone elevates core body temperature and resting heart rate; perceived effort at the same intensity is higher. Strength stays mostly intact; some women find hard sessions tougher in the last week.',
   },
 };
 
