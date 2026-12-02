@@ -1665,6 +1665,77 @@ with the model.
 Tests: `ask-ai-prompt.test.ts` (FSH case, new block of 15 number
 questions), `ask-ai-audit.test.ts` (round 20 blocks).
 
+## Round 21 (2026-12-02)
+
+Content earlier rounds had not reached (pregnancy vaccinations card, week-by-week
+tips, contraction timer, after-birth check-in, cycle-phase exercise and nutrition,
+menopause nutrition, fertility outlook, sleep-by-cycle card, IVF phase tips,
+blood-sugar insight), plus a link check and the WHO growth tables. About 140
+written claims read against their source, 43 links opened, 708 growth-table rows
+compared. No paid calls, no library build. Regression tests: round 21 block in
+`src/lib/healthClaims.test.ts`, RSV / pertussis windows in
+`src/lib/pregnancyVaccines.test.ts`.
+
+### Pregnancy vaccinations vs the Swiss vaccination plan 2026
+
+Checked against the BAG PDF (Schweizerischer Impfplan 2026, chapters 1.1a and
+3.2b, Table 5 note).
+
+| Claim | Plan says | Done |
+|---|---|---|
+| Tdap window weeks 27-36 (ACOG); a Swiss user at week 20 saw "Due in 7 weeks" | One dose in every pregnancy, **ideally weeks 13-26**, catch-up up to 2 weeks before birth | Window now 13-36 (card, Home Today row, phone reminder); text gives the Swiss 13-26 and ACOG 27-36 |
+| RSV (Abrysvo) shown and pushed at weeks 32-36 for every due date; cadence "once per season" | Only for a due date early October to end of March; **once only**, not in later pregnancies (baby gets the antibody instead) | Not suggested or pushed for an April-September due date (`rsvFitsDueDate`); card says "Not advised for an April-September due date"; text says once only |
+| COVID-19 "BAG (2025) advises one dose, preferably 2nd or 3rd trimester" | 2nd or 3rd trimester | Text now cites the 2026 plan |
+| Flu any trimester, 4 weeks after birth | Any trimester | Unchanged |
+| Card header "ACOG / CDC recommendations" | | "Swiss vaccination plan (BAG) and ACOG" |
+
+### Other fixes
+
+| Where | Claim | Source checked | Now |
+|---|---|---|---|
+| Week tips, week 38 | "Full term!" | ACOG CO 579 (PMID 24150030): full term 39+0 to 40+6 | "Still early term: full term starts at 39 weeks"; week 39 "Full term from this week" |
+| Week tips, week 24 | "Start kick counting consistently" | NHS "Your baby's movements": no set number, do not count kicks | "Get to know your baby's usual pattern of movements" |
+| Week tips, weeks 14 / 23 / 27 / 36 | "8+ glasses water"; GTT at week 23; "Glucose test and Tdap usually around now"; "Weekly check-ups now" | no free source for 8 glasses; OGTT weeks 24-28 (SGGG); Swiss plan Tdap 13-26 | "drink regularly"; "OGTT usually at weeks 24-28"; "Pertussis shot now if you have not had it yet"; "Check-ups usually get closer together" |
+| Contraction timer | safety line had no contraction-length or frequency limit | NHS "Signs that labour has begun" (now: call when every 5 minutes or more often; urgently with 6+ in 10 minutes or one longer than 2 minutes) | urgent signs added; code comment no longer quotes the removed "60 seconds" or an unverified "30-70 s" |
+| After-birth check-in red flag | "clots larger than a plum" | no source; AWHONN POST-BIRTH warning signs: a pad soaked in an hour, clots the size of an egg or bigger, 38 °C | "clots the size of an egg or bigger" |
+| Sleep-by-cycle card | "progesterone drops, plus body temperature and bloating affect sleep depth" | none; systematic review (library `pmid-37658359`): PMS and painful periods linked with poorer sleep | "Poorer sleep is often reported in the days before a period, especially with PMS; studies show a link, not the cause" |
+| Fertility outlook (age) | "Peak fertility window" up to 34; "Decline accelerates from 38" | ACOG/ASRM CO 589 (PMID 24559617): gradual decline from about 32, faster after 37 | lines follow 589 |
+| `ttc.ts` comment | NICE NG257 says 6 months at 35+ | NG257 (31 March 2026) recs 1.16.5 / 1.16.8: 12 months; specialist at presentation from 36; no 6-month step | comment corrected; the app's rule follows ASRM (6 months from 35, straight away from 40) and says so |
+| Cycle-phase exercise | "strength gains track best", "coordination at its sharpest", "peak day for PRs", ice baths / omega-3, "heat more than ice", "reduce volume by 20-30%", "tissues stiffer" | McNulty 2020 meta-analysis of 78 studies (PMID 32661839): at most a trivial dip in the early follicular phase, no general phase rules; Colenso-Semple 2023 (PMID 37033884): no phase effect on strength; NHS "Period pain": heat and gentle exercise | train-as-you-feel wording; heat for cramps per NHS |
+| Cycle-phase nutrition | "15-25 mg iron per period"; ">3 days heavy = menorrhagia"; "DIM aids estrogen detox"; "fibre supports estrogen metabolism"; magnesium "for cramp relief"; "most metabolically active"; "blood-sugar dips amplify PMS" | NHS "Heavy periods" (pad every 1-2 h, more than 7 days, clots over 2.5 cm) | NHS signs; the rest removed |
+| Menopause nutrition | soy "population data from Japan suggestive"; "modest benefit from soy isoflavones, vitamin E"; mood nutrients "most consistent evidence"; "risk rises sharply"; "slows metabolism" | 2023 Menopause Society nonhormone statement (library `pmid-37252752`): soy and supplements not recommended for hot flushes | wording follows the statement; unsourced lines removed |
+| Blood-sugar insight (`PersonalizedInsights`) | "HbA1c above 5.7% suggests prediabetes ... strongly indicate insulin resistance"; "lifestyle can reverse prediabetes" | ADA 5.7%, NICE 6.0% (42 mmol/mol); Diabetes Prevention Program | both lines named; no insulin-resistance claim; DPP wording |
+| IVF beta tip | "repeat in 48h to confirm doubling" | round-19 hCG sources: the rise varies, the clinic reads it | "the clinic usually repeats it after about 2 days to check it is rising" |
+| Pregnancy exercise | swimming "helps with nausea"; yoga "pays off in labour"; "great labour prep" | no source | softened |
+
+### Checked and left
+
+- WHO growth tables (`whoWeightForAge.ts`, `whoLengthHeadForAge.ts`): all 708 rows
+  equal WHO's anthro LMS files (weight, length, head circumference, both sexes).
+- IOM 2009 weight-gain ranges (`PregnancyWeightTracker`), EPDS cut-offs 10 / 13
+  (Cox 1987), feeds 8-12 a day and 6+ wet nappies from day 5 (NHS), BAG
+  maternity-cover and KLV links, SGGG anti-D (94) and GBS (86) PDFs.
+- Links: all 13 in-app URLs and all 30 non-PubMed library URLs answer (CDC and
+  Wiley refuse scripted requests, open in a browser; CDC page checked by fetch).
+  `medregom.admin.ch` (Find a doctor) did not resolve from this machine; it is
+  the official register address, left as is.
+- The library's BAG vaccination item is accurate but does not give the 13-26 week
+  detail; not edited (a summary edit needs a re-embed).
+
+### Still open
+
+- `PersonalizedInsights` blood-sugar rule triggers on fasting glucose > 100, i.e.
+  mg/dL; a Swiss result in mmol/L (5.6-6.9) never reaches it. A unit fix, not a
+  wording one; left for a code round.
+- Tdap window ends at week 36 (ACOG); the Swiss plan allows a catch-up up to 2
+  weeks before birth. After week 36 the card says "ask your doctor or midwife".
+- RSV: a mark "had RSV vaccine in an earlier pregnancy" does not exist, so the
+  card cannot hide RSV for a second pregnancy; the text says it is once only.
+- The kick counter (count to 10) and NHS advice not to count kicks differ; a
+  product decision, the week tip now follows NHS.
+- ACOG FAQ004 ("How to tell when labor begins") could not be opened (paywall);
+  the timer's 5-1-1 rule is labelled a common hospital rule, not ACOG's.
+
 ## Data-quality notes found during the audit
 
 These are not gaps. They are tagging problems in existing items. **Fixed

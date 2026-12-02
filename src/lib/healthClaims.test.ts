@@ -380,3 +380,54 @@ describe('round 11: unitless numbers in lab insights and cards', () => {
     expect(s).toMatch(/3 or more days a week, which helps prevent falls \(WHO 2020\)/);
   });
 });
+
+// Research round 21 (2026-12-02): content the earlier rounds had not
+// reached, checked against the Swiss vaccination plan 2026, NHS, ACOG,
+// AWHONN, NICE NG257 and PubMed reviews.
+describe('round 21: claims checked against their sources', () => {
+  it('pregnancy week tips: 38 weeks is not full term, no kick counting, no fixed water amount', () => {
+    const s = code(`${D}pregnancyWeekData.ts`);
+    expect(s).not.toMatch(/'Full term!'/);
+    expect(s).not.toMatch(/kick counting/i);
+    expect(s).not.toMatch(/8\+ glasses/);
+    expect(s).not.toMatch(/Weekly check-ups now/);
+    expect(s).toMatch(/full term starts at 39 weeks/);
+  });
+
+  it('after-birth warning sign uses the AWHONN egg-size clot, not an unsourced plum', () => {
+    const s = code('src/lib/postpartumRecovery.ts');
+    expect(s).not.toMatch(/plum/);
+    expect(s).toMatch(/clots the size of an egg or bigger/);
+  });
+
+  it('contraction timer names the NHS urgent signs', () => {
+    expect(code(`${D}ContractionTimer.tsx`)).toMatch(/6 or more in 10 minutes \(NHS\)/);
+  });
+
+  it('cycle-phase cards make no peak-performance or detox promises', () => {
+    const ex = code(`${D}CyclePhaseExercise.tsx`);
+    expect(ex).not.toMatch(/Peak day for PRs|strength gains track best|coordination is at its sharpest|ice baths|more than ice/);
+    const nu = code(`${D}CyclePhaseNutrition.tsx`);
+    expect(nu).not.toMatch(/DIM|estrogen detox|15–25 mg|>3 days of heavy|most metabolically active/);
+    expect(nu).toMatch(/every 1–2 hours, periods longer than 7 days, or clots larger than about 2\.5 cm/);
+  });
+
+  it('menopause nutrition follows the 2023 Menopause Society statement on soy and supplements', () => {
+    const s = code(`${D}MenopauseNutrition.tsx`);
+    expect(s).not.toMatch(/population data from Japan|vitamin E|most consistent evidence|rises sharply/);
+    expect(s).toMatch(/Menopause Society \(2023\)/);
+  });
+
+  it('fertility outlook follows ACOG/ASRM 589; blood-sugar insight claims no insulin resistance', () => {
+    const fo = code(`${D}FertilityOutlookCard.tsx`);
+    expect(fo).not.toMatch(/Peak fertility window|Decline accelerates from 38/);
+    expect(fo).toMatch(/from about 32/);
+    const pi = code(`${D}PersonalizedInsights.tsx`);
+    expect(pi).not.toMatch(/strongly indicate insulin resistance|can reverse prediabetes/);
+  });
+
+  it('sleep card and IVF beta tip drop the unsourced explanations', () => {
+    expect(code(`${D}SleepCycleCorrelation.tsx`)).not.toMatch(/progesterone drops, plus body temperature/);
+    expect(code(`${D}ivfPhases.ts`)).not.toMatch(/confirm doubling/);
+  });
+});
