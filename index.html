@@ -3,6 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Right after a deploy the page can ask for a code file that is not
+         (or no longer) there. If it is the app's own start file, the app
+         never starts and the splash stays forever, and the recovery in
+         src/lib/staleChunk.ts never runs. Same recovery here: drop the
+         offline cache and reload, at most once a minute (shared key). -->
+    <script>
+      window.addEventListener('error', function (e) {
+        var el = e.target, url = el && (el.src || el.href);
+        if (!url || !/^(SCRIPT|LINK)$/.test(el.tagName) || url.indexOf('/assets/') < 0) return;
+        try {
+          var k = 'womanie_stale_chunk_reload', last = Number(sessionStorage.getItem(k) || 0);
+          if (last && Date.now() - last < 60000) return;
+          sessionStorage.setItem(k, String(Date.now()));
+        } catch (x) { return; }
+        var go = function () { setTimeout(function () { location.reload(); }, 1500); };
+        var sw = navigator.serviceWorker;
+        if (!sw) return go();
+        sw.getRegistrations().then(function (rs) {
+          return Promise.all(rs.map(function (r) { return r.unregister(); }));
+        }).then(function () {
+          return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (c) { return caches.delete(c); })); }) : 0;
+        }).then(go, go);
+      }, true);
+    </script>
     <title>Womanie - Cycle, pregnancy, menopause and your lab results</title>
     <meta name="description" content="Track your cycle, pregnancy, IVF or menopause, and upload a lab report to see each value explained in plain language." />
     <meta name="author" content="Womanie" />
