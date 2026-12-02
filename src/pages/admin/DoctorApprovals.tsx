@@ -425,9 +425,8 @@ export default function DoctorApprovals() {
         <Card className="p-6 max-w-md w-full text-center space-y-3">
           <p className="text-lg font-semibold">Admin only</p>
           <p className="text-sm text-muted-foreground">
-            Admin pages need an email on the <code className="text-xs">ADMIN_EMAILS</code> list and an account
-            that has signed in with Google at least once (that is how the email is verified). Log out and use
-            "Continue with Google".
+            This page is for the Womanie team. Team members: log out and sign in again with
+            "Continue with Google" (that is how your email is verified).
           </p>
           <Button variant="outline" onClick={() => navigate('/dashboard')}>
             <ArrowLeft className="h-4 w-4 mr-1" />

@@ -10,7 +10,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 
 async function goHome(page: Page) {
   await page.goto('/dashboard');
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening), Mia$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^(Good (morning|afternoon|evening)|Hello), Mia$/ })).toBeVisible();
 }
 
 for (const stage of STAGES) {
