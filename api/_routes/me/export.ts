@@ -42,7 +42,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       lifeEvents, medications, babies, birthRecords, appData, visitQuestions,
       roles, newsletter, analysisJobs, birthPlans, ivfPlan,
       sessions, pushSubscriptions, pushSentLog, chatFeedback, consents, aiSummaries,
-      documentsSentAsDoctor, adminAuditAboutMe, doctorInvites,
+      documentsSentAsDoctor, adminAuditAboutMe, doctorInvites, calendarFeeds,
     ] = await Promise.all([
       sql.query('SELECT * FROM profiles WHERE id = $1', [user.id]),
       sql.query('SELECT id, email, name, created_at FROM auth_users WHERE id = $1', [user.id]),
@@ -234,6 +234,13 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           ORDER BY created_at DESC`,
         [user.id]
       )).catch(() => []),
+      // Calendar feed settings (migration 029). Never the link or its hash:
+      // the link is a secret that shows her calendar to whoever holds it.
+      Promise.resolve(sql.query(
+        `SELECT token_hash IS NOT NULL AS enabled, prefs, created_at, updated_at, last_fetched_at
+           FROM calendar_feeds WHERE user_id = $1`,
+        [user.id]
+      )).catch(() => []),
     ]) as Row[][];
 
     const payload = {
@@ -278,6 +285,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       sessions: sessions.map(r => r.session),
       push_subscriptions: pushSubscriptions,
       push_sent_log: pushSentLog,
+      // Her calendar feed: on or off, which events it carries, when a
+      // calendar last fetched it (the link itself is not included).
+      calendar_feed: calendarFeeds[0] ?? null,
       // Her ratings of Ask AI answers (👍/👎, reason, optional comment).
       chat_feedback: chatFeedback,
       // When she accepted which version of the privacy policy / terms.

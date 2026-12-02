@@ -335,7 +335,7 @@ const Appointments = () => {
                   location: isVideo ? 'Video call (Womanie)' : (apt.doctor_practice_address || 'In-person'),
                   url: `${window.location.origin}/dashboard/appointments`,
                 });
-                toast({ title: 'Calendar event saved', description: 'Open the .ics file to add it.' });
+                toast({ title: 'Calendar event saved', description: 'Open the .ics file to add it. To add every visit automatically, use Me → Calendar.' });
               }}
               title="Add to calendar"
             >

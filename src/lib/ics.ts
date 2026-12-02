@@ -1,7 +1,11 @@
 // Minimal .ics (iCalendar) builder for a single event. Compatible with
 // Apple Calendar, Google Calendar, Outlook, and most other consumers.
 // We intentionally produce a one-event VCALENDAR rather than a feed —
-// the user downloads a file per appointment.
+// the user downloads a file per appointment. The subscribable feed of
+// all her visits and reminders is api/_lib/calendar-feed.ts.
+// Escaping, line folding and date formats are shared with it (api/_lib/ics.ts).
+
+import { escapeIcsText, foldIcsLine, formatIcsUtc as formatUtc } from '../../api/_lib/ics';
 
 export interface IcsEvent {
   uid: string;
@@ -11,25 +15,6 @@ export interface IcsEvent {
   description?: string;
   location?: string;
   url?: string;
-}
-
-// ICS folds long lines and requires CRLF separators. Special chars
-// (\, ;, ,, newlines) need escaping per RFC 5545.
-function escapeIcsText(value: string): string {
-  return value
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
-}
-
-function formatUtc(date: Date): string {
-  // YYYYMMDDTHHMMSSZ
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return (
-    `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}` +
-    `T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`
-  );
 }
 
 export function buildIcs(event: IcsEvent): string {
@@ -60,7 +45,7 @@ export function buildIcs(event: IcsEvent): string {
     'END:VALARM'
   );
   lines.push('END:VEVENT', 'END:VCALENDAR');
-  return lines.join('\r\n');
+  return lines.map(foldIcsLine).join('\r\n');
 }
 
 export function downloadIcs(event: IcsEvent, filename?: string) {

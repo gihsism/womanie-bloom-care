@@ -38,6 +38,7 @@ const LABELS: Record<string, string> = {
   sessions: 'Sign-in sessions',
   push_subscriptions: 'Phones with reminders turned on',
   push_sent_log: 'Reminders sent',
+  calendar_feed: 'Calendar sync settings',
   admin_actions_about_me: 'Administrator decisions about your account',
   doctor_invites: 'Doctor invitations',
   doctor_profile: 'Doctor profile',

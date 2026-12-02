@@ -5,7 +5,7 @@ import { buildExportSummaryHtml, saveFile } from '@/lib/exportSummary';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { ArrowLeft, Baby, Calendar, Heart, Flower2, Sunset, Shield, Bell, User, Download, Loader2, Trash2, Wand2, KeyRound, Eye, EyeOff, Pill, Inbox, Phone, Smartphone, Users, HelpCircle, Info, LogOut, UserCog, FileText, Activity } from 'lucide-react';
+import { ArrowLeft, Baby, Calendar, CalendarDays, Heart, Flower2, Sunset, Shield, Bell, User, Download, Loader2, Trash2, Wand2, KeyRound, Eye, EyeOff, Pill, Inbox, Phone, Smartphone, Users, HelpCircle, Info, LogOut, UserCog, FileText, Activity } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { scorePassword } from '@/lib/password-strength';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { LIFE_STAGE_LABELS, LIFE_STAGE_DESCRIPTIONS } from '@/lib/lifeStageLabels';
 import MedicineLog from '@/components/dashboard/MedicineLog';
 import PhoneNotifications from '@/components/dashboard/PhoneNotifications';
+import CalendarFeedSettings from '@/components/dashboard/CalendarFeedSettings';
 import { IN_APP_SWITCHES, REMINDER_OVERVIEW, phoneLabel, type InAppPref } from '@/lib/reminderSwitches';
 import { useAttentionCount } from '@/hooks/useAttentionCount';
 import { MeRow, MeGroup } from './me/MeRow';
@@ -458,6 +459,7 @@ const Settings = () => {
             <MeRow icon={Activity} label="Health overview" value="Your numbers over time" onClick={() => navigate('/dashboard/health-overview')} testId="me-row-health-overview" />
             <MeRow icon={Pill} label="Medicines & supplements" onClick={() => openSection('medicines')} testId="me-row-medicines" />
             <MeRow icon={Bell} label="Reminders" onClick={() => openSection('reminders')} testId="me-row-reminders" />
+            <MeRow icon={CalendarDays} label="Calendar" value="Apple, Google, Outlook" onClick={() => openSection('calendar')} testId="me-row-calendar" />
             <MeRow icon={FileText} label="Prepare a visit summary" value="For any doctor" onClick={() => navigate('/dashboard/visit-summary/print')} testId="me-row-visit-summary" />
             <MeRow icon={Inbox} label="Needs your attention" badge={attention.total} onClick={() => navigate('/dashboard/notifications')} testId="me-row-attention" />
             <MeRow icon={Phone} label="Emergency contacts" onClick={() => navigate('/dashboard/emergency')} testId="me-row-emergency" />
@@ -746,6 +748,9 @@ const Settings = () => {
         </Card>
         </>)}
 
+        {/* Calendar sync: visits and reminders in her own calendar app */}
+        {section === 'calendar' && <CalendarFeedSettings />}
+
         {/* Password */}
         {section === 'password' && (
         <Card>
@@ -906,7 +911,7 @@ const Settings = () => {
               Readable summary
             </Button>
             <p className="text-[11px] text-muted-foreground">
-              "Download my data" saves everything Womanie stores about you as one JSON file another app can read: profile, documents (each with a link that downloads the file while you are signed in), results, cycle and daily logs, medicines, pregnancy, baby and IVF records, visits and questions, chats, reminders and settings. "Readable summary" saves the same data as a page you can open in any browser or print.
+              "Download my data" saves everything Womanie stores about you as one JSON file another app can read: profile, documents (each with a link that downloads the file while you are signed in), results, cycle and daily logs, medicines, pregnancy, baby and IVF records, visits and questions, chats, reminders, calendar sync settings and other settings. "Readable summary" saves the same data as a page you can open in any browser or print.
             </p>
             <Separator />
             <Button

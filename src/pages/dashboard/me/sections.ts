@@ -7,6 +7,7 @@ export const ME_SECTIONS = {
   profile: 'Your profile',
   medicines: 'Medicines & supplements',
   reminders: 'Reminders',
+  calendar: 'Calendar',
   password: 'Password & sign-in',
   privacy: 'Privacy & your data',
 } as const;
@@ -21,6 +22,8 @@ const ALIASES: Record<string, MeSection> = {
   account: 'profile',
   'personal-info': 'profile',
   notifications: 'reminders',
+  'calendar-sync': 'calendar',
+  'calendar-feed': 'calendar',
   security: 'privacy',
 };
 

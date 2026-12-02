@@ -1,6 +1,6 @@
 # Womanie privacy data map
 
-Last checked against the code: 2026-11-26 (migrations 001-024).
+Last checked against the code: 2026-11-26 (migrations 001-024); calendar feed (migration 029) added 2026-12-02.
 This is an engineering description of what the code does. It is not legal advice.
 The privacy wording itself is the founder's decision: section 4 only proposes wording.
 
@@ -33,6 +33,7 @@ Vercel's default region (Washington D.C., `iad1`) unless the project settings sa
 | Doctor relationship: access codes, connections, appointments, notes, chart-view log (`patient_access_codes`, `doctor_patient_connections`, `appointments`, `doctor_notes`, `chart_access_log`) | Sharing with her doctor, booking | Neon US | The connected doctor | Until deletion (no time limit on the chart-view log) | Yes (patients get only the notes marked visible to them) | Deleted, on both sides (see open item 5) |
 | Doctor professional data (`doctor_profiles`, `doctor_schedule`, `consultation_settings`) | Directory and booking | Neon US | Public directory; founder's Telegram on signup (name + licence number) | Until deletion | Yes | Deleted |
 | Phone notifications (`push_subscriptions`, `push_sent_log`) | Medicine / period / visit reminders | Neon US | The phone's push service (Google FCM, Apple, Mozilla) receives an encrypted message; the text appears on her lock screen | Subscriptions until she turns them off; sent log 60 days | Yes (settings and push-service host only; device keys are secrets) | Deleted |
+| Calendar feed (`calendar_feeds`, migration 029): on/off, which events it carries, a one-way hash of the private link, when a calendar last fetched it | Her visits and reminders in her own calendar app (Me → Calendar) | Neon US | Her calendar provider (Apple iCloud, Google, Microsoft or another app she subscribes with) fetches the feed with the private link every few hours and stores the events it shows: visit times and practice address, predicted period / fertile days, check-up and pill dates. Titles are "Womanie: appointment" / "Womanie: reminder" unless she turns on "Show details"; never lab values, diagnoses, visit notes or a doctor's specialty | Until she turns it off (the link stops working at once; her choices are kept) or deletes the account; copies already in her calendar app stay there until she removes the subscription | Yes (settings only, never the link or its hash) | Deleted |
 | Newsletter (`newsletter_subscribers`) | Newsletter | Neon US | - | Until unsubscribe / deletion | Yes | Deleted |
 | Rate-limit counters (`rate_limit_counters`) | Abuse protection | Neon US | - | 2 days | No: only a SHA-256 hash and a counter | Deleted |
 | Admin decisions about her (`admin_audit_log`, 023) | Accountability for licence checks | Neon US | Admins | Indefinite | Yes (without the admin's identity) | **Kept, pseudonymised**: her id becomes `erased:<sha256>`, email, licence number, reason and note are removed, action + date stay. Why: proof of who approved or rejected a doctor and when must outlive the account. Rows where she was the acting admin keep the admin id and lose the email |
@@ -58,6 +59,9 @@ Vercel's default region (Washington D.C., `iad1`) unless the project settings sa
   `src/lib/sentryScrub.test.ts`.
 - **Google**: OAuth sign-in (email, name, Google account id returned to us); Google Fonts (IP address).
 - **Push services** (FCM / Apple / Mozilla): an encrypted payload per reminder plus the device endpoint.
+- **Calendar providers** (only if she turns the calendar feed on, Me → Calendar): Apple, Google, Microsoft or any
+  app she adds the link to fetches `GET /api/calendar/feed?token=...` and keeps the events it shows (section 1).
+  The link is the only key: anyone she gives it to can read the feed until she resets or turns it off.
 - **Telegram** (`api/_lib/notify.ts`): the founder's bot receives a doctor's name and licence number when a doctor signs up.
 
 ## 3. Export and deletion coverage (what changed on 2026-11-26)
@@ -92,6 +96,7 @@ in Me → Privacy and can accept the new version.
 | 11 | Not mentioned: who the controller is, legal basis / consent for health data, how to complain (FDPIC in Switzerland, EU authority) | Code now records privacy-policy acceptance with the version (signup tick + Me → Privacy) | Founder / lawyer to add. The consent log can show acceptance of a dedicated "health data processing" statement if you add one |
 | 12 | Footer "Terms of Service" link | `/dashboard/terms` redirects to `/about`; there are no terms to accept or version | Publish terms, then add `terms` to `api/_lib/policy-versions.ts` (the consent log already accepts it) |
 | 13 | "Unused codes expire in 24 hours" | True in the app (24 h, `CODE_TTL_HOURS` in `ShareWithDoctor.tsx`), but the browser sets `expires_at` through `/api/db`, so the server does not enforce the 24 h maximum | Wording can stay; engineering follow-up: cap `expires_at` on the server |
+| 14 | Not mentioned: the calendar feed (added 2026-12-02, page text not changed so the policy version stays) | Me → Calendar can publish her visits and reminders as a private calendar link; her calendar provider fetches and stores those events | Short neutral line for "Who can see it": "If you turn on calendar sync (Me → Calendar), your calendar app (for example Apple, Google or Outlook) receives the visits and reminders you chose, through a private link. Titles stay discreet unless you choose to show details; lab results and diagnoses are never included. Reset or turn off the link at any time." |
 
 ## 5. Open engineering items (not changed in this pass)
 
@@ -113,3 +118,6 @@ in Me → Privacy and can accept the new version.
 8. **Migration 026** (Ask AI answer ratings, `chat_feedback`) is written but not applied:
    `node scripts/apply-migration.mjs db/migrations/026_chat_feedback.sql`. Until then ratings stay in the
    browser (marked unsent) and are sent the next time the chat opens after it is applied.
+9. **Migration 029** (calendar feed, `calendar_feeds`) is written but not applied:
+   `node scripts/apply-migration.mjs db/migrations/029_calendar_feeds.sql`. Until then Me → Calendar shows
+   "not available yet"; export and deletion skip the table.

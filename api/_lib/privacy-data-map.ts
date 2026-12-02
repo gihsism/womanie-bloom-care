@@ -71,6 +71,9 @@ export const PRIVACY_TABLES: Record<string, TableRule> = {
   push_subscriptions: { export: 'rows', erase: 'delete', why: 'exported without the device keys / endpoint URL (secrets)' },
   push_sent_log: { export: 'rows', erase: 'delete' },
 
+  // Calendar feed (Me -> Calendar)
+  calendar_feeds: { export: 'rows', erase: 'delete', why: 'migration 029; exported without the link hash (the link is a secret); the events themselves are built from tables already exported' },
+
   // Security records
   rate_limit_counters: { export: 'excluded', erase: 'delete', why: 'only a SHA-256 hash of the id / email and a hit count, deleted after 2 days' },
   admin_audit_log: { export: 'rows', erase: 'pseudonymise', why: 'proof of who approved / rejected a doctor licence must outlive the account: her id is replaced by a one-way hash, her email, licence number and free-text reasons are removed; the action and date stay' },

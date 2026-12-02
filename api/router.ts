@@ -16,6 +16,7 @@ import authMe from './_routes/auth/me.js';
 import authResetPassword from './_routes/auth/reset-password.js';
 import authSignup from './_routes/auth/signup.js';
 import babyScalePhoto from './_routes/baby/scale-photo.js';
+import calendarFeed from './_routes/calendar/feed.js';
 import chatConversation from './_routes/chat/conversation.js';
 import chatFeedback from './_routes/chat/feedback.js';
 import chatMessages from './_routes/chat/messages.js';
@@ -38,6 +39,7 @@ import doctorsPatientTrends from './_routes/doctors/patient-trends.js';
 import doctorsProfile from './_routes/doctors/profile.js';
 import doctorsSchedule from './_routes/doctors/schedule.js';
 import meAppointments from './_routes/me/appointments.js';
+import meCalendarFeed from './_routes/me/calendar-feed.js';
 import meChartAccess from './_routes/me/chart-access.js';
 import meConsents from './_routes/me/consents.js';
 import meDeleteAccount from './_routes/me/delete-account.js';
@@ -85,6 +87,7 @@ export const ROUTES: Record<string, Handler> = {
   'auth/reset-password': authResetPassword,
   'auth/signup': authSignup,
   'baby/scale-photo': babyScalePhoto,
+  'calendar/feed': calendarFeed,
   'chat/conversation': chatConversation,
   'chat/feedback': chatFeedback,
   'chat/messages': chatMessages,
@@ -107,6 +110,7 @@ export const ROUTES: Record<string, Handler> = {
   'doctors/profile': doctorsProfile,
   'doctors/schedule': doctorsSchedule,
   'me/appointments': meAppointments,
+  'me/calendar-feed': meCalendarFeed,
   'me/chart-access': meChartAccess,
   'me/consents': meConsents,
   'me/delete-account': meDeleteAccount,
