@@ -15,8 +15,8 @@ vi.mock('../_lib/anthropic.js', () => ({
   replyText: (d: { text?: string }) => d.text,
 }));
 
-import generate from './generate';
-import panel from './panel';
+import generate from './generate.js';
+import panel from './panel.js';
 
 function mockRes() {
   const r = { _status: 200, _body: null as unknown } as unknown as VercelResponse & { _status: number; _body: unknown };

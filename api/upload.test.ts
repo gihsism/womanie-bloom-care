@@ -10,7 +10,7 @@ vi.mock('@vercel/blob/client', () => ({ handleUpload: (...a: unknown[]) => handl
 const neonQuery = vi.fn();
 vi.mock('@neondatabase/serverless', () => ({ neon: () => ({ query: neonQuery }) }));
 
-import handler from './upload';
+import handler from './upload.js';
 import { getAuthUser } from './_lib/auth.js';
 
 const USER = { id: 'user_1', email: 'd@test.com', sessionId: 's1' };

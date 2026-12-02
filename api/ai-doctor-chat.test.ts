@@ -17,7 +17,7 @@ vi.mock('./_lib/research/chat-prompt.js', () => ({
   buildChatSystemPrompt: (m: string, e: string) => `SYSTEM ${m}${e}`,
 }));
 
-import handler from './ai-doctor-chat';
+import handler from './ai-doctor-chat.js';
 
 function mockRes() {
   const r = { _status: 200, _body: null as unknown, _written: [] as string[] } as unknown as VercelResponse & { _status: number; _body: unknown; _written: string[] };

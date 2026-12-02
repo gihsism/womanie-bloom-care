@@ -10,7 +10,10 @@
       ]
     },
     "skipLibCheck": true,
-    "strictNullChecks": false
+    // Vercel type-checks the api/ functions with THESE options (see
+    // tsconfig.vercel-api.json); without null checks it cannot narrow the
+    // { ok: true } | { ok: false, error } results the api code uses.
+    "strictNullChecks": true
   },
   "files": [],
   "references": [
