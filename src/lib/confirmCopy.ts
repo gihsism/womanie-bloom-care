@@ -92,11 +92,24 @@ export const DELETE_ACCOUNT_PHRASE = 'DELETE MY ACCOUNT';
 export function deleteAccountConfirm(): ConfirmOptions {
   return {
     title: 'Erase your account?',
-    description: 'This will permanently erase everything Womanie has on you: documents, analyses, cycle logs, chats. This cannot be undone.',
+    description: 'This permanently erases your account and everything in it: profile, uploaded files, results, cycle and daily logs, medicines, pregnancy and baby records, visits and questions, chats and settings. Doctors you shared with lose access. You will be signed out. This cannot be undone, so download your data first if you want a copy.',
     confirmLabel: 'Erase account',
     cancelLabel: 'Keep my account',
     destructive: true,
     requireText: DELETE_ACCOUNT_PHRASE,
+  };
+}
+
+/** The message after "Delete my account" succeeded. `filesRemoved` false =
+ *  the database is erased but the file sweep did not finish. */
+export function deleteAccountDoneMessage(filesRemoved: boolean): { title: string; description: string; variant?: 'destructive' } {
+  if (filesRemoved) {
+    return { title: 'Account deleted', description: 'Your account and data have been erased. Goodbye.' };
+  }
+  return {
+    title: 'Account deleted, some files still to remove',
+    description: 'Your account and records are erased, but some uploaded files could not be removed just now. Email privacy@womanie.info and we will remove them.',
+    variant: 'destructive',
   };
 }
 

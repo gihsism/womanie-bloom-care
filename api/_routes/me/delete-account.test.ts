@@ -223,6 +223,43 @@ describe('me/delete-account security invariants', () => {
     expect(deleted.has('admin_audit_log')).toBe(false);
   });
 
+  // The app only says "everything is gone" when the file sweep finished;
+  // otherwise the account is still deleted but files_removed is false.
+  it('reports files_removed: true only when the file sweep finished', async () => {
+    process.env.BLOB_READ_WRITE_TOKEN = 'tok';
+    vi.mocked(list).mockResolvedValueOnce({ blobs: [{ url: 'u1' }], cursor: '', hasMore: false } as never);
+    vi.mocked(del).mockResolvedValueOnce(undefined as never);
+    let res = mockRes();
+    await handler(mockReq({ confirm: CONFIRM_PHRASE }), res);
+    expect(res._body).toEqual({ success: true, files_removed: true });
+
+    vi.mocked(list).mockResolvedValueOnce({ blobs: [{ url: 'u1' }], cursor: '', hasMore: false } as never);
+    vi.mocked(del).mockRejectedValueOnce(new Error('blob down'));
+    res = mockRes();
+    await handler(mockReq({ confirm: CONFIRM_PHRASE }), res);
+    expect(res._status).toBe(200);
+    expect(res._body).toEqual({ success: true, files_removed: false });
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+
+    res = mockRes();
+    await handler(mockReq({ confirm: CONFIRM_PHRASE }), res);
+    expect(res._body).toEqual({ success: true, files_removed: false });
+  });
+
+  // Files are found by her folder prefix only: health_documents.file_path is
+  // client-writable, so deleting by it could erase another user's file.
+  it('deletes files by her folder prefix only, never by stored file paths', async () => {
+    process.env.BLOB_READ_WRITE_TOKEN = 'tok';
+    vi.mocked(list).mockClear();
+    await handler(mockReq({ confirm: CONFIRM_PHRASE }), mockRes());
+    for (const [opts] of vi.mocked(list).mock.calls) {
+      expect((opts as { prefix: string }).prefix).toBe(`${SESSION_USER.id}/`);
+    }
+    const src = readFileSync(new URL('./delete-account.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/SELECT[^`'"]*file_path/i);
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+  });
+
   it('skips the migration-023/024 tables when they do not exist yet', async () => {
     query.mockImplementation(async (q: string) =>
       /to_regclass/.test(q) ? [{ present: true }] : [{ email: 'user@test.com' }]);

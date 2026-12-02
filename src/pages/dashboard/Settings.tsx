@@ -1,5 +1,7 @@
 import { useConfirm } from '@/components/ConfirmDialog';
-import { deleteAccountConfirm } from '@/lib/confirmCopy';
+import { deleteAccountConfirm, deleteAccountDoneMessage } from '@/lib/confirmCopy';
+import { clearDeviceDataFor } from '@/lib/clearDeviceData';
+import { buildExportSummaryHtml, saveFile } from '@/lib/exportSummary';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -242,12 +244,14 @@ const Settings = () => {
         const err = await resp.json().catch(() => ({}));
         throw new Error(err.error || `HTTP ${resp.status}`);
       }
-      toast({
-        title: 'Account deleted',
-        description: 'Your data has been removed. Goodbye.',
-      });
-      // Full reload so AuthContext drops the now-invalid cookie.
-      window.location.href = '/';
+      const result = await resp.json().catch(() => ({})) as { files_removed?: boolean };
+      // The server copy is gone; remove the copies this browser keeps too.
+      clearDeviceDataFor(user?.id);
+      const message = deleteAccountDoneMessage(result.files_removed !== false);
+      toast(message);
+      // Full reload so AuthContext drops the now-invalid cookie. If some
+      // files could not be removed, give her time to read how to follow up.
+      setTimeout(() => { window.location.href = '/'; }, result.files_removed === false ? 8000 : 0);
     } catch (error) {
       toast({
         variant: 'destructive',
@@ -258,23 +262,25 @@ const Settings = () => {
     }
   };
 
-  const handleDownloadData = async () => {
+  // format 'json' = the complete machine-readable file; 'summary' = the
+  // same data as a readable HTML page, built here from that JSON.
+  const handleDownloadData = async (format: 'json' | 'summary' = 'json') => {
     setExporting(true);
     try {
       const resp = await fetch('/api/me/export');
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `womanie-export-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const day = new Date().toISOString().split('T')[0];
+      if (format === 'summary') {
+        const data = await resp.json() as Record<string, unknown>;
+        saveFile(`womanie-summary-${day}.html`, new Blob([buildExportSummaryHtml(data)], { type: 'text/html' }));
+      } else {
+        saveFile(`womanie-export-${day}.json`, await resp.blob());
+      }
       toast({
         title: 'Download started',
-        description: 'Your Womanie export is saving to your device.',
+        description: format === 'summary'
+          ? 'Your readable summary is saving to your device. Open it in any browser.'
+          : 'Your Womanie export is saving to your device.',
       });
     } catch (error) {
       toast({
@@ -879,7 +885,7 @@ const Settings = () => {
             <Button
               variant="outline"
               className="w-full gap-2"
-              onClick={handleDownloadData}
+              onClick={() => handleDownloadData('json')}
               disabled={exporting}
             >
               {exporting ? (
@@ -889,8 +895,18 @@ const Settings = () => {
               )}
               Download my data
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full gap-2"
+              onClick={() => handleDownloadData('summary')}
+              disabled={exporting}
+            >
+              <FileText className="h-4 w-4" />
+              Readable summary
+            </Button>
             <p className="text-[11px] text-muted-foreground">
-              Exports everything Womanie has on you — profile, documents, analyses, cycle + daily logs, chat history, doctor connections — as a single JSON file.
+              "Download my data" saves everything Womanie stores about you as one JSON file another app can read: profile, documents (each with a link that downloads the file while you are signed in), results, cycle and daily logs, medicines, pregnancy, baby and IVF records, visits and questions, chats, reminders and settings. "Readable summary" saves the same data as a page you can open in any browser or print.
             </p>
             <Separator />
             <Button

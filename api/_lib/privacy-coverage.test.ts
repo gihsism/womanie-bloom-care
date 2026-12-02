@@ -85,6 +85,45 @@ describe('privacy coverage: export + deletion cover every personal table', () =>
     expect(silent).toEqual([]);
   });
 
+  // The oldest tables (profiles, period_tracking, appointments, ...) were
+  // created before db/migrations existed, so the migration scan cannot see
+  // them. This scans the CODE instead: every table any server route reads
+  // or writes with SQL, and every table the app reaches through /api/db,
+  // must be in privacy-data-map.ts (and so, by the tests above, in export
+  // and deletion). A table that no code touches cannot hold her data.
+  it('every table the code reads or writes is in privacy-data-map.ts', () => {
+    const files = (dir: string): string[] => readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap(e => {
+      const p = `${dir}${e.name}`;
+      if (e.isDirectory()) return e.name === 'node_modules' ? [] : files(`${p}/`);
+      return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
+    });
+    const sqlTables = new Set<string>();
+    for (const f of files('api/')) {
+      // Only SQL inside string / template literals, not prose in comments.
+      const src = read(f).replace(/^\s*\/\/[^\n]*/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const lit of src.matchAll(/`[^`]*`|'[^'\n]*'|"[^"\n]*"/g)) {
+        // Names a query defines itself (WITH claim AS (...)) are not tables.
+        const cte = new Set([...lit[0].matchAll(/\b([a-z_]+)\s+AS\s*(?:MATERIALIZED\s*)?\(/gi)].map(m => m[1]));
+        for (const m of lit[0].matchAll(/\b(?:FROM|INTO|UPDATE|JOIN)\s+([a-z_]+)\b/g)) {
+          if (!cte.has(m[1])) sqlTables.add(m[1]);
+        }
+      }
+    }
+    const appTables = new Set<string>();
+    for (const f of files('src/')) {
+      for (const m of read(f).matchAll(/\.from\(\s*['"]([a-z_]+)['"]\s*\)/g)) appTables.add(m[1]);
+    }
+    // SQL words and functions the pattern also catches; none is a table.
+    const NOT_TABLES = new Set(['unnest', 'jsonb_array_elements', 'jsonb_each', 'generate_series', 'set', 'select']);
+    const all = [...sqlTables, ...appTables].filter(t => !NOT_TABLES.has(t));
+    // Scanner sanity: base-schema tables that no migration creates are found.
+    for (const t of ['profiles', 'period_tracking', 'appointments', 'auth_users', 'medications']) {
+      expect(all, t).toContain(t);
+    }
+    const missing = [...new Set(all)].filter(t => !(t in PRIVACY_TABLES)).sort();
+    expect(missing, 'tables used in code but not in api/_lib/privacy-data-map.ts').toEqual([]);
+  });
+
   it('docs/privacy-data-map.md mentions every table', () => {
     const doc = read('docs/privacy-data-map.md');
     const missing = Object.keys(PRIVACY_TABLES).filter(t => !doc.includes(t));
