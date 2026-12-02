@@ -1927,6 +1927,21 @@ Both had no target. No articles were written:
   "hormonal balance" eating). Still open: the blog's weekly-email box has no
   working subscribe action and promises "the newest articles".
 
+## Round 24 (2026-12-02)
+
+### One recommended line per marker (for the threshold unification)
+
+Use her lab's own reference range or flag first when the result carries one; these
+are the fallback lines when it does not. Values in the conventional unit the
+insight rules use, with the SI equivalent (factors from `src/lib/labUnits.ts`).
+
+| Marker | Recommended line | SI | Source | Wording |
+|---|---|---|---|---|
+| Prolactin, high | **above 25 ng/mL** | about 530 mIU/L (WHO 84/500) | Endocrine Society hyperprolactinaemia guideline (Melmed 2011, PMID 21296991): upper limit of normal about 25 µg/L in women (guideline text; the abstract gives no figure); assays differ | "above the usual upper limit for women; labs differ". Keep a second, stronger line only for clearly high values (the guideline: above 250 µg/L usually suggests a prolactinoma); the current "urgent" at 100 ng/mL has no source, use "attention" |
+| Testosterone (total), high | **above 2.0 nmol/L** | = 58 ng/dL | LC-MS/MS reference range for women aged 20-80: 0.35-1.97 nmol/L (Haring 2012, PMID 22162468); 2023 international PCOS guideline: use assay-specific ranges, LC-MS preferred, no single cut-off | "above the usual upper limit for women; immunoassays read higher, so compare with your lab's range". One line for all three cards (replaces 50, 70 and 86 ng/dL) |
+| AMH, low | **below 1.1 ng/mL** | 7.9 pmol/L | ESHRE Bologna criteria for an abnormal ovarian reserve test: AMH below 0.5-1.1 ng/mL (Ferraretti 2011, PMID 21505041, full text; the abstract gives no figure) | "on the low side for many labs" (already used); replaces the 1.0 in CycleUpdateSuggestions |
+| AMH, high | **no fixed line** | | 2023 international PCOS guideline (library `pmid-37589624`): AMH can stand in for ovary scan findings in adults, but no agreed cut-off; assays differ | do not flag "elevated / PCOS" from a fixed number (replaces 3.5 and 5 ng/mL); if a card must mention it, only when the lab flags it high |
+
 ## Data-quality notes found during the audit
 
 These are not gaps. They are tagging problems in existing items. **Fixed
