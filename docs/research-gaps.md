@@ -1850,6 +1850,82 @@ by one this round.
 
 Six article teasers ("10 signs of ovulation", "optimize your fertility window")
 with no article behind them; no health figures. Left; open for a content round.
+(Resolved in round 23, below.)
+
+## Round 23 (2026-12-02)
+
+### Lab units (`src/lib/labUnits.ts`): every conversion factor
+
+Each molar factor was re-derived from the analyte's molar mass and is now pinned in
+`src/lib/labUnits.test.ts` (within 0.5%):
+
+| Marker | Factor in the code | Check | Result |
+|---|---|---|---|
+| Vitamin D (25-OH D3) | nmol/L ÷ 2.496 -> ng/mL | MW 400.64 | correct |
+| B12 | pmol/L × 1.355 -> pg/mL | MW 1355.4 | correct |
+| Folate | nmol/L ÷ 2.266 -> ng/mL | MW 441.4 | correct |
+| Testosterone | nmol/L × 28.84 -> ng/dL; ng/mL × 100 | MW 288.42 | correct |
+| Estradiol | pmol/L ÷ 3.671 -> pg/mL | MW 272.38 | correct |
+| Progesterone | nmol/L ÷ 3.18 -> ng/mL | MW 314.46 | correct |
+| AMH | pmol/L ÷ 7.14 -> ng/mL | 140 kDa (standard lab factor) | correct |
+| Prolactin | mIU/L ÷ 21.2 -> ng/mL | WHO 3rd IS 84/500 | correct (older assays used other factors; labs differ) |
+| Cholesterol, LDL, HDL | mmol/L × 38.67 | MW 386.65 | correct |
+| Triglycerides | mmol/L × 88.57 | triolein MW 885.7 | correct |
+| Calcium / magnesium | × 4.008 / × 2.431 | MW 40.08 / 24.31 | correct |
+| Iron | µmol/L × 5.585 -> µg/dL | MW 55.85 | correct |
+| Hemoglobin | g/L × 0.1; mmol/L × 1.611 | haem monomer 16,114.5 | correct |
+| PTH | pmol/L × 9.43 -> pg/mL | PTH 1-84, 9,425 Da | correct |
+| ApoB, CTX, CRP, ALT/AST | g/L × 100; ng/L ÷ 1000; mg/dL × 10; µkat/L × 60 | unit arithmetic | correct |
+| Lp(a) | not converted; 125 nmol/L or 50 mg/dL | ESC/EAS 2022 consensus | correct |
+
+Unit guessing without a unit (hemoglobin > 25 = g/L; cholesterol < 20, LDL < 15,
+HDL < 5, triglycerides < 15, calcium < 5, ApoB < 5 = SI; CTX > 10 = ng/L) only
+covers values that cannot occur in the other unit. Correct.
+
+### Thresholds per marker (converted values)
+
+| Marker | Line used | In SI | Reference | Verdict |
+|---|---|---|---|---|
+| Vitamin D low | 20 ng/mL | **50 nmol/L** | EEK 2012 report (Swiss Federal Commission for Nutrition, BLV): at least 50 nmol/L for bone health, all ages; about 75 nmol/L in older people for falls and fractures; EFSA 2016 and US IOM/NIH also 50 | **Confirmed.** Menopause insight now adds the EEK 75 nmol/L line for older people |
+| Hemoglobin low | 12 g/dL | 120 g/L | WHO (non-pregnant women) | correct |
+| Ferritin low | 30 | 30 µg/L | common European cut-off for iron deficiency (WHO 2020: < 15 in healthy adults) | acceptable, labelled "on the low side" |
+| B12 low | 200 pg/mL | 148 pmol/L | BSH 2014 cut-off 148 pmol/L | correct |
+| Folate low | 5 ng/mL | 11 nmol/L | WHO: < 10 nmol/L possible deficiency | close, acceptable |
+| Magnesium low | 1.7 mg/dL | 0.70 mmol/L | usual lower limit 0.66-0.75 | correct |
+| Calcium low | 8.5 mg/dL | 2.12 mmol/L | Swiss lab ranges about 2.10-2.55 | correct |
+| PTH high | 65 pg/mL | 6.9 pmol/L | usual upper limit | correct |
+| Prolactin high | 29 ng/mL (card), 25 (cycle card), 23 (context) | 615 / 530 / 488 mIU/L | assay-dependent female upper limits 23-29 ng/mL | within range; three different lines (open) |
+| Testosterone high | 50 ng/dL (insight), 70 (cycle card), 86 (PCOS pattern) | 1.7 / 2.4 / 3.0 nmol/L | female upper limits about 1.7-2.5 nmol/L by assay | within range; inconsistent (open) |
+| AMH low / high | 1.1 (insight), 1.0 (suggestion) / 3.5 or 5 ng/mL | 7.9 / 7.1 / 25 or 36 pmol/L | ESHRE poor-response 0.5-1.1 ng/mL; no agreed PCOS cut-off (2023 guideline) | worded as "on the low side for many labs"; inconsistent (open) |
+| Progesterone (ovulation) | > 5 ng/mL, high confidence > 10 | 16 / 32 nmol/L | mid-luteal > 3 ng/mL (about 10 nmol/L) usually taken as ovulation | stricter than needed, safe |
+| Estradiol | < 50, < 30, > 80, > 200 pg/mL | 184 / 110 / 294 / 734 pmol/L | day-3 estradiol > 80 pg/mL masks FSH (standard IVF teaching) | correct |
+| ApoB high | 100 mg/dL | 1.0 g/L | ESC/EAS 2019 | correct, both units shown |
+| LDL (menopause) | 130 mg/dL | 3.4 mmol/L | ESC targets depend on risk (< 3.0 at low risk) | no figure shown to her; left |
+| CRP | 3 mg/L | same | AHA/CDC hs-CRP high-risk line | correct |
+| ALT/AST | 35 / 70 U/L | 0.58 / 1.17 µkat/L | upper limit / twice it | correct |
+| CTX + P1NP | CTX > 0.5 ng/mL, P1NP < 30 µg/L | 500 ng/L | IOF/IFCC (PMID 21184054): reference markers, used mainly to monitor treatment | **Overclaimed** "net bone loss": reworded |
+| TSH in pregnancy | 2.5 / 4.0 | same | ATA 2026 (text already explains) | left |
+
+Also fixed: the CRP recommendation "turmeric, berries can help" (no source) now
+says CRP often rises briefly with an infection and the doctor may repeat it.
+
+### Menopause resource buttons and blog cards
+
+Both had no target. No articles were written:
+- **Menopause page:** each of the 16 buttons now opens the matching research-library
+  topic (HRT benefits and risks 45 summaries, hot flushes 45, mood 42, weight and
+  heart 38, bone health 33, physical activity 34, pelvic floor 32, sleep 28, diet 26,
+  memory and joints 18), or scrolls to the screening list on the same page
+  ("Your screenings"). Titles that promised a guide now say what is behind them.
+  Missing in the library as its own topic: exercise after menopause (the general
+  women's physical activity topic is used), "thriving after menopause".
+- **Blog:** the six teasers carried **invented doctors' names, dates and reading
+  times** and dead buttons. They now open library topics (cycle tracking 15,
+  ovulation tests 10, PCOS 34, healthy weight and diet 26, perimenopause 49, PMS
+  and PMDD 30); authors, dates, category filter and "Load more" removed. "Nutrition
+  for hormonal balance" became "Healthy weight and diet" (no source supports
+  "hormonal balance" eating). Still open: the blog's weekly-email box has no
+  working subscribe action and promises "the newest articles".
 
 ## Data-quality notes found during the audit
 
