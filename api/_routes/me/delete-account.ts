@@ -122,6 +122,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       sql`DELETE FROM user_roles WHERE user_id = ${user.id}`,
       sql`DELETE FROM profiles WHERE id = ${user.id}`,
       sql`DELETE FROM auth_sessions WHERE user_id = ${user.id}`,
+      sql`DELETE FROM password_reset_tokens WHERE user_id = ${user.id}`,
       ...(canonicalEmail ? [sql`DELETE FROM newsletter_subscribers WHERE email = ${canonicalEmail}`] : []),
       // llm_cache has no user_id column; summary and panel-summary entries
       // are keyed by a prefix that embeds the user id, so we wipe them with

@@ -32,6 +32,8 @@ const PatientSignUp = lazy(() => import("./pages/auth/PatientSignUp"));
 const PatientLogIn = lazy(() => import("./pages/auth/PatientLogIn"));
 const DoctorLogIn = lazy(() => import("./pages/auth/DoctorLogIn"));
 const DoctorSignUp = lazy(() => import("./pages/auth/DoctorSignUp"));
+const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/auth/ResetPassword"));
 const BasicInformation = lazy(() => import("./pages/onboarding/BasicInformation"));
 const LifeStageSelection = lazy(() => import("./pages/onboarding/LifeStageSelection"));
 const ModeSetup = lazy(() => import("./pages/onboarding/ModeSetup"));
@@ -133,6 +135,8 @@ const App = () => (
                 <Route path="/auth/login" element={<PatientLogIn />} />
                 <Route path="/auth/doctor-login" element={<DoctorLogIn />} />
                 <Route path="/auth/doctor-signup" element={<DoctorSignUp />} />
+                <Route path="/auth/forgot-password" element={<ForgotPassword />} />
+                <Route path="/auth/reset-password" element={<ResetPassword />} />
                 <Route path="/dashboard" element={<PatientDashboard />} />
                 <Route path="/dashboard/settings" element={<Settings />} />
                 <Route path="/find-doctor" element={<FindDoctor />} />

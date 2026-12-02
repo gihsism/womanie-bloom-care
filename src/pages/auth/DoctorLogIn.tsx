@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { usePublicPageMeta } from '@/hooks/usePublicPageMeta';
 import { ArrowLeft, Eye, EyeOff, Mail, Lock, Stethoscope, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -189,12 +189,9 @@ const DoctorLogIn = () => {
                 <label htmlFor="password" className="text-sm font-medium">
                   Password
                 </label>
-                <a
-                  className="text-sm text-primary hover:underline"
-                  href="mailto:support@womanie.info?subject=Password%20reset%20%E2%80%94%20doctor%20account&body=Hi%20Womanie%20team%2C%0A%0AI%20can%27t%20log%20in%20to%20my%20doctor%20account%20and%20need%20a%20password%20reset.%20My%20email%20is%3A%20"
-                >
+                <Link to="/auth/forgot-password?doctor=1" state={{ email: formData.email.trim() }} className="text-sm text-primary hover:underline">
                   Forgot password?
-                </a>
+                </Link>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
