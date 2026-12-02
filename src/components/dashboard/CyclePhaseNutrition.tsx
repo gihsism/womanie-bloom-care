@@ -20,6 +20,14 @@ import type { LifeStage } from './DashboardHeader';
 // (we can't classify phase without it).
 //
 // Cycle mode only.
+//
+// Checked 2026-12-02: heavy-period signs follow NHS "Heavy periods"; PMS
+// food points follow ACOG (calcium better evidence, magnesium / B6
+// mixed). Removed as unsourced: "15-25 mg of iron" per period, ">3 days
+// of heavy bleeding" as a menorrhagia sign, "DIM aids estrogen detox",
+// "fibre supports estrogen metabolism", magnesium "for cramp relief",
+// "most metabolically active" at ovulation, "blood-sugar dips amplify
+// PMS irritability".
 
 type Phase = 'menstrual' | 'follicular' | 'ovulation' | 'luteal';
 
@@ -39,19 +47,19 @@ const GUIDANCE: Record<Phase, PhaseGuidance> = {
       'Iron-rich foods (red meat, lentils, spinach, fortified cereals) paired with vitamin C for absorption',
       'B vitamins (whole grains, eggs, leafy greens)',
       'Hydration — bleeding + fluid shifts mean easy to under-drink',
-      'Magnesium-rich foods (dark chocolate, nuts, seeds) for cramp relief',
+      'Magnesium-rich foods (dark chocolate, nuts, seeds) as part of a varied diet',
     ],
-    rationale: 'Each cycle, an average period loses 15–25 mg of iron. Over a year that adds up — ferritin often drops if intake is low.',
-    caution: 'Heavy flow (>3 days of heavy bleeding) is a clinical screening signal for menorrhagia — worth a doctor visit if it\'s the new normal.',
+    rationale: 'Periods lose iron every month, so iron stores can run low if intake is low, especially with heavy periods.',
+    caution: 'Changing a pad or tampon every 1–2 hours, periods longer than 7 days, or clots larger than about 2.5 cm are signs of heavy periods (NHS) — worth a doctor visit.',
   },
   follicular: {
     label: 'Follicular phase',
     description: 'Post-period, rising estrogen — energy and recovery.',
     focus: [
-      'Variety of vegetables (the fibre supports estrogen metabolism)',
+      'Variety of vegetables for fibre',
       'Fermented foods (kefir, kimchi, yogurt) for gut health',
       'Lean protein for tissue repair',
-      'Cruciferous vegetables (broccoli, kale, cauliflower) — DIM compound aids estrogen detox',
+      'Cruciferous vegetables (broccoli, kale, cauliflower) for variety and fibre',
     ],
     rationale: 'Estrogen peaks across this phase. A varied diet with fibre and vegetables supports overall health across the cycle.',
   },
@@ -64,7 +72,7 @@ const GUIDANCE: Record<Phase, PhaseGuidance> = {
       'Omega-3 sources (salmon, walnuts, flax) — anti-inflammatory',
       'Light, frequent meals if you notice digestion shifts',
     ],
-    rationale: 'Cervical mucus and uterine lining peak here. The body is at its most metabolically active — fuel it well, hydrate, but don\'t over-eat.',
+    rationale: 'Cervical mucus changes around ovulation. No special diet is needed for this phase; regular, varied meals are enough.',
   },
   luteal: {
     label: 'Luteal phase',
@@ -72,7 +80,7 @@ const GUIDANCE: Record<Phase, PhaseGuidance> = {
     focus: [
       'Magnesium-rich foods (almonds, pumpkin seeds, dark chocolate, leafy greens) — small studies suggest they may ease PMS; results are mixed',
       'Complex carbs (oats, sweet potato, brown rice) for stable mood',
-      'Steady protein with each meal — blood-sugar dips amplify PMS irritability',
+      'Steady protein with each meal helps keep energy even',
       'Reduce caffeine + alcohol if you\'re sensitive — both can worsen breast tenderness, anxiety, sleep',
       'Calcium-rich foods (dairy, fortified plant drinks, tofu) — calcium has some of the better evidence for easing PMS (ACOG)',
     ],

@@ -8,6 +8,13 @@ import { Badge } from '@/components/ui/badge';
 // for symptom relief + cardiovascular protection in this window —
 // we anchor on that and add the specific micronutrient targets
 // that shift as estrogen drops.
+//
+// Checked 2026-12-02: hot-flush lines follow the 2023 Menopause Society
+// nonhormone position statement (library item pmid-37252752: soy foods
+// and extracts and supplements not recommended for hot flushes). Removed
+// as unsourced: "population data from Japan", vitamin E and soy
+// "modest benefit", the mood nutrient list "most consistent evidence",
+// "rises sharply", "slows metabolism", "HDL tends down".
 
 interface Props {
   postmenopausal: boolean;
@@ -39,14 +46,14 @@ const TIPS = [
     key: 'phytoestrogens',
     label: 'Phytoestrogens (modest)',
     amount: 'Whole-food sources',
-    rationale: 'Soy / flax may help with hot flashes for some women; evidence is mixed but population data from Japan and Mediterranean diets is suggestive. Whole foods, not concentrated supplements.',
+    rationale: 'Soy and flax are healthy foods, but trials on hot flushes are mixed and the Menopause Society (2023) does not recommend soy foods or extracts as a treatment. Whole foods, not concentrated supplements.',
     food: 'Edamame, tempeh, tofu, ground flaxseed (1-2 tbsp/day), chickpeas.',
   },
   {
     key: 'fibre',
     label: 'Fibre + heart-healthy fats',
     amount: '25–30 g fibre, omega-3 2-3×/week',
-    rationale: 'Cardiovascular risk rises sharply after menopause; LDL tends up, HDL tends down. Mediterranean-style diet has the strongest evidence base.',
+    rationale: 'Heart and blood-vessel risk rises after menopause; LDL cholesterol tends to go up. Mediterranean-style diet has the strongest evidence base.',
     food: 'Whole grains, beans, vegetables, fatty fish, olive oil, nuts.',
   },
 ];
@@ -54,7 +61,7 @@ const TIPS = [
 const SYMPTOM_FOCUS = [
   {
     symptom: 'Hot flashes',
-    suggestion: 'Reduce alcohol + caffeine + spicy foods if you notice they trigger. Some studies show modest benefit from soy isoflavones, vitamin E.',
+    suggestion: 'Notice whether alcohol, caffeine or spicy foods set them off for you. Supplements (soy, herbal remedies) have not shown a clear benefit (Menopause Society 2023); ask your doctor about treatments that do work.',
   },
   {
     symptom: 'Sleep',
@@ -62,11 +69,11 @@ const SYMPTOM_FOCUS = [
   },
   {
     symptom: 'Weight + body comp',
-    suggestion: 'Estrogen drop shifts fat distribution and slows metabolism slightly. Strength + protein matter more than calorie cuts.',
+    suggestion: 'Around menopause, fat tends to shift towards the belly. Strength training and enough protein help keep muscle.',
   },
   {
     symptom: 'Mood',
-    suggestion: 'Steady blood sugar (complex carbs + protein) + omega-3 + adequate B12 + vitamin D have the most consistent evidence.',
+    suggestion: 'Regular meals, activity and enough sleep support mood. If low mood lasts more than a couple of weeks, talk to your doctor.',
   },
 ];
 
