@@ -95,7 +95,7 @@ export default function ResultsRangeChart({ medicalData }: ResultsRangeChartProp
     <div>
       <h3 className="text-sm font-medium mb-3 flex items-center gap-2">
         <BarChart3 className="h-4 w-4 text-primary" aria-hidden="true" />
-        Your Results vs Healthy Ranges
+        Your results vs your lab's ranges
       </h3>
       <Card>
         <CardContent className="p-4 space-y-3">
@@ -129,7 +129,7 @@ export default function ResultsRangeChart({ medicalData }: ResultsRangeChartProp
             </div>
           ))}
           <p className="text-[9px] text-muted-foreground pt-1">
-            Shaded zone = healthy range. Dot shows where your value falls.
+            Shaded zone = your lab's range. Dot shows where your value falls.
           </p>
         </CardContent>
       </Card>

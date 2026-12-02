@@ -426,7 +426,7 @@ export default function PanelDetail() {
                         <p className="text-sm font-semibold">{getFriendlyName(s.title)}</p>
                         {s.refRange && (
                           <p className="text-[11px] text-muted-foreground">
-                            healthy range {s.refRange}{s.unit ? ` ${s.unit}` : ''}
+                            your lab's range {s.refRange}{s.unit ? ` ${s.unit}` : ''}
                           </p>
                         )}
                         {personalRange && (

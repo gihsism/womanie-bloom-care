@@ -181,7 +181,7 @@ function ValueGauge({ value, unit, refRange, status, numberStyle }: { value: str
                 }>
                   {deviationLabel}
                 </span>
-                <span>healthy {refRange}</span>
+                <span>your lab's range {refRange}</span>
               </>
             ) : (
               <>
@@ -194,7 +194,7 @@ function ValueGauge({ value, unit, refRange, status, numberStyle }: { value: str
       )}
       {markerPct === null && refRange && (
         <p className="text-[10px] text-muted-foreground">
-          Healthy range: {refRange} {unit || ''}
+          Your lab's range: {refRange} {unit || ''}
         </p>
       )}
     </div>
