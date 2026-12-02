@@ -40,6 +40,23 @@ describe('CycleDialHero when the period is late', () => {
     expect(screen.getByText(/1 day late/)).toBeTruthy();
   });
 
+  // Live (QA 2026-12-02, 04:00): on the due day itself the hero said
+  // "Day 29 of 56 · Next period in 28 days, around Wed 30 Dec" while the
+  // Today row under it said "Period likely today".
+  it('on the due day says "likely today", never "next period in 28 days"', () => {
+    vi.setSystemTime(new Date(2026, 11, 2, 4, 0));
+    model.value = {
+      loaded: true,
+      periodRecords: [{ period_start_date: '2026-11-04' }],
+      prediction: { predictedPeriodStart: new Date(2026, 11, 2), predictedOvulationDate: new Date(2026, 10, 18), averageCycleLength: 28, averagePeriodLength: 5 },
+    };
+    show();
+    expect(screen.getByRole('heading', { level: 2 }).textContent?.trim()).toBe('Day 29');
+    expect(screen.getByText('Period likely today. Log it if it started.')).toBeTruthy();
+    expect(screen.queryByText(/Next period in/)).toBeNull();
+    expect(screen.queryByText(/Day 1\b/)).toBeNull();
+  });
+
   it('on time it still shows "Day N of L" and the next period', () => {
     vi.setSystemTime(new Date(2026, 10, 26, 12, 0));
     model.value = { loaded: false, periodRecords: [], prediction: {} };
