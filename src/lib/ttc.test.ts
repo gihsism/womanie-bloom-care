@@ -133,11 +133,25 @@ describe("Home's trying-to-conceive reminders", () => {
     expect(ttcTodayTasks({ window: w(tester, inWindow), signals: tester, today: inWindow }).opkDue).toBe(true);
     // Never tested in the last 60 days: no reminder.
     expect(ttcTodayTasks({ window: w({}, inWindow), signals: {}, today: inWindow }).opkDue).toBe(false);
-    // Before and after the window.
+    // Before the window: no reminder; in it: not "late".
     const before = new Date(2026, 9, 8);
     expect(ttcTodayTasks({ window: w(tester, before), signals: tester, today: before }).opkDue).toBe(false);
-    const after = new Date(2026, 9, 17);
-    expect(ttcTodayTasks({ window: w(tester, after), signals: tester, today: after }).opkDue).toBe(false);
+    expect(ttcTodayTasks({ window: w(tester, inWindow), signals: tester, today: inWindow }).opkLate).toBe(false);
+    // Predicted window ends 16 Oct. With no positive test the reminder goes
+    // on 5 more days (it stopped on 17 Oct before), marked late.
+    for (const d of [17, 19, 21]) {
+      const late = new Date(2026, 9, d);
+      expect(ttcTodayTasks({ window: w(tester, late), signals: tester, today: late }), `Oct ${d}`).toMatchObject({ opkDue: true, opkLate: true });
+    }
+    const after = new Date(2026, 9, 22);
+    expect(ttcTodayTasks({ window: w(tester, after), signals: tester, today: after })).toMatchObject({ opkDue: false, opkLate: false });
+    // The card's headline says the same during those days.
+    expect(windowHeadline(w(tester, new Date(2026, 9, 19)), new Date(2026, 9, 19))).toMatch(/^No positive test yet\. Ovulation can come later/);
+    expect(windowHeadline(w(tester, after), after)).toBe('Your fertile window has passed for this cycle.');
+    // A positive test after the predicted window: the reminder stops.
+    const latePositive = { ...tester, [day(18)]: { notes: 'LH test: positive' } };
+    const day19 = new Date(2026, 9, 19);
+    expect(ttcTodayTasks({ window: w(latePositive, day19), signals: latePositive, today: day19 }).opkDue).toBe(false);
     // Today's test logged.
     const logged = { ...tester, [day(12)]: { notes: 'LH test: negative' } };
     expect(ttcTodayTasks({ window: w(logged, inWindow), signals: logged, today: inWindow }).opkDue).toBe(false);

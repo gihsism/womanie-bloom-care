@@ -139,6 +139,9 @@ describe('todayItems', () => {
       expect(row({ opkDue: false, bbtDue: true }).label).toBe("Today's temperature not logged yet");
       expect(row({ opkDue: true, bbtDue: true }).label).toBe("Today's ovulation test and temperature not logged yet");
       expect(ids('conception', { ttc: { opkDue: false, bbtDue: false } })).toEqual([]);
+      // Past the predicted window with no positive test yet.
+      expect(todayItems('conception', { now: NOW, ttc: { opkDue: true, opkLate: true, bbtDue: false } })[0])
+        .toEqual({ id: 'ttc-log', label: "No positive ovulation test yet: log today's test", target: `${STAGE_PAGE}#ovulation-tests` });
       // Only on the trying-to-conceive stage.
       expect(ids('menstrual-cycle', { ttc: { opkDue: true, bbtDue: true } })).toEqual([]);
       // A due stage task: below the doctor's note, above a visit this week.

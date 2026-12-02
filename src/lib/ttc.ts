@@ -123,6 +123,11 @@ export function windowHeadline(w: FertileWindow, today = new Date()): string {
     return `Fertile window starts in ${n} ${n === 1 ? 'day' : 'days'}.`;
   }
   if (t <= w.end) return 'You are in your fertile window.';
+  // No positive test and no temperature rise yet: ovulation may simply be
+  // later than the calendar predicted (same 5 days as Home's test reminder).
+  if (w.source === 'predicted' && diffD(t, w.end) <= OPK_DAYS_AFTER_WINDOW) {
+    return 'No positive test yet. Ovulation can come later than predicted, so keep testing for a few more days.';
+  }
   return 'Your fertile window has passed for this cycle.';
 }
 
@@ -180,14 +185,22 @@ export const OPK_TESTER_DAYS = 60;
 /** ...and as a temperature charter with a reading on at least BBT_MIN_DAYS of the last BBT_RECENT_DAYS days before today. */
 export const BBT_RECENT_DAYS = 7;
 export const BBT_MIN_DAYS = 3;
+/**
+ * Ovulation often comes later than the calendar predicts; with no positive
+ * test yet, the test reminder keeps going this many days past the end of the
+ * predicted window (or until a positive test, a confirmed temperature rise or
+ * a new period moves the cycle on).
+ */
+export const OPK_DAYS_AFTER_WINDOW = 5;
 
 /**
  * What Home reminds a trying-to-conceive user to log today. Only for
  * people who already use the tools, so nobody is nagged about tests she
  * doesn't do:
  *   - ovulation test: she logged a test in the last 60 days, today is in
- *     the fertile window, no positive test yet this cycle and ovulation
- *     not confirmed, and nothing logged for today;
+ *     the fertile window or up to 5 days after it (opkLate), no positive
+ *     test yet this cycle and ovulation not confirmed, and nothing logged
+ *     for today;
  *   - temperature: a reading on at least 3 of the 7 days before today and
  *     none today (charting goes on all cycle, so this is not tied to the
  *     window).
@@ -196,20 +209,22 @@ export function ttcTodayTasks(params: {
   window: FertileWindow | null;
   signals: Record<string, SignalLike>;
   today?: Date;
-}): { opkDue: boolean; bbtDue: boolean } {
+}): { opkDue: boolean; opkLate: boolean; bbtDue: boolean } {
   const { window: w, signals } = params;
   const t = dayStart(params.today ?? new Date());
   const notesOn = (offset: number) => signals[ymd(addD(t, offset))]?.notes;
 
   let tests = false;
   for (let i = 0; i < OPK_TESTER_DAYS && !tests; i++) tests = parseOpk(notesOn(-i)) != null;
-  const opkDue = !!w && tests && w.source === 'predicted' && t >= w.start && t <= w.end && parseOpk(notesOn(0)) == null;
+  const opkDue = !!w && tests && w.source === 'predicted' && t >= w.start && t <= addD(w.end, OPK_DAYS_AFTER_WINDOW)
+    && parseOpk(notesOn(0)) == null;
+  const opkLate = opkDue && !!w && t > w.end;
 
   let readings = 0;
   for (let i = 1; i <= BBT_RECENT_DAYS; i++) if (parseBbtC(notesOn(-i)) != null) readings++;
   const bbtDue = readings >= BBT_MIN_DAYS && parseBbtC(notesOn(0)) == null;
 
-  return { opkDue, bbtDue };
+  return { opkDue, opkLate, bbtDue };
 }
 
 // ─── When to see a doctor ───────────────────────────────────────────

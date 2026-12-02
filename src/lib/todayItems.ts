@@ -81,7 +81,7 @@ export interface TodaySignals {
    * for someone who tests) and today's temperature (for someone who
    * charts it) not logged yet (lib/ttc.ts ttcTodayTasks).
    */
-  ttc?: { opkDue: boolean; bbtDue: boolean } | null;
+  ttc?: { opkDue: boolean; opkLate?: boolean; bbtDue: boolean } | null;
   /**
    * Contraception, methods other than the pill: change / check /
    * replacement rows from the dates she entered (lib/contraceptionSchedule.ts).
@@ -257,6 +257,7 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
   const ttc = mode === 'conception' ? s.ttc : null;
   if (ttc && (ttc.opkDue || ttc.bbtDue)) {
     const label = ttc.opkDue && ttc.bbtDue ? "Today's ovulation test and temperature not logged yet"
+      : ttc.opkDue && ttc.opkLate ? "No positive ovulation test yet: log today's test"
       : ttc.opkDue ? "Fertile window: today's ovulation test not logged yet"
       : "Today's temperature not logged yet";
     items.push({ id: 'ttc-log', label, target: `${STAGE_PAGE}#ovulation-tests` });
