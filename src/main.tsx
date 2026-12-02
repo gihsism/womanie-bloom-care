@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import './fonts.css';
 import './index.css';
 import { reloadOnceForStaleChunk } from './lib/staleChunk';
 import { initMonitoring } from './lib/monitoring';

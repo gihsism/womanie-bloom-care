@@ -2,7 +2,9 @@ import { useNavigate } from 'react-router-dom';
 import { startLogin } from '@/lib/login';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, FileText, Brain, Shield } from 'lucide-react';
-import heroIllustration from '@/assets/hero-illustration.png';
+// WebP at the two sizes the hero is shown at (was a 1024 px PNG).
+import heroIllustration from '@/assets/hero-illustration-512.webp';
+import heroIllustration2x from '@/assets/hero-illustration-1024.webp';
 import { useAuth } from '@/contexts/AuthContext';
 
 const Hero = () => {
@@ -91,6 +93,8 @@ const Hero = () => {
               <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-3xl blur-3xl"></div>
               <img
                 src={heroIllustration}
+                srcSet={`${heroIllustration} 512w, ${heroIllustration2x} 1024w`}
+                sizes="(min-width: 1024px) 512px, min(448px, 100vw)"
                 alt="Woman looking at the Womanie app on her phone"
                 className="relative w-full h-auto rounded-3xl"
                 width={512}
