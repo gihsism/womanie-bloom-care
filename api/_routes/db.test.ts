@@ -313,14 +313,15 @@ describe('api/_routes/db security invariants', () => {
     expect(query.mock.calls[0][1]).toEqual([SESSION_USER.id, 'victim']);
 
     query.mockReset();
-    query.mockResolvedValueOnce([{ '?column?': 1 }]).mockResolvedValueOnce([{ id: 'n1' }]);
+    query.mockResolvedValueOnce([{ '?column?': 1 }]).mockResolvedValueOnce([{ '?column?': 1 }]).mockResolvedValueOnce([{ id: 'n1' }]); // connection, role, insert
     const ok = mockRes();
     await handler(
       mockReq({ table: 'doctor_notes', operation: 'insert', insertData: { doctor_id: SESSION_USER.id, patient_id: 'p1', title: 't', content: 'c' } }),
       ok,
     );
     expect(ok._status).toBe(200);
-    expect(query.mock.calls[1][0]).toMatch(/^INSERT INTO doctor_notes/);
+    expect(query.mock.calls[1][0]).toMatch(/FROM user_roles/);
+    expect(query.mock.calls[2][0]).toMatch(/^INSERT INTO doctor_notes/);
   });
 
   it('doctor_notes cannot be re-pointed at another patient', async () => {
@@ -352,15 +353,15 @@ describe('api/_routes/db security invariants', () => {
     expect(params).toEqual(['n1', SESSION_USER.id]);
 
     query.mockReset();
-    query.mockResolvedValueOnce([{ '?column?': 1 }]).mockResolvedValueOnce([{ id: 'n1' }]);
+    query.mockResolvedValueOnce([{ '?column?': 1 }]).mockResolvedValueOnce([{ '?column?': 1 }]).mockResolvedValueOnce([{ id: 'n1' }]); // connection, role, update
     const ok = mockRes();
     await handler(
       mockReq({ table: 'doctor_notes', operation: 'update', updateData: { title: 'x', content: 'y' }, filters: [['id', 'eq', 'n1']] }),
       ok,
     );
     expect(ok._status).toBe(200);
-    expect(query.mock.calls[1][0]).toMatch(/^UPDATE doctor_notes/);
-    expect(query.mock.calls[1][0]).toMatch(/doctor_id = \$\d/);
+    expect(query.mock.calls[2][0]).toMatch(/^UPDATE doctor_notes/);
+    expect(query.mock.calls[2][0]).toMatch(/doctor_id = \$\d/);
   });
 
   it('doctor_notes update without a note id is refused before any query', async () => {
@@ -374,12 +375,36 @@ describe('api/_routes/db security invariants', () => {
   });
 
   it('a doctor can still delete her own note after the connection ends', async () => {
-    query.mockResolvedValueOnce([{ id: 'n1' }]);
+    query.mockResolvedValueOnce([{ '?column?': 1 }]).mockResolvedValueOnce([{ id: 'n1' }]); // role, delete
     const res = mockRes();
     await handler(mockReq({ table: 'doctor_notes', operation: 'delete', filters: [['id', 'eq', 'n1']] }), res);
     expect(res._status).toBe(200);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[1][0]).toMatch(/^DELETE FROM doctor_notes WHERE id = \$1 AND doctor_id = \$2/);
+  });
+
+  it('a revoked, rejected or pending doctor (no doctor role) cannot delete a note either', async () => {
+    query.mockResolvedValueOnce([]); // role lookup: none
+    const res = mockRes();
+    await handler(mockReq({ table: 'doctor_notes', operation: 'delete', filters: [['id', 'eq', 'n1']] }), res);
+    expect(res._status).toBe(403);
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0][0]).toMatch(/^DELETE FROM doctor_notes WHERE id = \$1 AND doctor_id = \$2/);
+    expect(query.mock.calls[0][0]).toMatch(/FROM user_roles/);
+  });
+
+  it('a revoked doctor cannot cancel or close out a visit, and the UPDATE never runs', async () => {
+    query.mockImplementation(async (text: string) => {
+      if (/FROM appointments WHERE id = \$1/.test(text)) {
+        return [{ patient_id: 'p1', doctor_id: SESSION_USER.id, status: 'scheduled', scheduled_at: '2020-01-01T10:00:00Z', duration: 30, notes: null }];
+      }
+      return []; // no doctor role
+    });
+    for (const updateData of [{ status: 'completed' }, { status: 'no_show' }]) {
+      const res = mockRes();
+      await handler(mockReq({ table: 'appointments', operation: 'update', updateData, filters: [['id', 'eq', 'a1']] }), res);
+      expect(res._status).toBe(403);
+    }
+    expect(query.mock.calls.some(c => /^UPDATE appointments/.test(String(c[0])))).toBe(false);
   });
 
   it('medications stay owner-only: a doctor cannot read a patient\'s medicines through /api/db', async () => {
@@ -570,6 +595,7 @@ describe('api/_routes/db: doctor booking alerts on a patient cancel', () => {
       if (/FROM appointments WHERE id = \$1/.test(text)) return [{ ...APT, status: 'scheduled' }];
       if (/^UPDATE appointments/.test(text)) return [{ ...APT, status: newStatus }];
       if (/FROM push_subscriptions/.test(text)) return subs;
+      if (/FROM user_roles/.test(text)) return [{ '?column?': 1 }];
       return [];
     });
   }

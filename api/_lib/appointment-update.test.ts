@@ -11,10 +11,12 @@ function row(over: Partial<Record<string, unknown>> = {}) {
   return { patient_id: PATIENT, doctor_id: DOCTOR, status: 'scheduled', scheduled_at: FUTURE, duration: 30, notes: null, ...over };
 }
 
-function q(aptRow: unknown | null, clash = false) {
+// isDoctor: whether the caller still holds the 'doctor' role (approved).
+function q(aptRow: unknown | null, clash = false, isDoctor = true) {
   return vi.fn(async (text: string) => {
     if (/FROM appointments WHERE id = \$1/.test(text)) return aptRow ? [aptRow] : [];
     if (/SELECT 1 FROM appointments a/.test(text)) return clash ? [{ '?column?': 1 }] : [];
+    if (/FROM user_roles/.test(text)) return isDoctor ? [{ '?column?': 1 }] : [];
     return [];
   });
 }
@@ -91,6 +93,23 @@ describe('checkAppointmentUpdate', () => {
   });
 
   describe('doctor (DoctorAppointments.tsx)', () => {
+    it('a revoked, rejected or pending doctor (no doctor role) changes nothing', async () => {
+      for (const [data, at, status] of [
+        [{ status: 'cancelled', notes: 'Cancelled by doctor: ill' }, FUTURE, 'scheduled'],
+        [{ status: 'completed' }, PAST, 'scheduled'],
+        [{ status: 'no_show' }, PAST, 'scheduled'],
+        [{ status: 'scheduled' }, PAST, 'completed'],
+      ] as const) {
+        const r = await checkAppointmentUpdate(q(row({ scheduled_at: at, status }), false, false), DOCTOR, byId, data, NOW);
+        expect(r).toMatchObject({ ok: false, status: 403 });
+      }
+    });
+
+    it('the patient side does not depend on any role', async () => {
+      const r = await checkAppointmentUpdate(q(row(), false, false), PATIENT, byId, { status: 'cancelled' }, NOW);
+      expect(r).toEqual({ ok: true });
+    });
+
     it('keeps cancel-with-reason on an upcoming visit', async () => {
       const r = await checkAppointmentUpdate(q(row()), DOCTOR, byId, { status: 'cancelled', notes: 'Cancelled by doctor: ill' }, NOW);
       expect(r).toEqual({ ok: true });

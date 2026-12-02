@@ -18,4 +18,6 @@ export async function hasDoctorRole(query: Query, userId: string): Promise<boole
 }
 
 // Tables only a doctor may write (their own rows, by doctor_id).
-export const DOCTOR_ONLY_WRITE_TABLES: ReadonlySet<string> = new Set(['doctor_schedule', 'consultation_settings']);
+// doctor_notes too: a revoked, rejected or pending account cannot add,
+// edit or delete a note (insert/update also need an approved connection).
+export const DOCTOR_ONLY_WRITE_TABLES: ReadonlySet<string> = new Set(['doctor_schedule', 'consultation_settings', 'doctor_notes']);

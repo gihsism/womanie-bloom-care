@@ -23,11 +23,13 @@
 //   can never mark a visit completed/no-show, reopen a doctor's
 //   cancellation, or edit notes outside a cancellation.
 
+import { hasDoctorRole } from './doctor-account.js';
+
 export const DOCTOR_CANCEL_PREFIX = 'Cancelled by doctor';
 // The doctor's reason box takes 500 characters, plus the prefix.
 const MAX_DOCTOR_CANCEL_NOTE = 600;
 const DOCTOR_CANCEL_NOTE = /^Cancelled by doctor:\s*\S/i;
-const DOCTOR_STATUSES =new Set(['scheduled', 'cancelled', 'completed', 'no_show']);
+const DOCTOR_STATUSES = new Set(['scheduled', 'cancelled', 'completed', 'no_show']);
 const CLOSED = new Set(['cancelled', 'completed', 'no_show', 'no-show']);
 
 type Query = (text: string, params: unknown[]) => Promise<unknown[]>;
@@ -74,6 +76,11 @@ export async function checkAppointmentUpdate(
   if (apt.doctor_id === userId) {
     if (next !== undefined && (typeof next !== 'string' || !DOCTOR_STATUSES.has(next))) {
       return deny(400, 'Invalid appointment status');
+    }
+    // Only while she is an approved doctor: a revoked, rejected or pending
+    // account (no 'doctor' role) changes nothing on any visit.
+    if (!(await hasDoctorRole(query, userId))) {
+      return deny(403, 'Only an approved doctor account can change this visit');
     }
     return checkDoctorUpdate(current, next as string | undefined, notes, upcoming);
   }
