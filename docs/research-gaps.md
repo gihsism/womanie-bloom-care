@@ -2056,10 +2056,39 @@ pharmacist / doctor named, 145 for poisoning. Sound; no change.
 - **Breastfeeding and first-foods guidance** (how long to breastfeed, when to start
   solids; Stillförderung Schweiz, SGE / BLV): not in the app; figures not checked
   this round; same free path if wanted.
-- A Swiss source for medicines in pregnancy and breastfeeding (Swiss Teratogen
-  Information Service, CHUV) is not in the library; free hand-written item possible.
-- The library's BAG maternity item could add the 16 / 10 home visits and the 3
-  breastfeeding sessions (summary edit + offline re-embed).
+- ~~A Swiss source for medicines in pregnancy and breastfeeding (STIS) is not in
+  the library.~~ ~~The BAG maternity item lacks the 16 / 10 home visits.~~ Both
+  done 2026-12-02, see below.
+
+### Follow-up: two Swiss sources added (free, offline)
+
+- **STIS (Swiss Teratogen Information Service, CHUV Lausanne)**, new publisher
+  "STIS (CHUV)" in `guideline-page.ts`, item `gp-stis-patientes-…` written by hand
+  from chuv.ch/fr/stis, /en-bref and /patientes (read 2026-12-02): advises health
+  professionals on medicines and other substances in pregnancy and breastfeeding;
+  patients ask their doctor, pharmacist or midwife to contact it; GP or
+  gynaecologist can refer to the CHUV pregnancy-and-medicines consultation. It
+  gives **no safety verdict on any medicine**, so it never stands in for a
+  medicine-specific source. Keywords kept narrow (no bare "can I take",
+  "pregnant" or "swiss") so a named medicine's own source still leads.
+- **BAG maternity item**: summary and key points now give the midwife home visits
+  (usually to day 56; at most 16 after a first birth, caesarean, premature or
+  multiple birth, otherwise 10; more only on a doctor's order) and that one of the
+  three breastfeeding sessions can be before the birth.
+- **Chat**: `MEDICINE_RULES` now says that for a pregnancy or breastfeeding
+  medicine question the chat may add that her doctor, pharmacist or midwife can ask
+  STIS, cite it only when it is a numbered source, never as proof of safety, and
+  that she should not stop a prescribed medicine on her own.
+- `scripts/research/swiss-sources.mjs` then `embed-library.mjs` (offline). Retrieval
+  pinned in `ask-ai-audit.test.ts` (round 25 block): STIS first for "is it safe to
+  take medication while pregnant", "took a medicine before I knew", "which
+  medicines while breastfeeding"; LactMed ibuprofen still first; paracetamol keeps
+  its own reviews first; coffee gets no STIS; the home-visit question gets the BAG
+  item first.
+- Seen, left: "Can I take antidepressants while pregnant?" puts STIS first (by
+  meaning), with the antidepressant reviews right behind it; "What does Swiss
+  insurance cover in pregnancy?" has STIS third among six Swiss items. Neither
+  changes a safety answer (the rules need a medicine-specific source for a verdict).
 
 ## Data-quality notes found during the audit
 

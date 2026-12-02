@@ -37,19 +37,20 @@ export const SWISS_SOURCES = [
     title: 'Health insurance: maternity benefits (what Swiss basic insurance covers in pregnancy and after the birth)',
     year: 2026,
     summary:
-      'The Swiss Federal Office of Public Health (BAG) explains what basic health insurance pays for in pregnancy and after the birth. In a normal pregnancy it covers seven check-ups with a doctor or midwife, one ultrasound scan at weeks 12 to 14 and one at weeks 20 to 23, and the first-trimester test for the risk of trisomy 21, 18 and 13. More scans are covered in a high-risk pregnancy when the gynaecologist finds them necessary. Maternity services cost nothing extra: no deductible or co-payment, and from week 13 until eight weeks after the birth other medical care is free of cost-sharing too.',
+      'The Swiss Federal Office of Public Health (BAG) explains what basic health insurance pays for in pregnancy and after the birth. In a normal pregnancy it covers seven check-ups with a doctor or midwife, one ultrasound scan at weeks 12 to 14 and one at weeks 20 to 23, and the first-trimester test for the risk of trisomy 21, 18 and 13. More scans are covered in a high-risk pregnancy when the gynaecologist finds them necessary. Maternity services cost nothing extra: no deductible or co-payment, and from week 13 until eight weeks after the birth other medical care is free of cost-sharing too. After the birth it pays for midwife home visits, usually up to 56 days: at most 16 after a first birth, a caesarean, a premature or a multiple birth, otherwise at most 10.',
     keyPoints: [
       'A normal pregnancy: seven check-ups and two ultrasound scans (weeks 12 to 14 and weeks 20 to 23) are covered.',
       'The first-trimester test (nuchal scan at weeks 12 to 14 plus a blood test) for trisomy 21, 18 and 13 is covered.',
       'A NIPT blood test is covered from week 12 if the risk of a trisomy is 1 in 1000 or higher.',
       'Amniocentesis or a placenta biopsy (CVS) is covered if the first-trimester risk is 1 in 380 or higher, or if NIPT strongly suggests a trisomy.',
       'No deductible or co-payment for maternity services; from week 13 until eight weeks after the birth none for other medical care either.',
-      'After the birth: a check between weeks 6 and 10, three breastfeeding-advice sessions and a 150-franc contribution to a birth-preparation course.',
+      'After the birth: a check between weeks 6 and 10, three breastfeeding-advice sessions (one can be before the birth) and a 150-franc contribution to a birth-preparation course.',
+      'Midwife home visits after the birth, usually up to 56 days: at most 16 after a first birth, a caesarean, a premature or a multiple birth, otherwise at most 10; more, or later than day 56, only on a doctor\'s order.',
     ],
     lifeStages: ['pregnancy', 'postpartum'],
     topics: ['prenatal-screening'],
-    tags: ['switzerland', 'health insurance', 'prenatal care', 'ultrasound', 'nipt', 'first-trimester test'],
-    keywords: ['switzerland', 'swiss', 'insurance', 'krankenkasse', 'covered', 'cost', 'pay', 'check-ups', 'scan', 'ultrasound', 'nipt', 'first trimester test', 'amniocentesis', 'midwife', 'deductible'],
+    tags: ['switzerland', 'health insurance', 'prenatal care', 'ultrasound', 'nipt', 'first-trimester test', 'midwife home visits'],
+    keywords: ['switzerland', 'swiss', 'insurance', 'krankenkasse', 'covered', 'cost', 'pay', 'check-ups', 'scan', 'ultrasound', 'nipt', 'first trimester test', 'amniocentesis', 'midwife', 'deductible', 'home visits', 'midwife visits after birth', 'wochenbett', 'breastfeeding advice', 'postnatal check'],
   },
   {
     url: 'https://www.bag.admin.ch/dam/it/sd-web/hB7uwEMylr2J/Kommentar%20zu%20den%20%C3%84nderungen%20der%20KLV%20per%201.7.2026%20und%201.1.2027.pdf',
@@ -499,6 +500,32 @@ SWISS_SOURCES.push({
   topics: ['healthy-ageing', 'physical-activity-women'],
   tags: ['switzerland', 'physical activity', 'exercise', 'strength training', 'balance', 'falls', 'older adults'],
   keywords: ['switzerland', 'swiss', 'exercise', 'physical activity', 'how much exercise', 'minutes per week', 'strength training', 'muscle strengthening', 'balance', 'falls', 'walking', 'after menopause', 'older women', 'bone', 'hepa', 'baspo'],
+});
+
+// Round 25 (2026-12-02): who in Switzerland answers "can I take this medicine
+// while pregnant or breastfeeding?". Read on chuv.ch/fr/stis, /en-bref and
+// /patientes. It names a service and the route to it; it makes no safety
+// verdict on any medicine, so the chat still needs a medicine-specific source
+// for that.
+SWISS_SOURCES.push({
+  url: 'https://www.chuv.ch/fr/stis/patientes',
+  title: 'Medicines in pregnancy and breastfeeding: the Swiss Teratogen Information Service (STIS, CHUV Lausanne) and how to get individual advice',
+  year: 2026,
+  fetchedAt: '2026-12-02T12:00:00.000Z',
+  summary:
+    'The Swiss Teratogen Information Service (STIS), part of clinical pharmacology at the Lausanne University Hospital (CHUV) since 1996 and founded in 1975, advises health professionals across Switzerland on the safety and risks of medicines and other substances in pregnancy and while breastfeeding, including exposures before a pregnancy was known. It does not take questions from patients directly: a pregnant or breastfeeding woman can ask her doctor, pharmacist or midwife to contact STIS for advice on her own situation. Her GP or gynaecologist can also refer her to the CHUV consultation on pregnancy and medicines, meant for women who need a long-term or short-term treatment in pregnancy; it weighs the risks and benefits of the treatment and, if she plans to breastfeed, whether to continue it while breastfeeding. STIS also collects reported exposures and the outcome for the child, and studies the safety of specific medicines in pregnancy with the European network ENTIS. The service gives no general list of safe or unsafe medicines on its patient page.',
+  keyPoints: [
+    'STIS (CHUV Lausanne) is the Swiss advice service on medicines and other substances in pregnancy and breastfeeding, for health professionals.',
+    'Patients do not contact STIS directly: ask your doctor, pharmacist or midwife to contact it for advice on your situation.',
+    'Your GP or gynaecologist can refer you to the CHUV pregnancy-and-medicines consultation if you need treatment in pregnancy; it also covers continuing treatment while breastfeeding.',
+    'The patient page gives no list of safe or unsafe medicines; decisions are made individually with a health professional.',
+  ],
+  lifeStages: ['pregnancy', 'postpartum', 'conception'],
+  topics: ['medications-pregnancy', 'medicines-breastfeeding'],
+  tags: ['switzerland', 'medicines in pregnancy', 'medicines while breastfeeding', 'teratogen information', 'pharmacist'],
+  // No bare "can i take" / "pregnant" / "swiss": a named medicine's own source
+  // should lead, and insurance questions should not pull this in.
+  keywords: ['medicine in pregnancy', 'medicines in pregnancy', 'medication in pregnancy', 'medicines while breastfeeding', 'medication while breastfeeding', 'which medicines', 'teratogen', 'stis', 'chuv', 'before i knew i was pregnant', 'exposure in pregnancy'],
 });
 
 export const OTHER_SOURCES = [
