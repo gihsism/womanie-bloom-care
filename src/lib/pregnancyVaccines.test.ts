@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { gestationalWeek, rsvFitsDueDate, vaccinesDueNow } from './pregnancyVaccines';
+import { gestationalDay, gestationalWeek, rsvFitsDueDate, vaccinesDueNow } from './pregnancyVaccines';
 import { pillPackDay, parsePillStatus } from './pillLog';
 import { lastMoodCheckFrom } from '@/hooks/useTodaySignals';
 
@@ -38,6 +38,25 @@ describe('pregnancy vaccines due now', () => {
     expect(gestationalWeek(new Date(2027, 0, 25), now)).toBe(31); // 63 days before due = day 217 = week 31
     expect(gestationalWeek(null, now)).toBeNull();
     expect(gestationalWeek(new Date(2028, 0, 1), now)).toBeNull();
+  });
+
+  it('RSV window is 32+0 to 36+0 (BAG Bulletin, Update 2026): due on 36+0, passed from 36+1', () => {
+    const due = new Date(2027, 0, 24); // in the Oct-Mar season
+    const at = (days: number) => { const d = new Date(due); d.setDate(d.getDate() - 280 + days); return d; };
+    const rsv = (days: number) => {
+      const now = at(days);
+      return vaccinesDueNow({}, gestationalWeek(due, now), due, now).some(v => v.key === 'rsv');
+    };
+    expect(rsv(32 * 7 - 1)).toBe(false); // 31+6
+    expect(rsv(32 * 7)).toBe(true); // 32+0
+    expect(rsv(36 * 7)).toBe(true); // 36+0, last day
+    expect(rsv(36 * 7 + 1)).toBe(false); // 36+1: the week-only rule said yes until 36+6
+    expect(rsv(36 * 7 + 6)).toBe(false);
+    expect(gestationalDay(due, at(252))).toBe(252);
+    // Tdap is unchanged: catch-up through 37+6 (2 weeks before the due date)
+    const tdap = (days: number) => { const now = at(days); return vaccinesDueNow({}, gestationalWeek(due, now), due, now).some(v => v.key === 'tdap'); };
+    expect(tdap(37 * 7 + 6)).toBe(true);
+    expect(tdap(38 * 7)).toBe(false);
   });
 });
 
