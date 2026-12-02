@@ -37,6 +37,13 @@ describe('screenings due for Home', () => {
     expect(screeningsDueForHome(records, 'post-menopause', TODAY)[0]).toMatchObject({ id: 'dexa', name: 'Bone density scan', overdue: true });
   });
 
+  it('no Home reminder for a test no guideline recommends routinely (thyroid); the card keeps it', () => {
+    const records = parseScreeningRecords({ thyroid: { lastDone: '2020-01-01' } });
+    expect(screeningsDueForHome(records, 'menopause', TODAY)).toEqual([]);
+    expect(SCREENING_SCHEDULE.find(s => s.id === 'thyroid')?.basis).toBe('not-routine');
+    expect(SCREENING_SCHEDULE.filter(s => s.basis === 'app').map(s => s.id)).toEqual(['dexa', 'cholesterol']);
+  });
+
   it('ignores junk in the stored records', () => {
     expect(parseScreeningRecords(null)).toEqual({});
     expect(parseScreeningRecords([1, 2])).toEqual({});
