@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CalendarSync, Check, X, RefreshCw, Baby, Egg, AlertCircle } from 'lucide-react';
 import { labNumber } from '@/lib/labValue';
+import { shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 
 interface LabResult {
   title: string;
@@ -33,12 +34,25 @@ export interface CycleSuggestion {
   priority: number; // lower = higher priority
 }
 
-function getHormone(labs: LabResult[], names: string[]): { value: number; date: string | null } | null {
+/**
+ * With a marker, `value` is in the conventional unit the rules compare
+ * against (Swiss nmol/L, pmol/L converted, lib/labUnits.ts); `shown` is
+ * her own value and unit for the sentence.
+ */
+function getHormone(labs: LabResult[], names: string[], marker?: LabMarker, fallbackUnit = ''): { value: number; shown: string; date: string | null } | null {
   for (const name of names) {
     const match = labs.find(
       l => l.title.toLowerCase().includes(name.toLowerCase()) && l.value && labNumber(l.value) !== null
     );
-    if (match) return { value: (labNumber(match.value) as number), date: match.date_recorded };
+    if (match) {
+      const lab = labNumber(match.value) as number;
+      const unit = match.unit || (marker ? null : fallbackUnit);
+      return {
+        value: marker ? toConventional(marker, lab, match.unit).value : lab,
+        shown: shownValue(lab, unit, marker),
+        date: match.date_recorded,
+      };
+    }
   }
   return null;
 }
@@ -46,13 +60,13 @@ function getHormone(labs: LabResult[], names: string[]): { value: number; date: 
 function generateSuggestions(labs: LabResult[], lifeStage?: string | null): CycleSuggestion[] {
   const suggestions: CycleSuggestion[] = [];
 
-  const progesterone = getHormone(labs, ['Progesterone']);
-  const estradiol = getHormone(labs, ['Estradiol', 'E2', 'Oestradiol']);
+  const progesterone = getHormone(labs, ['Progesterone'], 'progesterone');
+  const estradiol = getHormone(labs, ['Estradiol', 'E2', 'Oestradiol'], 'estradiol');
   const lh = getHormone(labs, ['LH', 'Luteinizing Hormone']);
   const fsh = getHormone(labs, ['FSH', 'Follicle Stimulating Hormone']);
-  const hcg = getHormone(labs, ['HCG', 'hCG', 'Beta-HCG', 'Beta HCG']);
+  const hcg = getHormone(labs, ['HCG', 'hCG', 'Beta-HCG', 'Beta HCG'], undefined, 'mIU/mL');
   const tsh = getHormone(labs, ['TSH']);
-  const amh = getHormone(labs, ['AMH', 'Anti-Mullerian Hormone']);
+  const amh = getHormone(labs, ['AMH', 'Anti-Mullerian Hormone'], 'amh');
 
   // Ovulation confirmation via progesterone
   if (progesterone && progesterone.value > 5) {
@@ -62,7 +76,7 @@ function generateSuggestions(labs: LabResult[], lifeStage?: string | null): Cycl
       type: 'ovulation_confirmed',
       title: 'Ovulation confirmed by progesterone',
       emoji: '🥚',
-      description: `Your progesterone level (${progesterone.value} ${labs.find(l => l.title.toLowerCase().includes('progesterone'))?.unit || 'ng/mL'}) confirms that ovulation occurred${testDate ? ` around the time of your test` : ''}.`,
+      description: `Your progesterone level (${progesterone.shown}) confirms that ovulation occurred${testDate ? ` around the time of your test` : ''}.`,
       actionLabel: 'Mark ovulation in calendar',
       detail: testDate
         // Round 10: "5-7 days before your blood test" removed; one
@@ -98,7 +112,7 @@ function generateSuggestions(labs: LabResult[], lifeStage?: string | null): Cycl
       type: 'pregnancy_detected',
       title: hcg.value > 1000 ? 'Pregnancy confirmed' : 'Pregnancy likely',
       emoji: '🤰',
-      description: `Your HCG level (${hcg.value} ${labs.find(l => l.title.toLowerCase().includes('hcg'))?.unit || 'mIU/mL'}) ${hcg.value > 1000 ? 'confirms pregnancy' : 'indicates pregnancy'}.`,
+      description: `Your HCG level (${hcg.shown}) ${hcg.value > 1000 ? 'confirms pregnancy' : 'indicates pregnancy'}.`,
       actionLabel: 'Switch to pregnancy mode',
       detail: 'Would you like to switch your app to pregnancy tracking mode? This will update your dashboard with pregnancy milestones, baby development info, and prenatal care reminders.',
       confidence: hcg.value > 1000 ? 'high' : 'medium',
@@ -110,7 +124,7 @@ function generateSuggestions(labs: LabResult[], lifeStage?: string | null): Cycl
       type: 'irregularity_flag',
       title: 'Possible early pregnancy',
       emoji: '🤰',
-      description: `Your HCG level (${hcg.value} ${labs.find(l => l.title.toLowerCase().includes('hcg'))?.unit || 'mIU/mL'}) is mildly elevated.`,
+      description: `Your HCG level (${hcg.shown}) is mildly elevated.`,
       actionLabel: 'Monitor & retest',
       detail: 'A mildly elevated HCG may indicate very early pregnancy. A repeat test in 48-72 hours can confirm if levels are doubling.',
       confidence: 'low',
@@ -160,7 +174,7 @@ function generateSuggestions(labs: LabResult[], lifeStage?: string | null): Cycl
       type: 'irregularity_flag',
       title: 'Low ovarian reserve — consider fertility timeline',
       emoji: '⏳',
-      description: `Your AMH (${amh.value} ${labs.find(l => l.title.toLowerCase().includes('amh'))?.unit || 'ng/mL'}) indicates a lower egg reserve than average.`,
+      description: `Your AMH (${amh.shown}) indicates a lower egg reserve than average.`,
       actionLabel: 'Add fertility tracking',
       detail: 'If you\'re planning to conceive, time may be an important factor. Consider discussing egg freezing or accelerated timelines with a fertility specialist. Enhanced fertility tracking can help optimize your chances.',
       confidence: amh.value < 0.5 ? 'high' : 'medium',

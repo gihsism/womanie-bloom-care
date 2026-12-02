@@ -10,6 +10,7 @@ import { format, parseISO, differenceInDays } from 'date-fns';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { healthTone } from '@/lib/medical-utils';
+import { toConventional } from '@/lib/labUnits';
 
 // "Your AMH vs typical for your age" card. Anti-Müllerian Hormone is
 // the cleanest single signal of ovarian reserve and it declines with
@@ -69,16 +70,17 @@ export default function AmhAgeContext({ mode }: AmhAgeContextProps) {
     if (!user) return;
     const { data } = await db
       .from('current_extracted_data')
-      .select('title, value, date_recorded')
+      .select('title, value, unit, date_recorded')
       .eq('user_id', user.id)
       .eq('data_type', 'lab_result');
     const points: AmhHistoryPoint[] = [];
-    for (const r of (data ?? []) as Array<{ title: string; value: string | null; date_recorded: string | null }>) {
+    for (const r of (data ?? []) as Array<{ title: string; value: string | null; unit?: string | null; date_recorded: string | null }>) {
       if (hormoneKeyForTitle(r.title) !== 'amh') continue;
       if (!r.date_recorded) continue;
       const v = parseLabValue(r.value);
       if (v === null) continue;
-      points.push({ value: v, date: r.date_recorded });
+      // In ng/mL like the trend line, whether the lab reported ng/mL or pmol/L.
+      points.push({ value: Math.round(toConventional('amh', v, r.unit).value * 100) / 100, date: r.date_recorded });
     }
     points.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
     setHistory(points);
