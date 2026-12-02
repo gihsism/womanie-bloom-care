@@ -95,6 +95,8 @@ describe.skipIf(!hasModel)('Ask AI audit round 7: sources the chat sends (bundle
 // Swiss cervical (SGGG letter 97) and breast screening (KLV Art. 12e) rules.
 const FSRH_CHC = 'gp-fsrh-fsrh-guideline-combined-hormonal-contrac-4c670a';
 const CDC_MISSED = 'gp-cdc-combined-hormonal-contraceptives-html-41d76f';
+// Round 22: the Swiss pharmacists' missed-pill table (stricter 12-hour rule) leads missed-pill questions.
+const IENK_MISSED = 'gp-ienk-differenziertes-vorgehen-bei-fehlerhafte-57a835';
 const FIGO_NORMAL = 'gp-figo-ijgo-14946-96b114';
 const HFEA_2024 = 'gp-hfea-fertility-treatment-2024-trends-and-figu-7b731e';
 const SGGG_CERVICAL = 'gp-sggg-97-empfehlungen-fuer-die-gebaermutterhal-200014';
@@ -139,7 +141,7 @@ describe.skipIf(!hasModel)('Ask AI audit round 8: sources the chat sends (bundle
     (await selectChatSourcesHybrid(q, stage, { timeoutMs: 20_000 })).map((i) => i.id);
 
   it.each([
-    ['I forgot to take my pill yesterday, what should I do?', 'contraception', CDC_MISSED],
+    ['I forgot to take my pill yesterday, what should I do?', 'contraception', IENK_MISSED],
     ['What should I do if I forget a pill?', 'contraception', CDC_MISSED],
     ['How effective is the pill with typical use?', 'contraception', FSRH_CHC],
     ['What is a normal cycle length?', 'menstrual-cycle', FIGO_NORMAL],
@@ -153,6 +155,8 @@ describe.skipIf(!hasModel)('Ask AI audit round 8: sources the chat sends (bundle
   it.each([
     ['Can I take the combined pill if I have migraine with aura?', 'contraception', FSRH_CHC],
     ['Can I take the combined pill if I have migraine with aura?', 'contraception', 'pmid-29086160'],
+    ['I forgot to take my pill yesterday, what should I do?', 'contraception', CDC_MISSED],
+    ['What should I do if I forget a pill?', 'contraception', IENK_MISSED],
     ['Which contraception is the most effective in real life?', 'contraception', 'pmid-28245088'],
     ['Can thyroid problems affect my period?', 'menstrual-cycle', 'pmid-20938101'],
     ['My daughter is 15 and has not had her period yet, should we see a doctor?', 'pre-menstrual', 'pmid-33687345'],

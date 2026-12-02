@@ -8,7 +8,7 @@ import { test, expect, apiDb, currentUserId } from './helpers';
 //      paper (print media).
 //   b) contraception: "Missed-pill steps for your pill" opens the sheet;
 //      "Under 3 h" is a late pill (still protected, no extra protection),
-//      "48 h or more" is missed for every pill type (extra protection and
+//      "More than 36 h" is missed for every pill type (extra protection and
 //      at least two steps); "change pill type" closes it.
 //
 // afterAll puts back profiles.life_stage / pregnancy_due_date and the
@@ -113,7 +113,7 @@ test('contraception: the missed-pill sheet tells a late pill from a missed one',
   await expect(title).toHaveText('Late, but you are still protected');
   await expect(sheet.getByText('Extra protection:')).toHaveCount(0);
 
-  await sheet.getByRole('button', { name: '48 h or more', exact: true }).click();
+  await sheet.getByRole('button', { name: 'More than 36 h', exact: true }).click();
   await expect(title).toHaveText(/missed/i);
   await expect(sheet.getByText('Extra protection:')).toBeVisible();
   expect(await sheet.getByRole('list').first().getByRole('listitem').count()).toBeGreaterThanOrEqual(2);

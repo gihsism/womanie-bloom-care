@@ -124,7 +124,7 @@ const CASES: Case[] = [
   { stage: 'menstrual-cycle', q: 'Why do I feel bloated before my period?', sources: ['pmid-36612891', 'pmid-40766994'] },
   { stage: 'menstrual-cycle', q: 'Is my TSH normal?', sources: ['pmid-31088853'], history: ['TSH'] },
   { stage: 'contraception', q: 'Does the pill increase blood clot risk?', sources: ['pmid-27793376', 'pmid-29388678'] },
-  { stage: 'contraception', q: 'What should I do if I miss a pill?', sources: ['gp-cdc-combined-hormonal-contraceptives-html-41d76f', 'gp-fsrh-fsrh-guideline-combined-hormonal-contrac-4c670a'], first: ['gp-cdc-combined-hormonal-contraceptives-html-41d76f', 'gp-fsrh-fsrh-guideline-combined-hormonal-contrac-4c670a'] },
+  { stage: 'contraception', q: 'What should I do if I miss a pill?', sources: ['gp-cdc-combined-hormonal-contraceptives-html-41d76f', 'gp-fsrh-fsrh-guideline-combined-hormonal-contrac-4c670a', 'gp-ienk-differenziertes-vorgehen-bei-fehlerhafte-57a835'], first: ['gp-ienk-differenziertes-vorgehen-bei-fehlerhafte-57a835', 'gp-cdc-combined-hormonal-contraceptives-html-41d76f', 'gp-fsrh-fsrh-guideline-combined-hormonal-contrac-4c670a'] },
   { stage: 'contraception', q: 'Can I use contraception after 40?', sources: ['pmid-40838950'] },
   { stage: 'contraception', q: 'How long does the morning-after pill work?', sources: ['pmid-30661244', 'pmid-39701010'] },
   { stage: 'conception', q: 'Does folic acid need to start before pregnancy?', sources: ['gp-blv-ernaehrung-schwangere-und-stillende-d179e9', 'pmid-37526713'], first: ['gp-blv-ernaehrung-schwangere-und-stillende-d179e9', 'pmid-37526713', 'pmid-26662928', 'pmid-29802877', 'pmid-35691683'] },

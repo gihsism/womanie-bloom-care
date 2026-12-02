@@ -459,6 +459,27 @@ export const SWISS_SOURCES = [
 // normal cycle length, IVF success by age). Same rules: hand-written
 // summaries in our own words with a link; no tag "switzerland", so they
 // get no Swiss lift.
+SWISS_SOURCES.push({
+  url: 'https://sexuelle-gesundheit.ch/assets/docs/Differenziertes-Vorgehen-bei-fehlerhafter-hormonellen-Verhutung-Okt.2021.pdf',
+  title: 'Missed pill, ring or patch: when Swiss pharmacists give emergency contraception (IENK / pharmaSuisse table, 2021)',
+  year: 2021,
+  fetchedAt: '2026-12-02T12:00:00.000Z',
+  summary:
+    'The Swiss expert group on emergency contraception (IENK) and the pharmacists\' association pharmaSuisse set out what to do after a mistake with hormonal contraception and sex in the last 5 days; Swiss pharmacies follow it. For a combined pill (21 pills then a 7-day break), a pill taken up to 12 hours late does not reduce protection; more than 12 hours late counts as missed. One pill missed in the first week: emergency contraception is needed, plus condoms for 7 days. One pill missed in the second week, with the pills before taken correctly: nothing more is needed. One pill missed in the third week, with the pills before taken correctly: no emergency contraception; either run straight into the next pack or take a break of up to 7 days counting the missed day. Two or more pills missed in the last 7 days, in any week: emergency contraception is needed, plus 7 days of condoms (in the third week, no break). For the desogestrel mini-pill the limit is also 12 hours; a missed pill later than the first week needs 7 days of condoms. A ring out of the vagina for less than 3 hours does not reduce protection. Levonorgestrel is the first choice for women using hormonal contraception (within 72 hours); after ulipristal (up to 120 hours) the pill, ring or patch is paused for 5 days, with condoms until the end of the new pack. Pills with placebo tablets and newer pills (for example with estradiol) follow their own leaflet. The IENK updated its emergency-contraception recommendations in May 2026.',
+  keyPoints: [
+    'Combined pill: up to 12 hours late does not reduce protection; more than 12 hours late counts as missed.',
+    'One pill missed in week 1: emergency contraception if there was sex in the last 5 days, plus 7 days of condoms.',
+    'One pill missed in week 2 or 3 with the pills before taken correctly: no emergency contraception; in week 3, run into the next pack or take a short break.',
+    'Two or more pills missed in the last 7 days, in any week: emergency contraception plus 7 days of condoms.',
+    'Desogestrel mini-pill: missed after 12 hours; later than the first week, 7 days of condoms.',
+    'For pill users, levonorgestrel is the first-choice emergency pill; after ulipristal the hormonal method is paused for 5 days.',
+  ],
+  lifeStages: ['contraception'],
+  topics: ['combined-pill', 'emergency-contraception'],
+  tags: ['switzerland', 'missed pill', 'combined pill', 'emergency contraception', 'mini-pill', 'ring'],
+  keywords: ['switzerland', 'swiss', 'missed pill', 'forgot pill', 'forgot my pill', 'forgotten pill', 'late pill', 'pill late', '12 hours', 'emergency contraception', 'morning after pill', 'pille danach', 'pharmacy', 'pharmacist', 'desogestrel', 'mini-pill', 'condoms', 'ring'],
+});
+
 export const OTHER_SOURCES = [
   {
     url: 'https://www.cosrh.org/Common/Uploaded%20files/documents/fsrh-guideline-combined-hormonal-contraception-october-2023.pdf',
@@ -485,7 +506,7 @@ export const OTHER_SOURCES = [
     title: 'What to do after late or missed combined pills, a late patch or a late ring (CDC US Selected Practice Recommendations, 2024)',
     year: 2024,
     summary:
-      'The US CDC practice recommendations (2024) say what to do when combined pills are taken late or missed. A pill counts as late when less than 24 hours have passed since it was due, and missed after 24 hours or more. If one pill is late or missed (less than 48 hours): take it as soon as possible and carry on as usual, even if that means two pills in one day; no extra protection is needed. If two or more pills in a row are missed (48 hours or more): take the most recent missed pill now, carry on as usual, and use condoms or avoid sex until seven hormone pills in a row have been taken. If the missed pills were in the last week of hormone pills, finish them and start the next pack straight away without the break. If pills were missed in the first week and there was sex without a condom in the previous 5 days, emergency contraception should be considered. Patch and ring follow the same 48-hour rule. The UK FSRH uses the same 24-hour and 48-hour limits; her own pack leaflet can be stricter and then applies, and a pharmacist can help.',
+      'The US CDC practice recommendations (2024) say what to do when combined pills are taken late or missed. A pill counts as late when less than 24 hours have passed since it was due, and missed after 24 hours or more. If one pill is late or missed (less than 48 hours): take it as soon as possible and carry on as usual, even if that means two pills in one day; no extra protection is needed. If two or more pills in a row are missed (48 hours or more): take the most recent missed pill now, carry on as usual, and use condoms or avoid sex until seven hormone pills in a row have been taken. If the missed pills were in the last week of hormone pills, finish them and start the next pack straight away without the break. If pills were missed in the first week and there was sex without a condom in the previous 5 days, emergency contraception should be considered. Patch and ring follow the same 48-hour rule. The UK FSRH uses the same 24-hour and 48-hour limits. Swiss guidance is stricter: Swiss pharmacists (IENK / pharmaSuisse) and Swiss pill leaflets count a combined pill as missed when it is more than 12 hours late; her own pack leaflet applies, and a pharmacist can help.',
     keyPoints: [
       'Late = less than 24 hours after the pill was due; missed = 24 hours or more.',
       'One pill late or missed (under 48 hours): take it now, even two in one day, and carry on; no extra protection needed.',
