@@ -189,6 +189,30 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-03 — Test coverage: added security-invariant tests for summary/generate and summary/panel
+summary/generate and summary/panel are the two standalone AI-summary functions that
+build a plain-language health narrative (or per-panel narrative) for the patient from
+her uploaded documents and extracted lab values, then cache the result in llm_cache.
+Both handlers carry an auth guard (401 without a session) and an ownership invariant
+(every profiles, health_documents and current_extracted_data read must bind the session
+user's id as $1 — not any client-supplied value), but neither had tests for these. The
+existing limits.test.ts always mocks a logged-in user and covers only rate limiting and
+error sanitisation, so a regression that removed the auth check or substituted a
+body-supplied user_id in the SQL queries would go undetected. Added
+api/summary/security.test.ts with 11 tests covering: OPTIONS returns 200 without
+calling getAuthUser for both handlers (CORS preflight must never 401); 405 for GET,
+DELETE, PUT and PATCH without touching the DB for both; 401 when getAuthUser returns
+null with no DB query firing for both (the core missing auth invariant); 400 when the
+panel parameter is missing on panel (the input gate that fires before any DB access);
+an ownership invariant for generate confirming that all three data reads (profiles,
+health_documents, current_extracted_data) bind the session user's id as $1 and reject
+a body-supplied attacker_id; a regression guard for generate confirming the SQL
+contains user_id = $1; and the same ownership and regression tests for panel (profiles
+and current_extracted_data).
+Verified: tsc 0, eslint 0, 3513/3518 tests pass (2 pre-existing time-sensitive
+failures in todayItems.test.ts and useTodaySignals.visits.test.ts, 3 pre-existing
+skips), vite build clean.
+
 ### 2026-12-02 — Test coverage: added security-invariant tests for predict-ovulation
 predict-ovulation.ts is the authenticated endpoint that algorithmically predicts a
 patient's ovulation date and fertile window from client-supplied cycle and symptom data.
