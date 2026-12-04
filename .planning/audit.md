@@ -189,6 +189,30 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-04 — Test coverage: added behavioural-invariant tests for research/library
+research/library.ts is the public GET endpoint serving the /library page (browse
+mode) and the "What the research says" evidence notes (notes mode). It was the last
+route handler in api/_routes with no test file at all. It carries no user data and
+requires no auth, but it has real behavioural invariants that could break silently:
+(1) ROUTES registration — the handler must be in the router map, not a bare top-level
+api/ file, or it consumes a Hobby-plan serverless-function slot. (2) Method gate —
+POST/PUT/DELETE/PATCH must be rejected 405 without touching the library; OPTIONS must
+return 200 (CORS preflight). (3) Mode dispatch — a ?notes query param routes to the
+evidence-notes path; its absence routes to the browse path; browse-only fields
+(items, total) must be absent from a notes response. (4) Cache-Control headers —
+the two modes set different headers (notes: max-age=3600/s-maxage=86400; browse:
+max-age=300/s-maxage=3600) that govern CDN TTL; swapping them or omitting one would
+silently over- or under-cache public content. (5) Input truncation — the notes param
+is sliced to 400 chars before splitting (guards against huge id lists); q is sliced
+to 200 chars before passing to browseItemsHybrid. (6) Topic validation — a topicParam
+not present in the library's topic list is set to null before it reaches the response.
+(7) stage=all short-circuit — stageParam==='all' resolves to stage=null without
+calling normalizeLifeStage, then coalesces to 'all' in the payload.
+Added api/_routes/research/library.test.ts with 12 tests covering all of the above.
+Verified: tsc 0, eslint 0, 3525/3530 tests pass (2 pre-existing time-sensitive
+failures in todayItems.test.ts and useTodaySignals.visits.test.ts, 3 pre-existing
+skips), vite build clean.
+
 ### 2026-12-03 — Test coverage: added security-invariant tests for summary/generate and summary/panel
 summary/generate and summary/panel are the two standalone AI-summary functions that
 build a plain-language health narrative (or per-panel narrative) for the patient from
