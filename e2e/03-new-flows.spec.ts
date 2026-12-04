@@ -141,7 +141,24 @@ test('contraction timer: 5-1-1 banner logic and offline save', async ({ page, co
 
   const S = 1000;
   const M = 60 * S;
+  // Fake clock that keeps flowing in real time. Time is moved forward with
+  // setSystemTime, NOT fastForward: Playwright's clock (1.56) runs a
+  // background catch-up loop for the real-time flow, and when that loop is
+  // still busy (slow CI machine) while fastForward finishes, it sets the
+  // clock back to where it was and the whole jump is lost. Nightly runs lost
+  // 1, 2 or 4 of the 175 s rests (or a 65 s contraction) that way and showed
+  // "46m 11s so far" instead of ~52 minutes. setSystemTime moves the wall
+  // clock directly, so nothing can undo it; the card's own 1 s tick picks up
+  // the new time. Each jump is checked, so a lost one fails right here.
   await page.clock.install();
+  const advance = async (ms: number) => {
+    const before = await page.evaluate(() => Date.now());
+    await page.clock.setSystemTime(before + ms);
+    const after = await page.evaluate(() => Date.now());
+    // (The same loop can still take back a few ms of real time; a lost jump
+    // is 20 s or more.)
+    expect(after - before, `the page clock should move ${ms} ms`).toBeGreaterThan(ms - 1000);
+  };
   await page.goto('/dashboard/stage#contraction-timer');
   const timer = page.locator('#contraction-timer');
   await expect(timer.getByText('Contraction timer')).toBeVisible({ timeout: 30_000 });
@@ -150,10 +167,10 @@ test('contraction timer: 5-1-1 banner logic and offline save', async ({ page, co
   const status = timer.locator('[role=status]');
   const one = async (durationMs: number, restMs: number) => {
     await start.click();
-    await page.clock.fastForward(durationMs);
+    await advance(durationMs);
     await stop.click();
     await expect(start).toBeVisible();
-    await page.clock.fastForward(restMs);
+    await advance(restMs);
   };
 
   // Short ones (20 s every 2 min): nothing to say yet.
@@ -161,7 +178,7 @@ test('contraction timer: 5-1-1 banner logic and offline save', async ({ page, co
   await expect(status).toHaveCount(0);
 
   // A gap, then 3 at the 5-1-1 pace (65 s, every 4 min): "building".
-  await page.clock.fastForward(12 * M);
+  await advance(12 * M);
   for (let i = 0; i < 3; i++) await one(65 * S, 4 * M - 65 * S);
   await expect(status).toContainText('Your last 3 contractions fit the 5-1-1 pace');
 
