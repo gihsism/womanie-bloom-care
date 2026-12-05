@@ -189,6 +189,24 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-05 — Test coverage: added privacy-invariant tests for push_subscriptions and calendar_feeds in me/export
+me/export.ts already had tests verifying that auth_users never exports password_hash and that
+health_documents never exports the raw file_path — both sensitive column guards that were added
+earlier this year. Two equivalent guards were missing for fields added later. First, the
+push_subscriptions export query extracts only the push-service domain from the endpoint URL
+using substring(), and omits the p256dh and auth columns entirely; together the endpoint +
+p256dh + auth credentials let anyone encrypt and send a push notification to the user's phone,
+so exporting them would let an attacker who obtains the export file impersonate Womanie and
+send fake medical alerts. Second, the calendar_feeds export uses token_hash IS NOT NULL AS
+enabled rather than selecting token_hash raw; the hash is a SHA-256 of the secret link that
+gives calendar access to whoever holds it, so exporting it would embed the access credential
+in the download. Added two tests to api/_routes/me/export.test.ts that assert the substring()
+expression IS present in the push_subscriptions query and p256dh/auth are NOT, and that
+token_hash IS NOT NULL AS enabled IS present in the calendar_feeds query. Both tests follow
+the identical pattern as the existing password_hash and file_path guards.
+Verified: tsc 0, eslint 0, 3527/3532 tests pass (2 pre-existing time-sensitive failures in
+todayItems.test.ts and useTodaySignals.visits.test.ts, 3 pre-existing skips), vite build clean.
+
 ### 2026-12-04 — Test coverage: added behavioural-invariant tests for research/library
 research/library.ts is the public GET endpoint serving the /library page (browse
 mode) and the "What the research says" evidence notes (notes mode). It was the last

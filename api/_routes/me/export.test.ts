@@ -172,6 +172,36 @@ describe('me/export security invariants', () => {
     expect((res._body as Record<string, unknown>).chat_messages).toEqual([{ role: 'user', content: 'hi' }]);
   });
 
+  // The push-subscription endpoint URL and its p256dh / auth keys together
+  // let anyone send a push notification to her phone. Exporting them would
+  // let an attacker who obtains the export file send fake medical alerts.
+  // The export must include only the push-service domain and preferences.
+  it('push_subscriptions query extracts only the push-service domain, not the endpoint or crypto keys', async () => {
+    const res = mockRes();
+    await handler(mockReq(), res);
+    expect(res._status).toBe(200);
+    const call = (query.mock.calls as [string, unknown[]][]).find(([sql]) => /push_subscriptions/i.test(sql));
+    expect(call).toBeTruthy();
+    const sql = call![0];
+    // endpoint appears only inside substring() — a bare SELECT endpoint would export the full URL
+    expect(sql).toMatch(/substring\(\s*endpoint\s+from/i);
+    // p256dh and auth are the VAPID crypto keys needed to encrypt and send a push message
+    expect(sql).not.toMatch(/\bp256dh\b/i);
+    expect(sql).not.toMatch(/\bauth\b/i);
+  });
+
+  // The calendar_feeds token_hash is a SHA-256 of the secret link. Exporting the
+  // hash would embed the access credential in the export file. The export must
+  // tell her whether the feed is on (a boolean) but never the hash value.
+  it('calendar_feeds query uses token_hash only as a boolean, never exports the raw hash', async () => {
+    const res = mockRes();
+    await handler(mockReq(), res);
+    expect(res._status).toBe(200);
+    const call = (query.mock.calls as [string, unknown[]][]).find(([sql]) => /calendar_feeds/i.test(sql));
+    expect(call).toBeTruthy();
+    expect(call![0]).toMatch(/token_hash IS NOT NULL AS enabled/i);
+  });
+
   it('returns 500 when the database throws', async () => {
     query.mockRejectedValue(new Error('DB unavailable'));
     const res = mockRes();
