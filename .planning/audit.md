@@ -189,6 +189,28 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-06 — Test coverage: added behavioural-invariant tests for maintenance handler
+maintenance.ts is the lightweight handler the MaintenanceBanner polls every few seconds
+to decide whether to show. It carries no auth and no database access, but it has three
+real behavioural invariants that could break silently. First, Cache-Control: no-store: if
+removed or changed to any caching directive, the browser or CDN would serve a stale
+response and the banner would fail to appear when maintenance starts, or fail to clear
+when it ends — with 503-based downtime the most visible consequence. Second, the response
+contract: when maintenance is off the response must be { maintenance: false, message: null }
+with an explicit null (not undefined), because undefined is stripped by JSON serialisation
+and the client's destructuring would receive undefined for a field it expects to be null
+or a string. Third, method gate: POST/PUT/DELETE/PATCH must return 405 without calling
+isMaintenanceOn, keeping writes from hitting the env-var branch by mistake.
+Added api/_routes/maintenance.test.ts with 8 tests covering: ROUTES registration (handler
+is dispatched through the router, not a standalone Vercel function); OPTIONS returns 200
+without calling isMaintenanceOn (CORS preflight must not inspect env); POST returns 405
+without calling isMaintenanceOn; PUT returns 405; DELETE returns 405; Cache-Control: no-store
+is set on GET (the core invariant — a cache header here would blind the banner); GET returns
+maintenance:false and message:null when maintenance is off (explicit null, not undefined);
+GET returns maintenance:true with a non-null string message when maintenance is on.
+Verified: tsc 0, eslint 0, 3535/3540 tests pass (2 pre-existing time-sensitive failures
+in todayItems.test.ts and useTodaySignals.visits.test.ts, 3 pre-existing skips), vite build clean.
+
 ### 2026-12-05 — Test coverage: added privacy-invariant tests for push_subscriptions and calendar_feeds in me/export
 me/export.ts already had tests verifying that auth_users never exports password_hash and that
 health_documents never exports the raw file_path — both sensitive column guards that were added
