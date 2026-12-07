@@ -16,6 +16,7 @@ import { format } from 'date-fns';
 import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
 import { Loader2, Check } from 'lucide-react';
 import type { LifeStage } from './DashboardHeader';
+import { CLOTS_SEGMENT, SOAKED_SEGMENT, bleedingNoteParts, parseBleeding } from '@/lib/heavyPeriods';
 import { LIMITED_SEGMENT, PAIN_MAX, PAIN_SEGMENT, painNoteParts, painWord, parsePain } from '@/lib/periodPain';
 
 interface DailyLoggingProps {
@@ -99,6 +100,9 @@ interface QuickLogData {
   // her from her usual things (lib/periodPain.ts).
   pain: string;
   painLimited: boolean;
+  // Heavy-period signs on a bleeding day (lib/heavyPeriods.ts).
+  soaked: boolean;
+  clots: boolean;
   notes: string;
 }
 
@@ -110,13 +114,15 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
   const [data, setData] = useState<QuickLogData>({
     moods: [], symptoms: [], periodFlow: 'none', discharge: 'none',
     lhTest: '', intercourse: '', pillTaken: '', medicationTaken: '',
-    hotFlashCount: '', basalTemp: '', sleepHours: '', sleepQuality: '', lochia: '', pain: '', painLimited: false, notes: '',
+    hotFlashCount: '', basalTemp: '', sleepHours: '', sleepQuality: '', lochia: '', pain: '', painLimited: false, soaked: false, clots: false, notes: '',
   });
   const [isLoading, setIsLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const flowLabelId = useId();
   const painLabelId = useId();
   const painLimitedId = useId();
+  const soakedId = useId();
+  const clotsId = useId();
 
   const loadTodaysData = useCallback(async () => {
     try {
@@ -153,6 +159,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         const sleepQuality = notes.match(/Sleep quality:\s*([1-5])\/5/i)?.[1] ?? '';
         const lochia = notes.match(/Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)/i)?.[1] ?? '';
         const painEntry = parsePain(notes);
+        const bleedingEntry = parseBleeding(notes);
         // What remains after stripping the encoded segments is the
         // user's freeform note. Each segment is separated by `. ` per
         // handleSave's join, so split on that, drop matches, rejoin.
@@ -174,7 +181,9 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
             !/^Sleep quality:\s*[1-5]\/5$/i.test(s) &&
             !/^Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)$/i.test(s) &&
             !PAIN_SEGMENT.test(s) &&
-            !LIMITED_SEGMENT.test(s)
+            !LIMITED_SEGMENT.test(s) &&
+            !SOAKED_SEGMENT.test(s) &&
+            !CLOTS_SEGMENT.test(s)
           )
           .join('. ');
 
@@ -195,6 +204,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
           lochia,
           pain: painEntry.score === null ? '' : String(painEntry.score),
           painLimited: painEntry.limited,
+          soaked: bleedingEntry.soaked,
+          clots: bleedingEntry.clots,
           notes: freeform,
         }));
       }
@@ -277,6 +288,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         data.lochia && `Lochia: ${data.lochia}`,
         // Kept even on a stage without the field, so switching stage never drops it.
         ...painNoteParts(data.pain, data.painLimited),
+        // Only on a bleeding day: unticking the flow drops them.
+        ...(['light', 'medium', 'heavy'].includes(data.periodFlow) ? bleedingNoteParts(data.soaked, data.clots) : []),
         data.notes,
       ].filter(Boolean).join('. ');
 
@@ -411,6 +424,22 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                 </button>
               ))}
             </div>
+            {['light', 'medium', 'heavy'].includes(data.periodFlow) && (
+              <div className="mt-2 space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <Checkbox id={soakedId} checked={data.soaked} onCheckedChange={v => update('soaked', v === true)} />
+                  <label htmlFor={soakedId} className="text-xs cursor-pointer">
+                    Soaked a pad or tampon within 2 hours, or bled through to clothes or bedding
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox id={clotsId} checked={data.clots} onCheckedChange={v => update('clots', v === true)} />
+                  <label htmlFor={clotsId} className="text-xs cursor-pointer">
+                    Clots about 2.5 cm or bigger
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

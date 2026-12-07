@@ -12,6 +12,7 @@ import {
   PAIN_MAX, SEVERE_PAIN, mergePainQuestions, painQuestions, painWord, summarisePeriodPain,
   type SignalNoteRow,
 } from '@/lib/periodPain';
+import { bleedingQuestions, summariseBleeding } from '@/lib/heavyPeriods';
 import type { LifeStage } from './DashboardHeader';
 
 // "Your period pain": the worst pain she logged around each of her last
@@ -21,7 +22,11 @@ import type { LifeStage } from './DashboardHeader';
 // questions on "Questions to bring" (visit_questions), like the HRT
 // questions on the menopause page. All logic in lib/periodPain.ts.
 //
-// Hides itself until she has logged a pain score.
+// Also the heavy-period signs she ticks on bleeding days (soaked through
+// within 2 hours, clots of 2.5 cm or more) and periods longer than 7
+// bleeding days, per period (lib/heavyPeriods.ts), with the same nudge.
+//
+// Hides itself until she has logged a pain score or ticked a heavy sign.
 
 const STAGES: LifeStage[] = ['menstrual-cycle', 'conception', 'contraception', 'pre-menstrual'];
 const SCAN_DAYS = 240;
@@ -68,9 +73,15 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   useEffect(() => onHealthDataChange(load), [load]);
 
   const summary = useMemo(() => summarisePeriodPain(signals, starts), [signals, starts]);
-  const questions = useMemo(() => painQuestions(summary), [summary]);
+  const bleeding = useMemo(() => summariseBleeding(signals, starts), [signals, starts]);
+  // The bleeding part shows once she ticked a heavy-period sign; flow days alone stay on the calendar.
+  const bleedingShown = bleeding.periods.some(p => p.soakedDays + p.clotDays > 0) || bleeding.heavyPeriods > 0;
+  const questions = useMemo(
+    () => [...(summary.hasData ? painQuestions(summary) : []), ...bleedingQuestions(bleeding)],
+    [summary, bleeding],
+  );
 
-  if (!relevant || !loaded || !summary.hasData) return null;
+  if (!relevant || !loaded || (!summary.hasData && !bleedingShown)) return null;
 
   const addToVisit = async () => {
     if (!user) return;
@@ -111,13 +122,15 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   };
 
   const { periods, otherPainDays, raise } = summary;
+  const title = summary.hasData && bleedingShown ? 'Your period pain and bleeding' : summary.hasData ? 'Your period pain' : 'Heavy period signs';
 
   return (
     <Card className="p-4 mb-6" data-testid="period-pain-card">
       <div className="flex items-center gap-2 mb-1">
         <Activity className="h-4 w-4 text-primary" aria-hidden="true" />
-        <h3 aria-level={2} className="text-sm font-semibold">Your period pain</h3>
+        <h3 aria-level={2} className="text-sm font-semibold">{title}</h3>
       </div>
+      {summary.hasData && (<>
       <p className="text-[11px] text-muted-foreground mb-3">
         The worst pain you logged around each period (from 2 days before to day 7), newest first.
       </p>
@@ -185,9 +198,40 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
           that is worth raising with your gynaecologist.
         </p>
       )}
+      </>)}
+
+      {bleedingShown && (
+        <div data-testid="heavy-period-signs">
+          {summary.hasData && <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Bleeding</h4>}
+          <ul className="space-y-1 mb-3">
+            {bleeding.periods.slice(0, 6).map(p => (
+              <li key={p.start} className="text-xs flex flex-wrap justify-between gap-x-2">
+                <span>Period from {format(parseISO(p.start), DAY_MONTH_FMT)}</span>
+                <span className={p.signs.length ? 'font-semibold text-primary' : 'text-muted-foreground'}>
+                  {p.signs.length ? p.signs.join(', ') : `${p.bleedingDays} bleeding day${p.bleedingDays === 1 ? '' : 's'}, no heavy signs`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {bleeding.raise ? (
+            <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 mb-3">
+              <p className="text-sm font-medium mb-1">Heavy periods are worth a conversation</p>
+              <p className="text-xs text-foreground/90 leading-relaxed">
+                Soaking through within 2 hours, clots of 2.5 cm or more, or bleeding for more than 7 days, period after
+                period, are signs of heavy periods. They are common and treatable, and they can lower your iron, so it is
+                worth asking your gynaecologist about them and about an iron (ferritin) check.
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+              If these signs come back period after period, that is worth raising with your gynaecologist.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant={raise ? 'default' : 'outline'} onClick={addToVisit} disabled={save.kind === 'saving'}>
+        <Button size="sm" variant={raise || bleeding.raise ? 'default' : 'outline'} onClick={addToVisit} disabled={save.kind === 'saving'}>
           <ListPlus className="h-4 w-4 mr-1.5" aria-hidden="true" />
           {save.kind === 'saving' ? 'Adding…' : 'Add questions for my next visit'}
         </Button>
@@ -206,7 +250,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
       <p className="text-[10px] text-muted-foreground mt-3 flex items-start gap-1.5 leading-relaxed">
         <Info className="h-3 w-3 mt-0.5 flex-shrink-0" aria-hidden="true" />
         Sudden, very strong pain, or pain with fever, fainting or unusual bleeding: get help the same day
-        (your doctor, or 144 in an emergency). Based on NHS guidance on period pain and NICE guidance on endometriosis.
+        (your doctor, or 144 in an emergency). Based on NHS guidance on period pain and heavy periods, and NICE guidance on endometriosis and heavy menstrual bleeding.
       </p>
     </Card>
   );

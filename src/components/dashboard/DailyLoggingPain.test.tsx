@@ -68,6 +68,25 @@ describe("today's log: period pain", () => {
     expect(h.upserts[0].notes).toBe('Flow: heavy. Pain: 5/10. Pain limited activities. hot water bottle helped');
   });
 
+  it('on a bleeding day saves the heavy-period ticks; without a flow they are not offered', async () => {
+    render(<DailyLogging selectedMode="menstrual-cycle" />);
+    expect(screen.queryByRole('checkbox', { name: /Soaked a pad or tampon/ })).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Period flow' })).getByRole('button', { name: 'Heavy' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Soaked a pad or tampon/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Clots about 2.5 cm/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Save today's log/ }));
+    await waitFor(() => expect(h.upserts).toHaveLength(1));
+    expect(h.upserts[0].notes).toBe('Flow: heavy. Soaked through in 2h. Clots 2.5cm+');
+  });
+
+  it('reads the heavy-period ticks back and keeps them out of the note', async () => {
+    h.existing = { notes: 'Flow: heavy. Clots 2.5cm+. tired', mood: null, symptoms: null, discharge: null };
+    render(<DailyLogging selectedMode="menstrual-cycle" />);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Clots about 2.5 cm/ })).toBeChecked());
+    expect(screen.getByRole('checkbox', { name: /Soaked a pad or tampon/ })).not.toBeChecked();
+    expect(screen.getByLabelText('Notes (optional)')).toHaveValue('tired');
+  });
+
   it('is not shown in pregnancy', () => {
     render(<DailyLogging selectedMode="pregnancy" />);
     expect(screen.queryByRole('group', { name: /Period pain/ })).not.toBeInTheDocument();

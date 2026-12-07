@@ -87,4 +87,29 @@ describe('PeriodPainCard', () => {
     expect(list[0].text).toContain('8/10 in my last period');
     expect(screen.getByText('Added 2 questions to Questions to bring.')).toBeInTheDocument();
   });
+
+  it('shows heavy-period signs per period and the conversation nudge after two such periods', async () => {
+    periods = [{ period_start_date: '2026-11-01' }, { period_start_date: '2026-10-04' }];
+    signals = [
+      { signal_date: '2026-11-01', notes: 'Flow: heavy. Soaked through in 2h' },
+      { signal_date: '2026-10-04', notes: 'Flow: heavy. Clots 2.5cm+' },
+    ];
+    render(<PeriodPainCard mode="menstrual-cycle" />);
+    await act(async () => {});
+    expect(screen.getByText('Heavy period signs')).toBeInTheDocument();
+    expect(screen.getByText('soaking through within 2 hours')).toBeInTheDocument();
+    expect(screen.getByText('clots of 2.5 cm or more')).toBeInTheDocument();
+    expect(screen.getByText('Heavy periods are worth a conversation')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add questions for my next visit/ })); });
+    const list = JSON.parse(upserts[0].questions as string) as Array<{ id: string }>;
+    expect(list.map(q => q.id)).toEqual(['bleeding:signs', 'bleeding:iron', 'bleeding:options']);
+  });
+
+  it('flow days alone do not show the card', async () => {
+    periods = [{ period_start_date: '2026-11-01' }];
+    signals = [{ signal_date: '2026-11-01', notes: 'Flow: heavy' }];
+    const { container } = render(<PeriodPainCard mode="menstrual-cycle" />);
+    await act(async () => {});
+    expect(container).toBeEmptyDOMElement();
+  });
 });

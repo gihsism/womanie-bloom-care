@@ -3,8 +3,9 @@ import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { differenceInDays, differenceInMonths, parseISO } from 'date-fns';
-import { CalendarRange, Activity, Thermometer, Zap } from 'lucide-react';
+import { CalendarRange, Activity, Thermometer, Zap, Droplet } from 'lucide-react';
 import { summarisePeriodPain } from '@/lib/periodPain';
+import { summariseBleeding } from '@/lib/heavyPeriods';
 
 // Condensed tracking-summary card for the doctor's PatientDetails
 // Overview tab. Same aggregation the patient sees on her own
@@ -118,10 +119,16 @@ export default function DoctorPatientTrackingSummary({
     [signals, periodRecords],
   );
   const lastPain = pain.periods[0] ?? null;
+  const heavy = useMemo(
+    () => summariseBleeding(signals, periodRecords.map(r => r.period_start_date)),
+    [signals, periodRecords],
+  );
+  const heavySigns = [...new Set(heavy.periods.slice(0, 3).flatMap(p => p.signs))];
 
   const hasAnything =
     cycleStats !== null ||
     pain.hasData ||
+    heavy.heavyPeriods > 0 ||
     topSymptoms.daysLogged > 0 ||
     (lifeStage && (lifeStage === 'menopause' || lifeStage === 'post-menopause') && hotFlash.daysWith > 0);
 
@@ -200,6 +207,19 @@ export default function DoctorPatientTrackingSummary({
               {pain.otherPainDays > 0 && (
                 <span className="text-muted-foreground"> · {pain.otherPainDays} {pain.otherPainDays === 1 ? 'day' : 'days'} of 4/10 or more outside a period</span>
               )}
+            </span>
+          </div>
+        )}
+
+        {heavy.heavyPeriods > 0 && (
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1" data-testid="doctor-heavy-periods">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Droplet className="h-3.5 w-3.5" aria-hidden="true" />
+              Heavy period signs (patient-logged)
+            </span>
+            <span className="font-medium">
+              {heavySigns.join(', ')}
+              <span className="text-muted-foreground"> · in {heavy.heavyPeriods} of the last {heavy.recentLogged} periods</span>
             </span>
           </div>
         )}
