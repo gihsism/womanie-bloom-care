@@ -98,12 +98,13 @@ export function summariseUnexpected(
 }
 
 /** Neutral questions for "Questions to bring"; empty when nothing was logged. */
-export function unexpectedQuestions(u: UnexpectedBleeding): Array<{ id: string; text: string }> {
+export function unexpectedQuestions(u: UnexpectedBleeding, opts: { screening?: boolean } = {}): Array<{ id: string; text: string }> {
   const out: Array<{ id: string; text: string }> = [];
   const n = u.afterSexDays.length;
   if (n > 0) out.push({ id: 'bleed:after-sex', text: `I had bleeding after sex ${n === 1 ? 'once' : `${n} times`} in the last 6 months. Could we look into why?` });
   const e = u.betweenEpisodes.length;
   if (e > 0) out.push({ id: 'bleed:between', text: `I had bleeding between my periods ${e === 1 ? 'once' : `${e} times`} in the last 6 months. What could be causing it?` });
-  if (out.length) out.push({ id: 'bleed:screening', text: 'Am I up to date with my cervical screening, and do I need an examination?' });
+  // No cervical-screening question where it does not apply ("Before first period").
+  if (out.length && opts.screening !== false) out.push({ id: 'bleed:screening', text: 'Am I up to date with my cervical screening, and do I need an examination?' });
   return out;
 }

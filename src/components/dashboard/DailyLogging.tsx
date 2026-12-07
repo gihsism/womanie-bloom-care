@@ -488,6 +488,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                 It kept me from my usual things today (work, school, plans)
               </label>
             </div>
+            {/* Not in "Before first period": a stage for young girls. */}
+            {selectedMode !== 'pre-menstrual' && (
             <div className="mt-1.5 flex items-center gap-2">
               <Checkbox
                 id={afterSexId}
@@ -498,6 +500,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                 Bleeding after sex
               </label>
             </div>
+            )}
           </div>
         )}
 

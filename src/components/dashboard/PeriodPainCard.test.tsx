@@ -127,4 +127,21 @@ describe('PeriodPainCard', () => {
     const list = JSON.parse(upserts[0].questions as string) as Array<{ id: string }>;
     expect(list.map(q => q.id)).toEqual(['bleed:after-sex', 'bleed:screening']);
   });
+
+  it('"Before first period": no sex-related wording and no cervical-screening question', async () => {
+    const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+    periods = [{ period_start_date: '2020-01-01' }];
+    signals = [
+      { signal_date: day(40), notes: 'Flow: spotting' },
+      { signal_date: day(10), notes: 'Flow: spotting' },
+    ];
+    const { container } = render(<PeriodPainCard mode="pre-menstrual" />);
+    await act(async () => {});
+    expect(screen.getByTestId('unexpected-bleeding')).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/sex|cervical/i);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add questions for my next visit/ })); });
+    const list = JSON.parse(upserts[0].questions as string) as Array<{ id: string }>;
+    expect(list.map(q => q.id)).not.toContain('bleed:screening');
+    expect(list.map(q => q.id)).toContain('bleed:between');
+  });
 });

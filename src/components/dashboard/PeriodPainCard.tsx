@@ -44,6 +44,8 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   const [loaded, setLoaded] = useState(false);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
   const relevant = STAGES.includes(mode);
+  // "Before first period" is a stage for young girls: no sex-related wording or cervical screening.
+  const young = mode === 'pre-menstrual';
 
   const load = useCallback(async () => {
     if (!user || !relevant) return;
@@ -79,7 +81,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   const unexpected = useMemo(() => summariseUnexpected(signals, starts, format(new Date(), 'yyyy-MM-dd')), [signals, starts]);
   const unexpectedShown = unexpected.afterSexDays.length > 0 || unexpected.betweenEpisodes.length > 0;
   const questions = useMemo(
-    () => [...(summary.hasData ? painQuestions(summary) : []), ...bleedingQuestions(bleeding), ...unexpectedQuestions(unexpected)],
+    () => [...(summary.hasData ? painQuestions(summary) : []), ...bleedingQuestions(bleeding), ...unexpectedQuestions(unexpected, { screening: !young })],
     [summary, bleeding, unexpected],
   );
 
@@ -226,13 +228,13 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
               <p className="text-xs text-foreground/90 leading-relaxed">
                 {unexpected.afterSexDays.length > 0 ? 'Bleeding after sex' : 'Bleeding between periods that keeps happening'} is
                 worth showing to your gynaecologist or family doctor. Most causes are harmless and easy to treat, but it should be
-                looked at, and it is a good moment to check your cervical screening is up to date.
+                looked at{young ? '.' : ', and it is a good moment to check your cervical screening is up to date.'}
                 {mode === 'contraception' && ' Spotting is common in the first 3 months of a new hormonal method; tell your doctor if it carries on or is new for you.'}
               </p>
             </div>
           ) : (
             <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-              Spotting between periods once in a while is common. If it keeps happening, or you bleed after sex, that is worth getting checked.
+              Spotting between periods once in a while is common. If it keeps happening{young ? '' : ', or you bleed after sex'}, that is worth getting checked.
             </p>
           )}
         </div>
@@ -256,7 +258,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
       <p className="text-[10px] text-muted-foreground mt-3 flex items-start gap-1.5 leading-relaxed">
         <Info className="h-3 w-3 mt-0.5 flex-shrink-0" aria-hidden="true" />
         Sudden, very strong pain, or pain with fever, fainting or unusual bleeding: get help the same day
-        (your doctor, or 144 in an emergency). Based on NHS guidance on period pain, heavy periods and bleeding between periods or after sex, and NICE guidelines NG73, NG88 and NG12.
+        (your doctor, or 144 in an emergency). Based on NHS guidance on period pain, heavy periods and bleeding between periods{young ? '' : ' or after sex'}, and NICE guidelines NG73, NG88 and NG12.
       </p>
     </Card>
   );

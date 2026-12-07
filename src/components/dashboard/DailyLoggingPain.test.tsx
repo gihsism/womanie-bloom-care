@@ -103,4 +103,12 @@ describe("today's log: period pain", () => {
     render(<DailyLogging selectedMode="pregnancy" />);
     expect(screen.queryByRole('group', { name: /Period pain/ })).not.toBeInTheDocument();
   });
+
+  it('"Before first period" has the period fields but no sex-related item', () => {
+    render(<DailyLogging selectedMode="pre-menstrual" />);
+    expect(screen.getByText(/It kept me from my usual things/)).toBeInTheDocument();
+    expect(screen.queryByText('Bleeding after sex')).toBeNull();
+    expect(screen.queryByText(/Intercourse/i)).toBeNull();
+    expect(screen.queryByText('LH Test')).toBeNull();
+  });
 });
