@@ -56,6 +56,8 @@ export const ACCOUNT_ITEMS: AccountItem[] = [
   { template: 'womanie_cervical_{uid}', format: 'json' },
   // Breast awareness reminder setting and last check, BreastAwarenessCard.
   { template: 'womanie_breast_awareness_{uid}', format: 'json' },
+  // Trying to conceive: "Getting ready for pregnancy" ticks, PreconceptionCard.
+  { template: 'womanie_preconception_{uid}', format: 'json' },
   { template: 'postpartum:{uid}:milestones', format: 'json' },
   { template: 'postpartum:{uid}:ppd-checkin', format: 'text' },
   { template: 'postpartum:{uid}:pelvic-floor', format: 'json' },

@@ -50,6 +50,7 @@ const PeriodPainCard = lazy(() => import('@/components/dashboard/PeriodPainCard'
 const PmsCheckCard = lazy(() => import('@/components/dashboard/PmsCheckCard'));
 const CervicalScreeningCard = lazy(() => import('@/components/dashboard/CervicalScreeningCard'));
 const BreastAwarenessCard = lazy(() => import('@/components/dashboard/BreastAwarenessCard'));
+const PreconceptionCard = lazy(() => import('@/components/dashboard/PreconceptionCard'));
 
 // /dashboard/stage — everything for the current life stage that used to be
 // stacked on Home: the stage's big tracker (unchanged), its guides and the
@@ -202,6 +203,7 @@ export default function StagePage() {
                   <OvulationTestsCard lastPeriodStart={p.periodData?.lastPeriodStart} cycleLength={p.periodData?.cycleLength ?? 28} />
                 </Section>
                 <Section id="trying-since"><TtcDoctorCard /></Section>
+                <Section id="getting-ready"><PreconceptionCard mode={mode} /></Section>
               </>
             )}
             <div id="cycle-explained" className={anchor}><CycleExplainedCard /></div>
