@@ -105,6 +105,8 @@ export interface TodaySignals {
    * again (overdue, or due within 30 days), overdue first (lib/screenings.ts).
    */
   screeningsDue?: Array<{ name: string; overdue: boolean; nextDue: Date }>;
+  /** Before menopause: cervical screening due within 30 days or overdue (lib/cervicalScreening.ts). */
+  cervicalDue?: { label: string; overdue: boolean } | null;
   /** Pregnancy vaccines in their window and not marked received / "not now". */
   vaccinesDue?: string[];
   /** Date of the last EPDS mood check; null = never taken; undefined = not known yet. */
@@ -338,6 +340,10 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     items.push({ id: 'screening-due', label: fit(`${sc.name} ${when}: time to book`), target: `${STAGE_PAGE}#screening` });
   } else if (screens.length > 1) {
     items.push({ id: 'screening-due', label: fit(`${screens.length} screenings due: ${screens.map(x => x.name).join(', ')}`), target: `${STAGE_PAGE}#screening` });
+  }
+  // Cervical screening due again (stages before menopause; the card decides the stages).
+  if (s.cervicalDue) {
+    items.push({ id: 'cervical-due', label: fit(s.cervicalDue.label), target: `${STAGE_PAGE}#cervical-screening` });
   }
   // 5b. Nudges. The 2-weekly EPDS mood check (pregnancy, after the birth).
   tier = TIER.NUDGE;

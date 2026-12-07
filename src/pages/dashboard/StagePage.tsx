@@ -48,6 +48,7 @@ const FertilityForecast = lazy(() => import('@/components/dashboard/FertilityFor
 const CycleExplainedCard = lazy(() => import('@/components/dashboard/CycleExplainedCard'));
 const PeriodPainCard = lazy(() => import('@/components/dashboard/PeriodPainCard'));
 const PmsCheckCard = lazy(() => import('@/components/dashboard/PmsCheckCard'));
+const CervicalScreeningCard = lazy(() => import('@/components/dashboard/CervicalScreeningCard'));
 
 // /dashboard/stage — everything for the current life stage that used to be
 // stacked on Home: the stage's big tracker (unchanged), its guides and the
@@ -242,6 +243,10 @@ export default function StagePage() {
                 : 'Log your last period to see guides for each part of your cycle.'}
             </p>
           </Section>
+        )}
+
+        {(cycleMode || mode === 'contraception' || mode === 'ivf') && (
+          <Section id="cervical-screening"><CervicalScreeningCard mode={mode} /></Section>
         )}
 
         <Section id="medicines"><MedicineLog stage={mode} /></Section>

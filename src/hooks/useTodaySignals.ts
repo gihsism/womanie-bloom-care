@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { differenceInWeeks, format, isToday, subDays } from 'date-fns';
+import { differenceInWeeks, differenceInYears, format, isToday, subDays } from 'date-fns';
+import { cervicalDueForHome, cervicalKey, parseTests } from '@/lib/cervicalScreening';
 import { practiceDaysBetween } from '@/lib/practiceTime';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -161,7 +162,8 @@ export function useTodaySignals(
   const epdsKey = uid ? `womanie_epds_history_${uid}` : null;
   const recoveryKey = uid ? RECOVERY_CHECKINS_KEY(uid) : null;
   const screeningsKey = uid ? SCREENINGS_KEY(uid) : null;
-  const accountVersion = useAccountDataVersion([screeningsKey, vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey]);
+  const cervicalKeyU = uid ? cervicalKey(uid) : null;
+  const accountVersion = useAccountDataVersion([screeningsKey, cervicalKeyU, uid ? `womanie_basic_info_${uid}` : null, vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -432,6 +434,16 @@ export function useTodaySignals(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, screeningsKey, accountVersion, s]);
 
+  // Before menopause: cervical screening due again (CervicalScreeningCard's key).
+  const cervicalDue = useMemo(() => {
+    if (!cervicalKeyU || !uid) return null;
+    const info = readJSON<{ dateOfBirth?: string | null }>(`womanie_basic_info_${uid}`);
+    const dob = info?.dateOfBirth ? new Date(info.dateOfBirth) : null;
+    const age = dob && !Number.isNaN(dob.getTime()) ? differenceInYears(new Date(), dob) : null;
+    return cervicalDueForHome(parseTests(readJSON<unknown>(cervicalKeyU)), age, mode ?? '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, cervicalKeyU, uid, accountVersion, s]);
+
   // Postpartum: red flags in a recovery check-in saved today or yesterday
   // (account-synced device key, same list the recovery card shows).
   const recoveryRedFlags = useMemo(() => {
@@ -490,6 +502,7 @@ export function useTodaySignals(
     ...ivf,
     vaccinesDue,
     screeningsDue,
+    cervicalDue,
     lastMoodCheck,
     // Same whole-week count as the stage page (PostpartumDashboard).
     postpartumWeeks: mode === 'postpartum' && birthDate ? differenceInWeeks(new Date(), birthDate) : null,
