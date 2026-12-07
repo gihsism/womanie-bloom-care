@@ -889,7 +889,7 @@ const Settings = () => {
           </CardHeader>
           <CardContent className="space-y-3">
             <Button variant="outline" className="w-full" onClick={() => navigate('/dashboard/privacy')}>
-              Manage privacy settings
+              Read our privacy policy
             </Button>
             <Button
               variant="outline"
