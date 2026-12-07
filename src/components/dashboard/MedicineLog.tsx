@@ -378,8 +378,8 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
               <select id="med-cycle" value={cycleWhen} onChange={e => setCycleWhen(e.target.value as CycleWhen)}
                 className="mt-1 block h-8 w-full rounded-md border border-input bg-background px-2 text-sm">
                 <option value="every">Every day</option>
-                <option value="period">During my period (cycle days 1 to 5)</option>
-                <option value="second-half">Second half of my cycle (from day {secondHalfFrom} until my period)</option>
+                <option value="period">During my period (days 1 to 5)</option>
+                <option value="second-half">Second half (day {secondHalfFrom} to period)</option>
                 <option value="custom">Cycle days I choose</option>
               </select>
               {cycleWhen === 'custom' && (
