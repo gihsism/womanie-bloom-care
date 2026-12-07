@@ -237,8 +237,20 @@ export function VisitPrepSheet({ data, now = new Date(), tz, outside = viewerOut
   );
 }
 
+/**
+ * Is the visit in the address one of hers? 'missing' only when her visit
+ * list loaded and it is not in it (a mistyped, old or someone else's link);
+ * 'unknown' when the list could not load (offline), so the sheet still prints.
+ */
+export function prepVisitLookup(listLoaded: boolean, visitIds: Array<string | number>, id: string | undefined): 'found' | 'missing' | 'unknown' {
+  if (!id) return 'missing';
+  if (visitIds.some(v => String(v) === String(id))) return 'found';
+  return listLoaded ? 'missing' : 'unknown';
+}
+
 export default function PrintVisitPrep() {
-  usePageTitle('Visit prep');
+  const [visitMissing, setVisitMissing] = useState(false);
+  usePageTitle(visitMissing ? 'Visit not found' : 'Visit prep');
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -249,7 +261,7 @@ export default function PrintVisitPrep() {
     const rows = <T,>(r: { data: unknown }) => (Array.isArray(r.data) ? r.data : []) as T[];
     const since = new Date(Date.now() - 200 * 86_400_000);
     const [aptResp, profileRes, periodRes, medsRes, qRes, resultRes, signalRes, ivfRes] = await Promise.all([
-      fetch('/api/me/appointments').then(r => (r.ok ? r.json() : { appointments: [] })).catch(() => ({ appointments: [] })),
+      fetch('/api/me/appointments').then(r => (r.ok ? r.json() : null)).catch(() => null),
       // '*': ttc_start_date exists only once migration 025 is applied.
       db.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       db.from('period_tracking').select('period_start_date, period_end_date').eq('user_id', user.id)
@@ -272,6 +284,10 @@ export default function PrintVisitPrep() {
     const ivfRow = (ivfRes.error ? null : ivfRes.data) as { plan: unknown } | null;
     const apts = (Array.isArray(aptResp?.appointments) ? aptResp.appointments : []) as Array<{ id: string; scheduled_at: string; doctor_name: string | null; doctor_title: string | null }>;
     const apt = apts.find(a => String(a.id) === String(id)) ?? null;
+    if (prepVisitLookup(Array.isArray(aptResp?.appointments), apts.map(a => a.id), id) === 'missing') {
+      setVisitMissing(true);
+      return;
+    }
     const p = (profileRes.data ?? null) as { full_name: string | null; life_stage: string | null; pregnancy_due_date: string | null; ttc_start_date?: string | null } | null;
     const qs = qRes.error ? [] : rows<{ appointment_id: string; questions: unknown }>(qRes);
     setData({
@@ -292,6 +308,20 @@ export default function PrintVisitPrep() {
   }, [user, id]);
 
   useEffect(() => { void load(); }, [load]);
+
+  if (visitMissing) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-background px-4">
+        <div className="max-w-sm w-full rounded-2xl border border-border bg-card p-6 text-center space-y-4">
+          <h1 className="text-lg font-semibold">Visit not found</h1>
+          <p className="text-sm text-muted-foreground">
+            This visit is not in your list. The link may be old or mistyped, or the visit was removed.
+          </p>
+          <Button variant="outline" onClick={() => navigate('/dashboard/appointments')}>Back to Visits</Button>
+        </div>
+      </main>
+    );
+  }
 
   if (!data) {
     return (
