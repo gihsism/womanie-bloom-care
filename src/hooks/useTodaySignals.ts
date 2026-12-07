@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { differenceInWeeks, differenceInYears, format, isToday, subDays } from 'date-fns';
-import { cervicalDueForHome, cervicalKey, parseTests } from '@/lib/cervicalScreening';
+import { differenceInWeeks, format, isToday, subDays } from 'date-fns';
 import { practiceDaysBetween } from '@/lib/practiceTime';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -162,8 +161,8 @@ export function useTodaySignals(
   const epdsKey = uid ? `womanie_epds_history_${uid}` : null;
   const recoveryKey = uid ? RECOVERY_CHECKINS_KEY(uid) : null;
   const screeningsKey = uid ? SCREENINGS_KEY(uid) : null;
-  const cervicalKeyU = uid ? cervicalKey(uid) : null;
-  const accountVersion = useAccountDataVersion([screeningsKey, cervicalKeyU, uid ? `womanie_basic_info_${uid}` : null, vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey]);
+  // Keys of the cervical screening and breast-awareness cards (lib/homeScreeningRows.ts).
+  const accountVersion = useAccountDataVersion([screeningsKey, uid ? `womanie_cervical_${uid}` : null, uid ? `womanie_breast_awareness_${uid}` : null, uid ? `womanie_basic_info_${uid}` : null, vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -434,15 +433,20 @@ export function useTodaySignals(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, screeningsKey, accountVersion, s]);
 
-  // Before menopause: cervical screening due again (CervicalScreeningCard's key).
-  const cervicalDue = useMemo(() => {
-    if (!cervicalKeyU || !uid) return null;
-    const info = readJSON<{ dateOfBirth?: string | null }>(`womanie_basic_info_${uid}`);
-    const dob = info?.dateOfBirth ? new Date(info.dateOfBirth) : null;
-    const age = dob && !Number.isNaN(dob.getTime()) ? differenceInYears(new Date(), dob) : null;
-    return cervicalDueForHome(parseTests(readJSON<unknown>(cervicalKeyU)), age, mode ?? '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, cervicalKeyU, uid, accountVersion, s]);
+  // Before menopause: cervical screening due again (CervicalScreeningCard's
+  // key), and the optional monthly breast-awareness reminder. Their rules
+  // load after Home's first paint (lib/homeScreeningRows.ts), so Home's
+  // first download stays within its size budget.
+  const [screeningRows, setScreeningRows] = useState<Pick<TodaySignals, 'cervicalDue' | 'breastCheck'>>({});
+  const lastStartIso = period?.lastPeriodStart ? format(period.lastPeriodStart, 'yyyy-MM-dd') : null;
+  useEffect(() => {
+    if (!uid || !mode) return;
+    let cancelled = false;
+    import('@/lib/homeScreeningRows').then(({ homeScreeningRows }) => {
+      if (!cancelled) setScreeningRows(homeScreeningRows(uid, mode, lastStartIso, readJSON));
+    }).catch(() => { /* no rows rather than a broken Home */ });
+    return () => { cancelled = true; };
+  }, [uid, mode, lastStartIso, accountVersion, s]);
 
   // Postpartum: red flags in a recovery check-in saved today or yesterday
   // (account-synced device key, same list the recovery card shows).
@@ -502,7 +506,7 @@ export function useTodaySignals(
     ...ivf,
     vaccinesDue,
     screeningsDue,
-    cervicalDue,
+    ...screeningRows,
     lastMoodCheck,
     // Same whole-week count as the stage page (PostpartumDashboard).
     postpartumWeeks: mode === 'postpartum' && birthDate ? differenceInWeeks(new Date(), birthDate) : null,

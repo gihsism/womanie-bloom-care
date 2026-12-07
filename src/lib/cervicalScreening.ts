@@ -14,7 +14,15 @@
 // tests). Saving also sets "pap" in womanie_screenings_{uid}, so the
 // menopause card knows the last test after a stage change.
 
-import { addMonths, differenceInCalendarDays, parseISO } from 'date-fns';
+// No date-fns here: Home loads this file, and its size budget is tight.
+const localDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+const plusMonths = (d: Date, n: number) => {
+  const r = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  r.setDate(Math.min(d.getDate(), new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate()));
+  return r;
+};
+const calendarDays = (a: Date, b: Date) =>
+  Math.round((Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) - Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) / 86_400_000);
 
 export const AGE_FROM = 21;
 export const AGE_TO = 70;
@@ -65,19 +73,12 @@ export function cervicalState(tests: CervicalTest[], age: number | null, today =
   if (!last) return { kind: 'none' };
   let due: Date;
   let byDoctor = false;
-  if (last.followUp) { due = parseISO(last.followUp); byDoctor = true; }
+  if (last.followUp) { due = localDay(last.followUp); byDoctor = true; }
   else if (last.result === 'abnormal') return { kind: 'follow-up-unknown', last };
-  else due = addMonths(parseISO(last.date), INTERVAL_MONTHS);
-  const days = differenceInCalendarDays(due, today);
+  else due = plusMonths(localDay(last.date), INTERVAL_MONTHS);
+  const days = calendarDays(due, today);
   const status = days < 0 ? 'overdue' : days <= DUE_SOON_DAYS ? 'due-soon' : 'up-to-date';
   return { kind: 'scheduled', last, due, days, status, byDoctor };
-}
-
-/** Which test fits her age, in words (SGGG 2026). */
-export function testForAge(age: number | null): string {
-  if (age === null) return 'From 21 to 29 a cell test (Pap smear); from 30 a Pap smear or an HPV test, not both together.';
-  if (age < 30) return 'At your age the test is a cell test (Pap smear).';
-  return 'From 30 the test is a Pap smear or an HPV test, not both together.';
 }
 
 /** Home's Today row: due within 30 days or overdue; nothing without a logged test. */
@@ -90,6 +91,3 @@ export function cervicalDueForHome(tests: CervicalTest[], age: number | null, mo
     ? { label: s.byDoctor ? 'Your follow-up cervical check is due: time to book' : 'Cervical screening is due again: time to book', overdue: true }
     : { label: s.byDoctor ? 'Follow-up cervical check soon: time to book' : 'Cervical screening due soon: time to book', overdue: false };
 }
-
-export const TEST_LABEL: Record<TestType, string> = { pap: 'Pap smear', hpv: 'HPV test', both: 'Pap smear and HPV test' };
-export const RESULT_LABEL: Record<TestResult, string> = { normal: 'Normal', abnormal: 'Not normal', unknown: 'Result not known yet' };

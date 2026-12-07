@@ -107,6 +107,8 @@ export interface TodaySignals {
   screeningsDue?: Array<{ name: string; overdue: boolean; nextDue: Date }>;
   /** Before menopause: cervical screening due within 30 days or overdue (lib/cervicalScreening.ts). */
   cervicalDue?: { label: string; overdue: boolean } | null;
+  /** The optional monthly breast-awareness reminder is due (lib/breastAwareness.ts). */
+  breastCheck?: boolean;
   /** Pregnancy vaccines in their window and not marked received / "not now". */
   vaccinesDue?: string[];
   /** Date of the last EPDS mood check; null = never taken; undefined = not known yet. */
@@ -364,6 +366,10 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     const last = s.lastMoodLog;
     const due = last === null ? now.getDay() === MONDAY : daysBetween(last, now) >= MOOD_LOG_EVERY_DAYS;
     if (due) items.push({ id: 'mood-weekly', label: 'How has your mood been this week?', target: 'sheet:log' });
+  }
+  // Optional monthly breast-awareness reminder (she switched it on).
+  if (s.breastCheck) {
+    items.push({ id: 'breast-check', label: "Monthly breast check: know what's normal for you", target: `${STAGE_PAGE}#breast-awareness` });
   }
   // 6. Unfinished setup, as one row
   if (s.setup && s.setup.done < s.setup.total) {

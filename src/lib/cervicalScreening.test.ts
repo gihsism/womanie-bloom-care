@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { format } from 'date-fns';
-import { cervicalDueForHome, cervicalState, parseTests, testForAge, type CervicalTest } from './cervicalScreening';
+import { cervicalDueForHome, cervicalState, parseTests, type CervicalTest } from './cervicalScreening';
+import { testForAge } from './cervicalScreeningText';
 
 const T = (date: string, result: CervicalTest['result'] = 'normal', followUp: string | null = null): CervicalTest => ({ date, test: 'pap', result, followUp });
 const NOW = new Date(2026, 11, 7);

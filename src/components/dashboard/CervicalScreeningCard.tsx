@@ -12,9 +12,10 @@ import { emitHealthDataChange } from '@/lib/data-events';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { SCREENINGS_KEY } from '@/lib/screenings';
 import {
-  AGE_TO, CERVICAL_STAGES, RESULT_LABEL, TEST_LABEL, cervicalKey, cervicalState, parseTests, testForAge,
+  AGE_TO, CERVICAL_STAGES, cervicalKey, cervicalState, parseTests,
   type CervicalTest, type TestResult, type TestType,
 } from '@/lib/cervicalScreening';
+import { RESULT_LABEL, TEST_LABEL, testForAge } from '@/lib/cervicalScreeningText';
 
 // "Cervical screening" on the stage page before menopause: her smear / HPV
 // tests with results, when the next is due (SGGG 2026: every 3 years from
