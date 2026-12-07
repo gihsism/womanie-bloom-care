@@ -55,7 +55,7 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
       if (selectedFile.size > 200 * 1024 * 1024) {
         toast({
           title: 'File too large',
-          description: 'Please select a file smaller than 200MB',
+          description: 'Please select a file smaller than 200 MB',
           variant: 'destructive',
         });
         return;
@@ -189,7 +189,7 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
                 <Upload className="h-7 w-7 text-primary" />
               </div>
               <div className="flex-1">
-                <h3 className="font-medium text-base">Upload Health Document</h3>
+                <h3 className="font-medium text-base">Upload health document</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Lab results, prescriptions, imaging reports — AI will analyze and explain everything
                 </p>
@@ -201,16 +201,16 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
       
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Upload Health Document</DialogTitle>
+          <DialogTitle>Upload health document</DialogTitle>
           <DialogDescription>
-            Upload lab results, imaging reports, or other medical documents (Max 200MB)
+            Upload lab results, imaging reports, or other medical documents (max 200 MB)
           </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4 py-4">
           {/* File Upload */}
           <div className="space-y-2">
-            <Label htmlFor="file">Select File</Label>
+            <Label htmlFor="file">Select file</Label>
             <div className="flex items-center gap-2">
               <Input
                 id="file"
@@ -238,7 +238,7 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
 
           {/* Document Type */}
           <div className="space-y-2">
-            <Label htmlFor="type">Document Type</Label>
+            <Label htmlFor="type">Document type</Label>
             <Select value={documentType} onValueChange={setDocumentType}>
               <SelectTrigger id="type">
                 <SelectValue placeholder="Select document type" />
@@ -255,7 +255,7 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
 
           {/* Notes */}
           <div className="space-y-2">
-            <Label htmlFor="notes">Notes (Optional)</Label>
+            <Label htmlFor="notes">Notes (optional)</Label>
             <Textarea
               id="notes"
               placeholder="Add any relevant notes about this document..."
@@ -288,7 +288,7 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
               ) : (
                 <>
                   <CheckCircle2 className="h-4 w-4 mr-2" />
-                  Upload Document
+                  Upload document
                 </>
               )}
             </Button>
