@@ -158,7 +158,8 @@ function LineTrendCard({ title, trend, valueLabel, decimals = 0, refBand }: {
           <LineChart data={trend.points} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
             <XAxis dataKey="label" tick={TICK} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
-            <YAxis tick={TICK} tickLine={false} axisLine={false} width={44} domain={['auto', 'auto']} />
+            {/* Whole-number series (cycle and period length in days) get whole-number ticks, not 5.25 days. */}
+            <YAxis tick={TICK} tickLine={false} axisLine={false} width={44} domain={['auto', 'auto']} allowDecimals={decimals > 0} />
             {refBand && (
               <>
                 <ReferenceLine y={refBand[0]} stroke={MUTED} strokeDasharray="4 4" label={{ value: `${refBand[0]}`, position: 'right', fontSize: 9, fill: MUTED }} />
