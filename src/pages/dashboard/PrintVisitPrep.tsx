@@ -17,6 +17,8 @@ import { prepQuestions, resultsToDiscuss, type PrepResultRow } from '@/lib/visit
 import { symptomDiary } from '@/lib/menopauseDiary';
 import type { SignalInput } from '@/lib/menopauseInsights';
 import { ttcCycleSummary } from '@/lib/ttcPrep';
+import { painWord, summarisePeriodPain } from '@/lib/periodPain';
+import { summariseBleeding } from '@/lib/heavyPeriods';
 import { DiaryBlock, TtcCyclesBlock, IvfDatesBlock, ContraceptionBlock, MENOPAUSE_STAGES } from '@/components/print/StageSummaryBlocks';
 import { deviceTz } from '@/components/dashboard/ivf/ivfFormat';
 import { IVF_PLAN_LOCAL_KEY } from '@/lib/ivfJourney';
@@ -52,6 +54,7 @@ export interface VisitPrepData {
 }
 
 const H2 = 'text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1';
+const PAIN_STAGES = ['menstrual-cycle', 'conception', 'contraception', 'pre-menstrual'];
 export function VisitPrepSheet({ data, now = new Date(), tz, outside = viewerOutsidePracticeTz() }: { data: VisitPrepData; now?: Date; tz?: string; outside?: boolean }) {
   const cycles = lastCycles(data.periods);
   const meds = medicineLines(data.medicines);
@@ -62,6 +65,14 @@ export function VisitPrepSheet({ data, now = new Date(), tz, outside = viewerOut
   const when = data.visit ? new Date(data.visit.scheduled_at) : null;
   const diary = MENOPAUSE_STAGES.includes(data.stage ?? '') ? symptomDiary(data.signals ?? [], now) : null;
   const ttc = data.stage === 'conception' ? ttcCycleSummary(data.periods, data.signals ?? [], now) : null;
+  // Period pain diary (Today's log -> Period pain): the stages with periods.
+  const pain = PAIN_STAGES.includes(data.stage ?? '')
+    ? summarisePeriodPain((data.signals ?? []).map(s => ({ signal_date: s.signal_date, notes: s.notes ?? null })), data.periods.map(p => p.period_start_date))
+    : null;
+  const heavy = pain
+    ? summariseBleeding((data.signals ?? []).map(s => ({ signal_date: s.signal_date, notes: s.notes ?? null })), data.periods.map(p => p.period_start_date))
+      .periods.filter(p => p.signs.length > 0)
+    : [];
 
   return (
     <article className="max-w-3xl mx-auto px-4 sm:px-8 py-6 sm:py-8 print:px-0 print:py-0" data-testid="visit-prep-sheet">
@@ -111,6 +122,35 @@ export function VisitPrepSheet({ data, now = new Date(), tz, outside = viewerOut
         <section className="mb-4 break-inside-avoid" data-section="ttc-cycles">
           <h2 className={H2}>Cycles and ovulation tests</h2>
           <TtcCyclesBlock ttc={ttc} />
+        </section>
+      )}
+
+      {pain?.hasData && (
+        <section className="mb-4 break-inside-avoid" data-section="period-pain">
+          <h2 className={H2}>Period pain diary (0-10, self-logged)</h2>
+          <ul className="text-sm space-y-0.5">
+            {pain.periods.map(p => (
+              <li key={p.start}>
+                Period from {localDate(new Date(`${p.start}T00:00:00`))}: {p.worst === null ? 'no score' : `worst ${p.worst}/10 (${painWord(p.worst)})`}
+                {p.limitedDays > 0 ? `, kept me from my usual things on ${p.limitedDays} day${p.limitedDays === 1 ? '' : 's'}` : ''}
+              </li>
+            ))}
+            {pain.periods.length === 0 && pain.worstAny !== null && (
+              <li>Worst pain logged: {pain.worstAny}/10 ({painWord(pain.worstAny)}), on {pain.scoredDays} day{pain.scoredDays === 1 ? '' : 's'}</li>
+            )}
+            {pain.otherPainDays > 0 && (
+              <li>Pain of 4/10 or more on {pain.otherPainDays} day{pain.otherPainDays === 1 ? '' : 's'} outside a period</li>
+            )}
+          </ul>
+        </section>
+      )}
+
+      {heavy.length > 0 && (
+        <section className="mb-4 break-inside-avoid" data-section="heavy-periods">
+          <h2 className={H2}>Heavy period signs (self-logged)</h2>
+          <ul className="text-sm space-y-0.5">
+            {heavy.map(p => <li key={p.start}>Period from {localDate(new Date(`${p.start}T00:00:00`))}: {p.signs.join(', ')}</li>)}
+          </ul>
         </section>
       )}
 
