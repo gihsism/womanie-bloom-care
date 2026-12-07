@@ -151,9 +151,17 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
           })}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground mb-3">
-          Log your period start on the calendar and your pain shows here period by period.
-        </p>
+        <div className="mb-3">
+          {summary.worstAny !== null && (
+            <p className="text-sm mb-1">
+              Worst pain logged: <span className="font-semibold tabular-nums">{summary.worstAny}/10, {painWord(summary.worstAny)}</span>
+              <span className="text-muted-foreground"> ({summary.scoredDays} day{summary.scoredDays === 1 ? '' : 's'} logged)</span>
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Log your period start on the calendar and your pain shows here period by period.
+          </p>
+        </div>
       )}
 
       {otherPainDays > 0 && (

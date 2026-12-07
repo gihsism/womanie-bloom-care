@@ -26,6 +26,7 @@ export const SHOWN_PERIODS = 6;
 
 const PAIN_RE = /Pain:\s*(\d{1,2})\/10/i;
 const LIMITED_RE = /Pain limited activities/i;
+const FLOW_RE = /Flow:\s*(spotting|light|medium|heavy)/i;
 
 export const PAIN_SEGMENT = /^Pain:\s*\d{1,2}\/10$/i;
 export const LIMITED_SEGMENT = /^Pain limited activities$/i;
@@ -86,6 +87,9 @@ export interface PainSummary {
   otherPainDays: number;
   /** Any pain logged at all (decides whether the card shows). */
   hasData: boolean;
+  /** Worst score and number of scored days over everything read, periods or not. */
+  worstAny: number | null;
+  scoredDays: number;
   /** Of the last RECENT_PERIODS periods with a log: how many reached SEVERE_PAIN. */
   severePeriods: number;
   /** ...and how many had a day that kept her from her usual things. */
@@ -107,7 +111,7 @@ export function summarisePeriodPain(
   periodStarts: ReadonlyArray<string>,
 ): PainSummary {
   const entries = signals
-    .map(s => ({ day: dayNum(s.signal_date), ...parsePain(s.notes) }))
+    .map(s => ({ day: dayNum(s.signal_date), bleeding: FLOW_RE.test(s.notes ?? ''), ...parsePain(s.notes) }))
     .filter(e => e.score !== null || e.limited);
   const starts = [...new Set(periodStarts.map(s => s.slice(0, 10)))]
     .filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s))
@@ -131,8 +135,10 @@ export function summarisePeriodPain(
     });
     if (daysLogged > 0 || limitedDays > 0) periods.push({ start, worst, daysLogged, limitedDays });
   }
-  const otherPainDays = entries.filter((e, i) => !used.has(i) && (e.score ?? 0) >= 4).length;
+  // A day she logged bleeding on is a period day even without a logged period start (the pill stages).
+  const otherPainDays = entries.filter((e, i) => !used.has(i) && !e.bleeding && (e.score ?? 0) >= 4).length;
 
+  const scored = entries.map(e => e.score).filter((n): n is number => n !== null);
   const recent = periods.slice(0, RECENT_PERIODS);
   const severePeriods = recent.filter(p => (p.worst ?? 0) >= SEVERE_PAIN).length;
   const limitedPeriods = recent.filter(p => p.limitedDays > 0).length;
@@ -141,6 +147,8 @@ export function summarisePeriodPain(
     periods: periods.slice(0, SHOWN_PERIODS),
     otherPainDays,
     hasData: entries.length > 0,
+    worstAny: scored.length ? Math.max(...scored) : null,
+    scoredDays: scored.length,
     severePeriods,
     limitedPeriods,
     recentLogged: recent.length,

@@ -61,6 +61,11 @@ describe('summarisePeriodPain', () => {
     expect(s.periods).toEqual([]);
     expect(s.otherPainDays).toBe(1);
   });
+  it('a pain day with bleeding logged is not "outside your period", even without a period start', () => {
+    const s = summarisePeriodPain([{ signal_date: '2026-11-01', notes: 'Flow: heavy. Pain: 6/10' }], []);
+    expect(s.otherPainDays).toBe(0);
+    expect(s.hasData).toBe(true);
+  });
   it('no pain logged: no data', () => {
     expect(summarisePeriodPain([{ signal_date: '2026-11-01', notes: 'Flow: light' }], starts).hasData).toBe(false);
   });
