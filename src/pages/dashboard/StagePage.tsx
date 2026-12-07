@@ -12,6 +12,7 @@ import MedicineLog from '@/components/dashboard/MedicineLog';
 import GuidesSection from '@/components/dashboard/GuidesSection';
 import EvidenceNote from '@/components/research/EvidenceNote';
 import { evidenceSpec } from '@/lib/evidenceTopics';
+import { guidesFor } from '@/lib/stageGuides';
 
 // Each life stage renders a different set of trackers, and one person only
 // ever sees one stage — so the stage-specific trackers load on demand
@@ -53,6 +54,8 @@ const BreastAwarenessCard = lazy(() => import('@/components/dashboard/BreastAwar
 const PreconceptionCard = lazy(() => import('@/components/dashboard/PreconceptionCard'));
 const PregnancyWarningSignsCard = lazy(() => import('@/components/dashboard/PregnancyWarningSignsCard'));
 const PostpartumContraceptionCard = lazy(() => import('@/components/dashboard/PostpartumContraceptionCard'));
+const GuideCard = lazy(() => import('@/components/dashboard/GuideCard'));
+const MethodComparisonCard = lazy(() => import('@/components/dashboard/MethodComparisonCard'));
 
 // /dashboard/stage — everything for the current life stage that used to be
 // stacked on Home: the stage's big tracker (unchanged), its guides and the
@@ -187,6 +190,7 @@ export default function StagePage() {
         {mode === 'contraception' && (
           <>
             <Section id="contraception"><ContraceptionDashboard onNavigateToDoctorChat={toChat} /></Section>
+            <Section id="compare-methods"><MethodComparisonCard /></Section>
             <div id="pms-check" className={anchor}><PmsCheckCard mode={mode} /></div>
           </>
         )}
@@ -259,6 +263,12 @@ export default function StagePage() {
         {(cycleMode || mode === 'contraception' || mode === 'ivf' || mode === 'menopause' || mode === 'post-menopause') && (
           <Section id="breast-awareness"><BreastAwarenessCard mode={mode} /></Section>
         )}
+
+        {/* Short sourced answers for this stage (lib/stageGuides.ts: emergency
+            contraception, menopause without hormones, vaginal dryness, first periods). */}
+        {guidesFor(mode).map(g => (
+          <Section key={g.id} id={g.id}><GuideCard guide={g} defaultOpen={hash === `#${g.id}`} /></Section>
+        ))}
 
         <Section id="medicines"><MedicineLog stage={mode} /></Section>
         {/* Room below the last sections, so a #medicines / #guides link can
