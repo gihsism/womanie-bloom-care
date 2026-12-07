@@ -96,11 +96,11 @@ export default function Privacy() {
             Womanie exists to help you understand your health. Here's exactly where your data lives, who can see it, and what controls you have.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => navigate('/dashboard/settings')} className="gap-1.5">
+            <Button size="sm" onClick={() => navigate('/dashboard/settings#privacy')} className="gap-1.5">
               <Download className="h-3.5 w-3.5" />
               Download my data
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate('/dashboard/settings')} className="gap-1.5 text-destructive hover:text-destructive">
+            <Button size="sm" variant="outline" onClick={() => navigate('/dashboard/settings#privacy')} className="gap-1.5 text-destructive hover:text-destructive">
               <Trash2 className="h-3.5 w-3.5" />
               Delete my account
             </Button>
