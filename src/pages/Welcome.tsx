@@ -104,9 +104,9 @@ const Welcome = () => {
             <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary/20 via-secondary/10 to-accent/10 flex items-center justify-center mx-auto">
               <Heart className="h-8 w-8 text-primary" />
             </div>
-            <h2 className="text-3xl font-bold text-foreground">
+            <h1 className="text-3xl font-bold text-foreground">
               Welcome, {userName}
-            </h2>
+            </h1>
             <p className="text-muted-foreground text-base">
               Your account is ready. A good place to start:
             </p>
