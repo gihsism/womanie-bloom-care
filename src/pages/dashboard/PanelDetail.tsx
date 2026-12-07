@@ -18,6 +18,7 @@ import { hormoneKeyForTitle, assessAmh, getPhaseRange } from '@/lib/hormone-refe
 import { numberStylesByDocument, parseLabValue, labNumber } from '@/lib/labValue';
 import { normLabUnit } from '@/lib/labFlags';
 import { resultDay } from '@/lib/resultTrends';
+import { isKnownPanelSlug, panelSlug } from '@/lib/labPanels';
 
 // Panel deep-dive — every reading in one panel (CBC, Thyroid Panel,
 // Lipid Panel, …) across every document the user has uploaded,
@@ -67,14 +68,6 @@ function panelFromRow(row: ExtractedRow): string | null {
   return typeof parsed.panel === 'string' ? parsed.panel : null;
 }
 
-function panelSlug(panel: string): string {
-  return panel
-    .toLowerCase()
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 function unsglug(slug: string): string {
   // Best-effort un-slug for the URL fallback. We always trust the
   // panels we find in the data over this regex; only used when the
@@ -82,6 +75,7 @@ function unsglug(slug: string): string {
   // show a sensible heading.
   return slug
     .split('-')
+    .filter(Boolean)
     .map(w => (w === 'and' ? '&' : w[0].toUpperCase() + w.slice(1)))
     .join(' ');
 }
@@ -96,7 +90,6 @@ interface TestSeries {
 }
 
 export default function PanelDetail() {
-  usePageTitle('Panel detail');
   const navigate = useNavigate();
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
@@ -144,6 +137,12 @@ export default function PanelDetail() {
     }
     return unsglug(slug);
   }, [rows, slug]);
+
+  const panelKnown = useMemo(
+    () => isKnownPanelSlug(slug, rows.map(panelFromRow).filter((p): p is string => Boolean(p))),
+    [rows, slug],
+  );
+  usePageTitle(loaded && !panelKnown ? 'Panel not found' : 'Panel detail');
 
   // Map a date_recorded → { cycleDay, phase } using the user's logged
   // periods. Returns null when the date doesn't fall inside any
@@ -247,6 +246,37 @@ export default function PanelDetail() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // An address that is no panel at all (a typo, an old or made-up link)
+  // says so, instead of showing an empty panel named after the URL.
+  if (!panelKnown) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="border-b border-border bg-card sticky top-0 z-10">
+          <div className="px-4 py-3 flex items-center gap-3 max-w-4xl mx-auto">
+            <Button aria-label="Back" variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(-1)}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div className="flex-1 flex items-center gap-2">
+              <FlaskConical className="h-4 w-4 text-primary" />
+              <h1 className="text-base font-bold truncate">Panel not found</h1>
+            </div>
+            <UserMenu />
+          </div>
+        </div>
+        <div className="px-4 py-6 max-w-4xl mx-auto">
+          <Card className="p-6 text-center space-y-4">
+            <p className="text-sm text-muted-foreground">
+              There is no results panel at this address. It may come from an old or mistyped link.
+            </p>
+            <Button variant="outline" onClick={() => navigate('/dashboard/medical-history')}>
+              Back to Records
+            </Button>
+          </Card>
+        </div>
       </div>
     );
   }
