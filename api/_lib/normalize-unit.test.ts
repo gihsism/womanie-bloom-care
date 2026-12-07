@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeUnit } from './normalize-unit';
+import { normalizeUnit, normalizeTestUnit } from './normalize-unit';
 
 describe('normalizeUnit', () => {
   it('returns null for nullish or blank input', () => {
@@ -44,5 +44,27 @@ describe('normalizeUnit', () => {
   it('never converts between unit systems', () => {
     // mg/dL stays mg/dL — it is not rewritten to mmol/L.
     expect(normalizeUnit('mg/dL')).toBe('mg/dL');
+  });
+});
+
+describe('normalizeTestUnit', () => {
+  it('writes TSH in mIU/L whichever way the lab spelled the same amount', () => {
+    for (const u of ['mU/L', 'mIU/L', 'miu/l', 'µIU/mL', 'uIU/ml', 'μU/mL']) {
+      expect(normalizeTestUnit('TSH', u)).toBe('mIU/L');
+    }
+  });
+
+  it('prolactin mU/L -> mIU/L; FSH and LH U/L or mIU/mL -> IU/L', () => {
+    expect(normalizeTestUnit('Prolactin', 'mU/L')).toBe('mIU/L');
+    expect(normalizeTestUnit('FSH', 'U/L')).toBe('IU/L');
+    expect(normalizeTestUnit('LH', 'mIU/mL')).toBe('IU/L');
+  });
+
+  it('leaves different scales and other tests alone', () => {
+    expect(normalizeTestUnit('Prolactin', 'ng/mL')).toBe('ng/mL');
+    expect(normalizeTestUnit('ALT', 'U/L')).toBe('U/L');
+    expect(normalizeTestUnit('Ferritin', 'mcg/L')).toBe('μg/L');
+    expect(normalizeTestUnit(null, 'mU/L')).toBe('mU/L');
+    expect(normalizeTestUnit('TSH', null)).toBeNull();
   });
 });

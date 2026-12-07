@@ -3,7 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from './_lib/auth.js';
 import { hasApprovedDoctorAccess } from './_lib/doctor-documents.js';
 import { normalizeTestTitle } from './_lib/normalize-test-title.js';
-import { normalizeUnit } from './_lib/normalize-unit.js';
+import { normalizeTestUnit } from './_lib/normalize-unit.js';
 import { inferNumberStyle } from './_lib/lab-value.js';
 import { checkAndConsume } from './_lib/ratelimit.js';
 import { isOwnBlobUrl } from './_lib/blob-url.js';
@@ -541,7 +541,7 @@ async function processWithAI(
       rows.push([
         userId, documentId, analysisId,
         item.data_type || 'other', normalizeTestTitle(item.title) || 'Unknown',
-        item.value ?? null, normalizeUnit(item.unit), item.reference_range ?? null,
+        item.value ?? null, normalizeTestUnit(normalizeTestTitle(item.title), item.unit), item.reference_range ?? null,
         item.status ?? null, item.date_recorded ?? null, item.notes ?? null,
         JSON.stringify({
           priority: item.priority,

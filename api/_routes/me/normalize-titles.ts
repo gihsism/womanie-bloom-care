@@ -2,7 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { normalizeTestTitle } from '../../_lib/normalize-test-title.js';
-import { normalizeUnit } from '../../_lib/normalize-unit.js';
+import { normalizeTestUnit } from '../../_lib/normalize-unit.js';
 import { withSentry } from '../../_lib/sentry.js';
 
 // Per-user title + unit backfill.
@@ -38,7 +38,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     let unitsUpdated = 0;
     for (const r of rows) {
       const nextTitle = normalizeTestTitle(r.title);
-      const nextUnit = normalizeUnit(r.unit);
+      const nextUnit = normalizeTestUnit(nextTitle || r.title, r.unit);
       const titleChanged = nextTitle && nextTitle !== r.title;
       const unitChanged = (nextUnit ?? null) !== (r.unit ?? null);
       if (titleChanged && unitChanged) {

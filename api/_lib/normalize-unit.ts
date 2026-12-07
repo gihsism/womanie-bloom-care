@@ -100,3 +100,34 @@ export function normalizeUnit(unit: string | null | undefined): string | null {
   }
   return s;
 }
+
+// One spelling per test where labs write the same quantity two ways.
+// For these hormones a "unit" and an "international unit" are the same
+// amount, and µIU/mL equals mIU/L, so only the spelling changes, never the
+// number: TSH "mU/L" / "µIU/mL" -> "mIU/L" (the unit the app's own
+// reference ranges and texts use), prolactin "mU/L" -> "mIU/L", FSH and LH
+// "U/L" / "mIU/mL" -> "IU/L". Any other unit (pmol/L, ng/mL, ...) is a
+// different scale and is left as the lab wrote it.
+const SAME_QUANTITY: Array<{ titles: string[]; canonical: string; spellings: string[] }> = [
+  { titles: ['tsh'], canonical: 'mIU/L', spellings: ['miu/l', 'mu/l', 'uiu/ml', 'uu/ml'] },
+  { titles: ['prolactin'], canonical: 'mIU/L', spellings: ['miu/l', 'mu/l'] },
+  { titles: ['fsh', 'lh'], canonical: 'IU/L', spellings: ['iu/l', 'u/l', 'miu/ml'] },
+];
+
+const unitKey = (u: string) => u.toLowerCase().replace(/\s+/g, '').replace(/[µμ]/g, 'u');
+
+/**
+ * normalizeUnit, plus the one spelling for tests whose unit labs write two
+ * ways for the same amount (see SAME_QUANTITY). `title` is the normalised
+ * test title (normalizeTestTitle).
+ */
+export function normalizeTestUnit(title: string | null | undefined, unit: string | null | undefined): string | null {
+  const n = normalizeUnit(unit);
+  if (!n || !title) return n;
+  const t = title.trim().toLowerCase();
+  const key = unitKey(n);
+  for (const rule of SAME_QUANTITY) {
+    if (rule.titles.includes(t) && rule.spellings.includes(key)) return rule.canonical;
+  }
+  return n;
+}

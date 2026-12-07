@@ -154,3 +154,18 @@ describe('me/normalize-titles security invariants', () => {
     expect(res._status).toBe(500);
   });
 });
+
+describe('me/normalize-titles: one TSH unit', () => {
+  beforeEach(() => {
+    vi.mocked(getAuthUser).mockResolvedValue(USER);
+    query.mockReset();
+    query.mockResolvedValue([]);
+  });
+
+  it('rewrites a TSH stored as mU/L to mIU/L (same amount, one spelling)', async () => {
+    query.mockResolvedValueOnce([{ id: 'row_tsh', title: 'TSH', unit: 'mU/L' }]);
+    await handler(mockReq(), mockRes());
+    const update = query.mock.calls.find(c => String(c[0]).startsWith('UPDATE'));
+    expect(update?.[1]).toEqual(['mIU/L', 'row_tsh', USER.id]);
+  });
+});
