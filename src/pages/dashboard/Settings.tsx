@@ -881,7 +881,7 @@ const Settings = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5" />
-              Privacy & Security
+              Privacy & security
             </CardTitle>
             <CardDescription>
               Manage your data and privacy settings
@@ -889,7 +889,7 @@ const Settings = () => {
           </CardHeader>
           <CardContent className="space-y-3">
             <Button variant="outline" className="w-full" onClick={() => navigate('/dashboard/privacy')}>
-              Manage Privacy Settings
+              Manage privacy settings
             </Button>
             <Button
               variant="outline"

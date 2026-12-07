@@ -50,7 +50,7 @@ export default function ChartAccessLog() {
       <CardHeader>
         <CardTitle aria-level={2} className="flex items-center gap-2">
           <Eye className="h-5 w-5" />
-          Chart Access History
+          Chart access history
         </CardTitle>
         <CardDescription>
           Every time a connected doctor opens your health record, it's logged here.
