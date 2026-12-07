@@ -68,7 +68,7 @@ export default function Emergency() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
-  usePageTitle('Emergency Contacts');
+  usePageTitle('Emergency contacts');
 
   const storageKey = user ? `${STORAGE_PREFIX}${user.id}` : STORAGE_PREFIX;
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -126,7 +126,7 @@ export default function Emergency() {
           </Button>
           <div className="flex-1 flex items-center gap-2">
             <Phone className="h-4 w-4 text-primary" />
-            <h1 className="text-base font-bold">Emergency Contacts</h1>
+            <h1 className="text-base font-bold">Emergency contacts</h1>
           </div>
           <UserMenu />
         </div>

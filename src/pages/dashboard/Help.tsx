@@ -91,7 +91,7 @@ const FAQS: Array<{ question: string; icon: typeof HelpCircle; answer: string | 
 
 export default function Help() {
   const navigate = useNavigate();
-  usePageTitle('Help & Support');
+  usePageTitle('Help & support');
 
   return (
     <div className="min-h-screen bg-background">
@@ -102,7 +102,7 @@ export default function Help() {
           </Button>
           <div className="flex-1 flex items-center gap-2">
             <HelpCircle className="h-4 w-4 text-primary" />
-            <h1 className="text-base font-bold">Help & Support</h1>
+            <h1 className="text-base font-bold">Help & support</h1>
           </div>
           <UserMenu />
         </div>

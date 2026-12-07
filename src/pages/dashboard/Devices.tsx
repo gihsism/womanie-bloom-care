@@ -22,7 +22,7 @@ interface Device {
 
 const Devices = () => {
   const navigate = useNavigate();
-  usePageTitle('Connected Devices');
+  usePageTitle('Connected devices');
   const [expandedDevice, setExpandedDevice] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [healthKitConnected, setHealthKitConnected] = useState(false);
@@ -109,7 +109,7 @@ const Devices = () => {
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="flex-1">
-              <h1 className="text-xl font-bold">Connected Devices</h1>
+              <h1 className="text-xl font-bold">Connected devices</h1>
               <p className="text-xs text-muted-foreground">Sync health data from your wearables</p>
             </div>
             <a href="/" onClick={(e) => { e.preventDefault(); window.location.href = '/'; }} className="text-lg font-bold text-primary hover:opacity-80 transition-opacity">
