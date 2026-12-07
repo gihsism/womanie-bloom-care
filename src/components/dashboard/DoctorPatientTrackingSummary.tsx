@@ -3,7 +3,8 @@ import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { differenceInDays, differenceInMonths, parseISO } from 'date-fns';
-import { CalendarRange, Activity, Thermometer } from 'lucide-react';
+import { CalendarRange, Activity, Thermometer, Zap } from 'lucide-react';
+import { summarisePeriodPain } from '@/lib/periodPain';
 
 // Condensed tracking-summary card for the doctor's PatientDetails
 // Overview tab. Same aggregation the patient sees on her own
@@ -111,8 +112,16 @@ export default function DoctorPatientTrackingSummary({
     return { total, daysWith };
   }, [signals]);
 
+  // The patient's period pain diary (0-10 per day, lib/periodPain.ts).
+  const pain = useMemo(
+    () => summarisePeriodPain(signals, periodRecords.map(r => r.period_start_date)),
+    [signals, periodRecords],
+  );
+  const lastPain = pain.periods[0] ?? null;
+
   const hasAnything =
     cycleStats !== null ||
+    pain.hasData ||
     topSymptoms.daysLogged > 0 ||
     (lifeStage && (lifeStage === 'menopause' || lifeStage === 'post-menopause') && hotFlash.daysWith > 0);
 
@@ -169,6 +178,29 @@ export default function DoctorPatientTrackingSummary({
                 </Badge>
               ))}
             </div>
+          </div>
+        )}
+
+        {pain.hasData && (
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1" data-testid="doctor-period-pain">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              Period pain (patient-logged, 0-10)
+            </span>
+            <span className="font-medium">
+              {lastPain && lastPain.worst !== null
+                ? `Worst ${lastPain.worst}/10 around the period from ${formatDate(parseISO(lastPain.start))}`
+                : 'No score around a logged period'}
+              {pain.recentLogged > 1 && (
+                <span className="text-muted-foreground"> · 7/10 or more in {pain.severePeriods} of the last {pain.recentLogged} periods</span>
+              )}
+              {pain.limitedPeriods > 0 && (
+                <span className="text-muted-foreground"> · limited usual activities in {pain.limitedPeriods} of them</span>
+              )}
+              {pain.otherPainDays > 0 && (
+                <span className="text-muted-foreground"> · {pain.otherPainDays} {pain.otherPainDays === 1 ? 'day' : 'days'} of 4/10 or more outside a period</span>
+              )}
+            </span>
           </div>
         )}
 

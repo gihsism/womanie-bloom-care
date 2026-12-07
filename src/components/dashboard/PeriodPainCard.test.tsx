@@ -1,0 +1,90 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+
+const auth = { user: { id: 'u1' } };
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
+
+let signals: Array<{ signal_date: string; notes: string | null }> = [];
+let periods: Array<{ period_start_date: string }> = [];
+let savedQuestions: unknown = null;
+const upserts: Array<Record<string, unknown>> = [];
+
+// A chainable stand-in for the db query builder: every filter returns the
+// same object; awaiting it (or maybeSingle) answers for the table.
+function query(table: string) {
+  const result = () => {
+    if (table === 'daily_health_signals') return { data: signals, error: null };
+    if (table === 'period_tracking') return { data: periods, error: null };
+    return { data: savedQuestions === null ? null : { questions: savedQuestions }, error: null };
+  };
+  const q: Record<string, unknown> = {};
+  for (const k of ['select', 'eq', 'gte', 'order', 'limit']) q[k] = () => q;
+  q.maybeSingle = async () => result();
+  q.then = (res: (v: unknown) => unknown) => Promise.resolve(result()).then(res);
+  q.upsert = async (row: Record<string, unknown>) => { upserts.push(row); return { error: null }; };
+  return q;
+}
+vi.mock('@/integrations/db/client', () => ({ db: { from: (t: string) => query(t) } }));
+
+import PeriodPainCard from './PeriodPainCard';
+
+describe('PeriodPainCard', () => {
+  beforeEach(() => {
+    signals = [];
+    periods = [];
+    savedQuestions = null;
+    upserts.length = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ appointments: [] }) })));
+  });
+
+  it('hides until a pain score is logged', async () => {
+    signals = [{ signal_date: '2026-11-02', notes: 'Flow: heavy' }];
+    const { container } = render(<PeriodPainCard mode="menstrual-cycle" />);
+    await act(async () => {});
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('hides on stages without periods', async () => {
+    signals = [{ signal_date: '2026-11-02', notes: 'Pain: 8/10' }];
+    const { container } = render(<PeriodPainCard mode="pregnancy" />);
+    await act(async () => {});
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows the worst pain per period and suggests the gynaecologist after two severe periods', async () => {
+    periods = [{ period_start_date: '2026-11-01' }, { period_start_date: '2026-10-04' }];
+    signals = [
+      { signal_date: '2026-11-02', notes: 'Pain: 8/10. Pain limited activities' },
+      { signal_date: '2026-10-05', notes: 'Pain: 7/10' },
+    ];
+    render(<PeriodPainCard mode="menstrual-cycle" />);
+    await act(async () => {});
+    expect(screen.getByText('8/10, severe')).toBeInTheDocument();
+    expect(screen.getByText('7/10, severe')).toBeInTheDocument();
+    expect(screen.getByText('Kept you from your usual things on 1 day')).toBeInTheDocument();
+    expect(screen.getByText('Worth raising with your gynaecologist')).toBeInTheDocument();
+  });
+
+  it('mild pain: no nudge, just the keep-logging line', async () => {
+    periods = [{ period_start_date: '2026-11-01' }];
+    signals = [{ signal_date: '2026-11-01', notes: 'Pain: 3/10' }];
+    render(<PeriodPainCard mode="contraception" />);
+    await act(async () => {});
+    expect(screen.getByText('3/10, mild')).toBeInTheDocument();
+    expect(screen.queryByText('Worth raising with your gynaecologist')).not.toBeInTheDocument();
+  });
+
+  it('adds the questions to Questions to bring without a booked visit', async () => {
+    periods = [{ period_start_date: '2026-11-01' }];
+    signals = [{ signal_date: '2026-11-01', notes: 'Pain: 8/10' }];
+    render(<PeriodPainCard mode="menstrual-cycle" />);
+    await act(async () => {});
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add questions for my next visit/ })); });
+    expect(upserts).toHaveLength(1);
+    expect(upserts[0].appointment_id).toBe('unscheduled');
+    const list = JSON.parse(upserts[0].questions as string) as Array<{ id: string; text: string }>;
+    expect(list.map(q => q.id)).toEqual(['pain:severe', 'pain:painkillers']);
+    expect(list[0].text).toContain('8/10 in my last period');
+    expect(screen.getByText('Added 2 questions to Questions to bring.')).toBeInTheDocument();
+  });
+});

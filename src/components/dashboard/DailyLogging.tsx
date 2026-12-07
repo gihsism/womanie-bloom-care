@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useState, useEffect, useCallback, useId } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { isNetworkFailure, pendingRow, queueUpsert } from '@/lib/pendingUpserts';
@@ -15,6 +16,7 @@ import { format } from 'date-fns';
 import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
 import { Loader2, Check } from 'lucide-react';
 import type { LifeStage } from './DashboardHeader';
+import { LIMITED_SEGMENT, PAIN_MAX, PAIN_SEGMENT, painNoteParts, painWord, parsePain } from '@/lib/periodPain';
 
 interface DailyLoggingProps {
   selectedMode: LifeStage;
@@ -93,6 +95,10 @@ interface QuickLogData {
   sleepQuality: string;
   // Postpartum-only: lochia colour/intensity bucket.
   lochia: string;
+  // Cycle stages: period pain 0-10 ('' = not logged) and whether it kept
+  // her from her usual things (lib/periodPain.ts).
+  pain: string;
+  painLimited: boolean;
   notes: string;
 }
 
@@ -104,11 +110,13 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
   const [data, setData] = useState<QuickLogData>({
     moods: [], symptoms: [], periodFlow: 'none', discharge: 'none',
     lhTest: '', intercourse: '', pillTaken: '', medicationTaken: '',
-    hotFlashCount: '', basalTemp: '', sleepHours: '', sleepQuality: '', lochia: '', notes: '',
+    hotFlashCount: '', basalTemp: '', sleepHours: '', sleepQuality: '', lochia: '', pain: '', painLimited: false, notes: '',
   });
   const [isLoading, setIsLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const flowLabelId = useId();
+  const painLabelId = useId();
+  const painLimitedId = useId();
 
   const loadTodaysData = useCallback(async () => {
     try {
@@ -144,6 +152,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         const sleepHours = notes.match(/Sleep:\s*(\d+(?:\.\d+)?)\s*h/i)?.[1] ?? '';
         const sleepQuality = notes.match(/Sleep quality:\s*([1-5])\/5/i)?.[1] ?? '';
         const lochia = notes.match(/Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)/i)?.[1] ?? '';
+        const painEntry = parsePain(notes);
         // What remains after stripping the encoded segments is the
         // user's freeform note. Each segment is separated by `. ` per
         // handleSave's join, so split on that, drop matches, rejoin.
@@ -163,7 +172,9 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
             !/^BBT:\s*\d+(?:\.\d+)?\s*°?\s*[CF]?$/i.test(s) &&
             !/^Sleep:\s*\d+(?:\.\d+)?h$/i.test(s) &&
             !/^Sleep quality:\s*[1-5]\/5$/i.test(s) &&
-            !/^Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)$/i.test(s)
+            !/^Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)$/i.test(s) &&
+            !PAIN_SEGMENT.test(s) &&
+            !LIMITED_SEGMENT.test(s)
           )
           .join('. ');
 
@@ -182,6 +193,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
           sleepHours,
           sleepQuality,
           lochia,
+          pain: painEntry.score === null ? '' : String(painEntry.score),
+          painLimited: painEntry.limited,
           notes: freeform,
         }));
       }
@@ -262,6 +275,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         data.sleepHours && `Sleep: ${data.sleepHours}h`,
         data.sleepQuality && `Sleep quality: ${data.sleepQuality}/5`,
         data.lochia && `Lochia: ${data.lochia}`,
+        // Kept even on a stage without the field, so switching stage never drops it.
+        ...painNoteParts(data.pain, data.painLimited),
         data.notes,
       ].filter(Boolean).join('. ');
 
@@ -309,6 +324,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
 
   // Show cycle-relevant fields
   const showFlow = ['menstrual-cycle', 'pre-menstrual', 'contraception', 'conception'].includes(selectedMode);
+ // Period pain: the stages that log a period flow (lib/periodPain.ts).
+  const showPain = showFlow;
   const showDischarge = ['menstrual-cycle', 'conception', 'pre-menstrual'].includes(selectedMode);
   const showLH = selectedMode === 'conception';
   const showIntercourse = selectedMode === 'conception';
@@ -393,6 +410,46 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                   {f.label}
                 </button>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* Period pain 0-10, and whether it kept her from her usual things */}
+        {showPain && (
+          <div>
+            <Label id={painLabelId} className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
+              Period pain{data.pain !== '' ? `: ${data.pain}/10, ${painWord(Number(data.pain))}` : ''}
+            </Label>
+            <div className="grid grid-cols-11 gap-1" role="group" aria-labelledby={painLabelId}>
+              {Array.from({ length: PAIN_MAX + 1 }, (_, n) => String(n)).map(n => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={data.pain === n}
+                  aria-label={`${n} out of 10, ${painWord(Number(n))}`}
+                  onClick={() => update('pain', data.pain === n ? '' : n)}
+                  className={`min-w-0 py-2 rounded-lg border text-xs font-medium tabular-nums transition-all ${
+                    data.pain === n
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border hover:border-primary/30'
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between text-[10px] text-muted-foreground mt-1" aria-hidden="true">
+              <span>No pain</span><span>Worst imaginable</span>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <Checkbox
+                id={painLimitedId}
+                checked={data.painLimited}
+                onCheckedChange={v => update('painLimited', v === true)}
+              />
+              <label htmlFor={painLimitedId} className="text-xs cursor-pointer">
+                It kept me from my usual things today (work, school, plans)
+              </label>
             </div>
           </div>
         )}

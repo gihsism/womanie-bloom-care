@@ -46,6 +46,7 @@ const OvulationTestsCard = lazy(() => import('@/components/dashboard/OvulationTe
 const TtcDoctorCard = lazy(() => import('@/components/dashboard/TtcDoctorCard'));
 const FertilityForecast = lazy(() => import('@/components/dashboard/FertilityForecast'));
 const CycleExplainedCard = lazy(() => import('@/components/dashboard/CycleExplainedCard'));
+const PeriodPainCard = lazy(() => import('@/components/dashboard/PeriodPainCard'));
 
 // /dashboard/stage — everything for the current life stage that used to be
 // stacked on Home: the stage's big tracker (unchanged), its guides and the
@@ -206,6 +207,11 @@ export default function StagePage() {
               </Section>
             )}
           </>
+        )}
+
+        {/* Period pain diary (Today's log -> Period pain); hides until a score is logged. */}
+        {(cycleMode || mode === 'pre-menstrual' || mode === 'contraception') && (
+          <div id="period-pain" className={anchor}><PeriodPainCard mode={mode} /></div>
         )}
 
         {/* Cycle-phase guides for the stages that track a cycle. */}
