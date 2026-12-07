@@ -5,8 +5,10 @@ import { Button } from '@/components/ui/button';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { commitOnboarding } from '@/lib/onboarding-commit';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const OnboardingSuccess = () => {
+  usePageTitle("You're set up");
   const navigate = useNavigate();
   const { data, resetOnboarding } = useOnboarding();
   const { user } = useAuth();

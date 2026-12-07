@@ -8,8 +8,10 @@ import TryingToConceiveForm from '@/components/onboarding/TryingToConceiveForm';
 import PregnancyForm from '@/components/onboarding/PregnancyForm';
 import MenopauseForm from '@/components/onboarding/MenopauseForm';
 import PostpartumForm from '@/components/onboarding/PostpartumForm';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const ModeSetup = () => {
+  usePageTitle('Getting started');
   const navigate = useNavigate();
   const { data, setCurrentStep } = useOnboarding();
 

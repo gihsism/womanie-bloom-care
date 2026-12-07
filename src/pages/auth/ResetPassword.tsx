@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { scorePassword } from '@/lib/password-strength';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 // The page the reset email links to: /auth/reset-password?token=...
 // (&doctor=1 from the doctor login). Sets the new password through
@@ -19,6 +20,7 @@ type State =
   | { kind: 'error'; message: string };
 
 const ResetPassword = () => {
+  usePageTitle('Set a new password');
   const [params] = useSearchParams();
   const doctor = params.get('doctor') === '1';
   // Read once, then dropped from the address bar so the secret does not

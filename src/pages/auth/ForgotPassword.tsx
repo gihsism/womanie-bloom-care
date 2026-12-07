@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 // "Forgot password?" from either login page. Emails a one-hour link
 // (api/_routes/auth/forgot-password.ts). The answer never says whether an
@@ -20,6 +21,7 @@ type State =
   | { kind: 'error'; message: string; support?: boolean };
 
 const ForgotPassword = () => {
+  usePageTitle('Forgot password');
   const [params] = useSearchParams();
   const doctor = params.get('doctor') === '1';
   const loginPath = doctor ? '/auth/doctor-login' : '/auth/login';

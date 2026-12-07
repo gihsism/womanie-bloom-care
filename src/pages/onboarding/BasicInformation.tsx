@@ -13,8 +13,10 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import ProgressBar from '@/components/onboarding/ProgressBar';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const BasicInformation = () => {
+  usePageTitle('Getting started');
   const navigate = useNavigate();
   const { data, updateBasicInfo, setCurrentStep } = useOnboarding();
   // One date picker open at a time; picking a day closes it (it used to

@@ -7,6 +7,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import ProgressBar from '@/components/onboarding/ProgressBar';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 const lifeStages = [
   {
@@ -62,6 +63,7 @@ const lifeStages = [
 export const STAGES_WITHOUT_SETUP: readonly string[] = ['pre-menstrual', 'ivf'];
 
 const LifeStageSelection = () => {
+  usePageTitle('Getting started');
   const navigate = useNavigate();
   const { data, updateLifeStage, setCurrentStep } = useOnboarding();
   const [selectedStage, setSelectedStage] = useState(data.lifeStage.stage);
