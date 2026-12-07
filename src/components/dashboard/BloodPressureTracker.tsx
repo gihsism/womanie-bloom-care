@@ -156,6 +156,12 @@ export default function BloodPressureTracker({ mode }: BloodPressureTrackerProps
       toast({ variant: 'destructive', title: 'Diastolic looks off', description: 'Enter a number between 30 and 180.' });
       return;
     }
+    // The bottom number can never reach the top one: a swapped entry
+    // (80/120 for 120/80) would otherwise be saved and flagged as severe.
+    if (d >= s) {
+      toast({ variant: 'destructive', title: 'Numbers look swapped', description: 'Systolic (the top number) is always higher than diastolic (the bottom number). Check the two boxes.' });
+      return;
+    }
     if (p !== null && (!Number.isFinite(p) || p < 30 || p > 220)) {
       toast({ variant: 'destructive', title: 'Pulse looks off', description: 'Leave blank or enter 30–220.' });
       return;
