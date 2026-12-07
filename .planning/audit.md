@@ -189,6 +189,17 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-07 — Test coverage: added missing invariant tests for me/appointments
+me/appointments.ts gates OPTIONS and 405 before getAuthUser (lines 20–21), but the
+existing 2-test file had no coverage of those branches, no ROUTES registration guard,
+and no assertion that upcoming=true actually applies the future/non-cancelled filter.
+Added 5 new tests: (1) ROUTES['me/appointments'] resolves to the handler; (2) OPTIONS
+returns 200 without calling getAuthUser (CORS preflights must never 401); (3) POST/PUT/
+DELETE/PATCH return 405 without calling getAuthUser; (4) upcoming=true query includes
+scheduled_at >= NOW() and COALESCE(a.status,…) <> 'cancelled' and ASC ordering.
+7 tests total, all pass. tsc -b, eslint, vitest run, vite build all clean (2 pre-existing
+failures in src/lib/todayItems.test.ts unrelated to this change).
+
 ### 2026-12-06 — Test coverage: added behavioural-invariant tests for maintenance handler
 maintenance.ts is the lightweight handler the MaintenanceBanner polls every few seconds
 to decide whether to show. It carries no auth and no database access, but it has three
