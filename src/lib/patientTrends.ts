@@ -25,6 +25,19 @@ export const shortDate = (s: string) => `${+s.slice(8, 10)} ${MONTHS[+s.slice(5,
 const range = (vals: number[]) => [Math.min(...vals), Math.max(...vals)] as const;
 const fmtRange = (lo: number, hi: number) => (lo === hi ? `${lo}` : `${lo}–${hi}`);
 
+/**
+ * Cycle lengths in whole days as one phrase: "28 days, regular",
+ * "26–30 days, regular", "21–35 days, irregular (varies by 14 days)".
+ * Up to 7 days between the shortest and longest cycle is the usual
+ * definition of "regular". Shared by the Trends tab and the chart summary.
+ */
+export function cycleLengthPhrase(lengths: number[]): string | null {
+  if (lengths.length === 0) return null;
+  const [lo, hi] = range(lengths.map(v => Math.round(v)));
+  const pattern = hi - lo <= 7 ? 'regular' : `irregular (varies by ${hi - lo} days)`;
+  return `${fmtRange(lo, hi)} days, ${pattern}`;
+}
+
 /** Cycle length = days between consecutive period starts (last 12). */
 export function cycleTrend(periods: TrendsPayload['periods']): Trend | null {
   const starts = [...new Set(periods.map(p => p.start))].sort();
@@ -36,13 +49,9 @@ export function cycleTrend(periods: TrendsPayload['periods']): Trend | null {
   }
   const last = points.slice(-12);
   if (last.length < 2) return null;
-  const [lo, hi] = range(last.map(p => p.value));
-  // Variation of up to 7 days between the shortest and longest cycle is
-  // the usual definition of "regular".
-  const pattern = hi - lo <= 7 ? 'regular' : `irregular (varies by ${hi - lo} days)`;
   const outside = last.filter(p => p.value < 24 || p.value > 38).length;
   const extra = outside ? `; ${outside} outside 24–38 days (FIGO)` : '';
-  return { points: last, unit: 'days', summary: `Cycles ${fmtRange(lo, hi)} days, ${pattern}${extra} (last ${last.length}).` };
+  return { points: last, unit: 'days', summary: `Cycles ${cycleLengthPhrase(last.map(p => p.value))}${extra} (last ${last.length}).` };
 }
 
 /** Period length = end − start + 1, where the end was logged. */

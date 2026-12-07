@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bbtTrend, bpTrend, buildTrends, cycleTrend, hasAnyTrend, periodTrend, symptomTrend, weightTrend } from './patientTrends';
+import { bbtTrend, bpTrend, buildTrends, cycleLengthPhrase, cycleTrend, hasAnyTrend, periodTrend, symptomTrend, weightTrend } from './patientTrends';
 
 const starts = (...d: string[]) => d.map(start => ({ start, end: null }));
 
@@ -88,5 +88,14 @@ describe('buildTrends', () => {
   it('copes with an empty or broken payload', () => {
     expect(hasAnyTrend(buildTrends(null))).toBe(false);
     expect(hasAnyTrend(buildTrends({ periods: 'x' as never }))).toBe(false);
+  });
+});
+
+describe('cycleLengthPhrase', () => {
+  it('says whole days and regular / irregular like the Trends tab', () => {
+    expect(cycleLengthPhrase([28, 28])).toBe('28 days, regular');
+    expect(cycleLengthPhrase([26, 30, 27])).toBe('26–30 days, regular');
+    expect(cycleLengthPhrase([21, 35])).toBe('21–35 days, irregular (varies by 14 days)');
+    expect(cycleLengthPhrase([])).toBeNull();
   });
 });

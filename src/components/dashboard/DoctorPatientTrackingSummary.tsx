@@ -7,6 +7,7 @@ import { CalendarRange, Activity, Thermometer, Zap, Droplet } from 'lucide-react
 import { summarisePeriodPain } from '@/lib/periodPain';
 import { summariseBleeding } from '@/lib/heavyPeriods';
 import { summariseUnexpected } from '@/lib/unexpectedBleeding';
+import { cycleLengthPhrase } from '@/lib/patientTrends';
 
 // Condensed tracking-summary card for the doctor's PatientDetails
 // Overview tab. Same aggregation the patient sees on her own
@@ -74,11 +75,9 @@ export default function DoctorPatientTrackingSummary({
       if (g >= MIN_VALID_CYCLE && g <= MAX_VALID_CYCLE) gaps.push(g);
     }
     if (gaps.length === 0) {
-      return { lastStart, daysSince, monthsSince, mean: null, sd: null, gaps: 0 };
+      return { lastStart, daysSince, monthsSince, phrase: null, gaps: 0 };
     }
-    const mean = gaps.reduce((s, v) => s + v, 0) / gaps.length;
-    const sd = Math.sqrt(gaps.map(v => (v - mean) ** 2).reduce((s, v) => s + v, 0) / gaps.length);
-    return { lastStart, daysSince, monthsSince, mean, sd, gaps: gaps.length };
+    return { lastStart, daysSince, monthsSince, phrase: cycleLengthPhrase(gaps), gaps: gaps.length };
   }, [periodRecords]);
 
   const topSymptoms = useMemo(() => {
@@ -165,12 +164,11 @@ export default function DoctorPatientTrackingSummary({
                       : `${cycleStats.daysSince} days ago`})
               </span>
             </span>
-            {cycleStats.mean !== null && cycleStats.sd !== null && (
+            {cycleStats.phrase && (
               <>
-                <span className="text-muted-foreground ml-2">Cycle</span>
-                <span className="font-mono">
-                  {cycleStats.mean.toFixed(1)}d ± {cycleStats.sd.toFixed(1)}d
-                </span>
+                <span className="text-muted-foreground ml-2">Cycles</span>
+                {/* Same wording as the Trends tab: "28 days, regular". */}
+                <span>{cycleStats.phrase}</span>
                 <span className="text-muted-foreground text-[11px]">
                   ({cycleStats.gaps} {cycleStats.gaps === 1 ? 'cycle' : 'cycles'})
                 </span>
