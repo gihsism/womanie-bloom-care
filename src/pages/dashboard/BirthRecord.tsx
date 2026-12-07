@@ -232,7 +232,7 @@ export default function BirthRecord() {
                   <Label className="text-xs">Sex</Label>
                   <div className="flex gap-2 mt-1">
                     {['Girl', 'Boy', 'Other'].map(s => (
-                      <Button key={s} type="button" size="sm" variant={form.baby_sex === s ? 'default' : 'outline'}
+                      <Button key={s} type="button" size="sm" variant={form.baby_sex === s ? 'default' : 'outline'} aria-pressed={form.baby_sex === s}
                         onClick={() => set('baby_sex', form.baby_sex === s ? '' : s)}>{s}</Button>
                     ))}
                   </div>
@@ -255,7 +255,7 @@ export default function BirthRecord() {
                 <Label className="text-xs">Type of birth</Label>
                 <div className="flex flex-wrap gap-2 mt-1">
                   {DELIVERY_TYPES.map(t => (
-                    <Button key={t} type="button" size="sm" variant={form.delivery_type === t ? 'default' : 'outline'} className="text-xs"
+                    <Button key={t} type="button" size="sm" variant={form.delivery_type === t ? 'default' : 'outline'} aria-pressed={form.delivery_type === t} className="text-xs"
                       onClick={() => set('delivery_type', form.delivery_type === t ? '' : t)}>{t}</Button>
                   ))}
                 </div>
@@ -267,7 +267,7 @@ export default function BirthRecord() {
                   {PAIN_RELIEF.map(p => {
                     const on = form.pain_relief.includes(p);
                     return (
-                      <Button key={p} type="button" size="sm" variant={on ? 'default' : 'outline'} className="text-xs"
+                      <Button key={p} type="button" size="sm" variant={on ? 'default' : 'outline'} aria-pressed={on} className="text-xs"
                         onClick={() => set('pain_relief', on ? form.pain_relief.filter(x => x !== p) : [...form.pain_relief, p])}>{p}</Button>
                     );
                   })}
@@ -320,7 +320,7 @@ export default function BirthRecord() {
           {labourMeds.error && <p className="text-xs text-destructive">{labourMeds.error}</p>}
           <div className="flex flex-wrap gap-1">
             {LABOUR_MEDS.map(m => (
-              <button key={m} type="button" onClick={() => setMedName(m)}
+              <button key={m} type="button" aria-pressed={medName === m} onClick={() => setMedName(m)}
                 className={`text-xs px-2.5 py-1.5 rounded-full ${medName === m ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-muted/70'}`}>{m}</button>
             ))}
           </div>

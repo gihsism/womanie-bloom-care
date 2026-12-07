@@ -296,6 +296,7 @@ const BookingDialog = ({ doctor, open, onOpenChange, initialSlot, onDoctorUnavai
                           role="radio"
                           aria-checked={visitType === t}
                           variant={visitType === t ? 'default' : 'outline'}
+                          aria-pressed={visitType === t}
                           className="gap-2"
                           onClick={() => setVisitType(t)}
                         >
@@ -350,6 +351,7 @@ const BookingDialog = ({ doctor, open, onOpenChange, initialSlot, onDoctorUnavai
                               role="radio"
                               aria-checked={selectedSlot === iso}
                               variant={selectedSlot === iso ? 'default' : 'outline'}
+                              aria-pressed={selectedSlot === iso}
                               className="h-11 text-sm"
                               onClick={() => { setSelectedSlot(iso); if (notice?.kind !== 'bookings_off') setNotice(null); }}
                             >

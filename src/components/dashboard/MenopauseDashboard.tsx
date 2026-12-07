@@ -470,6 +470,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
           <Button
             key={s.id}
             variant={activeSection === s.id ? 'default' : 'outline'}
+            aria-pressed={activeSection === s.id}
             size="sm"
             className="rounded-xl text-xs gap-1.5 flex-shrink-0"
             onClick={() => setActiveSection(activeSection === s.id ? null : s.id)}

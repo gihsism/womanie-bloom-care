@@ -385,6 +385,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
           <div className="flex flex-wrap gap-2 justify-center">
             <Button
               variant={setupMethod === 'due_date' ? 'default' : 'outline'}
+              aria-pressed={setupMethod === 'due_date'}
               size="sm"
               onClick={() => setSetupMethod('due_date')}
             >
@@ -392,6 +393,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
             </Button>
             <Button
               variant={setupMethod === 'lmp' ? 'default' : 'outline'}
+              aria-pressed={setupMethod === 'lmp'}
               size="sm"
               onClick={() => setSetupMethod('lmp')}
             >
@@ -399,6 +401,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
             </Button>
             <Button
               variant={setupMethod === 'ivf' ? 'default' : 'outline'}
+              aria-pressed={setupMethod === 'ivf'}
               size="sm"
               onClick={() => setSetupMethod('ivf')}
             >
@@ -439,6 +442,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
                 <div className="flex gap-2 justify-center">
                   <Button
                     variant={ivfEmbryoAge === 3 ? 'default' : 'outline'}
+                    aria-pressed={ivfEmbryoAge === 3}
                     size="sm"
                     onClick={() => setIvfEmbryoAge(3)}
                   >
@@ -446,6 +450,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
                   </Button>
                   <Button
                     variant={ivfEmbryoAge === 5 ? 'default' : 'outline'}
+                    aria-pressed={ivfEmbryoAge === 5}
                     size="sm"
                     onClick={() => setIvfEmbryoAge(5)}
                   >
@@ -557,6 +562,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
             <div className="flex gap-2">
               <Button
                 variant={editMethod === 'due_date' ? 'default' : 'outline'}
+                aria-pressed={editMethod === 'due_date'}
                 size="sm"
                 className="flex-1"
                 onClick={() => setEditMethod('due_date')}
@@ -565,6 +571,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
               </Button>
               <Button
                 variant={editMethod === 'week' ? 'default' : 'outline'}
+                aria-pressed={editMethod === 'week'}
                 size="sm"
                 className="flex-1"
                 onClick={() => setEditMethod('week')}
