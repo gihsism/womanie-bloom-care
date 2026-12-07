@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { db } from '@/integrations/db/client';
 import { useToast } from '@/hooks/use-toast';
-import { AlertCircle, CheckCircle, Clock, DollarSign, Loader2, Settings, Video } from 'lucide-react';
+import { AlertCircle, Banknote, CheckCircle, Clock, Loader2, Settings, Video } from 'lucide-react';
 
 // Consultation price/availability and the weekly schedule. Lives under
 // the doctor's "Profile & settings" view (moved out of DoctorDashboard).
@@ -118,7 +118,7 @@ const ConsultationSettings = ({ doctorId }: { doctorId: string }) => {
             <div className="grid md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label htmlFor="consultation-price" className="text-sm font-medium flex items-center gap-1.5">
-                  <DollarSign className="h-4 w-4" aria-hidden="true" />
+                  <Banknote className="h-4 w-4" aria-hidden="true" />
                   Price per visit
                 </label>
                 <div className="flex gap-2">
@@ -217,6 +217,7 @@ const ScheduleEditor = ({ doctorId }: { doctorId: string }) => {
     6: { start: '09:00', end: '17:00', active: false },
   });
 
+  const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
   const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   // Load existing schedule
@@ -261,7 +262,7 @@ const ScheduleEditor = ({ doctorId }: { doctorId: string }) => {
 
   const handleSaveSchedule = async () => {
     if (invalidDays.length > 0) {
-      const dayList = invalidDays.map((d) => days[d]).join(', ');
+      const dayList = WEEK_ORDER.filter((d) => invalidDays.includes(d)).map((d) => days[d]).join(', ');
       toast({
         variant: 'destructive',
         title: 'Fix the highlighted days',
@@ -318,7 +319,10 @@ const ScheduleEditor = ({ doctorId }: { doctorId: string }) => {
 
   return (
     <div className="space-y-3">
-      {days.map((dayName, index) => {
+      {/* Monday first, as calendars in Switzerland show the week; the
+          day numbers stay JavaScript's (0 = Sunday), as saved. */}
+      {WEEK_ORDER.map((index) => {
+        const dayName = days[index];
         const invalid = invalidDays.includes(index);
         return (
           <div
