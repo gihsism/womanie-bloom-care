@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { looksLikePhoneNumber } from '@/lib/phoneNumber';
 import UserMenu from '@/components/UserMenu';
 import {
   ArrowLeft,
@@ -91,6 +92,10 @@ export default function Emergency() {
     const phone = form.phone.trim();
     if (!name || !phone) {
       toast({ variant: 'destructive', title: 'Name and phone required' });
+      return;
+    }
+    if (!looksLikePhoneNumber(phone)) {
+      toast({ variant: 'destructive', title: 'Check the phone number', description: 'Use digits, for example +41 79 123 45 67.' });
       return;
     }
     if (contacts.length >= MAX_CONTACTS) {
