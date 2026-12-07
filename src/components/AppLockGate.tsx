@@ -96,7 +96,8 @@ function LockScreen({ userId, onUnlock }: { userId: string; onUnlock: () => void
   };
 
   return (
-    <main className="min-h-screen bg-background flex items-center justify-center px-4" data-testid="app-lock">
+    <main className="fixed inset-0 z-[60] overflow-y-auto bg-background flex items-center justify-center px-4" data-testid="app-lock">
+      {/* Over the tab bar (z-40) and install banner (z-50): nothing else is reachable while locked. */}
       <form onSubmit={submit} className="w-full max-w-xs text-center space-y-5">
         <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
           <Lock className="h-5 w-5 text-primary" aria-hidden="true" />
