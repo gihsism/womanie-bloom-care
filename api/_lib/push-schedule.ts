@@ -49,6 +49,7 @@
 //   switch (on unless she switches it off). The lock screen never names the
 //   pill or contraception: it says "Daily reminder".
 
+import { cycleDayOf, takenOnCycleDay, type CycleSchedule } from './medicine-cycle.js';
 import { supplyReminders, type SupplyMed } from './medicine-supply.js';
 import { gestationalWeek, vaccinesDueNow, type VaccineState } from './pregnancy-vaccines.js';
 import { babyVaccineReminders } from './baby-vaccines.js';
@@ -82,7 +83,7 @@ export interface SubscriptionRow {
   updated_at?: string | null;
 }
 
-export interface MedRow extends Omit<SupplyMed, 'name'> { id: string; user_id?: string; reminder_times: string[] | string | null; name?: string | null }
+export interface MedRow extends Omit<SupplyMed, 'name'>, CycleSchedule { id: string; user_id?: string; reminder_times: string[] | string | null; name?: string | null }
 export interface DoseRow { user_id?: string; medication_id: string | null; occurred_at: string }
 export interface PeriodRow { period_start_date: string; cycle_length: number | null }
 export interface ApptRow { id: string; scheduled_at: string; status: string | null }
@@ -283,11 +284,14 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
     if (targets.length) out.push({ userId: data.userId, type, key, payload, subscriptions: targets, ...(slotKey ? { slotKey } : {}) });
   };
 
-  // Medicine times.
+  // Medicine times. A medicine taken only on some cycle days (migration
+  // 030) is skipped on the other days; an unknown cycle day reminds.
+  const cycleDay = cycleDayOf(data.period?.period_start_date ?? null, today);
   for (const med of data.meds) {
     if (med.user_id && med.user_id !== data.userId) continue;
     const times = parseTimes(med.reminder_times);
     if (!times.length) continue;
+    if (!takenOnCycleDay(med, cycleDay)) continue;
     const dosesToday = data.doses.filter(d =>
       d.medication_id === med.id && (!d.user_id || d.user_id === data.userId) &&
       localParts(new Date(d.occurred_at), tz).date === today,

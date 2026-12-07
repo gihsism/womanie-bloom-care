@@ -14,6 +14,7 @@ import { useOfflineLifeEvents } from '@/hooks/useOfflineLifeEvents';
 import { Pill, Plus, Check, Trash2, Bell, X, Pencil, CloudOff } from 'lucide-react';
 import { format, isToday, parseISO } from 'date-fns';
 import { dueReminders } from '@/lib/medicine';
+import { cycleDayOf, scheduleLabel, scheduleOf, takenOnCycleDay } from '@/lib/medicineCycle';
 import { supplyNote } from '@/lib/medicineSupply';
 import { emitHealthDataChange } from '@/lib/data-events';
 import EvidenceNote from '@/components/research/EvidenceNote';
@@ -45,7 +46,15 @@ export interface Medication {
   ends_on?: string | null;
   pack_size?: number | null;
   pack_started_on?: string | null;
+  // Migration 030: only on these cycle days (lib/medicineCycle.ts).
+  cycle_day_from?: number | null;
+  cycle_day_to?: number | null;
 }
+
+/** Stages where the medicine form offers "which days of my cycle". */
+const CYCLE_STAGES = ['menstrual-cycle', 'conception'];
+type CycleWhen = 'every' | 'period' | 'second-half' | 'custom';
+const CYCLE_KEYS = ['cycle_day_from', 'cycle_day_to'] as const;
 
 const SUPPLY_KEYS = ['ends_on', 'pack_size', 'pack_started_on'] as const;
 
@@ -85,6 +94,11 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
   const [endsOn, setEndsOn] = useState('');
   const [packSize, setPackSize] = useState('');
   const [packStartedOn, setPackStartedOn] = useState('');
+  // Which days of the cycle (cycle stages only).
+  const [cycleWhen, setCycleWhen] = useState<CycleWhen>('every');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+  const [lastPeriod, setLastPeriod] = useState<{ start: string; cycleLength: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(new Date());
   // A "Taken" tap with no signal is kept on the device and sent when the
@@ -113,6 +127,13 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     if (err) setError('Could not load your medicines.');
     else setMeds((data ?? []) as Medication[]);
     setLoaded(true);
+    // The last period start, for medicines taken only on some cycle days.
+    try {
+      const { data: p } = await db.from('period_tracking').select('period_start_date, cycle_length')
+        .eq('user_id', userId).order('period_start_date', { ascending: false }).limit(1);
+      const row = Array.isArray(p) ? (p[0] as { period_start_date?: string; cycle_length?: number | null } | undefined) : undefined;
+      setLastPeriod(row?.period_start_date ? { start: String(row.period_start_date).slice(0, 10), cycleLength: row.cycle_length ?? null } : null);
+    } catch { setLastPeriod(null); }
   }, [userId]);
   useEffect(() => { void load(); }, [load]);
 
@@ -133,7 +154,24 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
   const closeForm = () => {
     setAdding(false); setEditing(null); setName(''); setDose(''); setTimes(['08:00']); setStartedOn('');
     setEndsOn(''); setPackSize(''); setPackStartedOn('');
+    setCycleWhen('every'); setCustomFrom(''); setCustomTo('');
   };
+
+  const cycleDay = cycleDayOf(lastPeriod?.start ?? null, format(now, 'yyyy-MM-dd'));
+  const cycleLength = lastPeriod?.cycleLength && lastPeriod.cycleLength >= 21 && lastPeriod.cycleLength <= 45 ? lastPeriod.cycleLength : 28;
+  /** "Second half": from the day after the usual ovulation (cycle length - 14) until the period. */
+  const secondHalfFrom = Math.max(10, cycleLength - 13);
+  // The cycle-day columns as stored (both null = every day).
+  const cycleFields = (): { cycle_day_from: number | null; cycle_day_to: number | null } => {
+    if (cycleWhen === 'period') return { cycle_day_from: 1, cycle_day_to: 5 };
+    if (cycleWhen === 'second-half') return { cycle_day_from: secondHalfFrom, cycle_day_to: null };
+    if (cycleWhen === 'custom') {
+      const s = scheduleOf({ cycle_day_from: Number(customFrom), cycle_day_to: customTo.trim() ? Number(customTo) : null });
+      return { cycle_day_from: s?.from ?? null, cycle_day_to: s?.to ?? null };
+    }
+    return { cycle_day_from: null, cycle_day_to: null };
+  };
+  const CYCLE_NOT_SAVED = 'Saved. The cycle days could not be stored yet; try again later.';
 
   // The supply fields as stored: a pack needs a size; its start defaults to today.
   const supplyFields = () => {
@@ -159,6 +197,11 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     setEndsOn(m.ends_on ? String(m.ends_on).slice(0, 10) : '');
     setPackSize(m.pack_size ? String(m.pack_size) : '');
     setPackStartedOn(m.pack_started_on ? String(m.pack_started_on).slice(0, 10) : '');
+    const sch = scheduleOf(m);
+    if (!sch) { setCycleWhen('every'); setCustomFrom(''); setCustomTo(''); }
+    else if (sch.from === 1 && sch.to === 5) setCycleWhen('period');
+    else if (sch.to === null && sch.from === secondHalfFrom) setCycleWhen('second-half');
+    else { setCycleWhen('custom'); setCustomFrom(String(sch.from)); setCustomTo(sch.to ? String(sch.to) : ''); }
     setAdding(true);
     setError(null);
   };
@@ -178,24 +221,30 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     // them or she filled one in; without the columns, retry without them.
     const supply = supplyFields();
     const withSupply = SUPPLY_KEYS.some(k => k in m) || SUPPLY_KEYS.some(k => supply[k] != null);
+    // Cycle days (migration 030): same pattern as the supply columns.
+    const cyc = cycleFields();
+    const withCycle = CYCLE_KEYS.some(k => k in m) || CYCLE_KEYS.some(k => cyc[k] != null);
     const stamp = { updated_at: new Date().toISOString() };
     let { error: err } = await db.from('medications')
-      .update({ ...changes, ...(withSupply ? supply : {}), ...stamp }).eq('id', m.id).eq('user_id', userId);
+      .update({ ...changes, ...(withSupply ? supply : {}), ...(withCycle ? cyc : {}), ...stamp }).eq('id', m.id).eq('user_id', userId);
     let supplySaved = withSupply;
-    if (err && withSupply) {
+    let cycleSaved = withCycle;
+    if (err && (withSupply || withCycle)) {
       ({ error: err } = await db.from('medications').update({ ...changes, ...stamp }).eq('id', m.id).eq('user_id', userId));
       supplySaved = false;
+      cycleSaved = false;
     }
     if (err) { setError('Could not save. Check your connection and try again.'); return; }
-    setMeds(prev => prev.map(x => (x.id === m.id ? { ...x, ...changes, ...(supplySaved ? supply : {}) } : x)));
+    setMeds(prev => prev.map(x => (x.id === m.id ? { ...x, ...changes, ...(supplySaved ? supply : {}), ...(cycleSaved ? cyc : {}) } : x)));
     // History: what it was before and after (doses keep their own name/dose).
     const before: Record<string, unknown> = { name: m.name, dose: m.dose, reminder_times: m.reminder_times ?? [] };
     const after: Record<string, unknown> = { name: changes.name, dose: changes.dose, reminder_times: cleanTimes };
     if ('started_on' in changes) { before.started_on = prevStart; after.started_on = changes.started_on; }
+    if (cycleSaved && (scheduleLabel(m) ?? '') !== (scheduleLabel(cyc) ?? '')) { before.cycle_days = scheduleLabel(m); after.cycle_days = scheduleLabel(cyc); }
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       void insertLifeEvent(userId, 'med_change', { occurred_at: new Date().toISOString(), data: { medication_id: m.id, before, after } });
     }
-    closeForm(); setError(withSupply && !supplySaved ? SUPPLY_NOT_SAVED : null);
+    closeForm(); setError(withSupply && !supplySaved ? SUPPLY_NOT_SAVED : withCycle && !cycleSaved ? CYCLE_NOT_SAVED : null);
     emitHealthDataChange();
   };
 
@@ -217,16 +266,19 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     // Supply fields only when filled in (columns arrive with migration 027).
     const supply = supplyFields();
     const withSupply = SUPPLY_KEYS.some(k => supply[k] != null);
-    let { data, error: err } = await db.from('medications').insert(withSupply ? { ...base, ...supply } : base).select('*');
-    let supplySaved = withSupply;
-    if (err && withSupply) {
+    const cyc = cycleFields();
+    const withCycle = CYCLE_KEYS.some(k => cyc[k] != null);
+    let { data, error: err } = await db.from('medications')
+      .insert({ ...base, ...(withSupply ? supply : {}), ...(withCycle ? cyc : {}) }).select('*');
+    let extrasSaved = true;
+    if (err && (withSupply || withCycle)) {
       ({ data, error: err } = await db.from('medications').insert(base).select('*'));
-      supplySaved = false;
+      extrasSaved = false;
     }
     if (err) { setError('Could not save. Check your connection and try again.'); return; }
     const row = (Array.isArray(data) ? data[0] : data) as Medication | undefined;
     if (row) setMeds(prev => [...prev, row]);
-    closeForm(); setError(withSupply && !supplySaved ? SUPPLY_NOT_SAVED : null);
+    closeForm(); setError(extrasSaved ? null : withCycle ? CYCLE_NOT_SAVED : SUPPLY_NOT_SAVED);
     emitHealthDataChange();
   };
 
@@ -320,6 +372,33 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
             <Input id="med-ends" type="date" value={endsOn}
               onChange={e => setEndsOn(e.target.value)} className="h-8 w-44" />
           </div>
+          {(CYCLE_STAGES.includes(stage ?? '') || (editing && scheduleOf(editing))) && (
+            <div>
+              <Label htmlFor="med-cycle" className="text-xs">Which days of my cycle</Label>
+              <select id="med-cycle" value={cycleWhen} onChange={e => setCycleWhen(e.target.value as CycleWhen)}
+                className="mt-1 block h-8 w-full rounded-md border border-input bg-background px-2 text-sm">
+                <option value="every">Every day</option>
+                <option value="period">During my period (cycle days 1 to 5)</option>
+                <option value="second-half">Second half of my cycle (from day {secondHalfFrom} until my period)</option>
+                <option value="custom">Cycle days I choose</option>
+              </select>
+              {cycleWhen === 'custom' && (
+                <div className="flex items-center gap-2 mt-1.5 text-xs">
+                  <span>From day</span>
+                  <Input aria-label="From cycle day" type="number" inputMode="numeric" min={1} max={60} value={customFrom}
+                    onChange={e => setCustomFrom(e.target.value)} className="h-8 w-16" />
+                  <span>to day</span>
+                  <Input aria-label="To cycle day" type="number" inputMode="numeric" min={1} max={60} value={customTo}
+                    onChange={e => setCustomTo(e.target.value)} placeholder="period" className="h-8 w-20" />
+                </div>
+              )}
+              {cycleWhen !== 'every' && (
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Day 1 is the first day of your period. Reminders and “Due” follow the period you log{lastPeriod ? '' : ' (none logged yet, so it reminds every day for now)'}. Take it on the days your doctor or pharmacist told you.
+                </p>
+              )}
+            </div>
+          )}
           <div>
             <Label className="text-xs">Reminder times</Label>
             <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -368,7 +447,9 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
       <ul className="space-y-2">
         {meds.map(m => {
           const taken = todayCount.get(m.id) ?? 0;
-          const due = dueReminders(m.reminder_times ?? [], taken, now);
+          const onDay = takenOnCycleDay(m, cycleDay);
+          const due = onDay ? dueReminders(m.reminder_times ?? [], taken, now) : [];
+          const days = scheduleLabel(m);
           const target = m.times_per_day ?? 0;
           return (
             <li key={m.id} className={`rounded-lg border p-2.5 ${due.length ? 'border-primary/50 bg-primary/5' : ''}`}>
@@ -383,6 +464,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
                       <span className="flex items-center gap-0.5"><Bell className="h-3 w-3" />{(m.reminder_times ?? []).join(', ')}</span>
                     )}
                     {due.length > 0 && <Badge className="h-4 px-1.5 text-[10px]">Due {due[0]}</Badge>}
+                    {days && <span>· {days}{!onDay && cycleDay ? ` (today is day ${cycleDay}: not today)` : ''}</span>}
                     {supplyNote(m) && <span>· {supplyNote(m)}</span>}
                   </div>
                 </div>

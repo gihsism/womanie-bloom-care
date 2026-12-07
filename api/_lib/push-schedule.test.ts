@@ -57,6 +57,16 @@ describe('medicine reminders', () => {
     expect(ny).toEqual([]); // 02:05 in New York: nothing due yet
   });
 
+  it('a medicine taken only on some cycle days reminds only on those days; an unknown cycle reminds', () => {
+    const at = new Date('2026-11-26T07:05:00Z'); // 08:05 in Zurich, 26 Nov
+    const period = { ...MED, cycle_day_from: 1, cycle_day_to: 5 };
+    // Last start 24 Nov: today is cycle day 3.
+    expect(planUserReminders(data({ meds: [period], period: { period_start_date: '2026-11-24', cycle_length: 28 } }), [sub()], at)).toHaveLength(1);
+    // Last start 10 Nov: today is cycle day 17, not one of its days.
+    expect(planUserReminders(data({ meds: [period], period: { period_start_date: '2026-11-10', cycle_length: 28 } }), [sub()], at)).toEqual([]);
+    expect(planUserReminders(data({ meds: [period], period: null }), [sub()], at)).toHaveLength(1);
+  });
+
   it('skips a time already covered by a logged dose today', () => {
     const at = new Date('2026-11-26T07:05:00Z');
     const doses = [{ user_id: 'A', medication_id: 'm1', occurred_at: '2026-11-26T06:50:00Z' }];

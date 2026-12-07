@@ -10,6 +10,7 @@ import { RECORDS } from '@/lib/todayItems';
 import type { PeriodData } from '@/hooks/useStageProfile';
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
 import { dueReminders } from '@/lib/medicine';
+import { cycleDayOf, takenOnCycleDay } from '@/lib/medicineCycle';
 import { supplyReminders, type SupplyMed } from '@/lib/medicineSupply';
 import { parsePillStatus, pillPackDay } from '@/lib/pillLog';
 import { PREG_VACCINES_KEY, gestationalWeek, vaccinesDueNow, type VaccineState } from '@/lib/pregnancyVaccines';
@@ -129,7 +130,7 @@ export function visitRowsAt(appts: readonly Appt[], now: number): { appointmentT
   };
 }
 
-interface Med extends SupplyMed { id: string; name: string; reminder_times: string[] | string | null }
+interface Med extends SupplyMed { id: string; name: string; reminder_times: string[] | string | null; cycle_day_from?: number | null; cycle_day_to?: number | null }
 
 export function useTodaySignals(
   period: PeriodData | null,
@@ -211,12 +212,17 @@ export function useTodaySignals(
     try {
       const now = new Date();
       const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const [medsRes, dosesRes] = await Promise.all([
+      const [medsRes, dosesRes, lastPeriodRes] = await Promise.all([
         // '*': ends_on / pack_size / pack_started_on exist only once migration 027 is applied.
         db.from('medications').select('*').eq('user_id', uid).eq('active', true),
         db.from('life_events').select('data, occurred_at').eq('user_id', uid).eq('kind', 'med_dose')
           .gte('occurred_at', startToday.toISOString()),
+        // Last period start: medicines taken only on some cycle days (migration 030).
+        db.from('period_tracking').select('period_start_date').eq('user_id', uid)
+          .order('period_start_date', { ascending: false }).limit(1),
       ]);
+      const lastStart = (Array.isArray(lastPeriodRes?.data) ? lastPeriodRes.data[0] as { period_start_date?: string } | undefined : undefined)?.period_start_date ?? null;
+      const cycleDay = cycleDayOf(lastStart ? String(lastStart) : null, format(now, 'yyyy-MM-dd'));
       const taken = new Map<string, number>();
       for (const row of (Array.isArray(dosesRes.data) ? dosesRes.data : []) as Array<{ data: unknown; occurred_at: string }>) {
         if (!isToday(new Date(row.occurred_at))) continue;
@@ -227,6 +233,7 @@ export function useTodaySignals(
       }
       const medicinesDue: Array<{ name: string; time: string }> = [];
       for (const m of (Array.isArray(medsRes.data) ? medsRes.data : []) as Med[]) {
+        if (!takenOnCycleDay(m, cycleDay)) continue;
         let times = m.reminder_times;
         if (typeof times === 'string') { try { times = JSON.parse(times); } catch { times = null; } }
         const due = dueReminders(Array.isArray(times) ? times : [], taken.get(m.id) ?? 0, now);
