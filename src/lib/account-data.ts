@@ -58,6 +58,8 @@ export const ACCOUNT_ITEMS: AccountItem[] = [
   { template: 'womanie_breast_awareness_{uid}', format: 'json' },
   // Trying to conceive: "Getting ready for pregnancy" ticks, PreconceptionCard.
   { template: 'womanie_preconception_{uid}', format: 'json' },
+  // Pregnancy: her maternity unit's phone number, PregnancyWarningSignsCard.
+  { template: 'womanie_maternity_phone_{uid}', format: 'json' },
   { template: 'postpartum:{uid}:milestones', format: 'json' },
   { template: 'postpartum:{uid}:ppd-checkin', format: 'text' },
   { template: 'postpartum:{uid}:pelvic-floor', format: 'json' },

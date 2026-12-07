@@ -51,6 +51,8 @@ const PmsCheckCard = lazy(() => import('@/components/dashboard/PmsCheckCard'));
 const CervicalScreeningCard = lazy(() => import('@/components/dashboard/CervicalScreeningCard'));
 const BreastAwarenessCard = lazy(() => import('@/components/dashboard/BreastAwarenessCard'));
 const PreconceptionCard = lazy(() => import('@/components/dashboard/PreconceptionCard'));
+const PregnancyWarningSignsCard = lazy(() => import('@/components/dashboard/PregnancyWarningSignsCard'));
+const PostpartumContraceptionCard = lazy(() => import('@/components/dashboard/PostpartumContraceptionCard'));
 
 // /dashboard/stage — everything for the current life stage that used to be
 // stacked on Home: the stage's big tracker (unchanged), its guides and the
@@ -133,6 +135,7 @@ export default function StagePage() {
                 onSwitchToPostpartum={p.switchToPostpartum}
               />
             </Section>
+            <Section id="warning-signs"><PregnancyWarningSignsCard week={p.weeksPregnant ?? null} /></Section>
             <Section id="weight"><PregnancyWeightTracker dueDate={p.pregnancyDueDate} /></Section>
             <Section id="blood-pressure"><BloodPressureTracker mode="pregnancy" /></Section>
             <Section id="check-ups"><PregnancyCheckupsCard dueDate={p.pregnancyDueDate} /></Section>
@@ -160,6 +163,7 @@ export default function StagePage() {
           <>
             <Section id="recovery"><PostpartumDashboard onNavigateToDoctorChat={toChat} /></Section>
             <Section id="mood-check"><EpdsScreener mode="postpartum" /></Section>
+            <Section id="contraception-after-birth"><PostpartumContraceptionCard mode={mode} /></Section>
           </>
         )}
 
