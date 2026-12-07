@@ -5,11 +5,11 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/integrations/db/client';
-import { emitHealthDataChange, onHealthDataChange } from '@/lib/data-events';
-import { DAY_MONTH_FMT, WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
-import { parseQuestions, UNSCHEDULED_VISIT_ID } from '@/lib/visitQuestions';
+import { onHealthDataChange } from '@/lib/data-events';
+import { addQuestionsToNextVisit, addedLine } from '@/lib/addVisitQuestions';
+import { DAY_MONTH_FMT } from '@/lib/dateFormat';
 import {
-  PAIN_MAX, SEVERE_PAIN, mergePainQuestions, painQuestions, painWord, summarisePeriodPain,
+  PAIN_MAX, SEVERE_PAIN, painQuestions, painWord, summarisePeriodPain,
   type SignalNoteRow,
 } from '@/lib/periodPain';
 import { bleedingQuestions, summariseBleeding } from '@/lib/heavyPeriods';
@@ -86,39 +86,8 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   const addToVisit = async () => {
     if (!user) return;
     setSave({ kind: 'saving' });
-    const resp = await fetch('/api/me/appointments?upcoming=true')
-      .then(r => (r.ok ? r.json() : { appointments: [] }))
-      .catch(() => ({ appointments: [] }));
-    const apts = Array.isArray(resp?.appointments) ? resp.appointments : [];
-    const next = apts.find((a: { scheduled_at: string }) => Date.parse(a.scheduled_at) > Date.now()) as
-      | { id: string | number; scheduled_at: string }
-      | undefined;
-    // A booked visit gets the questions (her doctor there sees them);
-    // without one they wait in the unscheduled list for the next booking.
-    const appointmentId = next ? String(next.id) : UNSCHEDULED_VISIT_ID;
-    const { data, error } = await db.from('visit_questions')
-      .select('questions')
-      .eq('user_id', user.id)
-      .eq('appointment_id', appointmentId)
-      .maybeSingle();
-    if (error) {
-      setSave({ kind: 'error', message: 'Could not reach your questions list. Check your connection and try again.' });
-      return;
-    }
-    const existing = parseQuestions((data as { questions?: unknown } | null)?.questions);
-    const { list, added, changed } = mergePainQuestions(existing, questions);
-    if (changed) {
-      const { error: upErr } = await db.from('visit_questions').upsert(
-        { user_id: user.id, appointment_id: appointmentId, questions: JSON.stringify(list), updated_at: new Date().toISOString() },
-        { onConflict: 'user_id,appointment_id' },
-      );
-      if (upErr) {
-        setSave({ kind: 'error', message: 'Could not save. Check your connection and try again.' });
-        return;
-      }
-      emitHealthDataChange();
-    }
-    setSave({ kind: 'done', added, visit: next ? format(parseISO(next.scheduled_at), WEEKDAY_DAY_MONTH_FMT) : null });
+    const r = await addQuestionsToNextVisit(user.id, questions);
+    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit } : { kind: 'error', message: r.message });
   };
 
   const { periods, otherPainDays, raise } = summary;
@@ -239,9 +208,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
       <div aria-live="polite">
         {save.kind === 'done' && (
           <p className="text-xs text-muted-foreground mt-2">
-            {save.added === 0
-              ? 'These questions are already in your Questions to bring.'
-              : `Added ${save.added} ${save.added === 1 ? 'question' : 'questions'} to Questions to bring${save.visit ? ` for your visit on ${save.visit}` : ''}.`}
+            {addedLine(save.added, save.visit)}
           </p>
         )}
         {save.kind === 'error' && <p className="text-xs text-destructive mt-2">{save.message}</p>}

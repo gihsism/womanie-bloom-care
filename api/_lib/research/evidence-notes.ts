@@ -102,6 +102,12 @@ export const EVIDENCE_NOTES: Record<string, EvidenceNoteDef> = {
     topic: 'hot-flushes',
     picks: [{ pmid: '26444994', use: 'k0' }, { pmid: '38336466', use: 'k3' }],
   },
+  // PMS check card: confirmed PMDD needs two cycles of daily ratings
+  // (why the card shows her own log), and non-drug help works for many.
+  'pms-pmdd': {
+    topic: 'pms-pmdd',
+    picks: [{ pmid: '38199397', use: 'k0' }, { pmid: '32845159', use: 'k0' }],
+  },
   hrt: {
     topic: 'hrt-benefits-risks',
     picks: [{ pmid: '26444994', use: 'k1' }, { pmid: '28703650', use: 'k1' }],

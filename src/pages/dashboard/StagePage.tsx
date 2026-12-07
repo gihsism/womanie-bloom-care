@@ -47,6 +47,7 @@ const TtcDoctorCard = lazy(() => import('@/components/dashboard/TtcDoctorCard'))
 const FertilityForecast = lazy(() => import('@/components/dashboard/FertilityForecast'));
 const CycleExplainedCard = lazy(() => import('@/components/dashboard/CycleExplainedCard'));
 const PeriodPainCard = lazy(() => import('@/components/dashboard/PeriodPainCard'));
+const PmsCheckCard = lazy(() => import('@/components/dashboard/PmsCheckCard'));
 
 // /dashboard/stage — everything for the current life stage that used to be
 // stacked on Home: the stage's big tracker (unchanged), its guides and the
@@ -177,7 +178,10 @@ export default function StagePage() {
         )}
 
         {mode === 'contraception' && (
-          <Section id="contraception"><ContraceptionDashboard onNavigateToDoctorChat={toChat} /></Section>
+          <>
+            <Section id="contraception"><ContraceptionDashboard onNavigateToDoctorChat={toChat} /></Section>
+            <div id="pms-check" className={anchor}><PmsCheckCard mode={mode} /></div>
+          </>
         )}
 
         {cycleMode && (
@@ -200,6 +204,7 @@ export default function StagePage() {
             )}
             <div id="cycle-explained" className={anchor}><CycleExplainedCard /></div>
             <div id="pms" className={anchor}><PMSForecastCard mode={mode} /></div>
+            <div id="pms-check" className={anchor}><PmsCheckCard mode={mode} /></div>
             <FertilityOutlookCard mode={mode} />
             {p.periodData && (
               <Section id="next-cycles">

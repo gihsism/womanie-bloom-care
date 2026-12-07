@@ -28,7 +28,8 @@ export type EvidenceMarker =
   | 'pregnancy-weight'
   | 'hot-flushes'
   | 'hrt'
-  | 'cycle-timing';
+  | 'cycle-timing'
+  | 'premenstrual';
 
 export interface EvidenceSpec {
   /** Server note id: GET /api/research/library?notes=<id>,<id>. */
@@ -122,6 +123,7 @@ const LABELS: Record<EvidenceMarker, string> = {
   'hot-flushes': 'Hot flushes',
   hrt: 'HRT',
   'cycle-timing': 'Timing',
+  premenstrual: 'PMS & PMDD',
 };
 
 // First rule whose stages include the user's stage wins. A marker/stage
@@ -162,6 +164,7 @@ const RULES: Record<EvidenceMarker, Rule[]> = {
   'hot-flushes': [{ stages: MENO, note: 'hot-flushes', topic: 'hot-flushes' }],
   hrt: [{ stages: MENO, note: 'hrt', topic: 'hrt-benefits-risks' }],
   'cycle-timing': [{ stages: ['conception'], note: 'cycle-timing', topic: 'cycle-tracking' }],
+  premenstrual: [{ stages: ['menstrual-cycle', 'conception', 'contraception'], note: 'pms-pmdd', topic: 'pms-pmdd' }],
 };
 
 /** App mode (profiles.life_stage) -> library stage id. */

@@ -50,6 +50,8 @@ export const ACCOUNT_ITEMS: AccountItem[] = [
   { template: 'womanie_visit_prep_checked_{uid}', format: 'json' },
   // Postpartum.
   { template: 'womanie_epds_history_{uid}', format: 'json' },
+  // Premenstrual symptoms check (PSST) results, PmsCheckCard.
+  { template: 'womanie_pms_check_{uid}', format: 'json' },
   { template: 'postpartum:{uid}:milestones', format: 'json' },
   { template: 'postpartum:{uid}:ppd-checkin', format: 'text' },
   { template: 'postpartum:{uid}:pelvic-floor', format: 'json' },
