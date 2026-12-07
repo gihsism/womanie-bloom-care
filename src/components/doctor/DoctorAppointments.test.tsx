@@ -56,3 +56,22 @@ describe('Doctor cancel visit dialog', () => {
     expect(screen.getByText('Chart opens once she approves')).toBeInTheDocument();
   });
 });
+
+describe('Doctor past visits', () => {
+  const past = new Date(Date.now() - 5 * 86_400_000).toISOString();
+
+  it('names the visit an Undo reopens', () => {
+    const done = { ...apt, id: 'apt2', scheduled_at: past, status: 'completed' };
+    render(<MemoryRouter><AppointmentsView appointments={[done]} patients={patients} onChange={vi.fn()} /></MemoryRouter>);
+    const undo = screen.getByText('Undo').closest('button')!;
+    expect(undo.getAttribute('aria-label')).toMatch(/^Undo: reopen the visit with Anna on /);
+  });
+
+  it('shows the reason she gave on a visit she cancelled, and no reason on one the patient cancelled', () => {
+    const byDoctor = { ...apt, id: 'apt3', scheduled_at: past, status: 'cancelled', notes: 'Cancelled by doctor: I am unwell today' };
+    const byPatient = { ...apt, id: 'apt4', scheduled_at: past, status: 'cancelled', notes: 'Please call me first' };
+    render(<MemoryRouter><AppointmentsView appointments={[byDoctor, byPatient]} patients={patients} onChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByText('Your reason: I am unwell today')).toBeInTheDocument();
+    expect(screen.queryByText(/Please call me first/)).toBeNull();
+  });
+});

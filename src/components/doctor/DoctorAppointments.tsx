@@ -20,6 +20,13 @@ import {
   type DoctorPatientConnection as PatientConnection,
 } from '@/lib/doctorDashboard';
 
+/** The reason a doctor gave when she cancelled ("Cancelled by doctor: <reason>" in notes), else null. */
+export function doctorCancelReason(apt: Pick<Appointment, 'status' | 'notes'>): string | null {
+  if (apt.status !== 'cancelled' || !apt.notes) return null;
+  const m = apt.notes.match(/^Cancelled by doctor:\s*([\s\S]+)$/i);
+  return m ? m[1].trim() || null : null;
+}
+
 // The doctor's Appointments view: upcoming visits (open chart / cancel)
 // and past visits, most recent first, with the close-out actions.
 
@@ -216,6 +223,11 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                         {apt.duration ? ` · ${apt.duration} min` : ''}
                         {toClose && ' · did it happen?'}
                       </p>
+                      {doctorCancelReason(apt) && (
+                        <p className="text-sm text-muted-foreground mt-0.5 break-words">
+                          Your reason: {doctorCancelReason(apt)}
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       {toClose && (
@@ -250,6 +262,7 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                           disabled={busyId === apt.id}
                           onClick={() => setStatus(apt, 'scheduled')}
                           title="Reopen this appointment"
+                          aria-label={`Undo: reopen the visit with ${patientNameFor(apt.patient_id)} on ${formatDate(apt.scheduled_at)}`}
                         >
                           Undo
                         </Button>
