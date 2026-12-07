@@ -14,6 +14,7 @@ import { MaintenanceBanner } from "@/components/MaintenanceBanner";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { BottomNav } from "@/components/BottomNav";
 import { ConsentGate } from "@/components/ConsentGate";
+import AppLockGate from "@/components/AppLockGate";
 import { Loader2 } from "lucide-react";
 
 // Custom auth — no third-party dependency
@@ -127,6 +128,7 @@ const App = ({ Router = BrowserRouter }: { Router?: RouterComponent } = {}) => (
           <ErrorBoundary>
             <Suspense fallback={<PageLoader />}>
               <ConsentGate>
+              <AppLockGate>
               <Routes>
                 <Route path="/" element={<Index />} />
                 <Route path="/product" element={<Product />} />
@@ -192,6 +194,7 @@ const App = ({ Router = BrowserRouter }: { Router?: RouterComponent } = {}) => (
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              </AppLockGate>
               </ConsentGate>
             </Suspense>
           </ErrorBoundary>

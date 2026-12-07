@@ -27,6 +27,7 @@ import { LIFE_STAGE_LABELS, LIFE_STAGE_DESCRIPTIONS } from '@/lib/lifeStageLabel
 import MedicineLog from '@/components/dashboard/MedicineLog';
 import PhoneNotifications from '@/components/dashboard/PhoneNotifications';
 import CalendarFeedSettings from '@/components/dashboard/CalendarFeedSettings';
+import AppLockSettings from '@/components/dashboard/AppLockSettings';
 import { IN_APP_SWITCHES, REMINDER_OVERVIEW, phoneLabel, type InAppPref } from '@/lib/reminderSwitches';
 import { useAttentionCount } from '@/hooks/useAttentionCount';
 import { MeRow, MeGroup } from './me/MeRow';
@@ -866,6 +867,9 @@ const Settings = () => {
         )}
 
         {section === 'privacy' && (<>
+        {/* PIN lock on this device (lib/appLock.ts) */}
+        <AppLockSettings />
+
         {/* Chart access transparency */}
         <ChartAccessLog />
 
