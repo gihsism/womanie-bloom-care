@@ -1,10 +1,8 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import NewsletterForm from '@/components/NewsletterForm';
 
 /** showNewsletter: false on a page that has its own sign-up box (the blog), so the form isn't there twice. */
 const Footer = ({ showNewsletter = true }: { showNewsletter?: boolean }) => {
-  const navigate = useNavigate();
-
   const footerLinks = {
     Company: [
       { label: 'About', href: '/about' },
@@ -26,7 +24,7 @@ const Footer = ({ showNewsletter = true }: { showNewsletter?: boolean }) => {
       { label: 'Research library', href: '/library' },
     ],
     Legal: [
-      { label: 'Privacy Policy', href: '/dashboard/privacy' },
+      { label: 'Privacy Policy', href: '/privacy' },
       { label: 'Terms of Service', href: '/dashboard/terms' },
     ],
   };
@@ -56,12 +54,12 @@ const Footer = ({ showNewsletter = true }: { showNewsletter?: boolean }) => {
               <ul className="space-y-2">
                 {links.map((link) => (
                   <li key={link.label}>
-                    <button
-                      onClick={() => navigate(link.href)}
+                    <Link
+                      to={link.href}
                       className="text-sm text-muted-foreground hover:text-primary transition-colors"
                     >
                       {link.label}
-                    </button>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -72,12 +70,12 @@ const Footer = ({ showNewsletter = true }: { showNewsletter?: boolean }) => {
         {/* Bottom */}
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 pt-8 border-t border-border">
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => navigate('/')}
+            <Link
+              to="/"
               className="text-xl font-bold text-primary hover:opacity-80 transition-opacity"
             >
               Womanie
-            </button>
+            </Link>
             <span className="text-sm text-muted-foreground">
               © {new Date().getFullYear()} All rights reserved
             </span>
