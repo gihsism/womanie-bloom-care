@@ -87,6 +87,18 @@ describe("today's log: period pain", () => {
     expect(screen.getByLabelText('Notes (optional)')).toHaveValue('tired');
   });
 
+  it('saves and reads back "Bleeding after sex"', async () => {
+    h.existing = { notes: 'Bleeding after sex. ok', mood: null, symptoms: null, discharge: null };
+    render(<DailyLogging selectedMode="menstrual-cycle" />);
+    const box = screen.getByRole('checkbox', { name: 'Bleeding after sex' });
+    await waitFor(() => expect(box).toBeChecked());
+    expect(screen.getByLabelText('Notes (optional)')).toHaveValue('ok');
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: /Save today's log/ }));
+    await waitFor(() => expect(h.upserts).toHaveLength(1));
+    expect(h.upserts[0].notes).toBe('ok');
+  });
+
   it('is not shown in pregnancy', () => {
     render(<DailyLogging selectedMode="pregnancy" />);
     expect(screen.queryByRole('group', { name: /Period pain/ })).not.toBeInTheDocument();

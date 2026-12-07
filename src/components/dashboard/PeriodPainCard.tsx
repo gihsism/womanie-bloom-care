@@ -10,9 +10,9 @@ import { addQuestionsToNextVisit, addedLine } from '@/lib/addVisitQuestions';
 import { DAY_MONTH_FMT } from '@/lib/dateFormat';
 import {
   PAIN_MAX, SEVERE_PAIN, painQuestions, painWord, summarisePeriodPain,
-  type SignalNoteRow,
 } from '@/lib/periodPain';
 import { bleedingQuestions, summariseBleeding } from '@/lib/heavyPeriods';
+import { summariseUnexpected, unexpectedQuestions, type BleedingRow } from '@/lib/unexpectedBleeding';
 import type { LifeStage } from './DashboardHeader';
 
 // "Your period pain": the worst pain she logged around each of her last
@@ -39,7 +39,7 @@ type SaveState =
 
 export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   const { user } = useAuth();
-  const [signals, setSignals] = useState<SignalNoteRow[]>([]);
+  const [signals, setSignals] = useState<BleedingRow[]>([]);
   const [starts, setStarts] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
@@ -51,7 +51,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
       const cutoff = format(subDays(new Date(), SCAN_DAYS), 'yyyy-MM-dd');
       const [{ data: sData }, { data: pData }] = await Promise.all([
         db.from('daily_health_signals')
-          .select('signal_date, notes')
+          .select('signal_date, notes, discharge')
           .eq('user_id', user.id)
           .gte('signal_date', cutoff),
         db.from('period_tracking')
@@ -60,7 +60,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
           .order('period_start_date', { ascending: false })
           .limit(10),
       ]);
-      setSignals((sData ?? []) as SignalNoteRow[]);
+      setSignals((sData ?? []) as BleedingRow[]);
       setStarts(((pData ?? []) as Array<{ period_start_date: string }>).map(r => r.period_start_date));
     } catch (e) {
       console.error('PeriodPainCard load error:', e);
@@ -76,12 +76,14 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   const bleeding = useMemo(() => summariseBleeding(signals, starts), [signals, starts]);
   // The bleeding part shows once she ticked a heavy-period sign; flow days alone stay on the calendar.
   const bleedingShown = bleeding.periods.some(p => p.soakedDays + p.clotDays > 0) || bleeding.heavyPeriods > 0;
+  const unexpected = useMemo(() => summariseUnexpected(signals, starts, format(new Date(), 'yyyy-MM-dd')), [signals, starts]);
+  const unexpectedShown = unexpected.afterSexDays.length > 0 || unexpected.betweenEpisodes.length > 0;
   const questions = useMemo(
-    () => [...(summary.hasData ? painQuestions(summary) : []), ...bleedingQuestions(bleeding)],
-    [summary, bleeding],
+    () => [...(summary.hasData ? painQuestions(summary) : []), ...bleedingQuestions(bleeding), ...unexpectedQuestions(unexpected)],
+    [summary, bleeding, unexpected],
   );
 
-  if (!relevant || !loaded || (!summary.hasData && !bleedingShown)) return null;
+  if (!relevant || !loaded || (!summary.hasData && !bleedingShown && !unexpectedShown)) return null;
 
   const addToVisit = async () => {
     if (!user) return;
@@ -91,7 +93,10 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   };
 
   const { periods, otherPainDays, raise } = summary;
-  const title = summary.hasData && bleedingShown ? 'Your period pain and bleeding' : summary.hasData ? 'Your period pain' : 'Heavy period signs';
+  const sections = [summary.hasData, bleedingShown, unexpectedShown].filter(Boolean).length;
+  const title = sections > 1 && summary.hasData ? 'Your period pain and bleeding'
+    : sections > 1 ? 'Your bleeding'
+      : summary.hasData ? 'Your period pain' : bleedingShown ? 'Heavy period signs' : 'Bleeding outside your period';
 
   return (
     <Card className="p-4 mb-6" data-testid="period-pain-card">
@@ -199,8 +204,42 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
         </div>
       )}
 
+      {unexpectedShown && (
+        <div data-testid="unexpected-bleeding">
+          {sections > 1 && <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Outside your period (last 6 months)</h4>}
+          <ul className="space-y-1 mb-3 text-xs">
+            {unexpected.afterSexDays.length > 0 && (
+              <li>
+                Bleeding after sex: {unexpected.afterSexDays.length === 1 ? 'once' : `${unexpected.afterSexDays.length} times`}
+                <span className="text-muted-foreground"> (last on {format(parseISO(unexpected.afterSexDays[0]), DAY_MONTH_FMT)})</span>
+              </li>
+            )}
+            {unexpected.betweenEpisodes.slice(0, 4).map(e => (
+              <li key={e.from}>
+                Bleeding between periods: {format(parseISO(e.from), DAY_MONTH_FMT)}{e.days > 1 ? ` to ${format(parseISO(e.to), DAY_MONTH_FMT)}` : ''}
+              </li>
+            ))}
+          </ul>
+          {unexpected.raise ? (
+            <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 mb-3">
+              <p className="text-sm font-medium mb-1">Worth getting checked</p>
+              <p className="text-xs text-foreground/90 leading-relaxed">
+                {unexpected.afterSexDays.length > 0 ? 'Bleeding after sex' : 'Bleeding between periods that keeps happening'} is
+                worth showing to your gynaecologist or family doctor. Most causes are harmless and easy to treat, but it should be
+                looked at, and it is a good moment to check your cervical screening is up to date.
+                {mode === 'contraception' && ' Spotting is common in the first 3 months of a new hormonal method; tell your doctor if it carries on or is new for you.'}
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+              Spotting between periods once in a while is common. If it keeps happening, or you bleed after sex, that is worth getting checked.
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant={raise || bleeding.raise ? 'default' : 'outline'} onClick={addToVisit} disabled={save.kind === 'saving'}>
+        <Button size="sm" variant={raise || bleeding.raise || unexpected.raise ? 'default' : 'outline'} onClick={addToVisit} disabled={save.kind === 'saving'}>
           <ListPlus className="h-4 w-4 mr-1.5" aria-hidden="true" />
           {save.kind === 'saving' ? 'Adding…' : 'Add questions for my next visit'}
         </Button>
@@ -217,7 +256,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
       <p className="text-[10px] text-muted-foreground mt-3 flex items-start gap-1.5 leading-relaxed">
         <Info className="h-3 w-3 mt-0.5 flex-shrink-0" aria-hidden="true" />
         Sudden, very strong pain, or pain with fever, fainting or unusual bleeding: get help the same day
-        (your doctor, or 144 in an emergency). Based on NHS guidance on period pain and heavy periods, and NICE guidance on endometriosis and heavy menstrual bleeding.
+        (your doctor, or 144 in an emergency). Based on NHS guidance on period pain, heavy periods and bleeding between periods or after sex, and NICE guidelines NG73, NG88 and NG12.
       </p>
     </Card>
   );

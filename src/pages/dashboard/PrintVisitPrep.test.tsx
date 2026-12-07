@@ -41,6 +41,7 @@ describe('VisitPrepSheet', () => {
       signals: [
         { signal_date: '2026-11-21', notes: 'Flow: heavy. Pain: 8/10. Pain limited activities. Soaked through in 2h' },
         { signal_date: '2026-11-10', notes: 'Pain: 5/10' },
+        { signal_date: '2026-11-12', notes: 'Flow: spotting' },
       ],
     };
     const { container } = render(<VisitPrepSheet data={data} now={NOW} />);
@@ -49,6 +50,7 @@ describe('VisitPrepSheet', () => {
     expect(container.textContent).toContain('Pain of 4/10 or more on 1 day outside a period');
     expect(container.textContent).toContain('Heavy period signs (self-logged)');
     expect(container.textContent).toMatch(/Period from 20 Nov 2026: soaking through within 2 hours/);
+    expect(container.textContent).toContain('Bleeding between periods: 12 Nov 2026');
     const { container: none } = render(<VisitPrepSheet data={base} now={NOW} />);
     expect(none.querySelector('[data-section="period-pain"]')).toBeNull();
   });

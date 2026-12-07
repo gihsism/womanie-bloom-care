@@ -6,6 +6,7 @@ import { differenceInDays, differenceInMonths, parseISO } from 'date-fns';
 import { CalendarRange, Activity, Thermometer, Zap, Droplet } from 'lucide-react';
 import { summarisePeriodPain } from '@/lib/periodPain';
 import { summariseBleeding } from '@/lib/heavyPeriods';
+import { summariseUnexpected } from '@/lib/unexpectedBleeding';
 
 // Condensed tracking-summary card for the doctor's PatientDetails
 // Overview tab. Same aggregation the patient sees on her own
@@ -124,11 +125,17 @@ export default function DoctorPatientTrackingSummary({
     [signals, periodRecords],
   );
   const heavySigns = [...new Set(heavy.periods.slice(0, 3).flatMap(p => p.signs))];
+  const unexpected = useMemo(
+    () => summariseUnexpected(signals, periodRecords.map(r => r.period_start_date), new Date().toISOString().slice(0, 10)),
+    [signals, periodRecords],
+  );
+  const unexpectedShown = unexpected.afterSexDays.length > 0 || unexpected.betweenEpisodes.length > 0;
 
   const hasAnything =
     cycleStats !== null ||
     pain.hasData ||
     heavy.heavyPeriods > 0 ||
+    unexpectedShown ||
     topSymptoms.daysLogged > 0 ||
     (lifeStage && (lifeStage === 'menopause' || lifeStage === 'post-menopause') && hotFlash.daysWith > 0);
 
@@ -220,6 +227,21 @@ export default function DoctorPatientTrackingSummary({
             <span className="font-medium">
               {heavySigns.join(', ')}
               <span className="text-muted-foreground"> · in {heavy.heavyPeriods} of the last {heavy.recentLogged} periods</span>
+            </span>
+          </div>
+        )}
+
+        {unexpectedShown && (
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1" data-testid="doctor-unexpected-bleeding">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Droplet className="h-3.5 w-3.5" aria-hidden="true" />
+              Bleeding outside the period (patient-logged)
+            </span>
+            <span className="font-medium">
+              {[
+                unexpected.afterSexDays.length > 0 && `after sex on ${unexpected.afterSexDays.length} ${unexpected.afterSexDays.length === 1 ? 'day' : 'days'}`,
+                unexpected.betweenEpisodes.length > 0 && `between periods ${unexpected.betweenEpisodes.length} ${unexpected.betweenEpisodes.length === 1 ? 'time' : 'times'}`,
+              ].filter(Boolean).join(' · ')}
             </span>
           </div>
         )}

@@ -19,6 +19,7 @@ import type { SignalInput } from '@/lib/menopauseInsights';
 import { ttcCycleSummary } from '@/lib/ttcPrep';
 import { painWord, summarisePeriodPain } from '@/lib/periodPain';
 import { summariseBleeding } from '@/lib/heavyPeriods';
+import { summariseUnexpected } from '@/lib/unexpectedBleeding';
 import { DiaryBlock, TtcCyclesBlock, IvfDatesBlock, ContraceptionBlock, MENOPAUSE_STAGES } from '@/components/print/StageSummaryBlocks';
 import { deviceTz } from '@/components/dashboard/ivf/ivfFormat';
 import { IVF_PLAN_LOCAL_KEY } from '@/lib/ivfJourney';
@@ -73,6 +74,9 @@ export function VisitPrepSheet({ data, now = new Date(), tz, outside = viewerOut
     ? summariseBleeding((data.signals ?? []).map(s => ({ signal_date: s.signal_date, notes: s.notes ?? null })), data.periods.map(p => p.period_start_date))
       .periods.filter(p => p.signs.length > 0)
     : [];
+  const unexpected = pain
+    ? summariseUnexpected((data.signals ?? []).map(s => ({ signal_date: s.signal_date, notes: s.notes ?? null, discharge: (s as { discharge?: string | null }).discharge ?? null })), data.periods.map(p => p.period_start_date), isoDay(now))
+    : null;
 
   return (
     <article className="max-w-3xl mx-auto px-4 sm:px-8 py-6 sm:py-8 print:px-0 print:py-0" data-testid="visit-prep-sheet">
@@ -150,6 +154,20 @@ export function VisitPrepSheet({ data, now = new Date(), tz, outside = viewerOut
           <h2 className={H2}>Heavy period signs (self-logged)</h2>
           <ul className="text-sm space-y-0.5">
             {heavy.map(p => <li key={p.start}>Period from {localDate(new Date(`${p.start}T00:00:00`))}: {p.signs.join(', ')}</li>)}
+          </ul>
+        </section>
+      )}
+
+      {unexpected && (unexpected.afterSexDays.length > 0 || unexpected.betweenEpisodes.length > 0) && (
+        <section className="mb-4 break-inside-avoid" data-section="unexpected-bleeding">
+          <h2 className={H2}>Bleeding outside the period, last 6 months (self-logged)</h2>
+          <ul className="text-sm space-y-0.5">
+            {unexpected.afterSexDays.length > 0 && (
+              <li>Bleeding after sex: {unexpected.afterSexDays.map(d => localDate(new Date(`${d}T00:00:00`))).join(', ')}</li>
+            )}
+            {unexpected.betweenEpisodes.map(e => (
+              <li key={e.from}>Bleeding between periods: {localDate(new Date(`${e.from}T00:00:00`))}{e.days > 1 ? ` to ${localDate(new Date(`${e.to}T00:00:00`))}` : ''}</li>
+            ))}
           </ul>
         </section>
       )}
@@ -243,7 +261,7 @@ export default function PrintVisitPrep() {
       db.from('current_extracted_data').select('title, value, unit, reference_range, status, date_recorded, data_type, document_id')
         .eq('user_id', user.id).eq('data_type', 'lab_result'),
       // Menopause diary (last 4 weeks) and TTC ovulation tests (last 6 cycles).
-      db.from('daily_health_signals').select('signal_date, symptoms, mood, notes').eq('user_id', user.id)
+      db.from('daily_health_signals').select('signal_date, symptoms, mood, notes, discharge').eq('user_id', user.id)
         .gte('signal_date', isoDay(since)),
       // IVF treatment dates (absent before migration 022: the device copy is used).
       db.from('ivf_plans').select('plan').eq('user_id', user.id).maybeSingle(),

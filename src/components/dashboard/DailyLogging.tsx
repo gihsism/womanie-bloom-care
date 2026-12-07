@@ -16,6 +16,7 @@ import { format } from 'date-fns';
 import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
 import { Loader2, Check } from 'lucide-react';
 import type { LifeStage } from './DashboardHeader';
+import { AFTER_SEX_SEGMENT, afterSexNoteParts, parseAfterSex } from '@/lib/unexpectedBleeding';
 import { CLOTS_SEGMENT, SOAKED_SEGMENT, bleedingNoteParts, parseBleeding } from '@/lib/heavyPeriods';
 import { LIMITED_SEGMENT, PAIN_MAX, PAIN_SEGMENT, painNoteParts, painWord, parsePain } from '@/lib/periodPain';
 
@@ -103,6 +104,8 @@ interface QuickLogData {
   // Heavy-period signs on a bleeding day (lib/heavyPeriods.ts).
   soaked: boolean;
   clots: boolean;
+  // Bleeding after sex (lib/unexpectedBleeding.ts).
+  afterSex: boolean;
   notes: string;
 }
 
@@ -114,7 +117,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
   const [data, setData] = useState<QuickLogData>({
     moods: [], symptoms: [], periodFlow: 'none', discharge: 'none',
     lhTest: '', intercourse: '', pillTaken: '', medicationTaken: '',
-    hotFlashCount: '', basalTemp: '', sleepHours: '', sleepQuality: '', lochia: '', pain: '', painLimited: false, soaked: false, clots: false, notes: '',
+    hotFlashCount: '', basalTemp: '', sleepHours: '', sleepQuality: '', lochia: '', pain: '', painLimited: false, soaked: false, clots: false, afterSex: false, notes: '',
   });
   const [isLoading, setIsLoading] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -123,6 +126,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
   const painLimitedId = useId();
   const soakedId = useId();
   const clotsId = useId();
+  const afterSexId = useId();
 
   const loadTodaysData = useCallback(async () => {
     try {
@@ -160,6 +164,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         const lochia = notes.match(/Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)/i)?.[1] ?? '';
         const painEntry = parsePain(notes);
         const bleedingEntry = parseBleeding(notes);
+        const afterSex = parseAfterSex(notes);
         // What remains after stripping the encoded segments is the
         // user's freeform note. Each segment is separated by `. ` per
         // handleSave's join, so split on that, drop matches, rejoin.
@@ -183,7 +188,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
             !PAIN_SEGMENT.test(s) &&
             !LIMITED_SEGMENT.test(s) &&
             !SOAKED_SEGMENT.test(s) &&
-            !CLOTS_SEGMENT.test(s)
+            !CLOTS_SEGMENT.test(s) &&
+            !AFTER_SEX_SEGMENT.test(s)
           )
           .join('. ');
 
@@ -206,6 +212,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
           painLimited: painEntry.limited,
           soaked: bleedingEntry.soaked,
           clots: bleedingEntry.clots,
+          afterSex,
           notes: freeform,
         }));
       }
@@ -290,6 +297,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         ...painNoteParts(data.pain, data.painLimited),
         // Only on a bleeding day: unticking the flow drops them.
         ...(['light', 'medium', 'heavy'].includes(data.periodFlow) ? bleedingNoteParts(data.soaked, data.clots) : []),
+        ...afterSexNoteParts(data.afterSex),
         data.notes,
       ].filter(Boolean).join('. ');
 
@@ -478,6 +486,16 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
               />
               <label htmlFor={painLimitedId} className="text-xs cursor-pointer">
                 It kept me from my usual things today (work, school, plans)
+              </label>
+            </div>
+            <div className="mt-1.5 flex items-center gap-2">
+              <Checkbox
+                id={afterSexId}
+                checked={data.afterSex}
+                onCheckedChange={v => update('afterSex', v === true)}
+              />
+              <label htmlFor={afterSexId} className="text-xs cursor-pointer">
+                Bleeding after sex
               </label>
             </div>
           </div>

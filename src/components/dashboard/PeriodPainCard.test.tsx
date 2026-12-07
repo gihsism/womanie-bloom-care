@@ -112,4 +112,19 @@ describe('PeriodPainCard', () => {
     await act(async () => {});
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('bleeding after sex shows "Bleeding outside your period" with a doctor suggestion and screening question', async () => {
+    const d = new Date(); d.setDate(d.getDate() - 10);
+    const iso = d.toISOString().slice(0, 10);
+    periods = [{ period_start_date: '2020-01-01' }];
+    signals = [{ signal_date: iso, notes: 'Bleeding after sex' }];
+    render(<PeriodPainCard mode="contraception" />);
+    await act(async () => {});
+    expect(screen.getByText('Bleeding outside your period')).toBeInTheDocument();
+    expect(screen.getByText('Worth getting checked')).toBeInTheDocument();
+    expect(screen.getByText(/Spotting is common in the first 3 months/)).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add questions for my next visit/ })); });
+    const list = JSON.parse(upserts[0].questions as string) as Array<{ id: string }>;
+    expect(list.map(q => q.id)).toEqual(['bleed:after-sex', 'bleed:screening']);
+  });
 });
