@@ -189,6 +189,18 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-08 — Fix two broken tests: Swiss timezone mismatch in visit-time helpers
+Two tests were failing in CI (UTC environment) because test date helpers created UTC
+timestamps that were shifted by 1 hour when formatted in Swiss time (CET = UTC+1 in
+November), and the visitOutside flag was not suppressed in assertions about label text.
+Fixed todayItems.test.ts: updated the `at` helper to use `wallTimeToUtc` so dates
+represent the given wall-clock time in Zurich, and added `visitOutside: false` to the
+four visit-label assertions to suppress the "(Swiss time)" suffix.
+Fixed useTodaySignals.visits.test.ts: the "turns tomorrow's visit into today's after
+midnight" test used at(30, 23) = Nov 30 23:00 UTC = Dec 1 00:00 CET, so the library
+correctly classified the Dec 1 visit as today; changed to at(30, 22) = Nov 30 23:00 CET.
+No production logic changed. All 3681 tests now pass.
+
 ### 2026-12-07 — Test coverage: added missing invariant tests for me/appointments
 me/appointments.ts gates OPTIONS and 405 before getAuthUser (lines 20–21), but the
 existing 2-test file had no coverage of those branches, no ROUTES registration guard,

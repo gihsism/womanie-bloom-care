@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
 import { LIFE_STAGES } from './lifeStage';
+import { wallTimeToUtc } from '@/lib/practiceTime';
 import { todayItems, primaryActionFor, secondaryActionFor, moreFor, MAX_TODAY, MAX_MORE, VISITS, RECORDS, RECORDS_CHARTS, STAGE_PAGE, type TodaySignals } from './todayItems';
 
 // Monday 2026-11-23, 09:00 local
 const NOW = new Date(2026, 10, 23, 9, 0);
-const at = (days: number, h = 10, m = 30) => new Date(2026, 10, 23 + days, h, m);
+// Create dates representing the given wall-clock time in Swiss time (CET/CEST),
+// so formatPracticeTime displays them at exactly h:m without an offset.
+const at = (days: number, h = 10, m = 30) => wallTimeToUtc(2026, 11, 23 + days, h, m);
 const ids = (mode: LifeStage, s: Parameters<typeof todayItems>[1]) => todayItems(mode, { now: NOW, ...s }).map(i => i.id);
 
 describe('todayItems', () => {
@@ -41,15 +44,15 @@ describe('todayItems', () => {
   });
 
   it('gives concrete times', () => {
-    const [visit] = todayItems('pregnancy', { now: NOW, appointmentToday: at(0, 14, 5) });
+    const [visit] = todayItems('pregnancy', { now: NOW, appointmentToday: at(0, 14, 5), visitOutside: false });
     expect(visit.label).toBe('Visit today at 14:05');
     expect(visit.target).toBe(VISITS);
-    const [soon] = todayItems('ivf', { now: NOW, nextVisit: at(3, 8, 0) });
+    const [soon] = todayItems('ivf', { now: NOW, nextVisit: at(3, 8, 0), visitOutside: false });
     expect(soon.label).toBe('Visit on Thursday at 08:00');
-    const [tom] = todayItems('ivf', { now: NOW, nextVisit: at(1, 8, 0) });
+    const [tom] = todayItems('ivf', { now: NOW, nextVisit: at(1, 8, 0), visitOutside: false });
     expect(tom.label).toBe('Visit tomorrow at 08:00');
     // A week ahead falls on today's weekday: "on Monday" on a Monday reads as today.
-    const [week] = todayItems('ivf', { now: NOW, nextVisit: at(7, 8, 0) });
+    const [week] = todayItems('ivf', { now: NOW, nextVisit: at(7, 8, 0), visitOutside: false });
     expect(week.label).toBe('Visit next Monday at 08:00');
     // PMS window = the 5 days before the period, as on the stage page's PMS card.
     const [pms] = todayItems('menstrual-cycle', { now: NOW, periodDaysUntil: 7 });

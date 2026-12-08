@@ -17,7 +17,8 @@ describe('visitRowsAt', () => {
 
   it("turns tomorrow's visit into today's after midnight", () => {
     const list = [visit(new Date(2026, 11, 1, 9, 0))];
-    const before = visitRowsAt(list, at(30, 23).getTime());
+    // 22:00 UTC = 23:00 CET — still Nov 30 in Swiss time (23:00 UTC = midnight CET, already Dec 1).
+    const before = visitRowsAt(list, at(30, 22).getTime());
     expect(before.appointmentToday).toBeNull();
     expect(before.nextVisit?.getDate()).toBe(1);
     const after = visitRowsAt(list, new Date(2026, 11, 1, 0, 10).getTime());
