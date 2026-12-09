@@ -115,6 +115,33 @@ describe('connections/respond security invariants', () => {
     expect(params).toContain('approved');
   });
 
+  // Ownership invariant: the SQL must gate every action on `patient_id = $2`
+  // bound to the SESSION user's id. Without this guard, any authenticated
+  // patient could approve, reject, or revoke another patient's connections by
+  // supplying a foreign connectionId. The id comes from the session, never from
+  // the request body.
+  it('approve SQL binds session user id as patient_id ($2), never a client-supplied value', async () => {
+    const res = mockRes();
+    await handler(mockReq({ connectionId: CONN_ID, action: 'approve' }), res);
+    expect(res._status).toBe(200);
+    const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toMatch(/patient_id\s*=\s*\$2/i);
+    expect(params[1]).toBe(SESSION_USER.id);
+  });
+
+  it('reject/revoke SQL binds session user id as patient_id ($2), never a client-supplied value', async () => {
+    for (const action of ['reject', 'revoke'] as const) {
+      query.mockReset();
+      query.mockResolvedValue(AFFECTED_ROW);
+      const res = mockRes();
+      await handler(mockReq({ connectionId: CONN_ID, action }), res);
+      expect(res._status).toBe(200);
+      const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toMatch(/patient_id\s*=\s*\$2/i);
+      expect(params[1]).toBe(SESSION_USER.id);
+    }
+  });
+
   it('returns 200 on successful approve', async () => {
     const res = mockRes();
     await handler(mockReq({ connectionId: CONN_ID, action: 'approve' }), res);

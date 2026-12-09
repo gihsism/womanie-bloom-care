@@ -189,6 +189,22 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-09 — Test coverage: added ownership-invariant tests for connections/respond
+connections/respond.ts is the endpoint through which a patient accepts, rejects, or
+revokes a doctor_patient_connections row. It had TOCTOU-guard tests (the atomic status
+re-check inside the WHERE clause) but no tests for the ownership invariant: the SQL
+must bind the session user's id as $2 (patient_id) in every UPDATE and DELETE so a
+patient can only act on connections that belong to them. Without this guard, any
+authenticated patient could supply a foreign connectionId and approve, reject, or revoke
+another patient's doctor access — exposing who is treating them and silently changing
+their consent state.
+Added two ownership-invariant tests to api/_routes/connections/respond.test.ts:
+(1) approve SQL binds session user id as patient_id ($2) — verifies that the UPDATE
+WHERE clause contains `patient_id = $2` and that params[1] is the session user's id,
+not any client-supplied value; (2) reject/revoke SQL binds session user id as
+patient_id ($2) — same check for the DELETE path, exercised for both actions.
+3683 tests total (up from 3681). tsc 0, eslint 0, vite build clean.
+
 ### 2026-12-08 — Fix two broken tests: Swiss timezone mismatch in visit-time helpers
 Two tests were failing in CI (UTC environment) because test date helpers created UTC
 timestamps that were shifted by 1 hour when formatted in Swiss time (CET = UTC+1 in
