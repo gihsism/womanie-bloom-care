@@ -3,9 +3,8 @@ import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 // QA 2026-12-10: Help sent her to "Settings → Download my data". The tab
-// is "Me" (Privacy & your data). The Privacy page has the same old paths,
-// but its text is the accepted privacy policy (hash-locked to its version,
-// api/_lib/policy-versions.test.ts), so it changes only with a version bump.
+// is "Me" (Privacy & your data). The Privacy page had the same old paths;
+// they were fixed with policy version 2026-12-11 (PrivacyPolicyText.test.tsx).
 
 vi.mock('@/components/UserMenu', () => ({ default: () => null }));
 vi.mock('@/hooks/usePageTitle', () => ({ usePageTitle: () => {} }));

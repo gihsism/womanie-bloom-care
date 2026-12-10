@@ -29,7 +29,7 @@ async function sessionStillValid(browser: Browser, statePath: string, baseURL: s
 }
 
 // The app covers every page with the one-time privacy consent screen while
-// the account has not accepted the CURRENT policy version (2026-11-26; it
+// the account has not accepted the CURRENT policy version (src/lib/policyVersion.ts; it
 // asks again after every version bump). Accept it once for the test account
 // so the flows see the app, exactly as she would after ticking the box.
 async function ensureConsent(browser: Browser, statePath: string, baseURL: string): Promise<void> {
