@@ -65,7 +65,13 @@ const IVFEventSheet = ({ open, onClose, date, events, onAddEvent, onToggleComple
                   ev.is_completed ? "bg-secondary/10 border-secondary/20 opacity-60" : "border-border"
                 )}
               >
-                <button onClick={() => onToggleComplete(ev.id, !ev.is_completed)} className="flex-shrink-0">
+                <button
+                  type="button"
+                  aria-label={`Done: ${ev.title}`}
+                  aria-pressed={ev.is_completed}
+                  onClick={() => onToggleComplete(ev.id, !ev.is_completed)}
+                  className="flex-shrink-0"
+                >
                   {ev.is_completed ? <CheckCircle2 className="h-5 w-5 text-secondary" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
                 </button>
                 <div className="flex-1 min-w-0">

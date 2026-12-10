@@ -1,4 +1,6 @@
 // Application root
+// Decorative icons hidden from screen readers by default (browser and pre-render).
+import "@/lib/iconA11y";
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { OnboardingProvider } from "@/contexts/OnboardingContext";

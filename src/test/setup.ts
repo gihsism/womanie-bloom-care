@@ -7,6 +7,9 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach } from "vitest";
 
 if (typeof document !== "undefined") {
+  // Same icon default as the app (App.tsx): decorative icons get aria-hidden.
+  await import("@/lib/iconA11y");
+
   // jsdom's default localStorage is a method-less stub unless a storage
   // origin is configured, so install a simple, deterministic in-memory
   // implementation. Per-file (setupFiles run once per test file); tests
