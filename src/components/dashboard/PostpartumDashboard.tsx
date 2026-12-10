@@ -95,6 +95,20 @@ const WELLNESS_TIPS = [
   { icon: Droplet, label: 'Drink to thirst. While breastfeeding, at least 2 L a day (Swiss BLV).', color: 'text-blue-500' },
 ];
 
+const COULD_NOT_SAVE = 'Could not save. Check your connection and try again.';
+
+/** Write the birth date to her latest Labour & birth record, or start one. False when it was not saved. */
+async function saveBirthAt(userId: string, birthAt: string): Promise<boolean> {
+  const { data, error } = await db.from('birth_records').select('id')
+    .eq('user_id', userId).order('created_at', { ascending: false }).limit(1);
+  if (error) return false;
+  const id = (data?.[0] as { id?: string } | undefined)?.id;
+  const { error: we } = id
+    ? await db.from('birth_records').update({ birth_at: birthAt, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId)
+    : await db.from('birth_records').insert({ user_id: userId, birth_at: birthAt }).select('id');
+  return !we;
+}
+
 interface PostpartumDashboardProps {
   onNavigateToDoctorChat?: () => void;
 }
@@ -107,6 +121,8 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
   const [showBirthForm, setShowBirthForm] = useState(false);
   const [pendingDate, setPendingDate] = useState('');
   const [dateError, setDateError] = useState<string | null>(null);
+  // The one-time copy of a device-only birth date to the account failed.
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [ppdLastCheck, setPpdLastCheck] = useState<string | null>(null);
@@ -122,8 +138,11 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
     // The account's Labour & birth record is the source of truth, so the
     // date entered there (or on another device) shows up here too.
     void (async () => {
-      const { data } = await db.from('birth_records').select('id, birth_at')
+      const { data, error: loadErr } = await db.from('birth_records').select('id, birth_at')
         .eq('user_id', userId).order('created_at', { ascending: false }).limit(1);
+      // Could not read the account: keep the device date, write nothing
+      // (a copy now could add a second birth record).
+      if (loadErr) return;
       const rec = data?.[0] as { id?: string; birth_at?: string | null } | undefined;
       if (rec?.birth_at) {
         const d = format(new Date(rec.birth_at), 'yyyy-MM-dd');
@@ -131,9 +150,13 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
         try { localStorage.setItem(lsKey(userId), d); } catch { /* ignore */ }
       } else if (localBirth) {
         // Older device-only date: copy it into the account once.
+        // If that fails, the date still shows from this device and the
+        // copy is tried again next time; she is told it is not saved yet.
         const birthAt = new Date(`${localBirth}T12:00:00`).toISOString();
-        if (rec?.id) await db.from('birth_records').update({ birth_at: birthAt }).eq('id', rec.id).eq('user_id', userId);
-        else await db.from('birth_records').insert({ user_id: userId, birth_at: birthAt }).select('id');
+        const { error: ce } = rec?.id
+          ? await db.from('birth_records').update({ birth_at: birthAt }).eq('id', rec.id).eq('user_id', userId)
+          : await db.from('birth_records').insert({ user_id: userId, birth_at: birthAt }).select('id');
+        if (ce) setCopyFailed(true);
       } else {
         // No birth record yet, but the baby tracker knows the birthday
         // (the Home figure already counts "day N of life" from it) —
@@ -186,8 +209,12 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
     pushAccountData(userId, recoveryMilestonesKey(userId));
   };
 
-  const setBirth = () => {
-    if (!pendingDate) return;
+  // The db client never throws: a failed save comes back as `error`, so
+  // each step is checked and a failure says "Could not save", as the
+  // Labour & birth page does, keeping the form open with her date.
+  const [savingBirth, setSavingBirth] = useState(false);
+  const setBirth = async () => {
+    if (!pendingDate || savingBirth) return;
     const d = parseISO(pendingDate);
     if (Number.isNaN(d.getTime())) return;
     // Reject future dates and dates more than 2 years past — those
@@ -196,18 +223,16 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
     if (days < 0) { setDateError('The birth date cannot be in the future.'); return; }
     if (days > 730) { setDateError('Enter a birth date within the last 2 years.'); return; }
     setDateError(null);
+    setSavingBirth(true);
+    // Save to the account's Labour & birth record (create it if missing).
+    const birthAt = new Date(`${pendingDate}T12:00:00`).toISOString();
+    const saved = await saveBirthAt(userId, birthAt);
+    setSavingBirth(false);
+    if (!saved) { setDateError(COULD_NOT_SAVE); return; }
     try { localStorage.setItem(lsKey(userId), pendingDate); } catch { /* ignore */ }
     setBirthDateStr(pendingDate);
     setShowBirthForm(false);
-    // Save to the account's Labour & birth record (create it if missing).
-    const birthAt = new Date(`${pendingDate}T12:00:00`).toISOString();
-    void (async () => {
-      const { data } = await db.from('birth_records').select('id')
-        .eq('user_id', userId).order('created_at', { ascending: false }).limit(1);
-      const id = (data?.[0] as { id?: string } | undefined)?.id;
-      if (id) await db.from('birth_records').update({ birth_at: birthAt, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId);
-      else await db.from('birth_records').insert({ user_id: userId, birth_at: birthAt }).select('id');
-    })();
+    setCopyFailed(false);
   };
 
   const ackPpd = () => {
@@ -244,7 +269,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
                 aria-describedby={dateError ? 'birth-date-error' : undefined}
               />
             </div>
-            <Button onClick={setBirth} size="sm" disabled={!pendingDate}>Save</Button>
+            <Button onClick={() => { void setBirth(); }} size="sm" disabled={!pendingDate || savingBirth}>{savingBirth ? 'Saving…' : 'Save'}</Button>
             <Button variant="ghost" size="sm" onClick={() => { setShowBirthForm(false); setDateError(null); }}>Cancel</Button>
           </div>
         ) : (
@@ -325,11 +350,16 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
               <Input aria-label="Baby's birth date" type="date" value={pendingDate} onChange={e => { setPendingDate(e.target.value); setDateError(null); }} max={format(new Date(), 'yyyy-MM-dd')}
                 aria-invalid={dateError ? true : undefined} aria-describedby={dateError ? 'birth-date-error' : undefined} />
             </div>
-            <Button onClick={setBirth} size="sm">Save</Button>
+            <Button onClick={() => { void setBirth(); }} size="sm" disabled={savingBirth}>{savingBirth ? 'Saving…' : 'Save'}</Button>
             <Button variant="ghost" size="sm" onClick={() => { setShowBirthForm(false); setDateError(null); }}>Cancel</Button>
           </div>
         )}
         {showBirthForm && dateError && <BirthDateError text={dateError} />}
+        {copyFailed && !showBirthForm && (
+          <p role="status" className="text-xs text-muted-foreground mt-2">
+            Your baby's birth date is only on this device for now. We could not save it to your account yet and will try again next time.
+          </p>
+        )}
       </Card>
 
       {/* Lochia visualization — reads back the lochia field
