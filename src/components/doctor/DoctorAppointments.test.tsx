@@ -74,4 +74,11 @@ describe('Doctor past visits', () => {
     expect(screen.getByText('Your reason: I am unwell today')).toBeInTheDocument();
     expect(screen.queryByText(/Please call me first/)).toBeNull();
   });
+
+  it("shows the patient's optional reason on a visit she cancelled", () => {
+    const withReason = { ...apt, id: 'apt5', scheduled_at: past, status: 'cancelled', notes: 'Older note\n\nCancelled by patient: I have a fever' };
+    render(<MemoryRouter><AppointmentsView appointments={[withReason]} patients={patients} onChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByText('Cancelled by the patient: I have a fever')).toBeInTheDocument();
+    expect(screen.queryByText(/Your reason/)).toBeNull();
+  });
 });

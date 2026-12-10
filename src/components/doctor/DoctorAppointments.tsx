@@ -19,12 +19,18 @@ import {
   type DoctorAppointment as Appointment,
   type DoctorPatientConnection as PatientConnection,
 } from '@/lib/doctorDashboard';
+import { patientCancelReason } from '@/lib/patientCancelNote';
 
 /** The reason a doctor gave when she cancelled ("Cancelled by doctor: <reason>" in notes), else null. */
 export function doctorCancelReason(apt: Pick<Appointment, 'status' | 'notes'>): string | null {
   if (apt.status !== 'cancelled' || !apt.notes) return null;
   const m = apt.notes.match(/^Cancelled by doctor:\s*([\s\S]+)$/i);
   return m ? m[1].trim() || null : null;
+}
+
+/** The optional reason the patient gave when she cancelled, else null. */
+export function patientCancelReasonOf(apt: Pick<Appointment, 'status' | 'notes'>): string | null {
+  return apt.status === 'cancelled' ? patientCancelReason(apt.notes) : null;
 }
 
 // The doctor's Appointments view: upcoming visits (open chart / cancel)
@@ -226,6 +232,11 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                       {doctorCancelReason(apt) && (
                         <p className="text-sm text-muted-foreground mt-0.5 break-words">
                           Your reason: {doctorCancelReason(apt)}
+                        </p>
+                      )}
+                      {patientCancelReasonOf(apt) && (
+                        <p className="text-sm text-muted-foreground mt-0.5 break-words">
+                          Cancelled by the patient: {patientCancelReasonOf(apt)}
                         </p>
                       )}
                     </div>

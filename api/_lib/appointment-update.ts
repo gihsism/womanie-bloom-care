@@ -2,8 +2,10 @@
 //
 // Legitimate client calls (src/):
 // - Patient, Appointments.tsx:
-//     { status: 'cancelled' } on an upcoming visit, and "Undo" right
-//     after -> { status: 'scheduled' }.
+//     { status: 'cancelled' } on an upcoming visit, optionally with
+//     notes carrying her reason (patient-cancel-note.ts), and "Undo"
+//     right after -> { status: 'scheduled' } (plus the notes without
+//     that reason when she gave one).
 // - Doctor, DoctorAppointments.tsx:
 //     { status: 'cancelled', notes: 'Cancelled by doctor: <reason>' },
 //     { status: 'completed' | 'no_show' | 'scheduled' } (close-out/reopen).
@@ -24,6 +26,7 @@
 //   cancellation, or edit notes outside a cancellation.
 
 import { hasDoctorRole } from './doctor-account.js';
+import { MAX_PATIENT_CANCEL_REASON, patientCancelReason, withoutPatientCancelReason } from './patient-cancel-note.js';
 
 export const DOCTOR_CANCEL_PREFIX = 'Cancelled by doctor';
 // The doctor's reason box takes 500 characters, plus the prefix.
@@ -87,10 +90,20 @@ export async function checkAppointmentUpdate(
 
   // The caller is the patient.
   if (notes !== undefined) {
-    if (next !== 'cancelled') return deny(403, 'Notes can only be added when cancelling');
     if (notes !== null && typeof notes !== 'string') return deny(400, 'Invalid notes');
+    if (next === 'scheduled') {
+      // Her Undo may only take her own cancel reason off again
+      // (patient-cancel-note.ts); the rest of the note stays as it was.
+      const sent = typeof notes === 'string' ? notes.trim() || null : null;
+      if (sent !== withoutPatientCancelReason(apt.notes)) return deny(403, 'Notes can only be added when cancelling');
+    } else if (next !== 'cancelled') {
+      return deny(403, 'Notes can only be added when cancelling');
+    }
     if (typeof notes === 'string' && notes.trim().toLowerCase().startsWith(DOCTOR_CANCEL_PREFIX.toLowerCase())) {
       return deny(403, 'Invalid notes');
+    }
+    if (next === 'cancelled' && (patientCancelReason(notes)?.length ?? 0) > MAX_PATIENT_CANCEL_REASON) {
+      return deny(400, 'The reason is too long');
     }
   }
   if (next === undefined) return deny(403, 'Nothing you can change on this appointment');

@@ -8,8 +8,8 @@ import { useToast } from '@/hooks/use-toast';
 import { db } from '@/integrations/db/client';
 import { onHealthDataChange, emitHealthDataChange } from '@/lib/data-events';
 import { errorMessage } from '@/lib/errors';
-import { useConfirm } from '@/components/ConfirmDialog';
-import { cancelAppointmentConfirm } from '@/lib/confirmCopy';
+import CancelVisitDialog from '@/components/dashboard/CancelVisitDialog';
+import { patientCancelReason, withPatientCancelReason, withoutPatientCancelReason } from '@/lib/patientCancelNote';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -89,7 +89,8 @@ const Appointments = () => {
   usePageTitle('Visits');
   const { user } = useAuth();
   const { toast } = useToast();
-  const [confirm, confirmDialog] = useConfirm();
+  // The visit whose "Cancel this visit?" dialog is open.
+  const [cancelTarget, setCancelTarget] = useState<AppointmentRow | null>(null);
   const [rows, setRows] = useState<AppointmentRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   // Visits could not be loaded: show that with a retry, not "No visits yet".
@@ -179,16 +180,23 @@ const Appointments = () => {
     });
   }, [past, pastFilter]);
 
-  const cancel = async (apt: AppointmentRow) => {
-    const doctorLabel = [apt.doctor_title, apt.doctor_name].filter(Boolean).join(' ') || 'this doctor';
+  const doctorLabelOf = (apt: AppointmentRow) =>
+    [apt.doctor_title, apt.doctor_name].filter(Boolean).join(' ') || 'this doctor';
+
+  // The dialog asks first (with an optional reason); cancelVisit does it.
+  const cancel = (apt: AppointmentRow) => setCancelTarget(apt);
+
+  const cancelVisit = async (apt: AppointmentRow, reason: string) => {
+    const doctorLabel = doctorLabelOf(apt);
     // Visit times are Swiss practice time (labelled when this device is elsewhere).
     const when = formatVisitWhen(new Date(apt.scheduled_at));
-    if (!(await confirm(cancelAppointmentConfirm(doctorLabel, when)))) return;
+    // Her reason goes after any older note on the visit, never over it.
+    const notes = withPatientCancelReason(apt.notes, reason);
     setBusyId(apt.id);
     try {
       const { error } = await db
         .from('appointments')
-        .update({ status: 'cancelled' })
+        .update(notes ? { status: 'cancelled', notes } : { status: 'cancelled' })
         .eq('id', apt.id);
       if (error) throw error;
       toast({
@@ -200,9 +208,10 @@ const Appointments = () => {
             variant="outline"
             onClick={async () => {
               try {
+                // Undo also takes her reason off again.
                 const { error: undoErr } = await db
                   .from('appointments')
-                  .update({ status: 'scheduled' })
+                  .update(notes ? { status: 'scheduled', notes: withoutPatientCancelReason(notes) } : { status: 'scheduled' })
                   .eq('id', apt.id);
                 if (undoErr) throw undoErr;
                 toast({ title: 'Cancellation undone', description: 'Your visit is back on the schedule.' });
@@ -217,6 +226,7 @@ const Appointments = () => {
           </Button>
         ),
       });
+      setCancelTarget(null);
       emitHealthDataChange();
       await load();
     } catch (error) {
@@ -306,6 +316,14 @@ const Appointments = () => {
               : null}
           </p>
           {isCancelled && (() => {
+            const own = patientCancelReason(apt.notes);
+            if (own) {
+              return (
+                <p className="text-[11px] mt-1.5 text-muted-foreground break-words">
+                  <span className="font-medium">Your reason:</span> {own}
+                </p>
+              );
+            }
             const reason = doctorCancelReason(apt.notes);
             if (!reason) return null;
             return (
@@ -546,7 +564,15 @@ const Appointments = () => {
           />
         </Suspense>
       )}
-      {confirmDialog}
+      <CancelVisitDialog
+        target={cancelTarget && {
+          doctorLabel: doctorLabelOf(cancelTarget),
+          when: formatVisitWhen(new Date(cancelTarget.scheduled_at)),
+        }}
+        busy={cancelTarget !== null && busyId === cancelTarget.id}
+        onKeep={() => setCancelTarget(null)}
+        onConfirm={reason => { if (cancelTarget) void cancelVisit(cancelTarget, reason); }}
+      />
     </main>
   );
 };

@@ -86,6 +86,25 @@ describe('checkAppointmentUpdate', () => {
       expect(r).toMatchObject({ ok: false, status: 409 });
     });
 
+    it('may give a reason when cancelling, kept after an older note', async () => {
+      const notes = 'Booked for my smear\n\nCancelled by patient: I have a fever';
+      expect(await checkAppointmentUpdate(q(row({ notes: 'Booked for my smear' })), PATIENT, byId, { status: 'cancelled', notes }, NOW)).toEqual({ ok: true });
+    });
+
+    it('may not give a reason longer than the dialog allows', async () => {
+      const r = await checkAppointmentUpdate(q(row()), PATIENT, byId, { status: 'cancelled', notes: `Cancelled by patient: ${'x'.repeat(301)}` }, NOW);
+      expect(r).toMatchObject({ ok: false, status: 400 });
+    });
+
+    it('Undo may take her reason off again, and nothing else', async () => {
+      const cancelled = row({ status: 'cancelled', notes: 'Old note\n\nCancelled by patient: fever' });
+      expect(await checkAppointmentUpdate(q(cancelled), PATIENT, byId, { status: 'scheduled', notes: 'Old note' }, NOW)).toEqual({ ok: true });
+      const bare = row({ status: 'cancelled', notes: 'Cancelled by patient: fever' });
+      expect(await checkAppointmentUpdate(q(bare), PATIENT, byId, { status: 'scheduled', notes: null }, NOW)).toEqual({ ok: true });
+      const r = await checkAppointmentUpdate(q(cancelled), PATIENT, byId, { status: 'scheduled', notes: 'Something new' }, NOW);
+      expect(r).toMatchObject({ ok: false, status: 403 });
+    });
+
     it('cannot cancel twice', async () => {
       const r = await checkAppointmentUpdate(q(row({ status: 'cancelled' })), PATIENT, byId, { status: 'cancelled' }, NOW);
       expect(r).toMatchObject({ ok: false, status: 409 });

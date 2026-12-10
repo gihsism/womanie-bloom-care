@@ -144,7 +144,6 @@ describe('no browser confirm left on any action', () => {
     'src/components/dashboard/HospitalBagChecklist.tsx',
     'src/components/doctor/patient/PatientNotes.tsx',
     'src/components/doctor/DoctorProfileEditor.tsx',
-    'src/pages/dashboard/Appointments.tsx',
     'src/components/dashboard/ConnectedDoctors.tsx',
     'src/components/dashboard/PendingConnections.tsx',
     'src/components/dashboard/ShareWithDoctor.tsx',
@@ -154,6 +153,13 @@ describe('no browser confirm left on any action', () => {
     expect(src).not.toMatch(/window\.confirm/);
     expect(src).toMatch(/useConfirm\(\)/);
     expect(src).toMatch(/\{confirmDialog\}/);
+  });
+
+  // Visits asks with its own dialog, which also takes an optional reason.
+  it('src/pages/dashboard/Appointments.tsx uses the in-app cancel dialog', () => {
+    const src = readFileSync('src/pages/dashboard/Appointments.tsx', 'utf8');
+    expect(src).not.toMatch(/window\.confirm/);
+    expect(src).toMatch(/<CancelVisitDialog/);
   });
 
   it('no source file calls the browser confirm()', () => {
