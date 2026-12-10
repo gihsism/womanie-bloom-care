@@ -1,7 +1,7 @@
 import { formatTime } from '@/lib/timeFormat';
 import { formatDate, formatDateTime, formatWeekdayDayMonth } from '@/lib/dateFormat';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -176,12 +176,13 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                     {/* The chart opens only once she approved the request;
                         before that the button led to a "no access" page. */}
                     {patients.some(p => p.patient_id === apt.patient_id && p.status === 'approved') ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => navigate(`/doctor/patient/${apt.patient_id}`)}
-                      >
-                        Open chart
+                      <Button size="sm" variant="outline" asChild>
+                        <Link
+                          to={`/doctor/patient/${apt.patient_id}`}
+                          aria-label={`Open chart: ${patientNameFor(apt.patient_id)}`}
+                        >
+                          Open chart
+                        </Link>
                       </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">Chart opens once she approves</span>
@@ -192,6 +193,7 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => openCancel(apt)}
                       disabled={busyId === apt.id}
+                      aria-label={`Cancel visit with ${patientNameFor(apt.patient_id)} on ${formatWeekdayDayMonth(apt.scheduled_at)} at ${formatTime(apt.scheduled_at)}`}
                     >
                       Cancel visit
                     </Button>
@@ -249,6 +251,7 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                             className="h-7 text-xs"
                             disabled={busyId === apt.id}
                             onClick={() => setStatus(apt, 'completed')}
+                            aria-label={`It happened: the visit with ${patientNameFor(apt.patient_id)} on ${formatDate(apt.scheduled_at)}`}
                           >
                             <CheckCircle className="h-3 w-3 mr-1" aria-hidden="true" />
                             It happened
@@ -259,6 +262,7 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                             className="h-7 text-xs text-muted-foreground"
                             disabled={busyId === apt.id}
                             onClick={() => setStatus(apt, 'no_show')}
+                            aria-label={`Patient didn't come: ${patientNameFor(apt.patient_id)} on ${formatDate(apt.scheduled_at)}`}
                           >
                             <XCircle className="h-3 w-3 mr-1" aria-hidden="true" />
                             Patient didn't come

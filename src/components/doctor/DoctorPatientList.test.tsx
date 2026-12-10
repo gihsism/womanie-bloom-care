@@ -17,8 +17,9 @@ describe('DoctorPatientList', () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('button', { name: /Anna/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Bea/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Anna/ })).toHaveAttribute('href', '/doctor/patient/p1');
+    expect(screen.queryByRole('link', { name: /Bea/ })).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText('Waiting for the patient to approve')).toBeTruthy();
     expect(screen.getByText('Pregnancy')).toBeTruthy();
   });

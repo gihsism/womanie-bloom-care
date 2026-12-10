@@ -55,6 +55,17 @@ describe('PatientDetails', () => {
     expect(screen.getByText('1 result out of range')).toBeTruthy();
   });
 
+  it('chart tabs are a named tab list; a Summary row that opens a tab moves focus to that tab', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ status: 200, ok: true, json: async () => chart }) as unknown as typeof fetch;
+    renderAt('/doctor/patient/p1');
+    expect(await screen.findByRole('tablist', { name: 'Patient chart' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to patients' })).toHaveAttribute('href', '/doctor/dashboard');
+    fireEvent.click(screen.getByRole('button', { name: /1 result out of range/ }));
+    const results = screen.getByRole('tab', { name: 'Results' });
+    await waitFor(() => expect(results).toHaveFocus());
+    expect(results).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('"Write a note" opens the note form from the Summary tab (regression)', async () => {
     global.fetch = vi.fn().mockResolvedValue({ status: 200, ok: true, json: async () => chart }) as unknown as typeof fetch;
     renderAt('/doctor/patient/p1');

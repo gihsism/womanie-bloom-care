@@ -1,7 +1,7 @@
 import { formatTime } from '@/lib/timeFormat';
 import { formatWeekdayDayMonth } from '@/lib/dateFormat';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { ChevronRight, ClipboardList, Sparkles } from 'lucide-react';
 import { buildDaySchedule, dayWindow, type DayVisit, type ScheduleRow } from '@/lib/doctorDay';
@@ -26,7 +26,7 @@ interface Props {
 
 const timeLabel = (d: Date) => formatTime(d);
 
-const Row = ({ row, onOpen }: { row: ScheduleRow; onOpen: (r: ScheduleRow) => void }) => {
+const Row = ({ row }: { row: ScheduleRow }) => {
   const meta = [row.kind, row.duration ? `${row.duration} min` : null].filter(Boolean).join(' · ');
   const body = (
     <>
@@ -67,19 +67,18 @@ const Row = ({ row, onOpen }: { row: ScheduleRow; onOpen: (r: ScheduleRow) => vo
     return <div className={`flex items-start gap-3 p-3 ${row.past ? 'opacity-60' : ''}`}>{body}</div>;
   }
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(row)}
-      className={`flex w-full items-start gap-3 p-3 text-left hover:bg-muted/40 transition-colors ${row.past ? 'opacity-60' : ''}`}
+    // Opens her chart: a link (was a button that navigated).
+    <Link
+      to={`/doctor/patient/${row.patientId}?tab=summary`}
+      className={`flex w-full items-start gap-3 p-3 text-left hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${row.past ? 'opacity-60' : ''}`}
     >
       {body}
       <ChevronRight className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-    </button>
+    </Link>
   );
 };
 
 const DoctorDaySchedule = ({ appointments, patients, now: fixedNow }: Props) => {
-  const navigate = useNavigate();
   const [now, setNow] = useState(() => fixedNow ?? Date.now());
   const [dayVisits, setDayVisits] = useState<DayVisit[]>([]);
 
@@ -113,7 +112,6 @@ const DoctorDaySchedule = ({ appointments, patients, now: fixedNow }: Props) => 
     d.setDate(d.getDate() + offset);
     return formatWeekdayDayMonth(d);
   };
-  const open = (r: ScheduleRow) => navigate(`/doctor/patient/${r.patientId}?tab=summary`);
 
   const section = (label: string, rows: ScheduleRow[], empty: string) => (
     <div>
@@ -122,7 +120,7 @@ const DoctorDaySchedule = ({ appointments, patients, now: fixedNow }: Props) => 
         <p className="px-3 pb-3 text-sm text-muted-foreground">{empty}</p>
       ) : (
         <div className="divide-y">
-          {rows.map(r => <Row key={r.appointmentId} row={r} onOpen={open} />)}
+          {rows.map(r => <Row key={r.appointmentId} row={r} />)}
         </div>
       )}
     </div>

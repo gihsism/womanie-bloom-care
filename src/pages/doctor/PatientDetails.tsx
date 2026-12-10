@@ -1,6 +1,6 @@
 import { formatDate } from '@/lib/dateFormat';
-import { lazy, Suspense, useEffect, useState, useCallback } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef, useState, useCallback } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -17,6 +17,12 @@ import PatientNotes from '@/components/doctor/patient/PatientNotes';
 import PatientVisits from '@/components/doctor/patient/PatientVisits';
 import PatientBirthPlan, { type PatientBirthPlanRow } from '@/components/doctor/patient/PatientBirthPlan';
 import type { TrendsPayload } from '@/lib/patientTrends';
+
+const CHART_TABS: [PatientTab, string][] = [
+  ['summary', 'Summary'], ['trends', 'Trends'], ['results', 'Results'],
+  ['documents', 'Documents'], ['notes', 'Notes'], ['visits', 'Visits'],
+];
+
 // Two tabs with heavy libraries (charts; formatted analysis text) load when
 // the doctor opens them, not with the patient page.
 const PatientTrends = lazy(() => import('@/components/doctor/patient/PatientTrends'));
@@ -49,7 +55,6 @@ const NO_VISIT_QUESTIONS: PatientVisitQuestions[] = [];
 const NO_MEDICINES: PatientMedicine[] = [];
 
 const PatientDetails = () => {
-  const navigate = useNavigate();
   usePageTitle('Patient');
   const { patientId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -74,6 +79,20 @@ const PatientDetails = () => {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [hasAccess, setHasAccess] = useState(false);
   const [activeTab, setActiveTab] = useState<PatientTab>('summary');
+  // A row on the Summary tab ("3 results out of range", "New since...") switches
+  // tabs. The row that had focus disappears with its tab, so focus goes to the
+  // newly selected tab instead of falling back to the top of the page.
+  const tabsListRef = useRef<HTMLDivElement>(null);
+  const [focusTab, setFocusTab] = useState<PatientTab | null>(null);
+  const openTabFromContent = useCallback((tab: PatientTab) => {
+    setActiveTab(tab);
+    setFocusTab(tab);
+  }, []);
+  useEffect(() => {
+    if (!focusTab) return;
+    tabsListRef.current?.querySelector<HTMLElement>(`[data-tab="${focusTab}"]`)?.focus();
+    setFocusTab(null);
+  }, [focusTab]);
   const [noteFormOpen, setNoteFormOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState<NoteDraft>(EMPTY_DRAFT);
 
@@ -160,9 +179,11 @@ const PatientDetails = () => {
         <p className="text-muted-foreground">
           You don't have access to this chart. The patient has to approve your request first.
         </p>
-        <Button onClick={() => navigate('/doctor/dashboard')}>
-          <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
-          Back to patients
+        <Button asChild>
+          <Link to="/doctor/dashboard">
+            <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
+            Back to patients
+          </Link>
         </Button>
       </div>
     );
@@ -183,14 +204,10 @@ const PatientDetails = () => {
     <main className="min-h-screen bg-background">
       <div className="border-b border-border bg-card sticky top-0 z-10">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0 px-2"
-            onClick={() => navigate('/doctor/dashboard')}
-            aria-label="Back to patients"
-          >
-            <ArrowLeft className="h-4 w-4" />
+          <Button variant="ghost" size="sm" className="shrink-0 px-2" asChild>
+            <Link to="/doctor/dashboard" aria-label="Back to patients">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
           </Button>
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold truncate">{patient?.full_name || 'Patient'}</h1>
@@ -207,13 +224,10 @@ const PatientDetails = () => {
       <div className="p-4 md:p-6 max-w-3xl mx-auto">
         <Tabs value={activeTab} onValueChange={v => setActiveTab(v as PatientTab)} className="space-y-4">
           {/* Six tabs: two rows of three on a phone, one row from sm up. */}
-          <TabsList className="w-full grid grid-cols-3 sm:grid-cols-6 h-auto gap-y-1">
-            <TabsTrigger value="summary" className="text-xs sm:text-sm px-1">Summary</TabsTrigger>
-            <TabsTrigger value="trends" className="text-xs sm:text-sm px-1">Trends</TabsTrigger>
-            <TabsTrigger value="results" className="text-xs sm:text-sm px-1">Results</TabsTrigger>
-            <TabsTrigger value="documents" className="text-xs sm:text-sm px-1">Documents</TabsTrigger>
-            <TabsTrigger value="notes" className="text-xs sm:text-sm px-1">Notes</TabsTrigger>
-            <TabsTrigger value="visits" className="text-xs sm:text-sm px-1">Visits</TabsTrigger>
+          <TabsList ref={tabsListRef} aria-label="Patient chart" className="w-full grid grid-cols-3 sm:grid-cols-6 h-auto gap-y-1">
+            {CHART_TABS.map(([value, label]) => (
+              <TabsTrigger key={value} value={value} data-tab={value} className="text-xs sm:text-sm px-1">{label}</TabsTrigger>
+            ))}
           </TabsList>
 
           <TabsContent value="summary">
@@ -228,7 +242,7 @@ const PatientDetails = () => {
               visitQuestions={visitQuestions}
               medicines={medicines}
               profile={patient}
-              onOpenTab={setActiveTab}
+              onOpenTab={openTabFromContent}
             />
             {birthPlan && <div className="mt-4"><PatientBirthPlan row={birthPlan} /></div>}
           </TabsContent>

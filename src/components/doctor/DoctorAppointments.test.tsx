@@ -23,7 +23,8 @@ describe('Doctor cancel visit dialog', () => {
     const onChange = vi.fn();
     render(<MemoryRouter><AppointmentsView appointments={[apt]} patients={patients} onChange={onChange} /></MemoryRouter>);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel visit' }));
+    // The row button says whose visit (several rows each have a "Cancel visit").
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel visit with Anna on / }));
     expect(promptSpy).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     const submit = screen.getAllByRole('button', { name: 'Cancel visit' }).find(b => b.getAttribute('type') === 'submit')!;
@@ -41,7 +42,7 @@ describe('Doctor cancel visit dialog', () => {
 
   it('"Keep visit" closes the dialog without changing anything', () => {
     render(<MemoryRouter><AppointmentsView appointments={[apt]} patients={patients} onChange={vi.fn()} /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel visit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel visit with Anna/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Keep visit' }));
     expect(update).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -50,9 +51,9 @@ describe('Doctor cancel visit dialog', () => {
   it('offers "Open chart" only for a patient who approved; a pending one says when it opens', () => {
     const pending = [{ ...patients[0], status: 'pending' }];
     const { rerender } = render(<MemoryRouter><AppointmentsView appointments={[apt]} patients={patients} onChange={vi.fn()} /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: 'Open chart' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open chart: Anna' })).toHaveAttribute('href', '/doctor/patient/p1');
     rerender(<MemoryRouter><AppointmentsView appointments={[apt]} patients={pending} onChange={vi.fn()} /></MemoryRouter>);
-    expect(screen.queryByRole('button', { name: 'Open chart' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Open chart/ })).toBeNull();
     expect(screen.getByText('Chart opens once she approves')).toBeInTheDocument();
   });
 });
@@ -65,6 +66,13 @@ describe('Doctor past visits', () => {
     render(<MemoryRouter><AppointmentsView appointments={[done]} patients={patients} onChange={vi.fn()} /></MemoryRouter>);
     const undo = screen.getByText('Undo').closest('button')!;
     expect(undo.getAttribute('aria-label')).toMatch(/^Undo: reopen the visit with Anna on /);
+  });
+
+  it('the close-out buttons say whose visit, starting with their visible words', () => {
+    const open = { ...apt, id: 'apt5', scheduled_at: past };
+    render(<MemoryRouter><AppointmentsView appointments={[open]} patients={patients} onChange={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: /^It happened: the visit with Anna on / })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Patient didn't come: Anna on / })).toBeInTheDocument();
   });
 
   it('shows the reason she gave on a visit she cancelled, and no reason on one the patient cancelled', () => {

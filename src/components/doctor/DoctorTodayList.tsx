@@ -121,7 +121,7 @@ const DoctorTodayList = ({ appointments, patients, onOpenAppointments }: Props) 
                     variant="ghost"
                     className="h-8 w-8 p-0 mr-2 text-muted-foreground"
                     onClick={() => dismiss(item.appointmentId!)}
-                    aria-label="Hide this cancellation"
+                    aria-label={`Hide this cancellation: ${item.title}`}
                   >
                     <X className="h-4 w-4" />
                   </Button>

@@ -51,8 +51,9 @@ describe('DoctorDaySchedule (the doctor\'s day)', () => {
     expect(screen.getByText(/waiting for her approval/)).toBeInTheDocument();
 
     // The pending patient is not a link into a chart.
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: /Anna Keller/ }));
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.queryByRole('button')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: /Anna Keller/ }));
     expect(screen.getByTestId('where').textContent).toBe('/doctor/patient/p1?tab=summary');
   });
 

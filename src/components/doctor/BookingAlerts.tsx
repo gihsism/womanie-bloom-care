@@ -84,7 +84,7 @@ export default function BookingAlerts() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {state.kind === 'loading' && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading" />}
+        {state.kind === 'loading' && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" role="img" aria-label="Loading" />}
         {state.kind === 'unavailable' && (
           <p className="text-sm text-muted-foreground">Booking alerts are not available yet. New bookings always appear under Appointments.</p>
         )}

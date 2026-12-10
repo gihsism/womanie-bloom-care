@@ -15,7 +15,7 @@ export function QuestionList({ list }: { list: VisitQuestion[] }) {
       {list.map(q => (
         <li key={q.id} className="flex items-start gap-2 text-sm">
           {q.asked
-            ? <Check className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" aria-label="Marked as asked" />
+            ? <Check className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" role="img" aria-label="Marked as asked" />
             : <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/60" aria-hidden="true" />}
           <span className={q.asked ? 'text-muted-foreground line-through' : ''}>{q.text}</span>
         </li>
@@ -32,7 +32,7 @@ const PatientVisitQuestions = ({ rows }: { rows: Row[] }) => {
   if (!next) return null;
   const when = formatDateTime(next.scheduled_at);
   return (
-    <Card className="p-4" aria-labelledby="patient-visit-questions">
+    <Card role="group" className="p-4" aria-labelledby="patient-visit-questions">
       <div className="flex items-center gap-2 mb-1">
         <ClipboardList className="h-4 w-4 text-primary" aria-hidden="true" />
         <h3 id="patient-visit-questions" className="text-sm font-semibold">Questions she's bringing</h3>

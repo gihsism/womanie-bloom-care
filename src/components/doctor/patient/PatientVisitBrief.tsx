@@ -51,7 +51,7 @@ const Row = ({
 }) => (
   <div className="flex items-start gap-3 py-2.5">
     {alert
-      ? <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-amber-600" aria-label="Worth a look" />
+      ? <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-amber-600" role="img" aria-label="Worth a look" />
       : <Icon className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
     <div className="min-w-0 flex-1">
       <p className="text-xs text-muted-foreground">{label}</p>
@@ -91,7 +91,7 @@ const PatientVisitBrief = ({ profile, appointments, periodRecords, signals, medi
     : 'No visit booked with you';
 
   return (
-    <Card className="p-4" aria-labelledby="visit-brief-title">
+    <Card role="group" className="p-4" aria-labelledby="visit-brief-title">
       <h2 id="visit-brief-title" className="text-sm font-semibold">Before the visit</h2>
       <p className="text-xs text-muted-foreground">{nextLine}</p>
 
