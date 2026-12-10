@@ -6,7 +6,9 @@ import { onHealthDataChange } from '@/lib/data-events';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { differenceInDays, differenceInMonths, format, formatDistanceToNowStrict, parseISO } from 'date-fns';
+import { format, formatDistanceToNowStrict, parseISO } from 'date-fns';
+import { MIN_PERIODS_FOR_REGULAR, straw10Stage, type Straw10Stage } from '@/lib/straw10Stage';
+import { POST_MENOPAUSE_BLEED_TEXT } from '@/lib/bodyMap';
 import { Flower2, Info, MessageCircle } from 'lucide-react';
 
 // STRAW+10 staging estimator for menopausal-mode users.
@@ -22,13 +24,7 @@ import { Flower2, Info, MessageCircle } from 'lucide-react';
 // to surface in menopause mode; +1b / +2 are time-based and we don't
 // know the FMP date precisely.
 
-type Stage =
-  | '-3b' // late reproductive: regular cycles, possibly subtle changes
-  | '-2'  // early transition: ≥7d SD variability in cycle length
-  | '-1'  // late transition: ≥60d cycle gap
-  | '+1a' // early postmenopause: 0–12mo since FMP (final menstrual period)
-  | '+1b' // early postmenopause: 1–6yr since FMP
-  | 'unknown';
+type Stage = Straw10Stage;
 
 const STAGE_DESCRIPTION: Record<Stage, { label: string; body: string }> = {
   '-3b': {
@@ -50,6 +46,14 @@ const STAGE_DESCRIPTION: Record<Stage, { label: string; body: string }> = {
   '+1b': {
     label: 'Early postmenopause (+1b)',
     body: '1–6 years past your last period. Symptoms gradually settle for most women; bone-density and cardiovascular monitoring become priorities.',
+  },
+  'too-few': {
+    label: 'Stage unclear',
+    body: `Log at least ${MIN_PERIODS_FOR_REGULAR} periods so we can see how regular your cycles are. Lab results like FSH help refine the estimate.`,
+  },
+  'recent-bleed': {
+    label: 'Period in the last 12 months',
+    body: POST_MENOPAUSE_BLEED_TEXT,
   },
   unknown: {
     label: 'Stage unclear',
@@ -87,98 +91,11 @@ export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardP
   useEffect(() => { load(); }, [load]);
   useEffect(() => onHealthDataChange(load), [load]);
 
-  // Stage classification. Order matters — match the most specific
-  // signal first (postmenopausal FSH > 60d gap > variability > regular).
-  const result = useMemo<{
-    stage: Stage;
-    rationale: string;
-    monthsSinceLastPeriod: number | null;
-  }>(() => {
-    const sorted = [...periodRecords].sort(
-      (a, b) => Date.parse(a.period_start_date) - Date.parse(b.period_start_date)
-    );
-
-    const lastPeriod = sorted.length > 0 ? sorted[sorted.length - 1] : null;
-    const monthsSince = lastPeriod
-      ? differenceInMonths(new Date(), parseISO(lastPeriod.period_start_date))
-      : null;
-
-    // Postmenopausal FSH (>25 IU/L) is the cleanest signal of having
-    // crossed the FMP. If we also see no period for 12+ months, +1a;
-    // if 1–6 years, +1b.
-    if (ctx.menopausalFsh && monthsSince !== null) {
-      if (monthsSince >= 12 && monthsSince <= 72) {
-        const stage: Stage = monthsSince <= 12 ? '+1a' : '+1b';
-        return {
-          stage,
-          rationale: `FSH in menopausal range and last logged period ${monthsSince} months ago.`,
-          monthsSinceLastPeriod: monthsSince,
-        };
-      }
-      if (monthsSince >= 0 && monthsSince < 12) {
-        return {
-          stage: '+1a',
-          rationale: `FSH in menopausal range and last logged period only ${monthsSince} months ago.`,
-          monthsSinceLastPeriod: monthsSince,
-        };
-      }
-    }
-
-    // No-period-for-12-months rule (FMP confirmed retrospectively).
-    if (monthsSince !== null && monthsSince >= 12) {
-      const stage: Stage = monthsSince <= 72 ? '+1a' : '+1b';
-      return {
-        stage,
-        rationale: `${monthsSince} months since your last logged period meets the 12-month definition of menopause.`,
-        monthsSinceLastPeriod: monthsSince,
-      };
-    }
-
-    // Need at least 3 cycle lengths to assess variability or detect a
-    // 60+ day gap. Without enough data we can only fall back on age +
-    // FSH hints.
-    if (sorted.length >= 3) {
-      const gaps: number[] = [];
-      for (let i = 1; i < sorted.length; i++) {
-        const g = differenceInDays(parseISO(sorted[i].period_start_date), parseISO(sorted[i - 1].period_start_date));
-        if (g > 0 && g < 200) gaps.push(g);
-      }
-      const maxGap = gaps.length ? Math.max(...gaps) : 0;
-      if (maxGap >= 60) {
-        return {
-          stage: '-1',
-          rationale: `Recent cycle gap of ${maxGap} days meets the 60-day threshold for late menopausal transition.`,
-          monthsSinceLastPeriod: monthsSince,
-        };
-      }
-      if (gaps.length >= 2) {
-        const mean = gaps.reduce((s, v) => s + v, 0) / gaps.length;
-        const sd = Math.sqrt(gaps.map(v => (v - mean) ** 2).reduce((s, v) => s + v, 0) / gaps.length);
-        if (sd >= 7) {
-          return {
-            stage: '-2',
-            rationale: `Cycle length variability is ±${sd.toFixed(0)} days (≥7d threshold for early transition).`,
-            monthsSinceLastPeriod: monthsSince,
-          };
-        }
-      }
-    }
-
-    // Default — regular cycles plus the menopause-mode label means
-    // late reproductive / very early transition.
-    if (sorted.length > 0) {
-      return {
-        stage: '-3b',
-        rationale: 'Cycles are still in the regular range. Hormone shifts may still be detectable in labs.',
-        monthsSinceLastPeriod: monthsSince,
-      };
-    }
-    return {
-      stage: 'unknown',
-      rationale: 'Add at least one period entry (or an estimated last-period date) to enable staging.',
-      monthsSinceLastPeriod: monthsSince,
-    };
-  }, [periodRecords, ctx.menopausalFsh]);
+  // Stage classification: src/lib/straw10Stage.ts (tested there).
+  const result = useMemo(
+    () => straw10Stage(periodRecords, { menopausalFsh: !!ctx.menopausalFsh, mode }),
+    [periodRecords, ctx.menopausalFsh, mode],
+  );
 
   if (mode !== 'menopause' && mode !== 'post-menopause') return null;
   if (!loaded || !ctx.loaded) return null;
@@ -224,7 +141,7 @@ export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardP
         from tracked data — not a clinical diagnosis. Discuss with your doctor.
       </p>
 
-      {result.stage !== 'unknown' && (
+      {result.stage !== 'unknown' && result.stage !== 'too-few' && (
         <div className="flex justify-end mt-2">
           <button
             type="button"
