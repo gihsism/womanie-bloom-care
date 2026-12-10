@@ -76,7 +76,7 @@ export default defineConfig(() => ({
         // often opens the app to reach.
         shortcuts: [
           {
-            name: "AI Doctor",
+            name: "Ask AI",
             short_name: "Ask",
             description: "Open the AI health assistant",
             url: "/dashboard/ai-doctor",
