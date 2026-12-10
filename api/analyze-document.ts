@@ -238,69 +238,75 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     // their file into this account (same rule as /api/docs/file).
     let documentText = '';
     if (filePath && isOwnBlobUrl(filePath, userId)) {
+      // Only the file read is allowed to fail softly (then the text path
+      // below says no text could be extracted). An AI or database failure
+      // on the PDF/image path must not be caught here: it used to fall
+      // through to a second AI call on placeholder text, which could save an
+      // almost empty analysis and hid the real failure reason.
+      let buffer: Buffer | null = null;
       try {
-        const buffer = await readBlobBuffer(filePath);
-        if (buffer) {
-
-          // iPhone HEIC/HEIF: Claude vision can't read it, so decode to
-          // JPEG first (pure-JS, ~1-3s per photo — acceptable inside a
-          // 300s budget). On decode failure fall through with the
-          // original mime so the error surfaces as the usual unreadable-
-          // format path instead of a hard 500.
-          let effectiveMime = mimeType;
-          let effectiveBuffer = Buffer.from(buffer);
-          const looksHeic =
-            mimeType === 'image/heic' || mimeType === 'image/heif' ||
-            /\.heic$|\.heif$/i.test(fileName || '');
-          if (looksHeic) {
-            try {
-              const jpeg = await heicConvert({ buffer: effectiveBuffer, format: 'JPEG', quality: 0.85 });
-              effectiveBuffer = Buffer.from(jpeg);
-              effectiveMime = 'image/jpeg';
-            } catch (heicErr) {
-              console.error('HEIC decode failed, sending original:', heicErr);
-            }
-          }
-          const base64 = effectiveBuffer.toString('base64');
-
-          // Fetch patient context
-          const profiles = await sql.query('SELECT life_stage, pregnancy_due_date, ivf_phase FROM profiles WHERE id = $1', [userId]);
-          const profile = profiles[0];
-          let patientContext = '';
-          if (profile) {
-            if (profile.life_stage) patientContext += `Patient life stage: ${profile.life_stage}. `;
-            if (profile.life_stage === 'pregnancy' && profile.pregnancy_due_date) patientContext += `Currently pregnant, due date: ${profile.pregnancy_due_date}. `;
-          }
-
-          const today = resolveToday(timezone);
-          const dynamicHeader = buildDynamicHeader(today, patientContext);
-
-          let userContent: Array<Record<string, unknown>>;
-
-          if (mimeType === 'application/pdf') {
-            // Send PDF natively to Claude — it can read PDFs directly
-            userContent = [
-              { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
-              { type: 'text', text: `Analyze this medical document "${fileName}". Read every page carefully. Extract EVERY test result as a separate item — lab reports contain tables with many values. A typical blood test has 10-25 results.\n\n${patientContext}` },
-            ];
-          } else if (['image/jpeg', 'image/png', 'image/jpg', 'image/webp'].includes(effectiveMime)) {
-            // Send image to Claude vision
-            userContent = [
-              { type: 'image', source: { type: 'base64', media_type: effectiveMime, data: base64 } },
-              { type: 'text', text: `Analyze this medical document image "${fileName}". Extract EVERY test result you can see in the image.\n\n${patientContext}` },
-            ];
-          } else {
-            documentText = buffer.toString('utf8');
-            // Fall through to text processing below
-            userContent = [];
-          }
-
-          if (userContent.length > 0) {
-            return await processWithAI(sql, ANTHROPIC_API_KEY, dynamicHeader, userContent, documentId, userId, fileName, res, startedAt);
-          }
-        }
+        buffer = await readBlobBuffer(filePath);
       } catch (e) {
         console.error('File download error:', e);
+      }
+      if (buffer) {
+
+        // iPhone HEIC/HEIF: Claude vision can't read it, so decode to
+        // JPEG first (pure-JS, ~1-3s per photo — acceptable inside a
+        // 300s budget). On decode failure fall through with the
+        // original mime so the error surfaces as the usual unreadable-
+        // format path instead of a hard 500.
+        let effectiveMime = mimeType;
+        let effectiveBuffer = Buffer.from(buffer);
+        const looksHeic =
+          mimeType === 'image/heic' || mimeType === 'image/heif' ||
+          /\.heic$|\.heif$/i.test(fileName || '');
+        if (looksHeic) {
+          try {
+            const jpeg = await heicConvert({ buffer: effectiveBuffer, format: 'JPEG', quality: 0.85 });
+            effectiveBuffer = Buffer.from(jpeg);
+            effectiveMime = 'image/jpeg';
+          } catch (heicErr) {
+            console.error('HEIC decode failed, sending original:', heicErr);
+          }
+        }
+        const base64 = effectiveBuffer.toString('base64');
+
+        // Fetch patient context
+        const profiles = await sql.query('SELECT life_stage, pregnancy_due_date, ivf_phase FROM profiles WHERE id = $1', [userId]);
+        const profile = profiles[0];
+        let patientContext = '';
+        if (profile) {
+          if (profile.life_stage) patientContext += `Patient life stage: ${profile.life_stage}. `;
+          if (profile.life_stage === 'pregnancy' && profile.pregnancy_due_date) patientContext += `Currently pregnant, due date: ${profile.pregnancy_due_date}. `;
+        }
+
+        const today = resolveToday(timezone);
+        const dynamicHeader = buildDynamicHeader(today, patientContext);
+
+        let userContent: Array<Record<string, unknown>>;
+
+        if (mimeType === 'application/pdf') {
+          // Send PDF natively to Claude — it can read PDFs directly
+          userContent = [
+            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
+            { type: 'text', text: `Analyze this medical document "${fileName}". Read every page carefully. Extract EVERY test result as a separate item — lab reports contain tables with many values. A typical blood test has 10-25 results.\n\n${patientContext}` },
+          ];
+        } else if (['image/jpeg', 'image/png', 'image/jpg', 'image/webp'].includes(effectiveMime)) {
+          // Send image to Claude vision
+          userContent = [
+            { type: 'image', source: { type: 'base64', media_type: effectiveMime, data: base64 } },
+            { type: 'text', text: `Analyze this medical document image "${fileName}". Extract EVERY test result you can see in the image.\n\n${patientContext}` },
+          ];
+        } else {
+          documentText = buffer.toString('utf8');
+          // Fall through to text processing below
+          userContent = [];
+        }
+
+        if (userContent.length > 0) {
+          return await processWithAI(sql, ANTHROPIC_API_KEY, dynamicHeader, userContent, documentId, userId, fileName, res, startedAt);
+        }
       }
     }
 

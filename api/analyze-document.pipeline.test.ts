@@ -199,12 +199,11 @@ describe('analyze-document failure state for the card (audit #20 follow-up)', ()
   });
 
   it('a busy AI service stores "busy"; the reply stays a generic 500', async () => {
-    // Two: an AI error on the file path falls through to the text path,
-    // which asks again (existing behaviour).
-    replies.push(new Error('AI request failed: 529'), new Error('AI request failed: 529'));
+    replies.push(new Error('AI request failed: 529'));
     const res = mockRes();
     await handler(req(), res);
     expect(res._status).toBe(500);
+    expect(callAnthropicWithRetry).toHaveBeenCalledTimes(1);
     expect((res._body as { error: string }).error).toBe('Analysis failed. Please try again.');
     expect(failureWrites().map(c => (c[1] as unknown[])[2])).toEqual(['busy']);
   });
@@ -215,6 +214,7 @@ describe('analyze-document failure state for the card (audit #20 follow-up)', ()
     const res = mockRes();
     await handler(req(), res);
     expect(res._status).toBe(500);
+    expect(callAnthropicWithRetry).toHaveBeenCalledTimes(1);
     expect(failureWrites().map(c => (c[1] as unknown[])[2])).toEqual(['error']);
   });
 
@@ -262,6 +262,45 @@ describe('analyze-document failure state for the card (audit #20 follow-up)', ()
     const res = mockRes();
     await handler(req(), res);
     expect(res._status).toBe(502);
+  });
+});
+
+describe('analyze-document PDF/image path failures', () => {
+  const aiTexts = () => (callAnthropicWithRetry.mock.calls as unknown[][]).map(c => JSON.stringify(c[1]));
+
+  it('an AI failure on the PDF path makes no second AI call on placeholder text', async () => {
+    // A second reply is queued: before the fix the swallowed error fell
+    // through to the text path, which would have used it and saved it.
+    replies.push(new Error('AI request failed: 503'), GOOD);
+    const res = mockRes();
+    await handler(req(), res);
+    expect(res._status).toBe(500);
+    expect(callAnthropicWithRetry).toHaveBeenCalledTimes(1);
+    expect(aiTexts().some(t => /No text could be extracted/.test(t))).toBe(false);
+    expect(transaction).not.toHaveBeenCalled();
+    const failure = query.mock.calls.find(c => /INSERT INTO pending_jobs/.test(String(c[0])));
+    expect(failure?.[1]).toEqual(['doc_1', USER.id, 'busy']);
+  });
+
+  it('a failed save on the PDF path is not retried as a text analysis', async () => {
+    replies.push(GOOD, GOOD);
+    transaction.mockRejectedValueOnce(new Error('timeout'));
+    const res = mockRes();
+    await handler(req(), res);
+    expect(res._status).toBe(500);
+    expect(callAnthropicWithRetry).toHaveBeenCalledTimes(1);
+    expect(transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('a file that cannot be downloaded still falls back to the text path once', async () => {
+    const { readBlobBuffer } = await import('./_lib/blob-read.js');
+    vi.mocked(readBlobBuffer).mockRejectedValueOnce(new Error('blob 404'));
+    replies.push(GOOD);
+    const res = mockRes();
+    await handler(req(), res);
+    expect(res._status).toBe(200);
+    expect(callAnthropicWithRetry).toHaveBeenCalledTimes(1);
+    expect(aiTexts()[0]).toMatch(/No text could be extracted/);
   });
 });
 
