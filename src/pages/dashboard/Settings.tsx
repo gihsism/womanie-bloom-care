@@ -3,7 +3,7 @@ import { deleteAccountConfirm, deleteAccountDoneMessage } from '@/lib/confirmCop
 import { clearDeviceDataFor } from '@/lib/clearDeviceData';
 import { buildExportSummaryHtml, saveFile } from '@/lib/exportSummary';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { ArrowLeft, Baby, Calendar, CalendarDays, Heart, Flower2, Sunset, Shield, Bell, User, Download, Loader2, Trash2, Wand2, KeyRound, Eye, EyeOff, Pill, Inbox, Phone, Smartphone, Users, HelpCircle, Info, LogOut, UserCog, FileText, Activity } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -55,12 +55,10 @@ const lifeStageOptions = (Object.keys(stageIcons) as LifeStage[]).map((value) =>
 }));
 
 const Settings = () => {
-  const navigate = useNavigate();
   const location = useLocation();
   // Me is a list of rows; each row opens a sub-page at #<section>.
   const section = meSectionFromHash(location.hash);
   usePageTitle(section ? ME_SECTIONS[section] : 'Me');
-  const openSection = (id: keyof typeof ME_SECTIONS) => navigate(`/dashboard/settings#${id}`);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [section]);
@@ -434,12 +432,13 @@ const Settings = () => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => navigate('/dashboard/settings')}
+                    asChild
                     className="gap-2"
-                    aria-label="Back to Me"
                   >
-                    <ArrowLeft className="h-4 w-4" />
-                    Me
+                    <Link to="/dashboard/settings" aria-label="Back to Me">
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      Me
+                    </Link>
                   </Button>
                   <div className="h-6 w-px bg-border" />
                 </>
@@ -453,27 +452,27 @@ const Settings = () => {
       {!section && (
         <div className="w-full max-w-3xl mx-auto px-4 py-6 space-y-6" data-testid="me-list">
           <MeGroup>
-            <MeRow icon={User} label={savedName || user?.name || 'Your profile'} value={savedName || user?.name ? 'Profile' : user?.email} onClick={() => openSection('profile')} testId="me-row-profile" />
-            <MeRow icon={Calendar} label="Life stage" value={LIFE_STAGE_LABELS[selectedStage]} onClick={() => openSection('life-stage')} testId="me-row-life-stage" />
+            <MeRow icon={User} label={savedName || user?.name || 'Your profile'} value={savedName || user?.name ? 'Profile' : user?.email} to="/dashboard/settings#profile" testId="me-row-profile" />
+            <MeRow icon={Calendar} label="Life stage" value={LIFE_STAGE_LABELS[selectedStage]} to="/dashboard/settings#life-stage" testId="me-row-life-stage" />
           </MeGroup>
           <MeGroup>
-            <MeRow icon={Activity} label="Health overview" value="Your numbers over time" onClick={() => navigate('/dashboard/health-overview')} testId="me-row-health-overview" />
-            <MeRow icon={Pill} label="Medicines & supplements" onClick={() => openSection('medicines')} testId="me-row-medicines" />
-            <MeRow icon={Bell} label="Reminders" onClick={() => openSection('reminders')} testId="me-row-reminders" />
-            <MeRow icon={CalendarDays} label="Calendar" value="Apple, Google, Outlook" onClick={() => openSection('calendar')} testId="me-row-calendar" />
-            <MeRow icon={FileText} label="Prepare a visit summary" value="For any doctor" onClick={() => navigate('/dashboard/visit-summary/print')} testId="me-row-visit-summary" />
-            <MeRow icon={Inbox} label="Needs your attention" badge={attention.total} onClick={() => navigate('/dashboard/notifications')} testId="me-row-attention" />
-            <MeRow icon={Phone} label="Emergency contacts" onClick={() => navigate('/dashboard/emergency')} testId="me-row-emergency" />
-            <MeRow icon={Smartphone} label="Connected devices" onClick={() => navigate('/dashboard/devices')} testId="me-row-devices" />
-            <MeRow icon={Users} label="Community" onClick={() => navigate('/community')} testId="me-row-community" />
+            <MeRow icon={Activity} label="Health overview" value="Your numbers over time" to="/dashboard/health-overview" testId="me-row-health-overview" />
+            <MeRow icon={Pill} label="Medicines & supplements" to="/dashboard/settings#medicines" testId="me-row-medicines" />
+            <MeRow icon={Bell} label="Reminders" to="/dashboard/settings#reminders" testId="me-row-reminders" />
+            <MeRow icon={CalendarDays} label="Calendar" value="Apple, Google, Outlook" to="/dashboard/settings#calendar" testId="me-row-calendar" />
+            <MeRow icon={FileText} label="Prepare a visit summary" value="For any doctor" to="/dashboard/visit-summary/print" testId="me-row-visit-summary" />
+            <MeRow icon={Inbox} label="Needs your attention" badge={attention.total} to="/dashboard/notifications" testId="me-row-attention" />
+            <MeRow icon={Phone} label="Emergency contacts" to="/dashboard/emergency" testId="me-row-emergency" />
+            <MeRow icon={Smartphone} label="Connected devices" to="/dashboard/devices" testId="me-row-devices" />
+            <MeRow icon={Users} label="Community" to="/community" testId="me-row-community" />
           </MeGroup>
           <MeGroup>
-            <MeRow icon={Shield} label="Privacy & your data" onClick={() => openSection('privacy')} testId="me-row-privacy" />
-            <MeRow icon={KeyRound} label="Password & sign-in" onClick={() => openSection('password')} testId="me-row-password" />
-            <MeRow icon={HelpCircle} label="Help" onClick={() => navigate('/dashboard/help')} testId="me-row-help" />
-            <MeRow icon={Info} label="About & terms" onClick={() => navigate('/about')} testId="me-row-about" />
+            <MeRow icon={Shield} label="Privacy & your data" to="/dashboard/settings#privacy" testId="me-row-privacy" />
+            <MeRow icon={KeyRound} label="Password & sign-in" to="/dashboard/settings#password" testId="me-row-password" />
+            <MeRow icon={HelpCircle} label="Help" to="/dashboard/help" testId="me-row-help" />
+            <MeRow icon={Info} label="About & terms" to="/about" testId="me-row-about" />
             {user?.isAdmin && (
-              <MeRow icon={UserCog} label="Doctor approvals (admin)" onClick={() => navigate('/admin/doctors')} testId="me-row-admin" />
+              <MeRow icon={UserCog} label="Doctor approvals (admin)" to="/admin/doctors" testId="me-row-admin" />
             )}
           </MeGroup>
           <Button
@@ -500,6 +499,7 @@ const Settings = () => {
           </CardHeader>
           <CardContent>
             <RadioGroup
+              aria-label="Life stage"
               value={selectedStage}
               onValueChange={handleLifeStageChange}
               className="grid gap-3"
@@ -888,8 +888,8 @@ const Settings = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Button variant="outline" className="w-full" onClick={() => navigate('/dashboard/privacy')}>
-              Read our privacy policy
+            <Button variant="outline" className="w-full" asChild>
+              <Link to="/dashboard/privacy">Read our privacy policy</Link>
             </Button>
             <Button
               variant="outline"

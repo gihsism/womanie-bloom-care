@@ -134,7 +134,7 @@ describe('Me (Settings as a list of rows)', () => {
     renderAt('/dashboard/settings#privacy');
     expect(screen.getByText('Delete my account')).toBeInTheDocument();
     expect(screen.getByText('access-log')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Me' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Me' }));
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/dashboard\/settings$/);
   });
 
@@ -220,5 +220,18 @@ describe('Me (Settings as a list of rows)', () => {
       description: expect.stringMatching(/privacy@womanie\.info/),
     })));
     vi.unstubAllGlobals();
+  });
+
+  it('Me rows are links to where they go, and Life stage is a named radio group', () => {
+    const { unmount } = renderAt('/dashboard/settings');
+    const help = screen.getByRole('link', { name: 'Help' });
+    expect(help).toHaveAttribute('href', '/dashboard/help');
+    expect(screen.getByRole('link', { name: /Life stage/ })).toHaveAttribute('href', '/dashboard/settings#life-stage');
+    expect(screen.queryAllByRole('button', { name: 'Help' })).toHaveLength(0);
+    unmount();
+    renderAt('/dashboard/settings#life-stage');
+    const group = screen.getByRole('radiogroup', { name: 'Life stage' });
+    expect(group).toContainElement(screen.getByRole('radio', { name: 'Pregnancy' }));
+    expect(screen.getByRole('radio', { name: 'Pregnancy' })).toHaveClass('tap-target');
   });
 });
