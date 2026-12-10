@@ -108,7 +108,7 @@ function SexPicker({ babyName, onSetSex }: { babyName: string; onSetSex: Props['
         <Button size="sm" variant="outline" disabled={busy} onClick={() => { void pick('female'); }}>Girl</Button>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => { void pick('male'); }}>Boy</Button>
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
@@ -127,7 +127,7 @@ function BirthDatePicker({ babyName, onSetBirthDate }: { babyName: string; onSet
         <div className="flex-1"><Label htmlFor="gc-birth" className="text-xs">Birth date</Label><Input id="gc-birth" type="date" max={today()} value={date} onChange={e => setDate(e.target.value)} /></div>
         <Button size="sm" onClick={() => { void save(); }}>Save</Button>
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
@@ -279,7 +279,7 @@ function AddMeasurement({ onSaveMeasurement, birthDate }: { onSaveMeasurement: P
         <div><Label htmlFor="am-length" className="text-xs">Length (cm)</Label><Input id="am-length" inputMode="decimal" value={length} placeholder="54" {...errFor('length')} onChange={e => { setLength(e.target.value); setError(null); }} /></div>
         <div><Label htmlFor="am-head" className="text-xs">Head circumference (cm)</Label><Input id="am-head" inputMode="decimal" value={head} placeholder="37" {...errFor('head')} onChange={e => { setHead(e.target.value); setError(null); }} /></div>
       </div>
-      {error && <p id="am-error" className="text-xs text-destructive">{error.text}</p>}
+      {error && <p role="alert" id="am-error" className="text-xs text-destructive">{error.text}</p>}
       <Button size="sm" onClick={() => { void save(); }} disabled={reading}>Save measurement</Button>
       {saved && <p role="status" className="text-sm text-primary">{saved}</p>}
       <p className="text-[10px] text-muted-foreground">Length and head circumference are optional. A photo is sent to Claude (Anthropic) only to read the number; it is not stored. Nothing is saved until you tap Save measurement.</p>

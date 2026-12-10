@@ -66,7 +66,7 @@ export default function BabyStatsTab({ babyId, onGoTo }: { babyId: string; onGoT
 
   return (
     <div className="space-y-4">
-      {(feeds.error || nappies.error) && <p className="text-xs text-destructive">{feeds.error || nappies.error}</p>}
+      {(feeds.error || nappies.error) && <p role="alert" className="text-xs text-destructive">{feeds.error || nappies.error}</p>}
 
       <section className="space-y-2">
         <h4 className="label-mono">Feeding · last 24 hours</h4>

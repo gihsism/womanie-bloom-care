@@ -133,7 +133,7 @@ const BirthPlanCard = () => {
               >
                 <span className="flex items-center gap-2">
                   {filled
-                    ? <Check className="h-3.5 w-3.5 text-primary" aria-label="Filled in" />
+                    ? <Check className="h-3.5 w-3.5 text-primary" role="img" aria-label="Filled in" />
                     : <span className="h-3.5 w-3.5 rounded-full border border-muted-foreground/40" aria-hidden="true" />}
                   <span className="font-medium">{section.title}</span>
                 </span>

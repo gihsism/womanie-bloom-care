@@ -330,7 +330,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
         )}
       </div>
 
-      {(error || doses.error) && <p className="text-xs text-destructive">{error || doses.error}</p>}
+      {(error || doses.error) && <p role="alert" className="text-xs text-destructive">{error || doses.error}</p>}
 
       {adding && (
         <div className="rounded-lg border p-3 space-y-2" data-hide-install-banner>
@@ -506,7 +506,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
               <li key={d.id} className="text-xs flex justify-between text-muted-foreground">
                 <span className="flex items-center gap-1">
                   {d.data?.name}{d.data?.dose ? ` · ${d.data.dose}` : ''}
-                  {d.pending && <CloudOff className="h-3 w-3" aria-label="Not synced yet" />}
+                  {d.pending && <CloudOff className="h-3 w-3" role="img" aria-label="Not synced yet" />}
                 </span>
                 <span className="tabular-nums">
                   {isToday(parseISO(d.occurred_at)) ? formatTime(d.occurred_at) : format(parseISO(d.occurred_at), `d MMM, ${TIME_FMT}`)}

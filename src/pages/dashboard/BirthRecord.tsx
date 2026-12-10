@@ -287,7 +287,7 @@ export default function BirthRecord() {
           Keep your birth story in one place: the details, medicines you were given, contractions you timed,
           and your hospital reports. Fill in what you know; everything is optional and you can come back any time.
         </p>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
         {/* Birth details */}
         <Card className="p-4 space-y-3">
@@ -407,7 +407,7 @@ export default function BirthRecord() {
         <Card className="p-4 space-y-3">
           <h2 className="font-semibold flex items-center gap-2"><Pill className="h-4 w-4 text-primary" /> Medicines during labour</h2>
           <p className="text-xs text-muted-foreground">What you (or your baby) were given, and when. Your partner can fill this in during labour.</p>
-          {labourMeds.error && <p className="text-xs text-destructive">{labourMeds.error}</p>}
+          {labourMeds.error && <p role="alert" className="text-xs text-destructive">{labourMeds.error}</p>}
           <div className="flex flex-wrap gap-1">
             {LABOUR_MEDS.map(m => (
               <button key={m} type="button" aria-pressed={medName === m} onClick={() => setMedName(m)}

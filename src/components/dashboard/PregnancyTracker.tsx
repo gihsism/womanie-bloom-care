@@ -655,22 +655,25 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
         </h4>
         
         <div className="flex items-center gap-4 bg-muted/30 rounded-xl p-4">
-          <img
-            src={getWeekImage(weeksPregnant)}
-            alt="Baby development"
-            className="w-32 h-32 sm:w-36 sm:h-36 object-contain flex-shrink-0 cursor-pointer hover:scale-105 transition-transform rounded-lg"
+          <button
+            type="button"
             onClick={() => setShowFullImage(true)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowFullImage(true); } }}
+            aria-label={`Your baby at week ${weeksPregnant}: tap to see this week in 3D`}
             title="Tap to see this week in 3D"
-          />
+            className="flex-shrink-0 rounded-lg"
+          >
+            <img
+              src={getWeekImage(weeksPregnant)}
+              alt=""
+              className="w-32 h-32 sm:w-36 sm:h-36 object-contain cursor-pointer hover:scale-105 transition-transform rounded-lg"
+            />
+          </button>
           <div className="min-w-0">
             <div className="text-lg font-semibold">Your baby at week {weeksPregnant}</div>
             <div className="flex items-center gap-2 mt-1">
               {getFruitImage(weekData.size)
-                ? <img src={getFruitImage(weekData.size)!} alt={weekData.size} className="w-7 h-7 object-contain" />
-                : <span role="img" aria-label={weekData.size} className="text-[22px] leading-none">{weekData.emoji}</span>}
+                ? <img src={getFruitImage(weekData.size)!} alt="" className="w-7 h-7 object-contain" />
+                : <span aria-hidden="true" className="text-[22px] leading-none">{weekData.emoji}</span>}
               <span className="text-sm text-muted-foreground">Size of a {weekData.size}</span>
             </div>
             {(() => {

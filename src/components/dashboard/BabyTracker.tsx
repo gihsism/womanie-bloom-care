@@ -117,7 +117,7 @@ function TimerStart({ start, onChange, id }: { start: number; onChange: (t: numb
         <Button size="sm" className="h-10" onClick={save}>Save</Button>
         <Button size="sm" variant="ghost" className="h-10" onClick={() => setEditing(false)}>Cancel</Button>
       </div>
-      {error && <p className="text-xs text-destructive">Choose a time in the last 12 hours.</p>}
+      {error && <p role="alert" className="text-xs text-destructive">Choose a time in the last 12 hours.</p>}
     </div>
   );
 }
@@ -252,7 +252,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
 
   return (
     <div className="space-y-4">
-      {feeds.error && <p className="text-xs text-destructive">{feeds.error}</p>}
+      {feeds.error && <p role="alert" className="text-xs text-destructive">{feeds.error}</p>}
       <div className="grid grid-cols-3 gap-2 text-center">
         <Stat label="Last feed" value={!feeds.loaded ? LOADING : sinceLast === null ? '—' : `${fmtMin(sinceLast)} ago`} />
         <Stat label="Feeds today" value={feeds.loaded ? String(today.length) : LOADING} />
@@ -264,7 +264,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
           onStart={t => setActive({ ...active, start: t })} onSave={() => { void stopBreast(); }} saveLabel="Finished — save feed" maxMinutes={FEED_TIMER_MAX_MIN}
           onDiscard={() => { setActive(null); show('Timer discarded.'); }} />
       ) : adding ? (
-        <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4" aria-label="Add a feed" data-hide-install-banner>
+        <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4" role="group" aria-label="Add a feed" data-hide-install-banner>
           <p className="font-display text-lg">Add a feed</p>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Type of feed">
             {(['breast_l', 'breast_r', 'bottle'] as FeedMethod[]).map(m => (
@@ -284,7 +284,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
                 <Label htmlFor="bottle-ml" className="text-sm">Amount (ml)</Label>
                 <Input id="bottle-ml" inputMode="numeric" value={ml} onChange={e => { setMl(e.target.value); setMlError(false); }} placeholder="e.g. 90" className="h-11 text-base"
                   {...(mlError ? { 'aria-invalid': true, 'aria-describedby': 'bottle-ml-error' } : {})} />
-                {mlError && <p id="bottle-ml-error" className="text-xs text-destructive">Enter the amount in ml between 1 and 500, or leave it empty.</p>}
+                {mlError && <p role="alert" id="bottle-ml-error" className="text-xs text-destructive">Enter the amount in ml between 1 and 500, or leave it empty.</p>}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {(['formula', 'breast_milk'] as const).map(m => (
@@ -388,7 +388,7 @@ function SleepTab({ babyId }: { babyId: string }) {
   const napsToday = sleepsToday(sleeps.events, new Date(tickNow));
   return (
     <div className="space-y-4">
-      {sleeps.error && <p className="text-xs text-destructive">{sleeps.error}</p>}
+      {sleeps.error && <p role="alert" className="text-xs text-destructive">{sleeps.error}</p>}
       <div className="grid grid-cols-2 gap-2 text-center">
         <Stat label="Sleep today" value={sleeps.loaded ? fmtMin(todayMin) : LOADING} />
         <Stat label="Naps today" value={sleeps.loaded ? String(napsToday) : LOADING} />
@@ -398,7 +398,7 @@ function SleepTab({ babyId }: { babyId: string }) {
           onSave={() => { void end(); }} saveLabel="Woke up — save sleep" maxMinutes={SLEEP_TIMER_MAX_MIN}
           onDiscard={() => { setStart(null); show('Timer discarded.'); }} />
       ) : adding ? (
-        <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4" aria-label="Add a sleep" data-hide-install-banner>
+        <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4" role="group" aria-label="Add a sleep" data-hide-install-banner>
           <p className="font-display text-lg">Add an earlier sleep</p>
           <div className="space-y-1.5">
             <Label htmlFor="sleep-from" className="text-sm">Fell asleep at</Label>
@@ -447,7 +447,7 @@ function NappyTab({ babyId }: { babyId: string }) {
   };
   return (
     <div className="space-y-3">
-      {nappies.error && <p className="text-xs text-destructive">{nappies.error}</p>}
+      {nappies.error && <p role="alert" className="text-xs text-destructive">{nappies.error}</p>}
       <div className="grid grid-cols-2 gap-2 text-center">
         <Stat label="Wet today" value={nappies.loaded ? String(wet) : LOADING} />
         <Stat label="Dirty today" value={nappies.loaded ? String(dirty) : LOADING} />
@@ -482,7 +482,7 @@ function GrowthTab({ baby, onBabyChange }: { baby: BabyRow; onBabyChange: (patch
     growth.add({ occurred_at: new Date(`${m.measuredOn}T12:00:00`).toISOString(), data: { weight_g: m.weightG, length_cm: m.lengthCm, head_cm: m.headCm, source: m.source } });
   return (
     <div className="space-y-3">
-      {growth.error && <p className="text-xs text-destructive">{growth.error}</p>}
+      {growth.error && <p role="alert" className="text-xs text-destructive">{growth.error}</p>}
       <Suspense fallback={<p className="text-xs text-muted-foreground">Loading the chart…</p>}>
         <BabyGrowthChart babyName={baby.name} birthDate={baby.birth_date} sex={baby.sex} events={growth.events} loaded={growth.loaded}
           onSaveMeasurement={async m => !!(await saveMeasurement(m))}
@@ -517,7 +517,7 @@ function MarkDoneRow({ id, label, minDate, onSave, onCancel }: {
         <Button size="sm" className="h-10" disabled={busy} onClick={() => { void save(); }}>Save</Button>
         <Button size="sm" variant="ghost" className="h-10" onClick={onCancel}>Cancel</Button>
       </div>
-      {error && <p className="text-xs text-destructive">Choose a date between the birth and today.</p>}
+      {error && <p role="alert" className="text-xs text-destructive">Choose a date between the birth and today.</p>}
     </div>
   );
 }
@@ -633,7 +633,7 @@ function VaccineTab({ baby, onBabyChange }: { baby: BabyRow; onBabyChange: (patc
 
   return (
     <div className="space-y-3">
-      {vax.error && <p className="text-xs text-destructive">{vax.error}</p>}
+      {vax.error && <p role="alert" className="text-xs text-destructive">{vax.error}</p>}
       <div className="space-y-1">
         <h4 className="font-semibold text-sm">Swiss vaccination schedule</h4>
         <p className="text-[11px] text-muted-foreground">Birth to 18 months, as recommended by the BAG. Tap Mark done after each visit.</p>
@@ -645,7 +645,7 @@ function VaccineTab({ baby, onBabyChange }: { baby: BabyRow; onBabyChange: (patc
             <div className="flex-1"><Label htmlFor="vax-birth" className="text-xs">Birth date</Label><Input id="vax-birth" type="date" max={todayYmd()} value={birth} onChange={e => { setBirth(e.target.value); setBirthError(null); }} /></div>
             <Button size="sm" onClick={() => { void saveBirth(); }}>Save</Button>
           </div>
-          {birthError && <p className="text-xs text-destructive">{birthError}</p>}
+          {birthError && <p role="alert" className="text-xs text-destructive">{birthError}</p>}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2 text-center">
@@ -727,7 +727,7 @@ function RetimeRow({ e, onSave, onCancel }: { e: LifeEvent<unknown>; onSave: (is
         <Button size="sm" className="h-10" disabled={busy} onClick={() => { void save(); }}>Save time</Button>
         <Button size="sm" variant="ghost" className="h-10" onClick={onCancel}>Cancel</Button>
       </div>
-      {error && <p className="text-xs text-destructive">Choose a time up to now.</p>}
+      {error && <p role="alert" className="text-xs text-destructive">Choose a time up to now.</p>}
     </li>
   );
 }
@@ -854,7 +854,7 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
           </div>
         )}
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
       {loaded && (!baby || adding) && (
         <div className="space-y-2">

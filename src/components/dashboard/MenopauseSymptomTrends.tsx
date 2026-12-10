@@ -234,6 +234,7 @@ export default function MenopauseSymptomTrends({ mode }: Props) {
           {questions.map(q => <li key={q.id} className="text-xs leading-snug">{q.text}</li>)}
         </ol>
 
+        <div aria-live="polite">
         {save.kind === 'done' ? (
           <p className="text-[11px] text-primary mb-2 inline-flex items-start gap-1.5">
             <Check className="h-3.5 w-3.5 mt-px flex-shrink-0" aria-hidden="true" />
@@ -244,6 +245,7 @@ export default function MenopauseSymptomTrends({ mode }: Props) {
         ) : save.kind === 'error' ? (
           <p className="text-[11px] text-destructive mb-2">{save.message}</p>
         ) : null}
+        </div>
 
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" className="gap-1.5" disabled={save.kind === 'saving'} onClick={() => void addToVisit()}>

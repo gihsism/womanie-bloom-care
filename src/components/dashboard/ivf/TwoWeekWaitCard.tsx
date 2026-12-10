@@ -109,7 +109,7 @@ export default function TwoWeekWaitCard({ plan, tz, now }: Props) {
         )}
         <Textarea value={note} onChange={e => setNote(e.target.value)} placeholder="Anything else (optional)" maxLength={500} rows={2} aria-label="Note" />
         <Button size="sm" onClick={() => void save()} disabled={saving || (!picked.length && !note.trim())} data-testid="ivf-tww-save">Save</Button>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       </div>
 
       {days.length > 0 && (

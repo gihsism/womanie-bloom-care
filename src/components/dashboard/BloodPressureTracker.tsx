@@ -263,7 +263,7 @@ export default function BloodPressureTracker({ mode }: BloodPressureTrackerProps
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-[11px]">&nbsp;</Label>
+          <Label className="text-[11px]" aria-hidden="true">&nbsp;</Label>
           <Button onClick={handleLog} disabled={!sys || !dia} className="w-full h-9">
             Log
           </Button>
@@ -271,6 +271,7 @@ export default function BloodPressureTracker({ mode }: BloodPressureTrackerProps
       </div>
 
       <Input
+        aria-label="Note"
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder="Optional note (e.g. left arm, resting, after walk)"

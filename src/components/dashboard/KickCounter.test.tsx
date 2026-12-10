@@ -41,4 +41,14 @@ describe('KickCounter sessions', () => {
     expect(h.removePending).toHaveBeenCalledWith('loc-1');
     expect(h.remove).not.toHaveBeenCalled();
   });
+
+  it('the movement count is announced as it goes up, and an unsynced session says so', () => {
+    render(<KickCounter />);
+    expect(screen.getByRole('img', { name: 'Not synced yet' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start counting' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tap for each movement/ }));
+    const live = screen.getByText(/of \d+ movements/).parentElement!;
+    expect(live).toHaveAttribute('aria-live', 'polite');
+    expect(live).toHaveTextContent(/^1of/);
+  });
 });

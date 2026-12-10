@@ -147,7 +147,7 @@ const ContractionTimer = () => {
         gave you a different rule, follow theirs.
       </p>
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
       {pattern.status === 'met' && (
         <div role="status" className="flex items-start gap-2 p-3 rounded-lg border border-primary/30 bg-primary/5">
@@ -248,7 +248,7 @@ const ContractionTimer = () => {
                 <span className="text-muted-foreground flex items-center gap-1">
                   {formatTimeSeconds(c.startedAt)}
                   {pendingIds.has(c.id) && (
-                    <CloudOff className="h-3 w-3" aria-label="Not synced yet" />
+                    <CloudOff className="h-3 w-3" role="img" aria-label="Not synced yet" />
                   )}
                 </span>
                 <span className="font-medium tabular-nums text-right">{formatSpan(c.durationMs)}</span>

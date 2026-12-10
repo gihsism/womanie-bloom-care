@@ -247,8 +247,8 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
                     {t.points.map(p => (
                       <td key={p.week} className="text-center">
                         {p.score === null
-                          ? <span className="text-muted-foreground/50" aria-label={`Week ${p.week}: no check`}>·</span>
-                          : <span className={`inline-block h-2.5 w-2.5 rounded-full ${SCORE_DOT[p.score]}`} aria-label={`Week ${p.week}: ${SCORE_WORD[p.score]}`} />}
+                          ? <span className="text-muted-foreground/50" role="img" aria-label={`Week ${p.week}: no check`}>·</span>
+                          : <span className={`inline-block h-2.5 w-2.5 rounded-full ${SCORE_DOT[p.score]}`} role="img" aria-label={`Week ${p.week}: ${SCORE_WORD[p.score]}`} />}
                       </td>
                     ))}
                     <td className="pl-2 whitespace-nowrap"><TrendDirection d={t.direction} /></td>

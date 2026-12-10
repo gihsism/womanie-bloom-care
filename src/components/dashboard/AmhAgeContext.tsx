@@ -169,6 +169,7 @@ export default function AmhAgeContext({ mode }: AmhAgeContextProps) {
           <div
             className="absolute -top-1.5 w-1 h-5 bg-foreground rounded-full"
             style={{ left: `calc(${pinPercent}% - 2px)` }}
+            role="img"
             aria-label={`Your AMH: ${fmt(lab.value)} ${lab.unit || 'ng/mL'}`}
           />
         )}

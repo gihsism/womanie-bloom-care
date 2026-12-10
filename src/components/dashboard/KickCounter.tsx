@@ -182,7 +182,7 @@ const KickCounter = () => {
   return (
     <Card className="p-4 space-y-4">
     {confirmDialog}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="flex items-center justify-between">
         <h4 className="font-semibold flex items-center gap-2">
           <Activity className="h-4 w-4 text-primary" />
@@ -218,15 +218,17 @@ const KickCounter = () => {
       ) : (
         <div className="space-y-4">
           <div className="text-center">
-            <div className="font-display text-6xl leading-none text-primary tabular-nums font-medium">{current.count}</div>
-            <div className="text-xs text-muted-foreground mt-1">of {TARGET_KICKS} movements</div>
+            <div aria-live="polite" aria-atomic="true">
+              <div className="font-display text-6xl leading-none text-primary tabular-nums font-medium">{current.count}</div>
+              <div className="text-xs text-muted-foreground mt-1">of {TARGET_KICKS} movements</div>
+            </div>
             <div className="text-xs text-muted-foreground mt-2">
               Started {formatDistanceToNowStrict(new Date(current.startedAt))} ago · {formatSpan(elapsedMs)}
             </div>
           </div>
 
           <Button onClick={tap} className="w-full h-20 text-lg gap-2" size="lg">
-            <Activity className="h-5 w-5" />
+            <Activity className="h-5 w-5" aria-hidden="true" />
             Tap for each movement
           </Button>
 
@@ -267,13 +269,14 @@ const KickCounter = () => {
                 <li key={s.id} className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground flex items-center gap-1">
                     {format(new Date(s.startedAt), 'EEE d MMM, HH:mm')}
-                    {pendingIds.has(s.id) && <CloudOff className="h-3 w-3" aria-label="Not synced yet" />}
+                    {pendingIds.has(s.id) && <CloudOff className="h-3 w-3" role="img" aria-label="Not synced yet" />}
                   </span>
                   <span className="font-medium flex items-center gap-1.5 tabular-nums">
                     {t !== null
                       ? `${TARGET_KICKS} in ${formatSpan(t)}`
                       : `${s.count} in ${formatSpan((s.endedAt ?? s.startedAt) - s.startedAt)}`}
                     <span
+                      role="img"
                       aria-label={c === 'none' ? 'like your usual' : 'slower or shorter than usual'}
                       className={`inline-block h-1.5 w-1.5 rounded-full ${c === 'none' ? healthTone.ok.dot : healthTone.watch.dot}`}
                     />

@@ -88,4 +88,17 @@ describe('BabyTracker with more than one baby', () => {
     expect(await screen.findByText('Could not save. Try again.')).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('Mia');
   });
+
+  it('a wrong bottle amount is announced as an alert tied to the field', async () => {
+    h.babies = [LEO];
+    render(<BabyTracker openAdd />);
+    const form = await screen.findByRole('group', { name: 'Add a feed' });
+    fireEvent.click(screen.getByRole('radio', { name: /Bottle/ }));
+    fireEvent.change(screen.getByLabelText('Amount (ml)'), { target: { value: '-30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save feed' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Enter the amount in ml between 1 and 500');
+    expect(screen.getByLabelText('Amount (ml)')).toHaveAttribute('aria-invalid', 'true');
+    expect(form).toContainElement(alert);
+  });
 });
