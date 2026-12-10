@@ -265,6 +265,33 @@ export default function PregnancyWeightTracker({ dueDate }: PregnancyWeightTrack
   // what to fill in.
   const isSetup = setup.prePregKg !== null && setup.heightCm !== null;
 
+  // Fill the setup form with what she already gave (QA 2026-12-10): her
+  // saved numbers on "Edit setup" (the form opened empty, so Save stayed
+  // off until she retyped both), else her height from Me > Profile (the
+  // card this one replaced, MaternalWeightTracker, did that). Pre-pregnancy
+  // weight is never taken from the profile: today's weight is not it.
+  // Only empty fields are filled, never what she is typing.
+  const formOpen = !isSetup || showSetup;
+  useEffect(() => {
+    if (!user) return;
+    // Closed form: drop any early fill (made before her saved setup had
+    // loaded) so "Edit setup" opens with the saved numbers.
+    if (!formOpen) { setDraftPre(''); setDraftHeight(''); return; }
+    const us = setup.unit === 'us';
+    let heightCm = setup.heightCm;
+    if (heightCm === null) {
+      try {
+        const basic = JSON.parse(window.localStorage.getItem(`womanie_basic_info_${user.id}`) || '{}') as { heightCm?: unknown };
+        if (typeof basic.heightCm === 'number' && basic.heightCm > 0 && basic.heightCm <= 250) heightCm = basic.heightCm;
+      } catch { /* ignore */ }
+    }
+    const shown = (n: number) => String(Math.round(n * 10) / 10);
+    const h = heightCm;
+    const pre = setup.prePregKg;
+    if (h !== null) setDraftHeight(d => d || shown(us ? h / 2.54 : h));
+    if (pre !== null) setDraftPre(d => d || shown(us ? pre * 2.20462 : pre));
+  }, [formOpen, user, setup.heightCm, setup.prePregKg, setup.unit, accountVersion]);
+
   return (
     <Card className="p-4 mb-4">
       <div className="flex items-center gap-2 mb-3">
