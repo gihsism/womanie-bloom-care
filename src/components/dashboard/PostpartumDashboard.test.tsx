@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { format, subDays } from 'date-fns';
 
 // The db client never throws: a failed save comes back as `error`.
@@ -42,6 +42,7 @@ vi.mock('./PostpartumRecoveryCheckin', () => ({ default: () => null }));
 vi.mock('./PostpartumNutrition', () => ({ default: () => null }));
 
 import PostpartumDashboard from './PostpartumDashboard';
+import { emitEpdsSaved } from '@/lib/epdsHistory';
 
 const day = (n: number) => format(subDays(new Date(), n), 'yyyy-MM-dd');
 
@@ -86,5 +87,41 @@ describe('PostpartumDashboard birth date saves', () => {
     render(<PostpartumDashboard />);
     await waitFor(() => expect(h.ops.some(o => o.op === 'insert')).toBe(true));
     expect(screen.queryByText(/only on this device for now/)).not.toBeInTheDocument();
+  });
+});
+
+describe('PostpartumDashboard mood check-in card and the EPDS screener', () => {
+  const MOOD = 'Quick mood check-in';
+  const setBirthDaysAgo = (n: number) => { h.records = [{ id: 'r1', birth_at: `${day(n)}T12:00:00.000Z` }]; };
+
+  it('shows the card when she has not checked in', async () => {
+    setBirthDaysAgo(30);
+    render(<PostpartumDashboard />);
+    expect(await screen.findByText(MOOD)).toBeInTheDocument();
+  });
+
+  it('a recent EPDS screener clears the card, even with an older "I\'m doing OK"', async () => {
+    setBirthDaysAgo(30);
+    localStorage.setItem('postpartum:u1:ppd-checkin', day(25));
+    localStorage.setItem('womanie_epds_history_u1', JSON.stringify([{ date: day(20), total: 3, answers: [] }, { date: day(3), total: 4, answers: [] }]));
+    render(<PostpartumDashboard />);
+    await screen.findByText(/weeks postpartum/);
+    expect(screen.queryByText(MOOD)).not.toBeInTheDocument();
+  });
+
+  it('an old EPDS screener does not clear it', async () => {
+    setBirthDaysAgo(60);
+    localStorage.setItem('womanie_epds_history_u1', JSON.stringify([{ date: day(40), total: 3, answers: [] }]));
+    render(<PostpartumDashboard />);
+    expect(await screen.findByText(MOOD)).toBeInTheDocument();
+  });
+
+  it('submitting the screener further down the page clears the card at once', async () => {
+    setBirthDaysAgo(30);
+    render(<PostpartumDashboard />);
+    expect(await screen.findByText(MOOD)).toBeInTheDocument();
+    localStorage.setItem('womanie_epds_history_u1', JSON.stringify([{ date: day(0), total: 2, answers: [] }]));
+    act(() => emitEpdsSaved());
+    await waitFor(() => expect(screen.queryByText(MOOD)).not.toBeInTheDocument());
   });
 });

@@ -7,6 +7,7 @@ import { format, parseISO } from 'date-fns';
 import { Brain, RotateCcw, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { EPDS_HISTORY_KEY, emitEpdsSaved } from '@/lib/epdsHistory';
 import EvidenceNote from '@/components/research/EvidenceNote';
 import { healthTone } from '@/lib/medical-utils';
 import { evidenceSpec } from '@/lib/evidenceTopics';
@@ -38,7 +39,7 @@ interface EpdsResult {
   flaggedItem10: boolean;
 }
 
-const STORAGE_KEY = (userId: string) => `womanie_epds_history_${userId}`;
+const STORAGE_KEY = EPDS_HISTORY_KEY;
 
 // EPDS question + 4-option scale per item. Every item lists its options
 // best -> worst, so an answer scores its position 0..3 (lib/epdsScore).
@@ -168,6 +169,7 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
     try { window.localStorage.setItem(STORAGE_KEY(user.id), JSON.stringify(next)); } catch { /* ignore */ }
     pushAccountData(user.id, STORAGE_KEY(user.id));
     setHistory(next);
+    emitEpdsSaved();
   };
 
   const handleSubmit = () => {

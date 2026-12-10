@@ -24,6 +24,7 @@ import PostpartumRecoveryCheckin from './PostpartumRecoveryCheckin';
 import PostpartumNutrition from './PostpartumNutrition';
 import { moodCheckWindowOver } from '@/lib/postnatalCheck';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { EPDS_HISTORY_KEY, latestEpdsDate, laterDay, onEpdsSaved } from '@/lib/epdsHistory';
 
 // Postpartum-mode dashboard.
 //
@@ -126,8 +127,21 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
 
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [ppdLastCheck, setPpdLastCheck] = useState<string | null>(null);
+  // Newest EPDS screener she filled in: it counts as a mood check-in too.
+  const [epdsLast, setEpdsLast] = useState<string | null>(null);
 
-  const accountVersion = useAccountDataVersion(userId ? [recoveryMilestonesKey(userId), ppdSelfCheckKey(userId)] : []);
+  const accountVersion = useAccountDataVersion(userId ? [recoveryMilestonesKey(userId), ppdSelfCheckKey(userId), EPDS_HISTORY_KEY(userId)] : []);
+
+  // Read on load, after an account sync, and when she submits the screener
+  // further down this page.
+  useEffect(() => {
+    if (!userId) return;
+    const read = () => {
+      try { setEpdsLast(latestEpdsDate(localStorage.getItem(EPDS_HISTORY_KEY(userId)))); } catch { /* ignore */ }
+    };
+    read();
+    return onEpdsSaved(read);
+  }, [userId, accountVersion]);
   useEffect(() => {
     if (!userId) return;
     let localBirth: string | null = null;
@@ -312,10 +326,12 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
 
   // PPD check-in suggested every 2 weeks for the first 3 months,
   // then monthly to 6 months. Roll forward when the user acknowledges.
+  // The later of "I'm doing OK" and the newest EPDS screener counts.
+  const lastMoodCheck = laterDay(ppdLastCheck, epdsLast);
   const ppdSuggested = (() => {
     if (moodCheckWindowOver(weeksPp)) return false;
-    if (!ppdLastCheck) return true;
-    const last = parseISO(ppdLastCheck);
+    if (!lastMoodCheck) return true;
+    const last = parseISO(lastMoodCheck);
     const sinceCheck = differenceInDays(new Date(), last);
     return weeksPp <= 12 ? sinceCheck >= 14 : sinceCheck >= 30;
   })();
