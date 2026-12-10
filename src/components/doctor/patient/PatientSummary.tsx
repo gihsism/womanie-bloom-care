@@ -2,7 +2,8 @@ import { formatDate, formatDateTime, formatWeekdayDayMonth } from '@/lib/dateFor
 import { useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { badgeVariants } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import { AlertTriangle, Calendar, ChevronDown, ChevronRight, FileText, MessageSquare } from 'lucide-react';
 import DoctorPatientTrackingSummary from '@/components/dashboard/DoctorPatientTrackingSummary';
 import { flaggedResults, visitSummary, type PatientTab } from '@/lib/doctorPatient';
@@ -61,7 +62,7 @@ const SummaryRow = ({
   <button
     type="button"
     onClick={onClick}
-    className="flex w-full items-start gap-3 p-3 text-left hover:bg-muted/40 transition-colors"
+    className="flex w-full items-start gap-3 p-3 text-left hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
   >
     <Icon className={`h-5 w-5 mt-0.5 shrink-0 ${tone === 'alert' ? 'text-amber-600' : 'text-primary'}`} aria-hidden="true" />
     <span className="min-w-0 flex-1">
@@ -119,9 +120,9 @@ const PatientSummary = ({ medicalData, documents, notes, appointments, signals, 
           detail={flagged.length > 0 && (
             <span className="flex flex-wrap gap-1 mt-1">
               {flagged.slice(0, 3).map(r => (
-                <Badge key={r.id} variant="outline" className="text-[11px] font-normal">
+                <span key={r.id} className={cn(badgeVariants({ variant: 'outline' }), 'text-[11px] font-normal')}>
                   {r.title}{fmtValue(r)} · {(r.status || '').toLowerCase()}
-                </Badge>
+                </span>
               ))}
               {flagged.length > 3 && <span className="text-xs">+{flagged.length - 3} more</span>}
             </span>
@@ -150,7 +151,7 @@ const PatientSummary = ({ medicalData, documents, notes, appointments, signals, 
         <Card>
           <button
             type="button"
-            className="flex w-full items-center justify-between p-3 text-left text-sm font-medium"
+            className="flex w-full items-center justify-between rounded-lg p-3 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             aria-expanded={logsOpen}
             onClick={() => setLogsOpen(o => !o)}
           >
