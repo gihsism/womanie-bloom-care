@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { db } from '@/integrations/db/client';
+import { LoadFailed } from '@/components/LoadFailed';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
@@ -77,6 +78,8 @@ export default function MenopauseSymptomTrends({ mode }: Props) {
   const [signals, setSignals] = useState<SignalInput[]>([]);
   const [meds, setMeds] = useState<MedicationInput[]>([]);
   const [loaded, setLoaded] = useState(false);
+  // A failed load shows "couldn't load", never "no logs yet".
+  const [loadFailed, setLoadFailed] = useState(false);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
 
   const load = useCallback(async () => {
@@ -90,6 +93,8 @@ export default function MenopauseSymptomTrends({ mode }: Props) {
       // All medicines, stopped ones too: a stop date is part of the story.
       db.from('medications').select('*').eq('user_id', user.id),
     ]);
+    if (sRes.error || mRes.error) { setLoadFailed(true); setLoaded(true); return; }
+    setLoadFailed(false);
     setSignals((sRes.data ?? []) as SignalInput[]);
     setMeds((mRes.data ?? []) as MedicationInput[]);
     setLoaded(true);
@@ -106,6 +111,9 @@ export default function MenopauseSymptomTrends({ mode }: Props) {
 
   if (mode !== 'menopause' && mode !== 'post-menopause') return null;
   if (!loaded) return null;
+  if (loadFailed) {
+    return <LoadFailed className="p-4" message="We couldn't load your symptoms over time. Check your connection and try again." onRetry={() => { void load(); }} />;
+  }
 
   const eventWeek = insight.event
     ? WINDOW_WEEKS - 1 - Math.floor(daysBetween(insight.event.date, new Date()) / 7)

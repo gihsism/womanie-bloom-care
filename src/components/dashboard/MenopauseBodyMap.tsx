@@ -22,6 +22,9 @@ export default function MenopauseBodyMap({ mode }: { name?: string | null; mode:
   const [signals, setSignals] = useState<{ signal_date: string; notes: string | null; mood: string | null }[]>([]);
   const [lastPeriod, setLastPeriod] = useState<Date | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // A failed load says so, instead of "Log hot flushes ..." as if she had
+  // logged nothing.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -33,6 +36,8 @@ export default function MenopauseBodyMap({ mode }: { name?: string | null; mode:
         db.from('period_tracking').select('period_start_date').eq('user_id', user.id).order('period_start_date', { ascending: false }).limit(1),
       ]);
       if (!alive) return;
+      if (sig.error || per.error) { setLoadFailed(true); setLoaded(true); return; }
+      setLoadFailed(false);
       setSignals((sig.data as typeof signals | null) ?? []);
       const p = (per.data as { period_start_date: string }[] | null)?.[0]?.period_start_date;
       setLastPeriod(p ? new Date(p) : null);
@@ -44,6 +49,18 @@ export default function MenopauseBodyMap({ mode }: { name?: string | null; mode:
   }, [user]);
 
   if (!loaded) return null;
+  if (loadFailed) {
+    return (
+      <section className="mb-6" aria-label="Your body at a glance">
+        <p className="label-mono">{format(new Date(), WEEKDAY_DAY_MONTH_FMT)}</p>
+        <h2 className="font-display text-[38px] leading-[1.02] font-normal mt-1">Your body <span className="text-muted-foreground">this week</span></h2>
+        {/* Home heroes have no buttons of their own (heroTrim.test.ts): it
+            loads again when she logs something or comes back to Home. */}
+        <p className="mt-1 text-[15px]" role="alert">We couldn't load your logs just now. Check your connection and open Home again.</p>
+        <DetailsLink to="/dashboard/stage" />
+      </section>
+    );
+  }
   const now = new Date();
   const hf = hotFlushes(signals, now);
   const months = monthsSince(lastPeriod, now);

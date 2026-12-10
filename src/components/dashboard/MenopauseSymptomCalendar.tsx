@@ -2,6 +2,7 @@ import { DAY_MONTH_FMT } from '@/lib/dateFormat';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { db } from '@/integrations/db/client';
+import { LoadFailed } from '@/components/LoadFailed';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
 import { format, parseISO, startOfDay, subDays } from 'date-fns';
@@ -68,15 +69,19 @@ export default function MenopauseSymptomCalendar({ mode }: MenopauseSymptomCalen
   const { user } = useAuth();
   const [cells, setCells] = useState<DayCell[]>([]);
   const [loaded, setLoaded] = useState(false);
+  // A failed load shows "couldn't load", never an empty calendar.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
     const cutoff = format(subDays(new Date(), WINDOW_DAYS - 1), 'yyyy-MM-dd');
-    const { data } = await db
+    const { data, error } = await db
       .from('daily_health_signals')
       .select('signal_date, symptoms, mood, discharge, notes')
       .eq('user_id', user.id)
       .gte('signal_date', cutoff);
+    if (error) { setLoadFailed(true); setLoaded(true); return; }
+    setLoadFailed(false);
     const byDate = new Map<string, {
       symptoms: string[] | null;
       mood: string[] | null;
@@ -143,6 +148,9 @@ export default function MenopauseSymptomCalendar({ mode }: MenopauseSymptomCalen
 
   if (mode !== 'menopause' && mode !== 'post-menopause') return null;
   if (!loaded) return null;
+  if (loadFailed) {
+    return <LoadFailed className="mb-4 p-4" message="We couldn't load your symptom calendar. Check your connection and try again." onRetry={() => { void load(); }} />;
+  }
   if (cells.length === 0) return null;
 
   return (
