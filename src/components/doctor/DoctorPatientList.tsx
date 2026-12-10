@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +24,6 @@ interface Props {
 }
 
 const DoctorPatientList = ({ patients }: Props) => {
-  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const sorted = useMemo(() => sortPatients(patients), [patients]);
   const visible = useMemo(() => filterPatients(sorted, query), [sorted, query]);
@@ -51,7 +50,7 @@ const DoctorPatientList = ({ patients }: Props) => {
 
       {patients.length === 0 ? (
         // First-run state for a new doctor: how a patient gets linked.
-        <Card className="p-4 text-sm space-y-3" aria-labelledby="doctor-first-patient-heading">
+        <Card role="group" className="p-4 text-sm space-y-3" aria-labelledby="doctor-first-patient-heading">
           <div>
             <h3 id="doctor-first-patient-heading" className="font-semibold">No patients yet. Here is how to add your first one</h3>
             <p className="text-muted-foreground mt-1">
@@ -69,7 +68,7 @@ const DoctorPatientList = ({ patients }: Props) => {
           </ol>
         </Card>
       ) : visible.length === 0 ? (
-        <Card className="p-4 text-sm text-muted-foreground">No patients match “{query}”.</Card>
+        <Card role="status" className="p-4 text-sm text-muted-foreground">No patients match “{query}”.</Card>
       ) : (
         <Card className="divide-y">
           {visible.map(p => {
@@ -104,14 +103,14 @@ const DoctorPatientList = ({ patients }: Props) => {
             );
 
             return allowed ? (
-              <button
+              // Opens her chart: a link (was a button that navigated).
+              <Link
                 key={p.id}
-                type="button"
-                onClick={() => navigate(`/doctor/patient/${p.patient_id}`)}
-                className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/40 transition-colors"
+                to={`/doctor/patient/${p.patient_id}`}
+                className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 {body}
-              </button>
+              </Link>
             ) : (
               <div key={p.id} className="flex items-center gap-3 p-3 opacity-70">
                 {body}

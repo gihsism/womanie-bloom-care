@@ -4,7 +4,6 @@ import { ArrowLeft, Baby, Calendar, Heart, Flower2, Sunset, Shield, Syringe } fr
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Label } from '@/components/ui/label';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import ProgressBar from '@/components/onboarding/ProgressBar';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -104,7 +103,7 @@ const LifeStageSelection = () => {
           <ProgressBar currentStep={2} totalSteps={3} />
 
           <div className="text-center mb-8">
-            <h1 className="text-3xl lg:text-4xl font-bold mb-3">
+            <h1 id="life-stage-heading" className="text-3xl lg:text-4xl font-bold mb-3">
               Which stage are you in right now?
             </h1>
             <p className="text-muted-foreground">
@@ -116,19 +115,29 @@ const LifeStageSelection = () => {
             value={selectedStage}
             onValueChange={(value) => setSelectedStage(value as typeof selectedStage)}
             className="space-y-4"
+            aria-labelledby="life-stage-heading"
           >
             {lifeStages.map((stage) => {
               const Icon = stage.icon;
+              // The radio is the keyboard control (arrow keys). An empty <label> for
+              // it is stretched over the card, so a click anywhere picks the stage
+              // (was a mouse-only <Card onClick>); the card shows the focus ring.
+              // The radio is named by the title and described by the line below.
               return (
                 <Card
                   key={stage.value}
-                  className={`p-6 cursor-pointer transition-all duration-300 hover:shadow-lg hover:border-primary/50 ${
+                  className={`relative p-6 cursor-pointer transition-all duration-300 hover:shadow-lg hover:border-primary/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 ${
                     selectedStage === stage.value ? 'border-primary bg-primary/5' : ''
                   }`}
-                  onClick={() => setSelectedStage(stage.value as typeof selectedStage)}
                 >
+                  <label htmlFor={stage.value} aria-hidden="true" className="absolute inset-0 rounded-lg cursor-pointer" />
                   <div className="flex items-center gap-4">
-                    <RadioGroupItem value={stage.value} id={stage.value} />
+                    <RadioGroupItem
+                      value={stage.value}
+                      id={stage.value}
+                      aria-labelledby={`${stage.value}-title`}
+                      aria-describedby={`${stage.value}-desc`}
+                    />
                     <div className="flex-1 flex items-center gap-4">
                       <div
                         className={`w-12 h-12 rounded-full flex items-center justify-center ${
@@ -136,16 +145,17 @@ const LifeStageSelection = () => {
                         }`}
                       >
                         <Icon
+                          aria-hidden="true"
                           className={`h-6 w-6 ${
                             selectedStage === stage.value ? 'text-primary' : 'text-muted-foreground'
                           }`}
                         />
                       </div>
                       <div className="flex-1">
-                        <Label htmlFor={stage.value} className="text-lg font-bold cursor-pointer">
+                        <span id={`${stage.value}-title`} className="text-lg font-bold leading-none cursor-pointer">
                           {stage.title}
-                        </Label>
-                        <p className="text-sm text-muted-foreground">{stage.description}</p>
+                        </span>
+                        <p id={`${stage.value}-desc`} className="text-sm text-muted-foreground">{stage.description}</p>
                       </div>
                     </div>
                   </div>

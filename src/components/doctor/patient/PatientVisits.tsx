@@ -52,7 +52,7 @@ const PatientVisits = ({ appointments, visitQuestions = [] }: { appointments: Pa
                 <p className="text-xs text-muted-foreground mt-1 break-words">Cancelled by the patient: {herReason}</p>
               )}
               {questions.length > 0 && (
-                <div className="mt-2 rounded-md bg-muted/50 p-2" aria-label="Questions she's bringing to this visit">
+                <div role="group" className="mt-2 rounded-md bg-muted/50 p-2" aria-label="Questions she's bringing to this visit">
                   <p className="text-xs font-medium mb-1">Questions she's bringing ({questions.length}) · written by the patient</p>
                   <QuestionList list={questions} />
                 </div>

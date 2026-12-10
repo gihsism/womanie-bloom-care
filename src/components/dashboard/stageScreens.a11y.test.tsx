@@ -38,18 +38,26 @@ describe('no heading lost inside a button', () => {
   });
 });
 
-describe('no mouse-only cards on the patient screens', () => {
+describe('no mouse-only cards on the patient and doctor screens', () => {
   it('every <Card onClick> is also a keyboard button (role, tabIndex, Enter/Space)', () => {
     const files = {
       ...import.meta.glob('/src/components/dashboard/**/*.tsx', { query: '?raw', import: 'default', eager: true }),
       ...import.meta.glob(['/src/pages/Welcome.tsx', '/src/pages/NotFound.tsx'], { query: '?raw', import: 'default', eager: true }),
+      // Sign-up and onboarding, and the doctor side (third pass).
+      ...import.meta.glob(['/src/pages/auth/*.tsx', '/src/pages/onboarding/*.tsx'], { query: '?raw', import: 'default', eager: true }),
+      ...import.meta.glob(['/src/components/doctor/**/*.tsx', '/src/pages/doctor/*.tsx'], { query: '?raw', import: 'default', eager: true }),
     } as Record<string, string>;
-    expect(Object.keys(files)).toEqual(expect.arrayContaining(['/src/pages/Welcome.tsx', '/src/pages/NotFound.tsx']));
+    expect(Object.keys(files)).toEqual(expect.arrayContaining([
+      '/src/pages/Welcome.tsx', '/src/pages/NotFound.tsx',
+      '/src/pages/auth/SelectUserType.tsx', '/src/pages/onboarding/LifeStageSelection.tsx',
+      '/src/components/doctor/patient/PatientSummary.tsx', '/src/pages/doctor/PatientDetails.tsx',
+    ]));
     const offenders: string[] = [];
     for (const [path, src] of Object.entries(files)) {
       if (path.includes('.test.')) continue;
-      // The opening tag: up to the first line that ends with ">" (not "=>").
-      for (const m of src.matchAll(/<Card\b[\s\S]*?[^=]>[ \t]*$/gm)) {
+      // The opening tag: "<Card>" alone, or up to the first line that ends with ">" (not "=>").
+      // (Without the first branch a bare "<Card>" ran on into the next tag, e.g. a <button onClick> inside it.)
+      for (const m of src.matchAll(/<Card\b(?:>|[\s\S]*?[^=]>[ \t]*$)/gm)) {
         const tag = m[0];
         if (!/onClick=/.test(tag)) continue;
         if (!/role="(button|link)"/.test(tag) || !/tabIndex=\{0\}/.test(tag) || !/onKeyDown=/.test(tag)) offenders.push(path);

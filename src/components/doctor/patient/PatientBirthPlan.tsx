@@ -19,7 +19,7 @@ const PatientBirthPlan = ({ row }: { row: PatientBirthPlanRow | null }) => {
   if (sections.length === 0) return null;
   const updated = row.updated_at ? new Date(row.updated_at) : null;
   return (
-    <Card className="p-4" aria-labelledby="patient-birth-plan" data-testid="patient-birth-plan">
+    <Card role="group" className="p-4" aria-labelledby="patient-birth-plan" data-testid="patient-birth-plan">
       <div className="flex items-center gap-2 mb-1">
         <FileHeart className="h-4 w-4 text-primary" aria-hidden="true" />
         <h3 id="patient-birth-plan" className="text-sm font-semibold">Birth plan</h3>

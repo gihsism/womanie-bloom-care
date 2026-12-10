@@ -32,7 +32,7 @@ const PatientNewSince = ({ appointments, documents, medicalData, notes, signals,
   const visible = expanded ? items : items.slice(0, MAX_ROWS);
 
   return (
-    <Card className="p-4" aria-labelledby="new-since-title">
+    <Card role="group" className="p-4" aria-labelledby="new-since-title">
       <h2 id="new-since-title" className="text-sm font-semibold">New since last visit</h2>
       <p className="text-xs text-muted-foreground">
         {lastVisitAt === null

@@ -56,12 +56,13 @@ const AddPatientForm = ({ onAdded, onClose }: Props) => {
         <label htmlFor="patient-code" className="text-sm font-medium block">
           Patient's access code
         </label>
-        <p className="text-xs text-muted-foreground">
+        <p id="patient-code-hint" className="text-xs text-muted-foreground">
           The patient creates it in Womanie under “Share with doctor”.
         </p>
         <div className="flex gap-2">
           <input
             id="patient-code"
+            aria-describedby="patient-code-hint"
             type="text"
             autoComplete="off"
             autoFocus

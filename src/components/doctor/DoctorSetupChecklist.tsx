@@ -17,7 +17,7 @@ export default function DoctorSetupChecklist({ steps, onGo }: Props) {
   const pct = Math.round((p.done / p.total) * 100);
 
   return (
-    <Card aria-labelledby="setup-title">
+    <Card role="group" aria-labelledby="setup-title">
       <CardHeader className="pb-3">
         <CardTitle id="setup-title" className="text-base">Get ready for bookings</CardTitle>
         <CardDescription>
