@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import DocumentUpload from '@/components/dashboard/DocumentUpload';
 import { ArrowLeft, Baby, Pill, FileText, Timer, Plus, Trash2, Check } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
+import { babyToLink } from '@/lib/babies';
 
 // Labour & birth record: birth details (birth_records + babies), medicines
 // given during labour (life_events 'labour_med'), contractions timed in
@@ -135,10 +136,27 @@ export default function BirthRecord() {
       let babyId = form.baby_id ?? null;
       const babyName = form.baby_name.trim();
       const birthDate = form.birth_at ? format(new Date(form.birth_at), 'yyyy-MM-dd') : null;
+      // No baby linked yet: link the baby she already added in the baby
+      // tracker (same birth date, or her only baby) instead of adding a
+      // second copy of her.
+      let linkedNow = false;
+      let linked: { name: string | null; sex: string | null } | null = null;
+      if (!babyId) {
+        const { data: existing, error: le } = await db.from('babies').select('id, name, sex, birth_date')
+          .eq('user_id', userId).order('created_at', { ascending: true });
+        if (le) throw new Error('babies');
+        const match = babyToLink((existing ?? []) as Array<{ id: string; name: string | null; sex: string | null; birth_date: string | null }>, birthDate);
+        if (match) { babyId = match.id; linkedNow = true; linked = match; }
+      }
       if (babyName) {
         if (babyId) {
-          await db.from('babies').update({ name: babyName, sex: form.baby_sex || null, birth_date: birthDate, updated_at: new Date().toISOString() })
-            .eq('id', babyId).eq('user_id', userId);
+          // A baby just linked keeps what the tracker already knows: only
+          // the fields filled in here are written.
+          const patch: Record<string, unknown> = { name: babyName, updated_at: new Date().toISOString() };
+          if (!linkedNow || form.baby_sex) patch.sex = form.baby_sex || null;
+          if (!linkedNow || birthDate) patch.birth_date = birthDate;
+          const { error: ue } = await db.from('babies').update(patch).eq('id', babyId).eq('user_id', userId);
+          if (ue) throw new Error('baby');
         } else {
           const { data: b, error: be } = await db.from('babies')
             .insert({ user_id: userId, name: babyName, sex: form.baby_sex || null, birth_date: birthDate }).select('*');
@@ -146,6 +164,10 @@ export default function BirthRecord() {
           babyId = ((Array.isArray(b) ? b[0] : b) as { id: string }).id;
         }
       }
+      // Show the linked baby's name and sex when the form left them empty.
+      const withLinked = (f: BirthForm): BirthForm => linked
+        ? { ...f, baby_name: f.baby_name || linked.name || '', baby_sex: f.baby_sex || linked.sex || '' }
+        : f;
       const row = {
         baby_id: babyId,
         labour_started_at: toIso(form.labour_started_at),
@@ -164,12 +186,12 @@ export default function BirthRecord() {
       if (form.id) {
         const { error: ue } = await db.from('birth_records').update(row).eq('id', form.id).eq('user_id', userId);
         if (ue) throw new Error('update');
-        setForm(f => ({ ...f, baby_id: babyId }));
+        setForm(f => withLinked({ ...f, baby_id: babyId }));
       } else {
         const { data, error: ie } = await db.from('birth_records').insert({ user_id: userId, ...row }).select('*');
         if (ie) throw new Error('insert');
         const created = (Array.isArray(data) ? data[0] : data) as { id: string };
-        setForm(f => ({ ...f, id: created.id, baby_id: babyId }));
+        setForm(f => withLinked({ ...f, id: created.id, baby_id: babyId }));
       }
       setSaved(true);
     } catch {
