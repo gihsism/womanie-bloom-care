@@ -123,6 +123,11 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
   const [saved, setSaved] = useState(false);
   const flowLabelId = useId();
   const painLabelId = useId();
+  // Screen readers: each set of choice buttons is a named group, and the
+  // chosen discharge is announced as pressed (QA 2026-12-10).
+  const moodLabelId = useId();
+  const dischargeLabelId = useId();
+  const symptomsLabelId = useId();
   const painLimitedId = useId();
   const soakedId = useId();
   const clotsId = useId();
@@ -390,8 +395,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
       <div className="space-y-5">
         {/* Mood — emoji tap */}
         <div>
-          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">How are you feeling?</Label>
-          <div className="flex flex-wrap gap-2">
+          <Label id={moodLabelId} className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">How are you feeling?</Label>
+          <div className="flex flex-wrap gap-2" role="group" aria-labelledby={moodLabelId}>
             {MOOD_OPTIONS.map(m => (
               <button
                 key={m.value}
@@ -403,7 +408,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                     : 'border-border hover:border-primary/30'
                 }`}
               >
-                <span className="text-lg">{m.emoji}</span>
+                <span className="text-lg" aria-hidden="true">{m.emoji}</span>
                 <span className="text-[10px]">{m.label}</span>
               </button>
             ))}
@@ -534,11 +539,12 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         {/* Discharge — tap to select */}
         {showDischarge && (
           <div>
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">Discharge</Label>
-            <div className="flex flex-wrap gap-1.5">
+            <Label id={dischargeLabelId} className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">Discharge</Label>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={dischargeLabelId}>
               {DISCHARGE_OPTIONS.map(d => (
                 <button
                   key={d.value}
+                  aria-pressed={data.discharge === d.value}
                   onClick={() => update('discharge', d.value)}
                   className={`px-3 py-1.5 rounded-full text-xs border transition-all ${
                     data.discharge === d.value
@@ -547,7 +553,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                   }`}
                 >
                   {d.label}
-                  {d.value === 'ewcm' && ' 🥚'}
+                  {d.value === 'ewcm' && <span aria-hidden="true"> 🥚</span>}
                 </button>
               ))}
             </div>
@@ -556,8 +562,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
 
         {/* Symptoms — tap checkboxes */}
         <div>
-          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">Symptoms</Label>
-          <div className="flex flex-wrap gap-1.5">
+          <Label id={symptomsLabelId} className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">Symptoms</Label>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={symptomsLabelId}>
             {(showHotFlashes ? MENOPAUSE_SYMPTOM_OPTIONS : SYMPTOM_OPTIONS).map(s => (
               <button
                 key={s}
