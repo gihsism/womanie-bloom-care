@@ -179,6 +179,36 @@ describe('api/_routes/db security invariants', () => {
     expect(sql).toMatch(/WHERE profiles\.id\s*=/i);
     expect(params[params.length - 1]).toBe(SESSION_USER.id);
   });
+
+  it('saving a day\'s log again moves updated_at to now and keeps created_at (QA 2026-12-10)', async () => {
+    query.mockResolvedValue([{ id: 's1' }]);
+    const res = mockRes();
+    await handler(
+      mockReq({
+        table: 'daily_health_signals',
+        operation: 'upsert',
+        upsertData: { user_id: SESSION_USER.id, signal_date: '2026-12-10', mood: ['calm'], notes: 'x' },
+        upsertOptions: { onConflict: 'user_id,signal_date' },
+      }),
+      res,
+    );
+    expect(res._status).toBe(200);
+    const [sql] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toMatch(/DO UPDATE SET .*updated_at = now\(\)/);
+    expect(sql).not.toMatch(/created_at/);
+  });
+
+  it('other tables\' upserts are unchanged (no updated_at they may not have)', async () => {
+    query.mockResolvedValue([{ id: SESSION_USER.id }]);
+    const res = mockRes();
+    await handler(
+      mockReq({ table: 'profiles', operation: 'upsert', upsertData: { id: SESSION_USER.id, full_name: 'A' }, upsertOptions: { onConflict: 'id' } }),
+      res,
+    );
+    const [sql] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).not.toMatch(/updated_at/);
+  });
+
   it('rejects a client-supplied __owner_or__ filter (SQL injection through its column list)', async () => {
     const res = mockRes();
     await handler(
