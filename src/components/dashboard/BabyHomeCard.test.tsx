@@ -41,7 +41,13 @@ function setup(feedEvents: LifeEvent[], nappies: LifeEvent[] = [], loaded = true
 }
 
 describe('Home baby card', () => {
-  beforeEach(() => { localStorage.clear(); lists.baby_vaccine = []; lists.baby_growth = []; });
+  beforeEach(() => {
+    localStorage.clear(); lists.baby_vaccine = []; lists.baby_growth = [];
+    // "Today" counts depend on the clock: events 2 to 5 hours ago fall on
+    // yesterday when the suite runs just after midnight. Pin the day to 15:00.
+    const afternoon = new Date(); afternoon.setHours(15, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'], now: afternoon });
+  });
   afterEach(() => { vi.useRealTimers(); });
 
   it('last feed, feeds and nappies today, next vaccine and weight; each line opens its Baby tab', async () => {
@@ -97,6 +103,7 @@ describe('Home baby card', () => {
   });
 
   it('a running breastfeeding timer shows a live clock, opens the Feed tab, and hides Log feed', () => {
+    vi.useRealTimers();
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     localStorage.setItem(FEED_ACTIVE_KEY('b1'), JSON.stringify({ side: 'breast_l', start: Date.now() - 65_000 }));
     setup([ev('f1', 'feed', 60, { method: 'bottle', ml: 90 })]);
