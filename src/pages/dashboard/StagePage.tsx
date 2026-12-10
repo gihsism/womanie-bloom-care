@@ -1,3 +1,4 @@
+import { LoadFailed } from '@/components/LoadFailed';
 import { lazy, Suspense, useDeferredValue, useEffect, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -86,6 +87,13 @@ export default function StagePage() {
     if (!loading && !user) navigate('/auth/login');
   }, [user, loading, navigate]);
 
+  if (!loading && user && !mode && p.profileFailed) {
+    return (
+      <main className="min-h-screen bg-background px-4 py-6">
+        <LoadFailed message="We couldn't load this page just now. Check your connection and try again." onRetry={p.retry} />
+      </main>
+    );
+  }
   if (loading || !mode) {
     return (
       <div className="min-h-screen bg-background px-4 py-6 space-y-4">

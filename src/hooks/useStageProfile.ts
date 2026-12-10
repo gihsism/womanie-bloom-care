@@ -79,17 +79,25 @@ export function useStageProfile() {
   const [pregnancyDueDate, setPregnancyDueDate] = useState<Date | null>(null);
   const [ivfStartDate, setIvfStartDate] = useState<Date | null>(null);
   const [ivfPhase, setIvfPhase] = useState<string | null>(null);
+  // The db client never throws: a failed read (offline, dead zone) comes
+  // back as `error`. Home and the stage page then say "couldn't load"
+  // instead of "Log your last period to start tracking" or another stage's
+  // page (QA 2026-12-10: offline, a pregnant user saw period tracking).
+  const [profileFailed, setProfileFailed] = useState(false);
+  const [periodFailed, setPeriodFailed] = useState(false);
 
   const loadPeriodData = useCallback(async () => {
     if (!user) return;
     try {
-      const { data } = await db
+      const { data, error } = await db
         .from('period_tracking')
         .select('*')
         .eq('user_id', user.id)
         .order('period_start_date', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (error) throw error;
+      setPeriodFailed(false);
       if (data) {
         setPeriodData({ lastPeriodStart: localDay(data.period_start_date) ?? new Date(data.period_start_date), cycleLength: storedCycleLength(data.cycle_length) });
       } else {
@@ -98,6 +106,7 @@ export function useStageProfile() {
       }
     } catch (error) {
       console.error('Error loading period data:', error);
+      setPeriodFailed(true);
     }
   }, [user]);
 
@@ -126,6 +135,7 @@ export function useStageProfile() {
         data = { full_name: userName, life_stage: 'menstrual-cycle', pregnancy_due_date: null, ivf_start_date: null, ivf_phase: null };
       }
 
+      setProfileFailed(false);
       setProfile(data);
       setSelectedMode(normalizeLifeStage(data?.life_stage));
       if (data?.pregnancy_due_date) setPregnancyDueDate(localDay(data.pregnancy_due_date));
@@ -133,7 +143,9 @@ export function useStageProfile() {
       if (data?.ivf_phase) setIvfPhase(data.ivf_phase);
     } catch (error) {
       console.error('Error fetching profile:', error);
-      setSelectedMode('menstrual-cycle');
+      // Keep the stage already on screen; never guess one (it was
+      // 'menstrual-cycle' for everyone, whatever her stage).
+      setProfileFailed(true);
     }
   }, [user]);
 
@@ -141,6 +153,18 @@ export function useStageProfile() {
   useEffect(() => {
     if (user) fetchProfile(user.id);
   }, [user, location.key, fetchProfile]);
+
+  const retry = useCallback(() => {
+    if (!user) return;
+    void fetchProfile(user.id);
+    void loadPeriodData();
+  }, [user, fetchProfile, loadPeriodData]);
+
+  // Back online: load again by itself.
+  useEffect(() => {
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [retry]);
 
   // The db client never throws: a failed save comes back as `error`. On a
   // failure the screen goes back to what was saved before and she is told.
@@ -223,6 +247,11 @@ export function useStageProfile() {
     setProfile,
     selectedMode,
     periodData,
+    /** Her stage could not be loaded and none is on screen yet. */
+    profileFailed: profileFailed && !selectedMode,
+    /** Her last period could not be loaded (none on screen). */
+    periodFailed: periodFailed && !periodData,
+    retry,
     pregnancyDueDate,
     ivfStartDate,
     ivfPhase,

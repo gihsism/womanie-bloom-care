@@ -43,7 +43,7 @@ export function OfflineIndicator() {
       aria-live="polite"
     >
       <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      You're offline — saved info still shows, but new data won't load until you reconnect.
+      You're offline. Your logs and records will load again when you reconnect.
     </div>
   );
 }

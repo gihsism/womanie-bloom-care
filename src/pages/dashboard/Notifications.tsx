@@ -1,3 +1,4 @@
+import { LoadFailed } from '@/components/LoadFailed';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
@@ -80,6 +81,9 @@ export default function Notifications() {
   // "Dr X added a document" (last 14 days), with the document's name.
   const [fromDoctor, setFromDoctor] = useState<Array<{ id: string; doctor_name: string; note: string | null; uploaded_at: string | null; name: string }>>([]);
   const [loaded, setLoaded] = useState(false);
+  // A failed read is not "nothing to flag" (offline it said so; QA 2026-12-10).
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!user) return;
@@ -94,10 +98,11 @@ export default function Notifications() {
           .eq('user_id', user.id)
           .eq('status', 'critical'),
         fetch('/api/me/appointments')
-          .then(r => (r.ok ? r.json() : { appointments: [] }))
-          .catch(() => ({ appointments: [] })),
+          .then(r => (r.ok ? r.json() : null))
+          .catch(() => null),
         fetchDoctorSentDocuments(),
       ]);
+      setFailed(Boolean(docsRes.error || findingsRes.error || !apptsResp));
       const docs = (docsRes.data ?? []) as Array<{ id: string; file_name: string; ai_suggested_name: string | null; ai_summary: string | null; uploaded_at: string | null }>;
       const threeMinAgo = Date.now() - 3 * 60 * 1000;
       setStalled(
@@ -133,8 +138,10 @@ export default function Notifications() {
       setLoaded(true);
     };
     load();
-    return onHealthDataChange(load);
-  }, [user]);
+    const unsubscribe = onHealthDataChange(load);
+    window.addEventListener('online', load);
+    return () => { unsubscribe(); window.removeEventListener('online', load); };
+  }, [user, attempt]);
 
   return (
     <main className="min-h-screen bg-background">
@@ -332,7 +339,11 @@ export default function Notifications() {
         {/* Empty-state — only after the fetch has resolved, so we don't
             momentarily claim "nothing to flag" while the data is still
             in flight. */}
-        {loaded && fromDoctor.length === 0 && stalled.length === 0 && critical.length === 0 && cancellations.length === 0 && confirmed.length === 0 && (
+        {loaded && failed && (
+          <LoadFailed message="We couldn't check for new notifications just now. Check your connection and try again." onRetry={() => setAttempt(a => a + 1)} />
+        )}
+
+        {loaded && !failed && fromDoctor.length === 0 && stalled.length === 0 && critical.length === 0 && cancellations.length === 0 && confirmed.length === 0 && (
           <div className="text-center text-sm text-muted-foreground py-8">
             Nothing else to flag right now.
           </div>
