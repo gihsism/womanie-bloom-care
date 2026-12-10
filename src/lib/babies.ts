@@ -51,3 +51,12 @@ export function babyToLink<T extends BabyLike>(babies: T[], birthDate: string | 
   }
   return null;
 }
+
+/**
+ * Show "Which baby is this?" on the birth record: no baby is linked yet,
+ * she has several babies, and none of them can be linked on its own
+ * (babyToLink found no baby with this birth date).
+ */
+export function needsBabyChoice<T extends BabyLike>(babies: T[], birthDate: string | null): boolean {
+  return babies.length >= 2 && babyToLink(babies, birthDate) === null;
+}

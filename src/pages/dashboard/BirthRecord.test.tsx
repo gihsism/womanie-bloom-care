@@ -92,3 +92,65 @@ describe('BirthRecord: the baby she already added', () => {
     expect(h.ops.some(o => o.table === 'birth_records' && o.op !== 'select')).toBe(false);
   });
 });
+
+describe('BirthRecord: which baby is this?', () => {
+  const two = () => [
+    { id: 'a', name: 'Anna', sex: 'Girl', birth_date: '2022-04-01' },
+    { id: 'b', name: 'Ben', sex: 'Boy', birth_date: '2024-06-10' },
+  ];
+
+  it('asks which baby when she has several and none has this birth date, and saves nothing until she chooses', async () => {
+    h.babies = two();
+    renderIt();
+    fireEvent.change(await screen.findByLabelText('Baby born'), { target: { value: '2026-11-30T08:15' } });
+    expect(await screen.findByText('Which baby is this?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Anna/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ben/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'A new baby' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save birth details' }));
+    await screen.findByText(/Choose which baby this is/);
+    expect(h.ops.some(o => o.table === 'birth_records' && o.op !== 'select')).toBe(false);
+    expect(h.ops.some(o => o.table === 'babies' && o.op !== 'select')).toBe(false);
+  });
+
+  it('links the baby she picks and keeps that baby\'s birth date', async () => {
+    h.babies = two();
+    renderIt();
+    fireEvent.change(await screen.findByLabelText('Baby born'), { target: { value: '2026-11-30T08:15' } });
+    fireEvent.change(screen.getByLabelText('Baby’s name'), { target: { value: 'Benjamin' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Ben \(born/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save birth details' }));
+    await screen.findByText('Saved');
+    expect(h.ops.find(o => o.table === 'birth_records' && o.op === 'insert')?.values?.baby_id).toBe('b');
+    const upd = h.ops.find(o => o.table === 'babies' && o.op === 'update');
+    expect(upd?.values?.name).toBe('Benjamin');
+    expect(upd?.values && 'birth_date' in upd.values).toBe(false);
+    expect(h.ops.some(o => o.table === 'babies' && o.op === 'insert')).toBe(false);
+    // Linked now: the question is gone.
+    expect(screen.queryByText('Which baby is this?')).not.toBeInTheDocument();
+  });
+
+  it('"A new baby" adds a new baby', async () => {
+    h.babies = two();
+    renderIt();
+    fireEvent.change(await screen.findByLabelText('Baby born'), { target: { value: '2026-11-30T08:15' } });
+    fireEvent.change(screen.getByLabelText('Baby’s name'), { target: { value: 'Leo' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'A new baby' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save birth details' }));
+    await screen.findByText('Saved');
+    const ins = h.ops.find(o => o.table === 'babies' && o.op === 'insert');
+    expect(ins?.values?.name).toBe('Leo');
+    expect(ins?.values?.birth_date).toBe('2026-11-30');
+    expect(h.ops.find(o => o.table === 'birth_records' && o.op === 'insert')?.values?.baby_id).toBe('babies-new');
+  });
+
+  it('no question when one of her babies has this birth date', async () => {
+    h.babies = [...two(), { id: 'c', name: 'Cleo', sex: 'Girl', birth_date: '2026-11-30' }];
+    renderIt();
+    fireEvent.change(await screen.findByLabelText('Baby born'), { target: { value: '2026-11-30T08:15' } });
+    expect(screen.queryByText('Which baby is this?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save birth details' }));
+    await screen.findByText('Saved');
+    expect(h.ops.find(o => o.table === 'birth_records' && o.op === 'insert')?.values?.baby_id).toBe('c');
+  });
+});
