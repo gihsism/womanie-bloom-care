@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { babyToLink, youngestBaby, youngestBirthDate } from './babies';
+import { babyToLink, birthGrowthEntry, needsBabyChoice, youngestBaby, youngestBirthDate } from './babies';
 
 describe('youngestBaby', () => {
   it('picks the latest birth date, whatever order they were added in', () => {
@@ -31,5 +31,32 @@ describe('babyToLink', () => {
     expect(babyToLink([{ id: 'old', birth_date: '2022-05-01' }], '2026-11-30')).toBeNull();
     expect(babyToLink([{ id: 'a', birth_date: null }, { id: 'b', birth_date: null }], '2026-11-30')).toBeNull();
     expect(babyToLink([], '2026-11-30')).toBeNull();
+  });
+});
+
+describe('birthGrowthEntry', () => {
+  it('weight and length at the birth date, noon local time', () => {
+    expect(birthGrowthEntry('2026-11-30', 3400, 50, [])).toEqual({
+      occurred_at: new Date('2026-11-30T12:00:00').toISOString(),
+      data: { weight_g: 3400, length_cm: 50, head_cm: null, source: 'birth_record' },
+    });
+    expect(birthGrowthEntry('2026-11-30', null, 50, ['2026-12-05'])?.data.weight_g).toBeNull();
+  });
+  it('nothing when that day already has an entry, or nothing to add', () => {
+    expect(birthGrowthEntry('2026-11-30', 3400, 50, ['2026-11-30'])).toBeNull();
+    expect(birthGrowthEntry('2026-11-30', null, null, [])).toBeNull();
+    expect(birthGrowthEntry('2026-11-30', 0, null, [])).toBeNull();
+    expect(birthGrowthEntry(null, 3400, 50, [])).toBeNull();
+  });
+});
+
+describe('needsBabyChoice', () => {
+  const two = [{ id: 'a', birth_date: '2022-04-01' }, { id: 'b', birth_date: '2024-06-10' }];
+  it('asks only with several babies and none on this birth date', () => {
+    expect(needsBabyChoice(two, '2026-11-30')).toBe(true);
+    expect(needsBabyChoice(two, null)).toBe(true);
+    expect(needsBabyChoice(two, '2024-06-10')).toBe(false);
+    expect(needsBabyChoice([{ id: 'old', birth_date: '2022-04-01' }], '2026-11-30')).toBe(false);
+    expect(needsBabyChoice([], '2026-11-30')).toBe(false);
   });
 });

@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import DocumentUpload from '@/components/dashboard/DocumentUpload';
 import { ArrowLeft, Baby, Pill, FileText, Timer, Plus, Trash2, Check } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
-import { babyToLink } from '@/lib/babies';
+import { babyToLink, birthGrowthEntry, needsBabyChoice } from '@/lib/babies';
 
 // Labour & birth record: birth details (birth_records + babies), medicines
 // given during labour (life_events 'labour_med'), contractions timed in
@@ -62,6 +62,9 @@ const toIso = (local: string) => local ? new Date(local).toISOString() : null;
 const intOrNull = (v: string) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
 const numOrNull = (v: string) => { const n = parseFloat(v.replace(',', '.')); return Number.isFinite(n) ? n : null; };
 
+interface BabyRow { id: string; name: string | null; sex: string | null; birth_date: string | null }
+const birthDateOf = (local: string) => local ? format(new Date(local), 'yyyy-MM-dd') : null;
+
 interface LabourMed { name: string; dose: string | null; note: string | null }
 interface Doc { id: string; file_name: string; ai_suggested_name: string | null; document_type: string; uploaded_at: string; ai_summary: string | null }
 
@@ -76,6 +79,11 @@ export default function BirthRecord() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]);
+  // Her babies (oldest first), for "Which baby is this?" when several
+  // babies are saved and none has this birth date. '' = not chosen yet,
+  // 'new' = a new baby, otherwise the chosen baby's id.
+  const [babies, setBabies] = useState<BabyRow[]>([]);
+  const [babyChoice, setBabyChoice] = useState<string>('');
   const [medName, setMedName] = useState('');
   const [medDose, setMedDose] = useState('');
   const [medTime, setMedTime] = useState(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
@@ -87,6 +95,9 @@ export default function BirthRecord() {
     const { data: recs, error: err } = await db.from('birth_records').select('*')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(1);
     if (err) { setError('Could not load your birth record.'); setLoaded(true); return; }
+    const { data: all, error: be } = await db.from('babies').select('id, name, sex, birth_date')
+      .eq('user_id', userId).order('created_at', { ascending: true });
+    if (!be) setBabies((all ?? []) as BabyRow[]);
     const r = (recs ?? [])[0] as Record<string, unknown> | undefined;
     if (r) {
       let babyName = '', babySex = '';
@@ -128,6 +139,22 @@ export default function BirthRecord() {
 
   const set = <K extends keyof BirthForm>(k: K, v: BirthForm[K]) => { setForm(f => ({ ...f, [k]: v })); setSaved(false); };
 
+  /** false only when reading or writing the growth chart failed. */
+  const addBirthGrowth = async (babyId: string, on: string | null, weightG: number | null, lengthCm: number | null): Promise<boolean> => {
+    if (!on || (weightG === null && lengthCm === null)) return true;
+    const { data, error: ge } = await db.from('life_events').select('occurred_at')
+      .eq('user_id', userId).eq('kind', 'baby_growth').eq('baby_id', babyId);
+    if (ge) return false;
+    const days = ((data ?? []) as Array<{ occurred_at: string }>).map(r => format(new Date(r.occurred_at), 'yyyy-MM-dd'));
+    const entry = birthGrowthEntry(on, weightG, lengthCm, days);
+    if (!entry) return true;
+    const { error: ie } = await db.from('life_events').insert({
+      user_id: userId, kind: 'baby_growth', occurred_at: entry.occurred_at, ended_at: null,
+      baby_id: babyId, data: JSON.stringify(entry.data),
+    }).select('*');
+    return !ie;
+  };
+
   const save = async () => {
     if (!userId) return;
     setSaving(true); setError(null);
@@ -135,18 +162,35 @@ export default function BirthRecord() {
       // Baby: create or update when a name is given.
       let babyId = form.baby_id ?? null;
       const babyName = form.baby_name.trim();
-      const birthDate = form.birth_at ? format(new Date(form.birth_at), 'yyyy-MM-dd') : null;
+      const birthDate = birthDateOf(form.birth_at);
       // No baby linked yet: link the baby she already added in the baby
       // tracker (same birth date, or her only baby) instead of adding a
       // second copy of her.
       let linkedNow = false;
       let linked: { name: string | null; sex: string | null } | null = null;
+      let keepBabyBirthDate = false;
+      // The day her baby's first growth point goes on.
+      let growthDate = birthDate;
       if (!babyId) {
         const { data: existing, error: le } = await db.from('babies').select('id, name, sex, birth_date')
           .eq('user_id', userId).order('created_at', { ascending: true });
         if (le) throw new Error('babies');
-        const match = babyToLink((existing ?? []) as Array<{ id: string; name: string | null; sex: string | null; birth_date: string | null }>, birthDate);
+        const list = (existing ?? []) as BabyRow[];
+        setBabies(list);
+        const match = babyToLink(list, birthDate);
         if (match) { babyId = match.id; linkedNow = true; linked = match; }
+        else if (needsBabyChoice(list, birthDate)) {
+          // Several babies and none has this birth date: she says which.
+          const chosen = list.find(b => b.id === babyChoice);
+          if (chosen) {
+            babyId = chosen.id; linkedNow = true; linked = chosen;
+            // Her chosen baby keeps the birth date the tracker already has.
+            if (chosen.birth_date) { keepBabyBirthDate = true; growthDate = String(chosen.birth_date).slice(0, 10); }
+          } else if (babyChoice !== 'new') {
+            setError('Choose which baby this is, or "A new baby".');
+            return;
+          }
+        }
       }
       if (babyName) {
         if (babyId) {
@@ -154,7 +198,7 @@ export default function BirthRecord() {
           // the fields filled in here are written.
           const patch: Record<string, unknown> = { name: babyName, updated_at: new Date().toISOString() };
           if (!linkedNow || form.baby_sex) patch.sex = form.baby_sex || null;
-          if (!linkedNow || birthDate) patch.birth_date = birthDate;
+          if ((!linkedNow || birthDate) && !keepBabyBirthDate) patch.birth_date = birthDate;
           const { error: ue } = await db.from('babies').update(patch).eq('id', babyId).eq('user_id', userId);
           if (ue) throw new Error('baby');
         } else {
@@ -194,6 +238,11 @@ export default function BirthRecord() {
         setForm(f => withLinked({ ...f, id: created.id, baby_id: babyId }));
       }
       setSaved(true);
+      // Birth weight and length become the first point of the baby's
+      // growth chart, unless the chart already has an entry that day.
+      if (babyId && !(await addBirthGrowth(babyId, growthDate, intOrNull(form.birth_weight_g), numOrNull(form.birth_length_cm)))) {
+        setError('Your birth details are saved, but the birth weight could not be added to the growth chart. Tap Save again to retry.');
+      }
     } catch {
       setError('Could not save. Check your connection and try again.');
     } finally {
@@ -272,6 +321,25 @@ export default function BirthRecord() {
                   <Input id="place" value={form.place} onChange={e => set('place', e.target.value)} />
                 </div>
               </div>
+
+              {!form.baby_id && needsBabyChoice(babies, birthDateOf(form.birth_at)) && (
+                <div role="group" aria-labelledby="which-baby">
+                  <Label id="which-baby" className="text-xs">Which baby is this?</Label>
+                  <p className="text-[11px] text-muted-foreground">{form.birth_at ? 'None of your babies has this birth date. ' : ''}Choose the baby this birth record is for.</p>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {babies.map(b => (
+                      <Button key={b.id} type="button" size="sm" variant={babyChoice === b.id ? 'default' : 'outline'} aria-pressed={babyChoice === b.id} className="text-xs"
+                        onClick={() => { setBabyChoice(babyChoice === b.id ? '' : b.id); setSaved(false); }}>
+                        {b.name || 'Baby'}{b.birth_date ? ` (born ${format(parseISO(String(b.birth_date).slice(0, 10)), DATE_FMT)})` : ''}
+                      </Button>
+                    ))}
+                    <Button type="button" size="sm" variant={babyChoice === 'new' ? 'default' : 'outline'} aria-pressed={babyChoice === 'new'} className="text-xs"
+                      onClick={() => { setBabyChoice(babyChoice === 'new' ? '' : 'new'); setSaved(false); }}>
+                      A new baby
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <Label className="text-xs">Type of birth</Label>

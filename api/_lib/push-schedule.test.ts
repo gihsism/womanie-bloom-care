@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { dueTriggerPush } from '../../src/lib/ivfJourney';
 import {
-  planUserReminders, triggerPushDue, localParts, isQuietHours, inDayWindow, parsePrefs, userTimeZone, wallClock, appDataValue,
+  planUserReminders, triggerPushDue, localParts, isQuietHours, inDayWindow, parsePrefs, userTimeZone, wallClock, appDataValue, underTwo,
   type SubscriptionRow, type UserData,
 } from './push-schedule';
 
@@ -281,6 +281,38 @@ describe('Today-list reminders now sent to the phone (2026-11-28)', () => {
     expect(keys(r)).toEqual(['babyvax:b1:2 months']);
     expect(r[0].payload.body).toBe('Mia is 2 months: a common age for vaccinations. Check the vaccine booklet.');
     expect(planUserReminders(data({ lifeStage: 'postpartum', babies: [{ id: 'b1', name: 'Mia', birth_date: '2026-09-24', lastVaccineAt: '2026-11-25T10:00:00Z' }] }), [sub()], DAY_AT)).toEqual([]);
+  });
+
+  it('baby vaccinations continue after she switches stage, while the baby is under 2 years', () => {
+    // 26 Nov 2026: a baby born 26 Feb 2026 is 9 months, born 26 Nov 2025 is 1 year.
+    for (const lifeStage of ['menstrual-cycle', 'contraception', 'trying-to-conceive', 'pregnancy', 'menopause', null]) {
+      const nine = planUserReminders(data({ lifeStage, babies: [{ id: 'b9', name: 'Mia', birth_date: '2026-02-26' }] }), [sub()], DAY_AT)
+        .filter(x => x.key.startsWith('babyvax'));
+      expect(keys(nine)).toEqual(['babyvax:b9:9 months']);
+      expect(nine[0].payload.body).toBe('Mia is 9 months: a common age for vaccinations. Check the vaccine booklet.');
+      const twelve = planUserReminders(data({ lifeStage, babies: [{ id: 'b12', name: 'Leo', birth_date: '2025-11-26' }] }), [sub()], DAY_AT)
+        .filter(x => x.key.startsWith('babyvax'));
+      expect(keys(twelve)).toEqual(['babyvax:b12:1 year']);
+    }
+    // Same key as in postpartum: the stage switch never re-sends one she already got.
+    expect(keys(planUserReminders(data({ lifeStage: 'postpartum', babies: [{ id: 'b9', name: 'Mia', birth_date: '2026-02-26' }] }), [sub()], DAY_AT)))
+      .toEqual(['babyvax:b9:9 months']);
+    // Logged, switched off, or no birth date: nothing, in any stage.
+    const other = { lifeStage: 'menstrual-cycle' };
+    expect(planUserReminders(data({ ...other, babies: [{ id: 'b9', name: 'Mia', birth_date: '2026-02-26', lastVaccineAt: '2026-11-20T10:00:00Z' }] }), [sub()], DAY_AT)).toEqual([]);
+    expect(planUserReminders(data({ ...other, babies: [{ id: 'b9', name: 'Mia', birth_date: '2026-02-26' }] }), [sub({ prefs: { checkups: false } })], DAY_AT)).toEqual([]);
+    expect(planUserReminders(data({ ...other, babies: [{ id: 'b0', name: 'Mia', birth_date: null }] }), [sub()], DAY_AT)).toEqual([]);
+    // A child of 2 or older gets none.
+    expect(planUserReminders(data({ ...other, babies: [{ id: 'old', name: 'Anna', birth_date: '2024-11-26' }] }), [sub()], DAY_AT)).toEqual([]);
+  });
+
+  it('underTwo: from the birth day until the day before the 2nd birthday', () => {
+    const now = new Date(2026, 10, 26, 11, 5);
+    expect(underTwo('2026-11-26', now)).toBe(true);
+    expect(underTwo('2024-11-27', now)).toBe(true);
+    expect(underTwo('2024-11-26', now)).toBe(false);
+    expect(underTwo('2026-12-01', now)).toBe(false); // not born yet
+    expect(underTwo(null, now)).toBe(false);
   });
 
   it('the 6-week postnatal check: weeks 5-8 after the birth, no visit since, milestone not ticked', () => {

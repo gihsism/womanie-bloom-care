@@ -53,6 +53,27 @@ describe('ScreeningTracker', () => {
     expect(stored().dexa).toEqual({ lastDone: '2024-05-01' });
   });
 
+  it('the Pap row says when its date came from the cervical screening card', () => {
+    const NOTE = 'Updated from your cervical screening card';
+    localStorage.setItem('womanie_cervical_u1', JSON.stringify([{ date: '2025-03-04', test: 'pap', result: 'normal' }]));
+    localStorage.setItem('womanie_screenings_u1', JSON.stringify({ pap: { lastDone: '2025-03-04' }, mammogram: { lastDone: '2025-03-04' } }));
+    const { unmount } = render(<ScreeningTracker scope="post-menopause" />);
+    const note = screen.getByText(NOTE);
+    // Under the Pap row only.
+    expect(note.closest('li')?.textContent).toContain('Pap smear');
+    expect(screen.getAllByText(NOTE)).toHaveLength(1);
+    // A date she then logs on the row herself: no note.
+    const date = row(/Date done, Pap smear/i);
+    fireEvent.change(date, { target: { value: '2025-06-01' } });
+    fireEvent.click(Array.from(date.closest('li')!.querySelectorAll('button')).find(b => b.textContent?.includes('Save date'))!);
+    expect(screen.queryByText(NOTE)).toBeNull();
+    unmount();
+    // A Pap date the card never had: no note.
+    localStorage.setItem('womanie_screenings_u1', JSON.stringify({ pap: { lastDone: '2024-01-01' } }));
+    render(<ScreeningTracker scope="post-menopause" />);
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
   it('no Undo or Remove before anything is logged', () => {
     render(<ScreeningTracker scope="post-menopause" />);
     expect(screen.queryByRole('button', { name: /Undo|Remove the date/ })).toBeNull();

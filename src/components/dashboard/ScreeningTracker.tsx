@@ -9,6 +9,7 @@ import { Shield, Plus, Check, AlertCircle, CalendarClock, Undo2 } from 'lucide-r
 import { format, addMonths, parseISO } from 'date-fns';
 import { SCREENING_SCHEDULE, SCREENINGS_KEY, screeningStatus, type ScreeningRecord, type ScreeningScope } from '@/lib/screenings';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { cervicalKey, parseTests } from '@/lib/cervicalScreening';
 
 // Screening tracker for post-menopause / general adult preventive
 // care. The Post-Menopause dashboard already listed the screenings as
@@ -51,9 +52,18 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
   // back (a test logged by mistake over an older one keeps the older one).
   const [before, setBefore] = useState<Record<string, ScreeningRecord | undefined>>({});
 
-  const accountVersion = useAccountDataVersion([userId ? KEY(userId) : null]);
+  // Dates on the cervical screening card: that card may set the Pap row's
+  // date (CervicalScreeningCard persist), and the row then says so.
+  const [cervicalDates, setCervicalDates] = useState<string[]>([]);
+
+  const accountVersion = useAccountDataVersion([userId ? KEY(userId) : null, userId ? cervicalKey(userId) : null]);
   useEffect(() => {
     if (!userId) return;
+    try {
+      setCervicalDates(parseTests(JSON.parse(localStorage.getItem(cervicalKey(userId)) ?? '[]')).map(t => t.date));
+    } catch {
+      setCervicalDates([]);
+    }
     try {
       const raw = localStorage.getItem(KEY(userId));
       if (raw) {
@@ -194,6 +204,9 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
                         {s.id in before ? 'Undo' : 'Remove'}
                       </button>
                     </p>
+                  )}
+                  {s.id === 'pap' && records.pap?.lastDone && cervicalDates.includes(records.pap.lastDone) && (
+                    <p className="text-[10px] text-muted-foreground mt-0.5">Updated from your cervical screening card</p>
                   )}
                 </div>
               </div>
