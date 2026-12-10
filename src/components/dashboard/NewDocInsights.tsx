@@ -198,7 +198,10 @@ export default function NewDocInsights({ documents, medicalData }: Props) {
           <div className="flex items-start justify-between gap-2 mb-2">
             <div>
               <p className="text-sm font-medium">
-                What's changed since your last test
+                {/* Nothing earlier to compare with (her first report, or
+                    tests she never had before): "changed since your last
+                    test" was untrue there (QA 2026-12-10). */}
+                {insights.some(i => i.prev) ? "What's changed since your last test" : 'What stands out in your newest test'}
               </p>
               <p className="text-[11px] text-muted-foreground">
                 Based on your newest document
