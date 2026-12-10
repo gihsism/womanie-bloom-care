@@ -9,7 +9,8 @@ import { useToast } from '@/hooks/use-toast';
 import { differenceInDays, format, parseISO } from 'date-fns';
 import { Scale, Info, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import EvidenceNote from '@/components/research/EvidenceNote';
 import { evidenceSpec } from '@/lib/evidenceTopics';
 import { healthTone } from '@/lib/medical-utils';
@@ -87,6 +88,8 @@ export default function PregnancyWeightTracker({ dueDate }: PregnancyWeightTrack
   const [todayValue, setTodayValue] = useState('');
 
   const accountVersion = useAccountDataVersion(user ? [SETUP_KEY(user.id), LOG_KEY(user.id)] : []);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(user?.id, user ? [SETUP_KEY(user.id), LOG_KEY(user.id)] : []);
   // Initial load from localStorage.
   useEffect(() => {
     if (!user) return;
@@ -291,6 +294,9 @@ export default function PregnancyWeightTracker({ dueDate }: PregnancyWeightTrack
     if (h !== null) setDraftHeight(d => d || shown(us ? h / 2.54 : h));
     if (pre !== null) setDraftPre(d => d || shown(us ? pre * 2.20462 : pre));
   }, [formOpen, user, setup.heightCm, setup.prePregKg, setup.unit, accountVersion]);
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your weight log just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
 
   return (
     <Card className="p-4 mb-4">

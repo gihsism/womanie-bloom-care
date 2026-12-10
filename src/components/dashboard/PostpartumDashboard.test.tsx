@@ -34,7 +34,7 @@ vi.mock('@/integrations/db/client', () => ({
   },
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
-vi.mock('@/lib/account-data', () => ({ pushAccountData: () => {}, useAccountDataVersion: () => 0 }));
+vi.mock('@/lib/account-data', () => ({ pushAccountData: () => {}, useAccountDataVersion: () => 0, useAccountDataLoadFailed: () => ({ failed: false, retry: () => {} }) }));
 vi.mock('./BabyTracker', () => ({ default: () => null }));
 vi.mock('./PostpartumLochiaCard', () => ({ default: () => null }));
 vi.mock('./PostpartumPelvicFloor', () => ({ default: () => null }));

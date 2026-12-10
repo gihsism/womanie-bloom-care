@@ -24,7 +24,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import { parsePillStatus, yesterdayPillUnanswered, pillPackDay, type PillStatus } from '@/lib/pillLog';
 import { PILL_TYPES, DEFAULT_PILL_TYPE, isPillType, hoursLateSince, vomitWindowHours, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, type PillType } from '@/lib/missedPill';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -120,8 +121,12 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
 
   const [signals, setSignals] = useState<SignalRow[]>([]);
   const [isLoadingSignals, setIsLoadingSignals] = useState(true);
+  // Pill history could not be read (offline...): no 0-day streak and empty 30 days.
+  const [signalsFailed, setSignalsFailed] = useState(false);
 
   const accountVersion = useAccountDataVersion(userId ? ['method', 'sideEffects', 'reminderTime', 'packStartDate', 'pillType'].map(k => lsKey(userId, k)) : []);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(userId, userId ? ['method', 'sideEffects', 'reminderTime', 'packStartDate', 'pillType'].map(k => lsKey(userId, k)) : []);
   // ─── Persisted preferences via localStorage ───
   useEffect(() => {
     if (!userId) return;
@@ -179,16 +184,17 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
     if (!userId) return;
     setIsLoadingSignals(true);
     try {
-      const { data } = await db
+      const { data, error } = await db
         .from('daily_health_signals')
         .select('signal_date, notes')
         .eq('user_id', userId)
         .gte('signal_date', format(subDays(new Date(), 60), 'yyyy-MM-dd'))
         .order('signal_date', { ascending: false });
-      setSignals(((data as SignalRow[]) || []));
+      setSignalsFailed(!!error);
+      if (!error) setSignals(((data as SignalRow[]) || []));
     } catch (e) {
       console.error('ContraceptionDashboard load error', e);
-      setSignals([]);
+      setSignalsFailed(true);
     } finally {
       setIsLoadingSignals(false);
     }
@@ -247,7 +253,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
 
   // Home asks "Yesterday's pill not ticked. Missed it?"; answer it here.
   const yesterday = format(subDays(new Date(), 1), 'yyyy-MM-dd');
-  const yesterdayUnanswered = useMemo(() => yesterdayPillUnanswered(signals, packDay), [signals, packDay]);
+  const yesterdayUnanswered = useMemo(() => !signalsFailed && yesterdayPillUnanswered(signals, packDay), [signals, packDay, signalsFailed]);
 
   const handleTakePill = async (status: PillStatus = 'on-time', day: string = today) => {
     if (!userId) return;
@@ -289,6 +295,9 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
     toast({ title: 'New pack started', description: 'Pack day reset to 1.' });
   };
 
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your contraception details just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
   return (
     <div className="space-y-5">
       {/* Current Method Card */}
@@ -355,7 +364,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
               {todayStatus === 'on-time' && '✓ Taken on time'}
               {todayStatus === 'late' && '⏰ Taken late'}
               {todayStatus === 'missed' && '⚠ Missed'}
-              {!todayStatus && 'Not logged'}
+              {!todayStatus && (signalsFailed ? '—' : 'Not logged')}
             </Badge>
           </div>
 
@@ -449,7 +458,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           {/* Streak & Pack Progress */}
           <div className="grid grid-cols-2 gap-3 mt-4">
             <div className="p-3 rounded-xl bg-muted/50 text-center">
-              {isLoadingSignals ? (
+              {isLoadingSignals || signalsFailed ? (
                 <p className="text-2xl font-bold text-muted-foreground">—</p>
               ) : (
                 <p className="text-2xl font-bold text-primary">{pillStreak}</p>
@@ -493,7 +502,9 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           {/* 30-day adherence calendar — gives a glanceable history that
               the streak number alone hides. Built from the same
               signals[] we already loaded; today's column is highlighted. */}
-          {(() => {
+          {signalsFailed ? (
+            <LoadFailed className="p-4 mt-4" message="We couldn't load your pill history just now. Check your connection and try again." onRetry={() => { void loadSignals(); }} />
+          ) : (() => {
             const days: { date: string; status: PillStatus | null; isToday: boolean }[] = [];
             const todayKey = today;
             for (let i = 29; i >= 0; i--) {

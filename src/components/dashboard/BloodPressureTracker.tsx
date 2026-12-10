@@ -8,7 +8,8 @@ import { useToast } from '@/hooks/use-toast';
 import { format, parseISO } from 'date-fns';
 import { Activity, AlertTriangle, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import EvidenceNote from '@/components/research/EvidenceNote';
 import { evidenceSpec } from '@/lib/evidenceTopics';
 import { healthTone } from '@/lib/medical-utils';
@@ -103,6 +104,8 @@ export default function BloodPressureTracker({ mode }: BloodPressureTrackerProps
   const [note, setNote] = useState('');
 
   const accountVersion = useAccountDataVersion([user ? STORAGE_KEY(user.id) : null]);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(user?.id, [user ? STORAGE_KEY(user.id) : null]);
   useEffect(() => {
     if (!user) return;
     try {
@@ -204,6 +207,9 @@ export default function BloodPressureTracker({ mode }: BloodPressureTrackerProps
   };
 
   if (!SHOWN_MODES.has(mode)) return null;
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your blood pressure readings just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
 
   return (
     <Card className="p-4 mb-4">

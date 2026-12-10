@@ -74,6 +74,14 @@ const INSERT_BLOCKED: Set<string> = new Set([
   'appointments',
 ]);
 
+// Tables whose upsert (insert-or-update) also sets updated_at = now() when
+// it updates an existing row, as a plain UPDATE always does. Only tables
+// known to have the column: daily_health_signals keeps created_at (first
+// save of the day) and updated_at (last save).
+const UPSERT_TOUCHES_UPDATED_AT: Set<string> = new Set([
+  'daily_health_signals',
+]);
+
 // Tables where an UPDATE may only touch the listed columns. Which party
 // may set which appointment status is checked per row by
 // checkAppointmentUpdate (api/_lib/appointment-update.ts); moving the slot
@@ -414,6 +422,11 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const values = keys.map(k => data[k]);
       const conflictKeys = conflictCol.split(',').map((c: string) => c.trim());
       const updateClauses = keys.filter(k => !conflictKeys.includes(k) && !cols.includes(k)).map(k => `${k} = EXCLUDED.${k}`);
+      // Saving a day's log again must move its "last saved" time; created_at
+      // keeps the first save (QA 2026-12-10: updated_at stayed at the first).
+      if (updateClauses.length && UPSERT_TOUCHES_UPDATED_AT.has(table) && !keys.includes('updated_at')) {
+        updateClauses.push('updated_at = now()');
+      }
       const placeholders = keys.map(() => `$${paramIdx++}`).join(', ');
       // The ownership check above only vets the INCOMING row. On conflict the
       // EXISTING row is updated, so it must also belong to the caller —

@@ -5,7 +5,7 @@ const authUser = { id: 'u1' };
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: authUser }) }));
 const toast = vi.fn();
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
-vi.mock('@/lib/account-data', () => ({ useAccountDataVersion: () => 0, pushAccountData: vi.fn() }));
+vi.mock('@/lib/account-data', () => ({ useAccountDataVersion: () => 0, useAccountDataLoadFailed: () => ({ failed: false, retry: () => {} }), pushAccountData: vi.fn() }));
 
 import PregnancyVaccinations from './PregnancyVaccinations';
 

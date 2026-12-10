@@ -6,7 +6,8 @@ import { useToast } from '@/hooks/use-toast';
 import { format, parseISO } from 'date-fns';
 import { Brain, RotateCcw, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import { EPDS_HISTORY_KEY, emitEpdsSaved } from '@/lib/epdsHistory';
 import EvidenceNote from '@/components/research/EvidenceNote';
 import { healthTone } from '@/lib/medical-utils';
@@ -149,6 +150,8 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
   const [answers, setAnswers] = useState<(number | null)[]>(Array(10).fill(null));
 
   const accountVersion = useAccountDataVersion([user ? STORAGE_KEY(user.id) : null]);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(user?.id, [user ? STORAGE_KEY(user.id) : null]);
   useEffect(() => {
     if (!user) return;
     try {
@@ -200,6 +203,9 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
   const lastInterp = useMemo(() => latest ? interpretation(latest.total, latest.flaggedItem10) : null, [latest]);
 
   if (mode !== 'postpartum' && mode !== 'pregnancy') return null;
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your mood check results just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
 
   return (
     <Card className="p-4 mb-4">

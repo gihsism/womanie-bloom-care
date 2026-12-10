@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -72,13 +72,18 @@ const SECTIONS: Array<{ icon: typeof Shield; title: string; body: string | strin
 
 export default function Privacy() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   usePublicPageMeta('/privacy');
+  // In the app she opens this from Me → Privacy & your data, so Back goes
+  // there (it went to Home, QA 2026-12-10). The public /privacy (store
+  // listing link) goes back to the start page.
+  const back = pathname.startsWith('/dashboard') ? '/dashboard/settings#privacy' : '/';
 
   return (
     <div className="min-h-screen bg-background">
       <div className="border-b border-border bg-card sticky top-0 z-10">
         <div className="px-4 py-3 flex items-center gap-3 max-w-3xl mx-auto">
-          <Button aria-label="Back" variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate('/dashboard')}>
+          <Button aria-label="Back" variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate(back)}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="flex-1 flex items-center gap-2">

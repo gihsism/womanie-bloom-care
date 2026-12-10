@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react';
 
 const auth = { user: { id: 'u1' } };
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataVersion: () => 0 }));
+vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataVersion: () => 0, useAccountDataLoadFailed: () => ({ failed: false, retry: () => {} }) }));
 let labs: Array<{ title: string; date_recorded: string }> = [];
 vi.mock('@/integrations/db/client', () => ({
   db: { from: () => ({ select: () => ({ eq: () => ({ eq: async () => ({ data: labs, error: null }) }) }) }) },

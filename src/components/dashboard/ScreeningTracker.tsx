@@ -8,7 +8,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Shield, Plus, Check, AlertCircle, CalendarClock, Undo2 } from 'lucide-react';
 import { format, addMonths, parseISO } from 'date-fns';
 import { SCREENING_SCHEDULE, SCREENINGS_KEY, screeningStatus, type ScreeningRecord, type ScreeningScope } from '@/lib/screenings';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import { cervicalKey, parseTests } from '@/lib/cervicalScreening';
 
 // Screening tracker for post-menopause / general adult preventive
@@ -57,6 +58,8 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
   const [cervicalDates, setCervicalDates] = useState<string[]>([]);
 
   const accountVersion = useAccountDataVersion([userId ? KEY(userId) : null, userId ? cervicalKey(userId) : null]);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(userId, [userId ? KEY(userId) : null, userId ? cervicalKey(userId) : null]);
   useEffect(() => {
     if (!userId) return;
     try {
@@ -122,6 +125,9 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
   const order: Record<string, number> = { overdue: 0, 'due-soon': 1, never: 2, 'up-to-date': 3 };
   items.sort((a, b) => order[a.status] - order[b.status]);
 
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your screenings just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
   return (
     <Card className="p-4 space-y-3">
       <div className="flex items-center justify-between">

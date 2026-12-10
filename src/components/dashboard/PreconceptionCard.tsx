@@ -3,7 +3,8 @@ import { Sprout, ChevronDown } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAuth } from '@/contexts/AuthContext';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import EvidenceNote from '@/components/research/EvidenceNote';
 import { evidenceSpec } from '@/lib/evidenceTopics';
 import { PREP_ITEMS, parseTicks, prepKey, progress } from '@/lib/preconception';
@@ -16,6 +17,8 @@ export default function PreconceptionCard({ mode }: { mode: string }) {
   const { user } = useAuth();
   const uid = user?.id ?? '';
   const version = useAccountDataVersion([uid ? prepKey(uid) : null]);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(uid, [uid ? prepKey(uid) : null]);
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState<boolean | null>(null);
   const baseId = useId();
@@ -26,6 +29,9 @@ export default function PreconceptionCard({ mode }: { mode: string }) {
   }, [uid, version]);
 
   if (!uid || mode !== 'conception') return null;
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your getting-ready list just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
 
   const { done, total } = progress(ticks);
   const expanded = open ?? done < total;

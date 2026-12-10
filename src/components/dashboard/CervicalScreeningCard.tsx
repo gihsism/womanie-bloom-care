@@ -9,7 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { DATE_FMT } from '@/lib/dateFormat';
 import { emitHealthDataChange } from '@/lib/data-events';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import { SCREENINGS_KEY } from '@/lib/screenings';
 import {
   AGE_TO, CERVICAL_STAGES, cervicalKey, cervicalState, parseTests,
@@ -42,6 +43,8 @@ export default function CervicalScreeningCard({ mode }: { mode: string }) {
   const { user } = useAuth();
   const uid = user?.id ?? '';
   const version = useAccountDataVersion([uid ? cervicalKey(uid) : null, uid ? `womanie_basic_info_${uid}` : null]);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(uid, [uid ? cervicalKey(uid) : null]);
   const [tests, setTests] = useState<CervicalTest[]>([]);
   const [age, setAge] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
@@ -59,6 +62,9 @@ export default function CervicalScreeningCard({ mode }: { mode: string }) {
 
   const state = useMemo(() => cervicalState(tests, age), [tests, age]);
   if (!uid || !CERVICAL_STAGES.includes(mode)) return null;
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your cervical screening tests just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
 
   const persist = (next: CervicalTest[]) => {
     try { localStorage.setItem(cervicalKey(uid), JSON.stringify(next)); } catch { setError('This browser could not save it.'); return; }

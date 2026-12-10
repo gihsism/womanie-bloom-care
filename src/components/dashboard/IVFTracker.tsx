@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { LoadFailed } from '@/components/LoadFailed';
 import { emitHealthDataChange, onHealthDataChange } from '@/lib/data-events';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,8 @@ const IVFTracker = ({ ivfStartDate, ivfPhase, onSetIVFStart, onUpdatePhase, with
   const [startDateInput, setStartDateInput] = useState('');
   const [selectedStartPhase, setSelectedStartPhase] = useState('prep');
   const [events, setEvents] = useState<IVFEvent[]>([]);
+  // Her treatment dates could not be read (offline...): an empty calendar would look like none.
+  const [eventsFailed, setEventsFailed] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -84,12 +87,13 @@ const IVFTracker = ({ ivfStartDate, ivfPhase, onSetIVFStart, onUpdatePhase, with
   // Load events
   const loadEvents = useCallback(async () => {
     if (!user) return;
-    const { data } = await db
+    const { data, error } = await db
       .from('ivf_events')
       .select('*')
       .eq('user_id', user.id)
       .order('event_date', { ascending: true });
-    if (data) setEvents(data as IVFEvent[]);
+    setEventsFailed(!!error);
+    if (!error && data) setEvents(data as IVFEvent[]);
   }, [user]);
 
   useEffect(() => { loadEvents(); }, [loadEvents]);
@@ -245,7 +249,11 @@ const IVFTracker = ({ ivfStartDate, ivfPhase, onSetIVFStart, onUpdatePhase, with
       </div>}
 
       {/* Treatment Calendar */}
-      <IVFCalendar events={events} onSelectDate={handleSelectDate} selectedDate={selectedDate} />
+      {eventsFailed ? (
+        <LoadFailed className="p-4" message="We couldn't load your treatment calendar just now. Check your connection and try again." onRetry={() => { void loadEvents(); }} />
+      ) : (
+        <IVFCalendar events={events} onSelectDate={handleSelectDate} selectedDate={selectedDate} />
+      )}
 
       {/* Event sheet */}
       <IVFEventSheet

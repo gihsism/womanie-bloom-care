@@ -309,3 +309,55 @@ export function useAccountDataVersion(localKeys: Array<string | null | undefined
   }, [joined]);
   return version;
 }
+
+/**
+ * Run the account sync again after it failed (offline, server error). A
+ * sync that worked is kept: later calls get the same result.
+ */
+export function retryAccountSync(userId: string): Promise<SyncResult> {
+  const p = syncs.get(userId);
+  if (!p) return syncAccountData(userId);
+  return p.then(r => {
+    if (r.ok) return r;
+    if (syncs.get(userId) === p) syncs.delete(userId);
+    return syncAccountData(userId);
+  });
+}
+
+function hasLocalValue(localKey: string): boolean {
+  const raw = safeGet(window.localStorage, localKey);
+  return raw !== null && raw !== '' && raw !== 'null';
+}
+
+/**
+ * For a card that shows her account-synced device data: true when this
+ * device holds none of it and the account could not be read (offline, or
+ * the read failed). The card then says it couldn't load instead of its
+ * empty state ("Add your last smear..."), which would look like an empty
+ * account (QA 2026-12-10). Device data that is there still shows. retry()
+ * runs the sync again; it also runs by itself when the phone is back online.
+ */
+export function useAccountDataLoadFailed(
+  userId: string | undefined | null,
+  localKeys: Array<string | null | undefined>,
+): { failed: boolean; retry: () => void } {
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const joined = localKeys.filter(Boolean).join('\n');
+  useEffect(() => {
+    if (!userId || !joined || typeof window === 'undefined') { setFailed(false); return; }
+    let live = true;
+    const run = attempt === 0 ? syncAccountData(userId) : retryAccountSync(userId);
+    void run.then(r => {
+      if (live) setFailed(!r.ok && !joined.split('\n').some(hasLocalValue));
+    });
+    return () => { live = false; };
+  }, [userId, joined, attempt]);
+  useEffect(() => {
+    if (!failed) return;
+    const again = () => setAttempt(a => a + 1);
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [failed]);
+  return { failed, retry: () => setAttempt(a => a + 1) };
+}

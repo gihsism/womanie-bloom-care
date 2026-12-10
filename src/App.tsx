@@ -29,6 +29,8 @@ import NotFound from "./pages/NotFound";
 const SelectUserType = lazy(() => import("./pages/auth/SelectUserType"));
 const PatientSignUp = lazy(() => import("./pages/auth/PatientSignUp"));
 const PatientLogIn = lazy(() => import("./pages/auth/PatientLogIn"));
+// Where the installed app opens (manifest start_url): dashboard or landing.
+const AppStart = lazy(() => import("./pages/AppStart"));
 const DoctorLogIn = lazy(() => import("./pages/auth/DoctorLogIn"));
 const DoctorSignUp = lazy(() => import("./pages/auth/DoctorSignUp"));
 const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword"));
@@ -128,6 +130,7 @@ const App = ({ Router = BrowserRouter }: { Router?: RouterComponent } = {}) => (
               <AppLockGate>
               <Routes>
                 <Route path="/" element={<Index />} />
+                <Route path="/start" element={<AppStart />} />
                 <Route path="/product" element={<Product />} />
                 <Route path="/for-patients" element={<ForPatients />} />
                 <Route path="/for-doctors" element={<ForDoctors />} />

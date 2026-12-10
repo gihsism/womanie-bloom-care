@@ -7,7 +7,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 const toasts = vi.hoisted(() => [] as string[]);
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: (t: { title: string }) => { toasts.push(t.title); } }) }));
-vi.mock('@/lib/account-data', () => ({ pushAccountData: () => {}, useAccountDataVersion: () => 0 }));
+vi.mock('@/lib/account-data', () => ({ pushAccountData: () => {}, useAccountDataVersion: () => 0, useAccountDataLoadFailed: () => ({ failed: false, retry: () => {} }) }));
 
 import ScreeningTracker from './ScreeningTracker';
 

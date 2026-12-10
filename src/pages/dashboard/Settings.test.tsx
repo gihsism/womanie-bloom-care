@@ -7,7 +7,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
 const toastFn = vi.fn();
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: toastFn }) }));
 vi.mock('@/hooks/useAttentionCount', () => ({ useAttentionCount: () => ({ total: 2 }) }));
-vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataVersion: () => 0 }));
+vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataVersion: () => 0, useAccountDataLoadFailed: () => ({ failed: false, retry: () => {} }) }));
 vi.mock('@/components/dashboard/MedicineLog', () => ({ default: () => <div>medicine-log</div> }));
 vi.mock('@/components/dashboard/ChartAccessLog', () => ({ default: () => <div>access-log</div> }));
 

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 const auth = vi.hoisted(() => ({ user: { id: 'u1' } }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataVersion: () => 0 }));
+vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataVersion: () => 0, useAccountDataLoadFailed: () => ({ failed: false, retry: () => {} }) }));
 vi.mock('@/components/research/EvidenceNote', () => ({ default: () => null }));
 
 import PreconceptionCard from './PreconceptionCard';
