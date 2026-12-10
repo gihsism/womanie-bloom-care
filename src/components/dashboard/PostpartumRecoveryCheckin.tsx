@@ -13,6 +13,7 @@ import {
   redFlagLabel, upsertCheckin, weekPostpartum,
   type CheckinEntry, type ItemTrend, type RedFlagId, type Score,
 } from '@/lib/postpartumRecovery';
+import { scrollBehavior } from '@/lib/motion';
 
 // Weekly one-minute recovery check for the first 12 weeks after birth:
 // bleeding, pain, wound/stitches, pelvic floor, sleep, mood. Red flags
@@ -62,7 +63,7 @@ function TrendDirection({ d }: { d: ItemTrend['direction'] }) {
 
 const goToMoodCheck = () => {
   const el = document.getElementById('mood-check');
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   else window.location.hash = 'mood-check';
 };
 

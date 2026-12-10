@@ -7,6 +7,7 @@ import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { onHealthDataChange } from '@/lib/data-events';
+import { scrollBehavior } from '@/lib/motion';
 
 // Three-step getting-started checklist for brand-new patient accounts.
 // Widget hides itself once all three are done, so it's invisible for
@@ -204,7 +205,7 @@ export default function GettingStarted() {
                   if (step.ctaHref.startsWith('#')) {
                     const id = step.ctaHref.slice(1);
                     document.getElementById(id)?.scrollIntoView({
-                      behavior: 'smooth',
+                      behavior: scrollBehavior(),
                       block: 'center',
                     });
                   } else {

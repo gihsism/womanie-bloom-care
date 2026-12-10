@@ -57,6 +57,7 @@ import { emitHealthDataChange } from '@/lib/data-events';
 import { currentFlagged, latestPerTest } from '@/lib/labFlags';
 import { chatErrorText, type ChatErrorKind, type ChatErrorState } from '@/lib/chatErrors';
 import { citedSources, linkCitations, splitSourcesFooter, stripSourcesFooter, stripUnknownCitations, type ChatSource } from '@/lib/research-sources';
+import { scrollBehavior } from '@/lib/motion';
 
 // `sources`: research-library items the server gave the model for this
 // answer (live replies); reloaded replies carry them in a text footer.
@@ -482,7 +483,7 @@ export default function AIDoctorChat() {
   }, [user, authLoading, navigate]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: scrollBehavior() });
   }, [messages]);
 
   // Load history from server on mount. If localStorage has a prior

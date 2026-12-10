@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { scrollBehavior } from '@/lib/motion';
 
 interface DaySignal {
   date: string;
@@ -70,7 +71,7 @@ const DailyLogSheet = ({
     const t = window.setTimeout(() => {
       document
         .getElementById(`daily-log-${activeTab}`)
-        ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        ?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
     }, 150);
     return () => window.clearTimeout(t);
   }, [open, activeTab]);

@@ -32,6 +32,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { scrollBehavior } from '@/lib/motion';
 
 interface MenopauseDashboardProps {
   isPostMenopause?: boolean;
@@ -600,7 +601,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
                   type="button"
                   onClick={() => {
                     if (resource.topic) navigate(`/library?stage=all&topic=${resource.topic}`);
-                    else if (resource.anchor) document.getElementById(resource.anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    else if (resource.anchor) document.getElementById(resource.anchor)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
                   }}
                   className="w-full flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted/60 transition-colors text-left"
                 >

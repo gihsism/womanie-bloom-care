@@ -27,6 +27,7 @@ import StageLabCards from '@/components/records/StageLabCards';
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
 import { normalizeLifeStage } from '@/lib/lifeStage';
 import { pregnancyStart } from '@/lib/labWindow';
+import { scrollBehavior } from '@/lib/motion';
 // IMPORTANT: These custom components provide AI-powered health analysis.
 // Do NOT remove these imports — they are used in the health records page below.
 // The ones inside the collapsed "More about your results" panel load right
@@ -447,7 +448,7 @@ export default function MedicalHistory() {
     // we try to scroll it into view.
     requestAnimationFrame(() => {
       const el = document.getElementById(`doc-card-${target}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     });
   }, [searchParams, documents]);
 

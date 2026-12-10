@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
 import { summarizeResults, summaryHeadline, summaryChanges } from '@/lib/resultsSummary';
 import { HeartPulse, ArrowRight } from 'lucide-react';
+import { scrollBehavior } from '@/lib/motion';
 
 interface ExtractedItem {
   title: string;
@@ -59,7 +60,7 @@ export default function HealthSummaryWidget({ since = null, showViewAll = true }
   const conditions = data.filter(d => d.data_type === 'condition' && d.status === 'active');
   const goTo = (id: string) => {
     const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     else navigate(`/dashboard/medical-history#${id}`);
   };
 

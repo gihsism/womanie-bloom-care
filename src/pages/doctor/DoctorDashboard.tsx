@@ -26,6 +26,7 @@ import DoctorSetupChecklist from '@/components/doctor/DoctorSetupChecklist';
 import BookingAlerts from '@/components/doctor/BookingAlerts';
 import { computeSetupSteps, type SetupScheduleRow, type SetupSettings } from '@/lib/doctorSetup';
 import type { DoctorAppointment, DoctorPatientConnection } from '@/lib/doctorDashboard';
+import { scrollBehavior } from '@/lib/motion';
 
 // Doctor home. Above the fold: name, "Your day" (today's and tomorrow's
 // visits), "Needs you" (max 3 rows of things to close or notice), ONE primary action ("Add a patient") and the patient list
@@ -140,7 +141,7 @@ const DoctorDashboard = () => {
     const tick = () => {
       const el = document.getElementById(anchor);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
         const focusable = el.matches('input,button,textarea,select,[role="switch"]')
           ? el
           : el.querySelector<HTMLElement>('input,button,textarea,select,[role="switch"]');

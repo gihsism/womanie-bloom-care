@@ -338,3 +338,20 @@ body::before {
     font-size: 16px;
   }
 }
+
+/* Reduce motion (WCAG 2.3.3): when the phone or computer is set to reduce
+   motion, animations and transitions end at once (fade-ins land visible,
+   pulsing dots and the calendar "today" ping stop). Loading spinners keep
+   turning, since they say "busy". Script-driven motion: src/lib/motion.ts. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

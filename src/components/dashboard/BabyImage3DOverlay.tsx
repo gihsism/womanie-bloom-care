@@ -1,4 +1,5 @@
 import { useRef, useCallback, useState, useEffect } from 'react';
+import { prefersReducedMotion } from '@/lib/motion';
 
 interface BabyImage3DOverlayProps {
   src: string;
@@ -37,8 +38,10 @@ const BabyImage3DOverlay = ({ src, week, onClose }: BabyImage3DOverlayProps) => 
     };
   }, []);
 
-  // Auto-rotate gently on mount
+  // Auto-rotate gently on mount, unless she asked for reduced motion
+  // (then the card stays still until she drags it).
   useEffect(() => {
+    if (prefersReducedMotion()) return;
     const animate = () => {
       if (autoRotateRef.current) {
         angleRef.current += 0.3;

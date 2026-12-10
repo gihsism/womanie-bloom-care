@@ -8,6 +8,7 @@ import { LoadFailed } from '@/components/LoadFailed';
 import EvidenceNote from '@/components/research/EvidenceNote';
 import { evidenceSpec } from '@/lib/evidenceTopics';
 import { PREP_ITEMS, parseTicks, prepKey, progress } from '@/lib/preconception';
+import { scrollBehavior } from '@/lib/motion';
 
 // "Getting ready for pregnancy" on the trying-to-conceive stage page: a
 // checklist she ticks off (lib/preconception.ts, Swiss sources there).
@@ -46,7 +47,7 @@ export default function PreconceptionCard({ mode }: { mode: string }) {
 
   const go = (to: string) => {
     const el = document.getElementById(to.replace(/^#/, ''));
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     else window.location.hash = to;
   };
 

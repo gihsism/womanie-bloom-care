@@ -32,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import MissedPillGuidance from './MissedPillGuidance';
 import MethodDatesCard from './contraception/MethodDatesCard';
 import { isMethodId } from '@/lib/contraceptionSchedule';
+import { scrollBehavior } from '@/lib/motion';
 
 const CONTRACEPTION_METHODS = [
   { id: 'pill', label: 'Birth Control Pill', emoji: '💊', effectiveness: '91-99%', schedule: 'Daily', description: 'Take at the same time every day for best protection.' },
@@ -684,7 +685,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           packDay={guidance.packDay}
           onChangePillType={() => {
             setGuidance(g => ({ ...g, open: false }));
-            document.getElementById('pill-type')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('pill-type')?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
           }}
         />
       )}
