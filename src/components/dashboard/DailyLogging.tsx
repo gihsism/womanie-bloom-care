@@ -128,6 +128,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
   const moodLabelId = useId();
   const dischargeLabelId = useId();
   const symptomsLabelId = useId();
+  const lochiaLabelId = useId();
   const painLimitedId = useId();
   const soakedId = useId();
   const clotsId = useId();
@@ -512,13 +513,15 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         {/* Lochia (postpartum bleeding) — first 6-8 weeks only */}
         {showLochia && (
           <div>
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
+            <Label id={lochiaLabelId} className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
               Lochia (postpartum bleeding)
             </Label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={lochiaLabelId}>
               {LOCHIA_OPTIONS.map(l => (
                 <button
                   key={l.value}
+                  type="button"
+                  aria-pressed={data.lochia === l.value}
                   onClick={() => update('lochia', data.lochia === l.value ? '' : l.value)}
                   className={`px-3 py-1.5 rounded-full text-xs border transition-all ${
                     data.lochia === l.value

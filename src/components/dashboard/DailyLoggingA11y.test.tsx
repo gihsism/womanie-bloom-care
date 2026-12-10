@@ -51,4 +51,13 @@ describe("today's log for screen readers", () => {
     const symptoms = screen.getByRole('group', { name: 'Symptoms' });
     expect(within(symptoms).getByRole('button', { name: 'Headache' })).toHaveAttribute('aria-pressed', 'false');
   });
+  it('after birth, lochia is a named group and the chosen amount is pressed (was colour only)', () => {
+    render(<DailyLogging selectedMode="postpartum" />);
+    const group = screen.getByRole('group', { name: 'Lochia (postpartum bleeding)' });
+    const spotting = within(group).getByRole('button', { name: 'Spotting' });
+    expect(spotting).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(spotting);
+    expect(spotting).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).getByRole('button', { name: 'None' })).toHaveAttribute('aria-pressed', 'false');
+  });
 });
