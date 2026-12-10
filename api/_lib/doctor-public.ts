@@ -99,3 +99,34 @@ export function publicSchedule(rows: unknown): PublicScheduleRow[] {
 // never shows, even if a flag was left behind.
 export const APPROVED_DOCTOR_SQL =
   `dp.is_verified = true AND COALESCE(dp.verification_status, 'approved') = 'approved'`;
+
+// Test-only doctors (doctor_profiles.is_test_only, migration 031) exist so
+// booking can be tried on the live site. Only a test account sees or books
+// one: an account whose email ends in @womanie.test (.test is a reserved
+// domain, RFC 2606; the e2e account is ux-review@womanie.test).
+export const TEST_ACCOUNT_DOMAIN = '@womanie.test';
+
+export function isTestAccountEmail(email: unknown): boolean {
+  return typeof email === 'string' && email.trim().toLowerCase().endsWith(TEST_ACCOUNT_DOMAIN);
+}
+
+/** True when the doctor row is marked test-only. Read defensively: missing column / NULL = a real doctor. */
+export function isTestOnlyDoctor(row: { is_test_only?: unknown } | null | undefined): boolean {
+  const v = row?.is_test_only;
+  return v === true || v === 'true';
+}
+
+// SQL fragment (alias dp): the doctor is not test-only. Read through
+// to_jsonb so the query works before migration 031 adds the column.
+export const NOT_TEST_ONLY_DOCTOR_SQL =
+  `COALESCE((to_jsonb(dp) ->> 'is_test_only')::boolean, false) = false`;
+
+/**
+ * The patient-facing filter (alias dp): approved, and, unless the viewer is
+ * a test account, not test-only. Fails closed: no email = a real patient.
+ */
+export function visibleDoctorSql(viewerEmail: unknown): string {
+  return isTestAccountEmail(viewerEmail)
+    ? APPROVED_DOCTOR_SQL
+    : `${APPROVED_DOCTOR_SQL} AND ${NOT_TEST_ONLY_DOCTOR_SQL}`;
+}

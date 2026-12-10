@@ -132,6 +132,23 @@ run costs one login (the iphone project logs out at the end; the desktop
 session is kept). `E2E_FRESH_LOGIN=1` forces new logins. If setup fails with
 `HTTP 429 Too many sign-in attempts`, wait for the time it reports.
 
+## Hidden test doctor (booking on the live site)
+
+`test-doctor@womanie.test` is a doctor only test accounts (emails ending
+`@womanie.test`) see in Find a doctor and can book; real patients never
+see her (`doctor_profiles.is_test_only`, migration 031). Set it up once per
+database, with the URL in the environment (the script never reads
+`.env.local`):
+
+```
+DATABASE_URL=... node scripts/apply-migration.mjs db/migrations/031_doctor_test_only.sql
+DATABASE_URL=... node scripts/seed-test-doctor.mjs          # dry run
+DATABASE_URL=... node scripts/seed-test-doctor.mjs --yes    # write
+```
+
+`TEST_DOCTOR_PASSWORD=...` also sets a password to sign in as her. Hours:
+Mon-Fri 08:00-18:00 Swiss time, 30-minute visits, price 0.
+
 ## Nightly run (GitHub Actions)
 
 `.github/workflows/nightly-e2e.yml` runs `npm run e2e` against

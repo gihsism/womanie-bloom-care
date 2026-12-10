@@ -2,7 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
-import { APPROVED_DOCTOR_SQL, publicConsultation, publicDoctor, publicSchedule } from '../../_lib/doctor-public.js';
+import { publicConsultation, publicDoctor, publicSchedule, visibleDoctorSql } from '../../_lib/doctor-public.js';
 
 // Patient-facing directory of verified doctors.
 //
@@ -12,6 +12,8 @@ import { APPROVED_DOCTOR_SQL, publicConsultation, publicDoctor, publicSchedule }
 // intent — the data is meant to be discoverable by any signed-in
 // patient. This endpoint returns the joined view, filtered to
 // verified+available, with only the doctor-surface fields exposed.
+// Test-only doctors (migration 031) are listed to test accounts
+// (@womanie.test) only.
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -33,7 +35,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
             -- to_jsonb so the directory keeps working before it is applied.
             to_jsonb(dp) ->> 'practice_address' AS practice_address
        FROM doctor_profiles dp
-      WHERE ${APPROVED_DOCTOR_SQL}
+      WHERE ${visibleDoctorSql(user.email)}
       LIMIT 500`,
     []
   );

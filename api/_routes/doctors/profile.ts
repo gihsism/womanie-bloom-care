@@ -3,7 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { nextFreeSlots } from '../../_lib/practice-time.js';
-import { APPROVED_DOCTOR_SQL, publicConsultation, publicDoctor, publicSchedule } from '../../_lib/doctor-public.js';
+import { publicConsultation, publicDoctor, publicSchedule, visibleDoctorSql } from '../../_lib/doctor-public.js';
 
 // A doctor's profile page as patients see it (GET ?doctor_id=): bio,
 // specialties, languages, practice address, visit types and price, and
@@ -11,7 +11,8 @@ import { APPROVED_DOCTOR_SQL, publicConsultation, publicDoctor, publicSchedule }
 // APPROVED doctor who has "Accept new bookings" on; anyone else is a 404,
 // so the page never tells a patient that a pending or paused doctor
 // exists. The response is built field by field (api/_lib/doctor-public)
-// and never carries email, phone, licence number or internal flags. Busy
+// and never carries email, phone, licence number or internal flags. A
+// test-only doctor (migration 031) is a 404 for everyone but test accounts. Busy
 // times are read as start + length only, no patient identity.
 
 const LOOKAHEAD_DAYS = 28;
@@ -44,7 +45,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
          FROM doctor_profiles dp
          JOIN consultation_settings cs ON cs.doctor_id = dp.user_id
         WHERE dp.user_id = $1
-          AND ${APPROVED_DOCTOR_SQL}
+          AND ${visibleDoctorSql(user.email)}
           AND cs.is_available = true`,
       [doctorId],
     ) as Array<Record<string, unknown>>;

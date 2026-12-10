@@ -88,6 +88,22 @@ describe('api/_routes/db security invariants', () => {
     expect((res._body as Record<string, string>).error).toMatch(/not writable/i);
   });
 
+  it('no account can set or clear is_test_only on doctor_profiles (hidden test doctor, migration 031)', async () => {
+    for (const operation of ['update', 'upsert'] as const) {
+      const res = mockRes();
+      const data = { is_test_only: false, full_name: 'Test Doctor' };
+      await handler(
+        mockReq({
+          table: 'doctor_profiles',
+          operation,
+          ...(operation === 'update' ? { updateData: data, filters: [['user_id', 'eq', SESSION_USER.id]] } : { upsertData: { user_id: SESSION_USER.id, ...data } }),
+        }),
+        res,
+      );
+      expect(res._status).toBe(403);
+    }
+  });
+
   it('a doctor cannot change the licence number the admin verified, and the UPDATE never runs', async () => {
     const res = mockRes();
     await handler(
