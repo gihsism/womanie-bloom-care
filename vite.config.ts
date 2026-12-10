@@ -111,7 +111,10 @@ export default defineConfig(() => ({
         // made the install download ~14 MB over mobile data for pictures
         // most users never open. They are cached on first view instead
         // (runtimeCaching below), so they still work offline once seen.
-        globIgnores: ["**/node_modules/**/*", "assets/*.{png,jpg,jpeg,webp}", "og-image.png"],
+        // The latin-ext font subsets (~88 KB) only download when text holds a
+        // glyph in their unicode-range (no app copy does; a user-typed name
+        // might): fetched on demand and cached on first use (runtimeCaching).
+        globIgnores: ["**/node_modules/**/*", "assets/*.{png,jpg,jpeg,webp}", "og-image.png", "fonts/*-latin-ext*.woff2"],
         // index.html is the pre-rendered landing page now; every route that
         // is not pre-rendered (dashboard, doctor area, auth...) opens the
         // empty app shell, exactly as before. "/" and "/about" etc. are
@@ -126,6 +129,14 @@ export default defineConfig(() => ({
             options: {
               cacheName: "womanie-images",
               expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 180 },
+            },
+          },
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/fonts/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "womanie-fonts",
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
             },
           },
           {
