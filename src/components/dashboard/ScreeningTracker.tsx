@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { Shield, Plus, Check, AlertCircle, CalendarClock } from 'lucide-react';
+import { Shield, Plus, Check, AlertCircle, CalendarClock, Undo2 } from 'lucide-react';
 import { format, addMonths, parseISO } from 'date-fns';
 import { SCREENING_SCHEDULE, SCREENINGS_KEY, screeningStatus, type ScreeningRecord, type ScreeningScope } from '@/lib/screenings';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
@@ -45,6 +45,11 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
   const userId = user?.id;
   const { toast } = useToast();
   const [records, setRecords] = useState<Record<string, ScreeningRecord>>({});
+  // The date chosen in each row's date box; saved only from the button.
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  // The date each row had before she marked it this time, so Undo puts it
+  // back (a test logged by mistake over an older one keeps the older one).
+  const [before, setBefore] = useState<Record<string, ScreeningRecord | undefined>>({});
 
   const accountVersion = useAccountDataVersion([userId ? KEY(userId) : null]);
   useEffect(() => {
@@ -72,6 +77,7 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
   };
 
   const markDone = (id: string, date: string) => {
+    if (!(id in before)) setBefore(b => ({ ...b, [id]: records[id] }));
     persist({ ...records, [id]: { lastDone: date } });
     const screening = SCREENING_SCHEDULE.find(s => s.id === id);
     if (screening) {
@@ -83,11 +89,22 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
     }
   };
 
+  // Undo the date marked here (back to the one before), or remove a saved
+  // date she no longer wants, as the cervical screening card does.
+  const undoDone = (id: string) => {
+    const next = { ...records };
+    const prev = id in before ? before[id] : undefined;
+    if (prev?.lastDone) next[id] = prev; else delete next[id];
+    persist(next);
+    setBefore(b => { const n = { ...b }; delete n[id]; return n; });
+  };
+
   const relevant = SCREENING_SCHEDULE.filter(s => s.scopes.includes(scope))
     .map(s => ({ ...s, description: DESCRIPTIONS[s.id] ?? '' }));
 
   // Status for each: never done / overdue / due soon / up to date.
   const today = new Date();
+  const todayStr = format(today, 'yyyy-MM-dd');
   const items = relevant.map(s => ({ s, ...screeningStatus(records[s.id], s.cadenceMonths, today) }));
 
   // Sort: overdue first, then due-soon, then never (so user sees what
@@ -162,24 +179,36 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
                     {s.description}
                   </p>
                   {lastDone && (
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      Last done {format(lastDone, DATE_FMT)}
-                      {nextDue && ` · Next due ${format(nextDue, 'MMM yyyy')}`}
+                    <p className="text-[10px] text-muted-foreground mt-1 flex items-center gap-2 flex-wrap">
+                      <span>
+                        Last done {format(lastDone, DATE_FMT)}
+                        {nextDue && ` · Next due ${format(nextDue, 'MMM yyyy')}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => undoDone(s.id)}
+                        className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:text-foreground"
+                        aria-label={s.id in before ? `Undo, ${s.label}` : `Remove the date for ${s.label}`}
+                      >
+                        <Undo2 className="h-3 w-3" />
+                        {s.id in before ? 'Undo' : 'Remove'}
+                      </button>
                     </p>
                   )}
                 </div>
               </div>
-              {/* Wraps on phones so the date stays readable and the button stays inside the card. */}
+              {/* Pick the date, then save it with the button (changing the
+                  date alone saves nothing). Wraps on phones so the date
+                  stays readable and the button stays inside the card. */}
               <div className="flex flex-wrap items-center gap-2">
                 <label className="flex flex-1 basis-[14rem] items-center gap-2 whitespace-nowrap text-[11px] text-muted-foreground">
-                  Mark as done on
+                  Done on
                   <input
                     type="date"
-                    max={format(new Date(), 'yyyy-MM-dd')}
-                    defaultValue={format(new Date(), 'yyyy-MM-dd')}
-                    onChange={(e) => {
-                      if (e.target.value) markDone(s.id, e.target.value);
-                    }}
+                    aria-label={`Date done, ${s.label}`}
+                    max={todayStr}
+                    value={chosen[s.id] ?? todayStr}
+                    onChange={(e) => setChosen(c => ({ ...c, [s.id]: e.target.value }))}
                     className="px-2 py-1 border rounded bg-background text-foreground text-xs flex-1 min-w-[7.5rem]"
                   />
                 </label>
@@ -187,10 +216,14 @@ const ScreeningTracker = ({ scope }: ScreeningTrackerProps) => {
                   size="sm"
                   variant="outline"
                   className="h-7 text-xs gap-1 shrink-0"
-                  onClick={() => markDone(s.id, format(new Date(), 'yyyy-MM-dd'))}
+                  disabled={!(chosen[s.id] ?? todayStr) || (chosen[s.id] ?? todayStr) > todayStr}
+                  onClick={() => {
+                    markDone(s.id, chosen[s.id] ?? todayStr);
+                    setChosen(c => { const n = { ...c }; delete n[s.id]; return n; });
+                  }}
                 >
                   <Plus className="h-3 w-3" />
-                  Done today
+                  {(chosen[s.id] ?? todayStr) === todayStr ? 'Done today' : 'Save date'}
                 </Button>
               </div>
             </li>
