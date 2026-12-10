@@ -64,6 +64,7 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 - Risk class: SAFE — internal logic
 - Priority: P0
 - Status: shipped — extracted-value INSERT now runs *before* the flip-current transaction (analyze-document.ts ~700), and the flip is wrapped in `sql.transaction([…])`, so a mid-flight kill leaves the partial analysis recoverable rather than orphaned.
+- Status: shipped (2026-12-10, re-checked against code) — the earlier fix still inserted the `document_analyses` row (is_current = FALSE) and the values *outside* the transaction, so a timeout or a failed values INSERT left a never-current row behind that showed up as an old version in history / "Download my data". Now the analysis id is minted server-side (`crypto.randomUUID()`) and the analysis row, the single multi-row values INSERT, the current-flag flip and the `health_documents` summary update run in ONE `sql.transaction`: all or nothing. Tests: api/analyze-document.pipeline.test.ts. Existing orphan rows in Neon were NOT cleaned up (see open question below).
 
 ---
 
@@ -142,6 +143,7 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 **14. JSON parse fallback silently degrades** — api/analyze-document.ts:417–428. On malformed JSON returns a generic summary with no structured data. Should retry Claude with "return valid JSON only" or fail loudly.
 - Status: shipped — `tryParseAnalysisJson` runs first; on miss, a second Claude call with an explicit "strict JSON only" message replays; if that also fails the handler returns 502 with `error: 'parse_failed'` and leaves any prior successful `ai_summary` intact (analyze-document.ts ~572-610).
+- Status: shipped (2026-12-10, gaps closed) — re-check found four holes: (1) the raw reply was written to `llm_cache` *before* parsing, so a malformed reply was replayed from cache on every re-analyze for 30 days; now a reply is cached only after it parses, and a malformed reply found in the cache is deleted on parse failure; (2) valid JSON of the wrong shape (array, null, number, string) passed as an "analysis" and saved an empty "Document analyzed." run; now only a JSON object counts; (3) a repair call that threw (upstream 4xx/5xx) gave a generic 500; now it is the same 502 `parse_failed`; (4) a null / string entry inside `extracted_data` threw on `item.data_type` and 500'd the whole analysis; such entries are skipped. Tests: api/analyze-document.pipeline.test.ts.
 
 **15. Duplicated `friendlyTestNames`** — in both `medical-utils.ts` and `MedicalHistory.tsx`; already drifting. Delete the duplicate.
 - Status: shipped — single source of truth at `src/lib/medical-utils.ts:53`; consumer at `friendlyTitle()` line 116. The MedicalHistory copy was removed.
@@ -165,6 +167,14 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 **19. "Today's date" is UTC** — analyze-document.ts:98. Patient timezone not considered.
 - Status: shipped — `req.body.timezone` accepted, `resolveToday(timezone)` resolves to the patient's local date with UTC fallback (analyze-document.ts:123, 132-170). Client sends `Intl.DateTimeFormat().resolvedOptions().timeZone` on every reanalysis call (MedicalHistory.tsx:790).
+
+**20. No user feedback during 30–120s AI calls** (executive summary, never numbered).
+- Status: shipped (verified 2026-12-10, no code change) — each document card in Health Records shows an "Analyzing…" spinner while `ai_summary` is empty, turns into "Analysis stalled · tap to retry" after 3 minutes (MedicalHistory.tsx ~1108), the page polls with backoff (#9) and refreshes on completion, and "Re-analyze all" shows an n/total progress bar. Stage-level progress (reading / extracting / saving) is not built: it needs a status column or a streaming reply and is a product call (open question below).
+
+**Open questions from the 2026-12-10 pass (product judgment, not decided):**
+- Old orphan `document_analyses` rows (never current, created by the pre-fix code) are still in Neon and appear as old versions in "Download my data". Delete them (rows that are not current and newer than the document's current analysis, or on documents with no current analysis), or keep them as history?
+- Should the upload toast / card show more than "Analyzing…", e.g. an expected time ("usually under 2 minutes") or real stages? Copy and whether it is worth a schema column are her call.
+- When an analysis fails fast (502 `parse_failed`, 500), the card still says "Analyzing…" until the 3-minute stalled state. Showing the failure at once needs a stored failure state (e.g. using `pending_jobs.last_error`); worth it?
 
 ---
 

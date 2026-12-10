@@ -52,26 +52,35 @@ async function hashRequest(data: string): Promise<string> {
 // The model's JSON is read field by field below without a schema.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnalysisJson = Record<string, any>;
-function tryParseAnalysisJson(raw: string): AnalysisJson | null {
-  if (!raw) return null;
+// Only a plain JSON object counts as an analysis: valid JSON of the wrong
+// shape (an array, a bare string, null, a number) would otherwise sail
+// through and be saved as an empty "Document analyzed." run.
+function asAnalysisObject(v: unknown): AnalysisJson | null {
+  return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as AnalysisJson) : null;
+}
+export function tryParseAnalysisJson(raw: unknown): AnalysisJson | null {
+  if (typeof raw !== 'string' || !raw) return null;
   const cleaned = raw.replace(/^```json?\s*/i, '').replace(/```\s*$/i, '').trim();
   try {
-    return JSON.parse(cleaned);
-  } catch {
-    // Sometimes the model wraps the object in prose. Fall back to the
-    // first { ... } we can find.
-    const start = cleaned.indexOf('{');
-    const end = cleaned.lastIndexOf('}');
-    if (start >= 0 && end > start) {
-      try {
-        return JSON.parse(cleaned.slice(start, end + 1));
-      } catch {
-        return null;
-      }
+    const whole = asAnalysisObject(JSON.parse(cleaned));
+    if (whole) return whole;
+  } catch { /* fall through to the brace trim */ }
+  // Sometimes the model wraps the object in prose. Fall back to the
+  // first { ... } we can find.
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      return asAnalysisObject(JSON.parse(cleaned.slice(start, end + 1)));
+    } catch {
+      return null;
     }
-    return null;
   }
+  return null;
 }
+
+const CACHE_UPSERT =
+  "INSERT INTO llm_cache (request_hash, response_text, model) VALUES ($1, $2, $3) ON CONFLICT (request_hash) DO UPDATE SET response_text = $2, created_at = now(), hit_count = 0, last_hit_at = NULL";
 
 // callAnthropicWithRetry now lives in api/_lib/anthropic.ts so the
 // summary/* endpoints can reuse the same retry semantics.
@@ -378,10 +387,12 @@ async function processWithAI(
   );
 
   let aiContent: string;
+  let fromCache = false;
 
   const t0 = Date.now();
   if (cached.length > 0 && cached[0].response_text) {
     logStage(documentId, 'llm_cache_hit', t0);
+    fromCache = true;
     aiContent = cached[0].response_text;
     await sql.query('UPDATE llm_cache SET hit_count = hit_count + 1, last_hit_at = now() WHERE request_hash = $1', [cacheKey]).catch(() => {});
   } else {
@@ -422,15 +433,9 @@ async function processWithAI(
       cacheReadInputTokens: usage.cache_read_input_tokens,
       cacheCreationInputTokens: usage.cache_creation_input_tokens,
     });
-
-    if (aiContent) {
-      // Reset created_at + hit_count on conflict so refreshing an expired
-      // entry restarts its 30-day clock and hit accounting (audit #8).
-      await sql.query(
-        "INSERT INTO llm_cache (request_hash, response_text, model) VALUES ($1, $2, $3) ON CONFLICT (request_hash) DO UPDATE SET response_text = $2, created_at = now(), hit_count = 0, last_hit_at = NULL",
-        [cacheKey, aiContent, SONNET_MODEL]
-      ).catch((e: unknown) => console.error('Cache store error:', e));
-    }
+    // The reply is cached only once it has parsed (below): caching it here
+    // meant a malformed reply was replayed from llm_cache on every retry
+    // for 30 days, so "re-analyze" could never get a fresh answer.
   }
 
   if (!aiContent) throw new Error('No AI response');
@@ -443,36 +448,50 @@ async function processWithAI(
   // rather than silently pretending we got structured data — better to
   // let the user re-analyze than to fake a successful run.
   let analysis = tryParseAnalysisJson(aiContent);
+  if (analysis && !fromCache) {
+    // Reset created_at + hit_count on conflict so refreshing an expired
+    // entry restarts its 30-day clock and hit accounting (audit #8).
+    await sql.query(CACHE_UPSERT, [cacheKey, aiContent, SONNET_MODEL])
+      .catch((e: unknown) => console.error('Cache store error:', e));
+  }
   if (!analysis) {
     console.warn(`JSON parse failed on first attempt for ${documentId}; asking Claude for strict JSON.`);
-    const fixResp = await callAnthropicWithRetry(apiKey, {
-      model: SONNET_MODEL,
-      max_tokens: 8000,
-      system: [
-        { type: 'text', text: STATIC_RULES, cache_control: { type: 'ephemeral' } },
-        { type: 'text', text: dynamicHeader },
-      ],
-      messages: [
-        ...(Array.isArray(userContent) ? [{ role: 'user', content: userContent }] : [{ role: 'user', content: userContent }]),
-        { role: 'assistant', content: aiContent.slice(0, 4000) },
-        { role: 'user', content: 'Your previous reply was not valid JSON. Return ONLY the JSON object described in the schema — no markdown fences, no prose before or after, no commentary. Start with { and end with }.' },
-      ],
-      thinking: SONNET_NO_THINKING,
-    });
-    const fixData = (await fixResp.json()) as ClaudeReply;
-    const fixContent: string = replyText(fixData) ?? '';
+    // A failing repair call (upstream down, 4xx) is the same outcome for
+    // her as a reply that still won't parse: a clear parse_failed, not a
+    // generic 500.
+    let fixContent = '';
+    try {
+      const fixResp = await callAnthropicWithRetry(apiKey, {
+        model: SONNET_MODEL,
+        max_tokens: 8000,
+        system: [
+          { type: 'text', text: STATIC_RULES, cache_control: { type: 'ephemeral' } },
+          { type: 'text', text: dynamicHeader },
+        ],
+        messages: [
+          ...(Array.isArray(userContent) ? [{ role: 'user', content: userContent }] : [{ role: 'user', content: userContent }]),
+          { role: 'assistant', content: aiContent.slice(0, 4000) },
+          { role: 'user', content: 'Your previous reply was not valid JSON. Return ONLY the JSON object described in the schema — no markdown fences, no prose before or after, no commentary. Start with { and end with }.' },
+        ],
+        thinking: SONNET_NO_THINKING,
+      });
+      const fixData = (await fixResp.json()) as ClaudeReply;
+      fixContent = replyText(fixData) ?? '';
+    } catch (fixErr) {
+      console.error('Strict-JSON repair call failed:', fixErr);
+    }
     analysis = tryParseAnalysisJson(fixContent);
     if (analysis) {
       // Overwrite the cache with the corrected content so we don't
       // replay the broken one on the next identical doc.
-      await sql.query(
-        "INSERT INTO llm_cache (request_hash, response_text, model) VALUES ($1, $2, $3) ON CONFLICT (request_hash) DO UPDATE SET response_text = $2, created_at = now(), hit_count = 0, last_hit_at = NULL",
-        [cacheKey, fixContent, SONNET_MODEL]
-      ).catch(() => {});
+      await sql.query(CACHE_UPSERT, [cacheKey, fixContent, SONNET_MODEL]).catch(() => {});
     }
   }
   if (!analysis) {
-    logStage(documentId, 'parse_failed', startedAt, { sample: aiContent.slice(0, 200) });
+    logStage(documentId, 'parse_failed', startedAt, { sample: aiContent.slice(0, 200), fromCache });
+    // Drop a malformed reply cached before replies were checked, so her
+    // next "re-analyze" asks Claude afresh instead of replaying it.
+    await sql.query('DELETE FROM llm_cache WHERE request_hash = $1', [cacheKey]).catch(() => {});
     const failureSummary = `⚠️ Analysis returned malformed output and could not be parsed. Please re-analyze this document. If the problem persists, the file may be corrupt or in an unsupported format.`;
     // Leave any prior successful analysis intact (don't overwrite
     // ai_summary on health_documents) — just tell the caller we failed
@@ -512,16 +531,13 @@ async function processWithAI(
   const analysisCategory = analysis.category || 'other';
   const model = SONNET_MODEL;
 
-  // Step 1: create a new document_analyses row in a pending state
-  // (is_current = FALSE). We only flip it to TRUE once all extracted
-  // data is written — so a crash mid-write leaves the prior analysis
-  // intact.
-  const analysisRow = await sql.query(
-    `INSERT INTO document_analyses (document_id, user_id, model, name, category, summary, is_current)
-     VALUES ($1, $2, $3, $4, $5, $6, FALSE) RETURNING id`,
-    [documentId, userId, model, analysisName, analysisCategory, enhancedSummary]
-  );
-  const analysisId = analysisRow[0].id as string;
+  // The new analysis id is minted here rather than RETURNed by an INSERT,
+  // so the analysis row, its extracted values and the current-flag flip
+  // can all go into ONE transaction (Step 4). Before, the row was inserted
+  // on its own first: a timeout or a failed values INSERT left a
+  // never-current document_analyses row (plus any values) behind that
+  // looked like an old version in her history and export (audit #5).
+  const analysisId = crypto.randomUUID();
 
   // Step 2 + 3: collect every extracted_data row we want to write
   // (lab results, conditions, medications, plus risk_screening items)
@@ -537,7 +553,11 @@ async function processWithAI(
       (analysis.extracted_data as AnalysisJson[]).flatMap(it => [it?.value, it?.reference_range])
         .map(v => (typeof v === 'string' ? v : null)),
     );
-    for (const item of analysis.extracted_data as AnalysisJson[]) {
+    for (const raw of analysis.extracted_data as unknown[]) {
+      // A stray null / string in the list would throw on item.data_type
+      // and 500 the whole analysis; skip it and keep the real results.
+      const item = asAnalysisObject(raw);
+      if (!item) continue;
       rows.push([
         userId, documentId, analysisId,
         item.data_type || 'other', normalizeTestTitle(item.title) || 'Unknown',
@@ -582,6 +602,20 @@ async function processWithAI(
       }
     }
   }
+  // Step 4: one transaction writes the analysis row, every extracted
+  // value in a single multi-row INSERT (audit #6), flips the current flag
+  // and updates the denormalized summary/name/category on
+  // health_documents. Either all of it lands or none of it does, so a
+  // crash or timeout leaves the prior analysis current and nothing
+  // half-written. Any prior analysis for this document becomes history;
+  // its extracted data remains queryable via document_analyses.
+  const writes = [
+    sql.query(
+      `INSERT INTO document_analyses (id, document_id, user_id, model, name, category, summary, is_current)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE)`,
+      [analysisId, documentId, userId, model, analysisName, analysisCategory, enhancedSummary]
+    ),
+  ];
   if (rows.length > 0) {
     const colCount = 12;
     const placeholders = rows
@@ -589,20 +623,15 @@ async function processWithAI(
         `(${Array.from({ length: colCount }, (_, c) => `$${rowIdx * colCount + c + 1}`).join(', ')})`
       )
       .join(', ');
-    const params = rows.flat();
-    await sql.query(
+    writes.push(sql.query(
       `INSERT INTO medical_extracted_data
          (user_id, document_id, analysis_id, data_type, title, value, unit, reference_range, status, date_recorded, notes, raw_data)
        VALUES ${placeholders}`,
-      params
-    );
+      rows.flat()
+    ));
   }
-
-  // Step 4: atomically flip the current-flag and update the denormalized
-  // summary/name/category on health_documents. Any prior analysis for
-  // this document becomes history; its extracted data remains queryable
-  // via document_analyses.
   await sql.transaction([
+    ...writes,
     sql`UPDATE document_analyses SET is_current = FALSE WHERE document_id = ${documentId} AND is_current = TRUE AND id != ${analysisId}`,
     sql`UPDATE document_analyses SET is_current = TRUE WHERE id = ${analysisId}`,
     sql`UPDATE health_documents SET ai_suggested_name = ${analysisName}, ai_suggested_category = ${analysisCategory}, ai_summary = ${enhancedSummary} WHERE id = ${documentId} AND user_id = ${userId}`,
