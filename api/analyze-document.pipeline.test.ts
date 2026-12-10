@@ -26,7 +26,7 @@ vi.mock('./_lib/anthropic.js', () => ({
   replyText: (d: { content?: Array<{ type: string; text?: string }> }) => d.content?.find(b => b.type === 'text')?.text,
 }));
 
-import handler, { tryParseAnalysisJson } from './analyze-document.js';
+import handler, { tryParseAnalysisJson, failureReasonFor } from './analyze-document.js';
 import { getAuthUser } from './_lib/auth.js';
 
 const USER = { id: 'user_1', email: 'a@test.com', sessionId: 's1' };
@@ -177,5 +177,102 @@ describe('analyze-document malformed replies (audit #14)', () => {
     await handler(req(), res);
     expect(res._status).toBe(502);
     expect(sqlCalls().some(s => /DELETE FROM llm_cache/.test(s))).toBe(true);
+  });
+});
+
+describe('analyze-document failure state for the card (audit #20 follow-up)', () => {
+  const failureWrites = () => query.mock.calls.filter(c => /INSERT INTO pending_jobs/.test(String(c[0])));
+  const clears = () => query.mock.calls.filter(c => /UPDATE pending_jobs SET last_error = NULL/.test(String(c[0])));
+
+  it('a reply that cannot be parsed stores "unreadable" on her own document only', async () => {
+    replies.push('Sorry, I cannot read this.', 'still not json');
+    const res = mockRes();
+    await handler(req(), res);
+    expect(res._status).toBe(502);
+    expect(failureWrites()).toHaveLength(1);
+    const [text, params] = failureWrites()[0] as [string, unknown[]];
+    // Owner-checked: the row is read from health_documents by id AND owner.
+    expect(text).toMatch(/FROM health_documents WHERE id = \$1 AND user_id = \$2/);
+    // Keeps the self-heal ledger's attempts/status; only the reason moves.
+    expect(text).toMatch(/DO UPDATE SET last_error = EXCLUDED\.last_error, updated_at = now\(\)/);
+    expect(params).toEqual(['doc_1', USER.id, 'unreadable']);
+  });
+
+  it('a busy AI service stores "busy"; the reply stays a generic 500', async () => {
+    // Two: an AI error on the file path falls through to the text path,
+    // which asks again (existing behaviour).
+    replies.push(new Error('AI request failed: 529'), new Error('AI request failed: 529'));
+    const res = mockRes();
+    await handler(req(), res);
+    expect(res._status).toBe(500);
+    expect((res._body as { error: string }).error).toBe('Analysis failed. Please try again.');
+    expect(failureWrites().map(c => (c[1] as unknown[])[2])).toEqual(['busy']);
+  });
+
+  it('a failed save stores the generic "error" reason, never the raw error text', async () => {
+    replies.push(GOOD);
+    transaction.mockRejectedValueOnce(new Error('connection reset by peer at 10.0.0.1'));
+    const res = mockRes();
+    await handler(req(), res);
+    expect(res._status).toBe(500);
+    expect(failureWrites().map(c => (c[1] as unknown[])[2])).toEqual(['error']);
+  });
+
+  it('a retry clears the stored failure when it starts, and a success records none', async () => {
+    replies.push(GOOD);
+    const res = mockRes();
+    await handler(req(), res);
+    expect(res._status).toBe(200);
+    expect(clears()).toHaveLength(1);
+    expect(clears()[0][1]).toEqual(['doc_1', USER.id]);
+    // Cleared only after the ownership check, before the AI call.
+    const order = sqlCalls();
+    const docCheck = order.findIndex(s => /SELECT file_path/.test(s));
+    expect(docCheck).toBeGreaterThanOrEqual(0);
+    expect(order.findIndex(s => /SET last_error = NULL/.test(s))).toBeGreaterThan(docCheck);
+    expect(failureWrites()).toHaveLength(0);
+  });
+
+  it('a document that is not hers records nothing and clears nothing', async () => {
+    query.mockImplementation((text: string) => Object.assign(Promise.resolve([]), { __sql: text, params: [] }));
+    const res = mockRes();
+    await handler(req(), res);
+    expect(res._status).toBe(404);
+    expect(failureWrites()).toHaveLength(0);
+    expect(clears()).toHaveLength(0);
+  });
+
+  it('hitting the daily limit stores "limit" for her document', async () => {
+    const { checkAndConsume } = await import('./_lib/ratelimit.js');
+    vi.mocked(checkAndConsume).mockResolvedValueOnce({ ok: false, remaining: 0, limit: 25, retryInSec: 600 } as never);
+    const prev = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = 'postgres://test';
+    const res = mockRes();
+    await handler(req(), res);
+    process.env.DATABASE_URL = prev;
+    expect(res._status).toBe(429);
+    expect(failureWrites().map(c => c[1])).toEqual([['doc_1', USER.id, 'limit']]);
+  });
+
+  it('recording the failure is best effort: a database error never changes the reply', async () => {
+    replies.push('nope', 'nope');
+    const base = query.getMockImplementation()!;
+    query.mockImplementation((text: string, params: unknown[] = []) =>
+      /INSERT INTO pending_jobs/.test(text) ? Promise.reject(new Error('db down')) : base(text, params));
+    const res = mockRes();
+    await handler(req(), res);
+    expect(res._status).toBe(502);
+  });
+});
+
+describe('failureReasonFor', () => {
+  it('maps exhausted AI retries to busy, a rejected file to unreadable, the rest to error', () => {
+    expect(failureReasonFor(new Error('AI request failed: 429'))).toBe('busy');
+    expect(failureReasonFor(new Error('AI request failed: 503'))).toBe('busy');
+    expect(failureReasonFor(new Error('AI request failed: 400'))).toBe('unreadable');
+    expect(failureReasonFor(new Error('AI request failed: 413'))).toBe('unreadable');
+    expect(failureReasonFor(new Error('AI request failed: 401'))).toBe('error');
+    expect(failureReasonFor(new Error('No AI response'))).toBe('error');
+    expect(failureReasonFor('weird')).toBe('error');
   });
 });
