@@ -59,6 +59,17 @@ describe('DocAnalysisStatus (Health Records document card)', () => {
     expect(screen.getByText('Analyzing…')).toBeInTheDocument();
   });
 
+  it('retry is a real button (keyboard-reachable), for both failed and stalled', () => {
+    const onRetry = vi.fn();
+    const { rerender } = render(<DocAnalysisStatus failureReason="busy" stalled={false} retrying={false} onRetry={onRetry} />);
+    const failed = screen.getByRole('button', { name: 'Analysis failed · tap to retry' });
+    expect(failed).toHaveAttribute('type', 'button');
+    fireEvent.click(failed);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    rerender(<DocAnalysisStatus failureReason={null} stalled retrying={false} onRetry={onRetry} />);
+    expect(screen.getByRole('button', { name: 'Analysis stalled · tap to retry' })).toBeInTheDocument();
+  });
+
   it('while a retry runs, an old failure or stalled state is not shown', () => {
     render(<DocAnalysisStatus failureReason="unreadable" stalled retrying onRetry={() => {}} />);
     expect(screen.getByText('Analyzing…')).toBeInTheDocument();

@@ -1134,19 +1134,28 @@ export default function MedicalHistory() {
 
                 return (
                   <div key={doc.id} id={`doc-card-${doc.id}`} className="scroll-mt-16">
-                    <button
-                      type="button"
-                      aria-expanded={isExpanded}
-                      onClick={() => setExpandedDocId(isExpanded ? null : doc.id)}
-                      className="w-full flex items-center gap-3 py-3 px-4 hover:bg-muted/30 transition-colors text-left"
-                    >
+                    {/* The row is a div so the "tap to retry" status can be its own
+                        button (no button inside a button). The expand button sits on
+                        the document name and stretches over the whole row (after:inset-0);
+                        the retry button sits above it (relative z-10). Same look. */}
+                    <div className="relative w-full flex items-center gap-3 py-3 px-4 hover:bg-muted/30 transition-colors text-left">
                       <div aria-hidden="true" className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
                         abnormals > 0 ? 'bg-destructive/70' : docResults.length > 0 ? 'bg-foreground/35' : 'bg-muted-foreground/40'
                       }`} />
                       <span className="text-base flex-shrink-0" aria-hidden="true">{categoryIcon}</span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{doc.ai_suggested_name || doc.file_name}</p>
-                        <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                        <p className="text-sm font-medium truncate">
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-describedby={`doc-meta-${doc.id}`}
+                            onClick={() => setExpandedDocId(isExpanded ? null : doc.id)}
+                            className="block w-full truncate text-left focus-visible:outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                          >
+                            {doc.ai_suggested_name || doc.file_name}
+                          </button>
+                        </p>
+                        <p id={`doc-meta-${doc.id}`} className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                           <span>{doc.uploaded_at ? format(new Date(doc.uploaded_at), DATE_FMT) : ''}</span>
                           {fromDoctor[doc.id] && (
                             <span className="text-primary font-medium">· From {fromDoctor[doc.id].doctor_name}</span>
@@ -1167,7 +1176,7 @@ export default function MedicalHistory() {
                         </p>
                       </div>
                       {isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0" /> : <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
-                    </button>
+                    </div>
 
                     {isExpanded && (
                       <div className="px-4 pb-4 bg-muted/20 border-t border-border/30">
