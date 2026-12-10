@@ -119,15 +119,17 @@ const DailyLogSheet = ({
           <div className="space-y-6 pb-8">
             {/* Symptoms Section */}
             <section className="space-y-3">
-              <h4 className="font-semibold text-sm flex items-center gap-2">
+              <h3 className="font-semibold text-sm flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-destructive" />
                 Symptoms
-              </h4>
+              </h3>
               <div className="grid grid-cols-4 gap-2">
                 {SYMPTOM_OPTIONS.map((symptom) => {
                   const isSelected = signal.symptoms.includes(symptom.value);
                   return (
                     <button
+                      type="button"
+                      aria-pressed={isSelected}
                       key={symptom.value}
                       onClick={() => toggleSymptom(symptom.value)}
                       className={cn(
@@ -138,7 +140,7 @@ const DailyLogSheet = ({
                           : "bg-muted/50 border-transparent hover:bg-muted"
                       )}
                     >
-                      <span className="text-2xl">{symptom.icon}</span>
+                      <span className="text-2xl" aria-hidden="true">{symptom.icon}</span>
                       <span className="text-xs font-medium">{symptom.label}</span>
                     </button>
                   );
@@ -148,15 +150,17 @@ const DailyLogSheet = ({
 
             {/* Mood Section */}
             <section id="daily-log-mood" className="space-y-3">
-              <h4 className="font-semibold text-sm flex items-center gap-2">
+              <h3 className="font-semibold text-sm flex items-center gap-2">
                 <Smile className="h-4 w-4 text-yellow-500" />
                 Mood
-              </h4>
+              </h3>
               <div className="grid grid-cols-3 gap-2">
                 {MOOD_OPTIONS.map((mood) => {
                   const isSelected = signal.mood.includes(mood.value);
                   return (
                     <button
+                      type="button"
+                      aria-pressed={isSelected}
                       key={mood.value}
                       onClick={() => toggleMood(mood.value)}
                       className={cn(
@@ -167,7 +171,7 @@ const DailyLogSheet = ({
                           : "bg-muted/50 border-transparent hover:bg-muted"
                       )}
                     >
-                      <span className="text-2xl">{mood.icon}</span>
+                      <span className="text-2xl" aria-hidden="true">{mood.icon}</span>
                       <span className="text-xs font-medium">{mood.label}</span>
                     </button>
                   );
@@ -177,10 +181,10 @@ const DailyLogSheet = ({
 
             {/* Intimacy Section */}
             <section id="daily-log-intimacy" className="space-y-3">
-              <h4 className="font-semibold text-sm flex items-center gap-2">
+              <h3 className="font-semibold text-sm flex items-center gap-2">
                 <Heart className="h-4 w-4 text-pink-500" />
                 Intimacy
-              </h4>
+              </h3>
               
               {signal.intercourse.length > 0 && (
                 <div className="space-y-2 mb-3">
@@ -214,7 +218,7 @@ const DailyLogSheet = ({
                   onClick={() => addIntercourse(true)}
                   className="h-12 rounded-xl"
                 >
-                  <span className="text-lg mr-2">🛡️</span>
+                  <span className="text-lg mr-2" aria-hidden="true">🛡️</span>
                   Protected
                 </Button>
                 <Button
@@ -222,7 +226,7 @@ const DailyLogSheet = ({
                   onClick={() => addIntercourse(false)}
                   className="h-12 rounded-xl"
                 >
-                  <span className="text-lg mr-2">⚠️</span>
+                  <span className="text-lg mr-2" aria-hidden="true">⚠️</span>
                   Unprotected
                 </Button>
               </div>
@@ -230,15 +234,17 @@ const DailyLogSheet = ({
 
             {/* Discharge Section */}
             <section id="daily-log-discharge" className="space-y-3">
-              <h4 className="font-semibold text-sm flex items-center gap-2">
+              <h3 className="font-semibold text-sm flex items-center gap-2">
                 <Droplet className="h-4 w-4 text-blue-500" />
                 Cervical Mucus
-              </h4>
+              </h3>
               <div className="grid grid-cols-2 gap-2">
                 {DISCHARGE_OPTIONS.map((option) => {
                   const isSelected = signal.discharge === option.value;
                   return (
                     <button
+                      type="button"
+                      aria-pressed={isSelected}
                       key={option.value}
                       onClick={() => onUpdateSignal({ discharge: option.value })}
                       className={cn(

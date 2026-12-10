@@ -73,7 +73,7 @@ const DayActionSheet = ({
         <div className="space-y-4 pb-6">
           {/* Period & Ovulation Actions */}
           <div className="space-y-2">
-            <h4 className="text-sm font-medium text-muted-foreground px-1">Cycle Tracking</h4>
+            <h3 className="text-sm font-medium text-muted-foreground px-1">Cycle Tracking</h3>
             
             {/* Period start button — not on a period day, and not during the
                 open period (again a cycle after it began: she forgot to end it) */}
@@ -204,7 +204,7 @@ const DayActionSheet = ({
 
           {/* Quick Log Actions */}
           <div className="space-y-2">
-            <h4 className="text-sm font-medium text-muted-foreground px-1">Log for this day</h4>
+            <h3 className="text-sm font-medium text-muted-foreground px-1">Log for this day</h3>
             <div className="grid grid-cols-4 gap-2">
               <button onClick={onLogSymptoms} className="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-muted/50 transition-colors">
                 <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">

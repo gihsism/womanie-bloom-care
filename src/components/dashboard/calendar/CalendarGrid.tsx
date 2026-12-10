@@ -284,6 +284,7 @@ const CalendarGrid = ({
                     onClick={() => onSelectDate(date)}
                     aria-label={calendarDayLabel(date, { type: dayType.type, isToday, logged: !!hasAnyData })}
                     aria-current={isToday ? 'date' : undefined}
+                    aria-pressed={!!isSelected}
                     className={cn(
                       "relative aspect-square flex flex-col items-center justify-center rounded-full transition-all duration-200",
                       "hover:scale-105 active:scale-95",
