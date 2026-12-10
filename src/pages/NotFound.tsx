@@ -1,5 +1,5 @@
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Home, ArrowLeft, Calendar, MessageSquare, FileText, Heart } from 'lucide-react';
@@ -52,19 +52,17 @@ const NotFound = () => {
 
         <div className="space-y-2">
           {visibleSuggestions.map((s) => (
-            <Card
-              key={s.path}
-              className="p-3 flex items-center gap-3 cursor-pointer hover:bg-muted/50 transition-colors"
-              onClick={() => navigate(s.path)}
-            >
-              <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                <s.icon className="h-4 w-4 text-primary" aria-hidden="true" />
-              </div>
-              <div className="text-left flex-1">
-                <p className="text-sm font-semibold">{s.label}</p>
-                <p className="text-xs text-muted-foreground">{s.description}</p>
-              </div>
-            </Card>
+            <Link key={s.path} to={s.path} className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+              <Card className="p-3 flex items-center gap-3 cursor-pointer hover:bg-muted/50 transition-colors">
+                <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <s.icon className="h-4 w-4 text-primary" aria-hidden="true" />
+                </div>
+                <div className="text-left flex-1">
+                  <p className="text-sm font-semibold">{s.label}</p>
+                  <p className="text-xs text-muted-foreground">{s.description}</p>
+                </div>
+              </Card>
+            </Link>
           ))}
         </div>
 

@@ -17,4 +17,9 @@ describe('NotFound', () => {
     const records = screen.getByText('Records');
     expect(back.compareDocumentPosition(records) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it('the page cards are keyboard links, not mouse-only cards', () => {
+    render(<MemoryRouter><NotFound /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: /Records/ })).toHaveAttribute('href', '/dashboard/medical-history');
+  });
 });

@@ -24,7 +24,11 @@ describe('IVF calendar days', () => {
 
 describe('no mouse-only cards on the patient screens', () => {
   it('every <Card onClick> is also a keyboard button (role, tabIndex, Enter/Space)', () => {
-    const files = import.meta.glob('/src/components/dashboard/**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    const files = {
+      ...import.meta.glob('/src/components/dashboard/**/*.tsx', { query: '?raw', import: 'default', eager: true }),
+      ...import.meta.glob(['/src/pages/Welcome.tsx', '/src/pages/NotFound.tsx'], { query: '?raw', import: 'default', eager: true }),
+    } as Record<string, string>;
+    expect(Object.keys(files)).toEqual(expect.arrayContaining(['/src/pages/Welcome.tsx', '/src/pages/NotFound.tsx']));
     const offenders: string[] = [];
     for (const [path, src] of Object.entries(files)) {
       if (path.includes('.test.')) continue;
