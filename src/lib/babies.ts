@@ -52,6 +52,33 @@ export function babyToLink<T extends BabyLike>(babies: T[], birthDate: string | 
   return null;
 }
 
+/** Growth entry data, as the baby tracker's growth chart reads it. */
+export interface BirthGrowthData { weight_g: number | null; length_cm: number | null; head_cm: null; source: 'birth_record' }
+
+/**
+ * The first point of the baby's growth chart, from the birth record's
+ * weight and length, at the birth date (noon, like a measurement added in
+ * the tracker). null when there is nothing to add, or when the chart
+ * already has an entry on that day (`growthDays`, her local
+ * 'YYYY-MM-DD'): her own entries are never duplicated or overwritten.
+ */
+export function birthGrowthEntry(
+  birthDate: string | null,
+  weightG: number | null,
+  lengthCm: number | null,
+  growthDays: string[],
+): { occurred_at: string; data: BirthGrowthData } | null {
+  const d = day(birthDate);
+  const w = weightG != null && Number.isFinite(weightG) && weightG > 0 ? weightG : null;
+  const l = lengthCm != null && Number.isFinite(lengthCm) && lengthCm > 0 ? lengthCm : null;
+  if (!d || (w === null && l === null)) return null;
+  if (growthDays.includes(d)) return null;
+  return {
+    occurred_at: new Date(`${d}T12:00:00`).toISOString(),
+    data: { weight_g: w, length_cm: l, head_cm: null, source: 'birth_record' },
+  };
+}
+
 /**
  * Show "Which baby is this?" on the birth record: no baby is linked yet,
  * she has several babies, and none of them can be linked on its own

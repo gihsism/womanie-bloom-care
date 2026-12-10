@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import DocumentUpload from '@/components/dashboard/DocumentUpload';
 import { ArrowLeft, Baby, Pill, FileText, Timer, Plus, Trash2, Check } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
-import { babyToLink, needsBabyChoice } from '@/lib/babies';
+import { babyToLink, birthGrowthEntry, needsBabyChoice } from '@/lib/babies';
 
 // Labour & birth record: birth details (birth_records + babies), medicines
 // given during labour (life_events 'labour_med'), contractions timed in
@@ -139,6 +139,22 @@ export default function BirthRecord() {
 
   const set = <K extends keyof BirthForm>(k: K, v: BirthForm[K]) => { setForm(f => ({ ...f, [k]: v })); setSaved(false); };
 
+  /** false only when reading or writing the growth chart failed. */
+  const addBirthGrowth = async (babyId: string, on: string | null, weightG: number | null, lengthCm: number | null): Promise<boolean> => {
+    if (!on || (weightG === null && lengthCm === null)) return true;
+    const { data, error: ge } = await db.from('life_events').select('occurred_at')
+      .eq('user_id', userId).eq('kind', 'baby_growth').eq('baby_id', babyId);
+    if (ge) return false;
+    const days = ((data ?? []) as Array<{ occurred_at: string }>).map(r => format(new Date(r.occurred_at), 'yyyy-MM-dd'));
+    const entry = birthGrowthEntry(on, weightG, lengthCm, days);
+    if (!entry) return true;
+    const { error: ie } = await db.from('life_events').insert({
+      user_id: userId, kind: 'baby_growth', occurred_at: entry.occurred_at, ended_at: null,
+      baby_id: babyId, data: JSON.stringify(entry.data),
+    }).select('*');
+    return !ie;
+  };
+
   const save = async () => {
     if (!userId) return;
     setSaving(true); setError(null);
@@ -153,6 +169,8 @@ export default function BirthRecord() {
       let linkedNow = false;
       let linked: { name: string | null; sex: string | null } | null = null;
       let keepBabyBirthDate = false;
+      // The day her baby's first growth point goes on.
+      let growthDate = birthDate;
       if (!babyId) {
         const { data: existing, error: le } = await db.from('babies').select('id, name, sex, birth_date')
           .eq('user_id', userId).order('created_at', { ascending: true });
@@ -167,7 +185,7 @@ export default function BirthRecord() {
           if (chosen) {
             babyId = chosen.id; linkedNow = true; linked = chosen;
             // Her chosen baby keeps the birth date the tracker already has.
-            if (chosen.birth_date) keepBabyBirthDate = true;
+            if (chosen.birth_date) { keepBabyBirthDate = true; growthDate = String(chosen.birth_date).slice(0, 10); }
           } else if (babyChoice !== 'new') {
             setError('Choose which baby this is, or "A new baby".');
             return;
@@ -220,6 +238,11 @@ export default function BirthRecord() {
         setForm(f => withLinked({ ...f, id: created.id, baby_id: babyId }));
       }
       setSaved(true);
+      // Birth weight and length become the first point of the baby's
+      // growth chart, unless the chart already has an entry that day.
+      if (babyId && !(await addBirthGrowth(babyId, growthDate, intOrNull(form.birth_weight_g), numOrNull(form.birth_length_cm)))) {
+        setError('Your birth details are saved, but the birth weight could not be added to the growth chart. Tap Save again to retry.');
+      }
     } catch {
       setError('Could not save. Check your connection and try again.');
     } finally {

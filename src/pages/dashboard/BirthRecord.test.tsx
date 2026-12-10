@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
   babies: [] as Array<Record<string, unknown>>,
   ops: [] as Op[],
   failBabyUpdate: false,
+  growth: [] as Array<Record<string, unknown>>,
+  failGrowthInsert: false,
 }));
 
 vi.mock('@/integrations/db/client', () => ({
@@ -25,6 +27,8 @@ vi.mock('@/integrations/db/client', () => ({
       chain.then = (ok: (v: unknown) => unknown) => {
         h.ops.push({ table, op, values, filters });
         if (op === 'update' && table === 'babies' && h.failBabyUpdate) return Promise.resolve({ data: null, error: { message: 'down' } }).then(ok);
+        if (op === 'insert' && table === 'life_events' && h.failGrowthInsert) return Promise.resolve({ data: null, error: { message: 'down' } }).then(ok);
+        if (op === 'select' && table === 'life_events') return Promise.resolve({ data: h.growth, error: null }).then(ok);
         if (op === 'insert') return Promise.resolve({ data: [{ id: `${table}-new`, ...values }], error: null }).then(ok);
         if (op === 'select' && table === 'babies') return Promise.resolve({ data: h.babies, error: null }).then(ok);
         return Promise.resolve({ data: [], error: null }).then(ok);
@@ -41,7 +45,7 @@ import BirthRecord from './BirthRecord';
 
 const renderIt = () => render(<MemoryRouter><BirthRecord /></MemoryRouter>);
 
-beforeEach(() => { h.babies = []; h.ops = []; h.failBabyUpdate = false; });
+beforeEach(() => { h.babies = []; h.ops = []; h.failBabyUpdate = false; h.growth = []; h.failGrowthInsert = false; });
 
 describe('BirthRecord: the baby she already added', () => {
   it('links her existing baby (same birth date) instead of adding a second one', async () => {
@@ -152,5 +156,57 @@ describe('BirthRecord: which baby is this?', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save birth details' }));
     await screen.findByText('Saved');
     expect(h.ops.find(o => o.table === 'birth_records' && o.op === 'insert')?.values?.baby_id).toBe('c');
+  });
+});
+
+describe('BirthRecord: birth weight and length start the growth chart', () => {
+  const fill = async () => {
+    fireEvent.change(await screen.findByLabelText('Baby’s name'), { target: { value: 'Mia' } });
+    fireEvent.change(screen.getByLabelText('Baby born'), { target: { value: '2026-11-30T08:15' } });
+    fireEvent.change(screen.getByLabelText('Weight (g)'), { target: { value: '3400' } });
+    fireEvent.change(screen.getByLabelText('Length (cm)'), { target: { value: '50,5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save birth details' }));
+    await screen.findByText('Saved');
+  };
+  const growthInserts = () => h.ops.filter(o => o.table === 'life_events' && o.op === 'insert');
+
+  it('adds the first growth point at the birth date', async () => {
+    h.babies = [{ id: 'b1', name: 'Mia', sex: 'Girl', birth_date: '2026-11-30' }];
+    renderIt();
+    await fill();
+    await waitFor(() => expect(growthInserts()).toHaveLength(1));
+    const v = growthInserts()[0].values!;
+    expect(v.kind).toBe('baby_growth');
+    expect(v.baby_id).toBe('b1');
+    expect(v.occurred_at).toBe(new Date('2026-11-30T12:00:00').toISOString());
+    expect(JSON.parse(v.data as string)).toEqual({ weight_g: 3400, length_cm: 50.5, head_cm: null, source: 'birth_record' });
+  });
+
+  it('never duplicates or overwrites an entry she already has on the birth date', async () => {
+    h.babies = [{ id: 'b1', name: 'Mia', sex: 'Girl', birth_date: '2026-11-30' }];
+    h.growth = [{ occurred_at: new Date('2026-11-30T09:00:00').toISOString() }];
+    renderIt();
+    await fill();
+    await waitFor(() => expect(h.ops.some(o => o.table === 'life_events' && o.op === 'select')).toBe(true));
+    await new Promise(r => setTimeout(r, 30));
+    expect(growthInserts()).toHaveLength(0);
+    expect(h.ops.some(o => o.table === 'life_events' && o.op === 'update')).toBe(false);
+  });
+
+  it('nothing is added without a weight or length', async () => {
+    h.babies = [{ id: 'b1', name: 'Mia', sex: 'Girl', birth_date: '2026-11-30' }];
+    renderIt();
+    fireEvent.change(await screen.findByLabelText('Baby born'), { target: { value: '2026-11-30T08:15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save birth details' }));
+    await screen.findByText('Saved');
+    expect(h.ops.some(o => o.table === 'life_events')).toBe(false);
+  });
+
+  it('says so when the growth point could not be saved', async () => {
+    h.babies = [{ id: 'b1', name: 'Mia', sex: 'Girl', birth_date: '2026-11-30' }];
+    h.failGrowthInsert = true;
+    renderIt();
+    await fill();
+    expect(await screen.findByText(/could not be added to the growth chart/)).toBeInTheDocument();
   });
 });
