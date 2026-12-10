@@ -40,6 +40,60 @@ function logStage(
   console.log(JSON.stringify(record));
 }
 
+// Fast-failure state for the document card (audit #20 follow-up). A failed
+// run stores a short reason code in pending_jobs.last_error (the retry
+// ledger, migration 005), so Health Records can say "Analysis failed · tap
+// to retry" at once instead of "Analyzing…" until the 3-minute stalled
+// state. Only these codes are ever written here; /api/docs/analysis-status
+// maps anything else to 'error', so no raw error text reaches her.
+export type AnalysisFailureReason = 'unreadable' | 'busy' | 'limit' | 'error';
+
+// Which plain reason a thrown error stands for. callAnthropicWithRetry
+// throws "AI request failed: <status>" once its retries are spent.
+export function failureReasonFor(err: unknown): AnalysisFailureReason {
+  const m = /AI request failed: (\d{3})/.exec(err instanceof Error ? err.message : '');
+  if (!m) return 'error';
+  const status = Number(m[1]);
+  if (status === 429 || status >= 500) return 'busy';
+  // A 400/413 from Claude on a document is the file itself (too large,
+  // corrupt, an image format it can't open).
+  if (status === 400 || status === 413) return 'unreadable';
+  return 'error';
+}
+
+// Best effort: the failure is recorded only on the owner's own document
+// (the INSERT reads the row from health_documents), never breaks the
+// reply, and keeps attempts/status so the self-heal retry cap (#18) is
+// unchanged. updated_at moves, so the self-heal scan waits its grace period.
+export async function recordAnalysisFailure(
+  sql: NeonSql, documentId: unknown, ownerId: string, reason: AnalysisFailureReason,
+): Promise<void> {
+  if (typeof documentId !== 'string' || !documentId) return;
+  try {
+    await sql.query(
+      `INSERT INTO pending_jobs (document_id, user_id, status, attempts, last_error)
+       SELECT id, user_id, 'pending', 0, $3 FROM health_documents WHERE id = $1 AND user_id = $2
+       ON CONFLICT (document_id) DO UPDATE SET last_error = EXCLUDED.last_error, updated_at = now()`,
+      [documentId, ownerId, reason],
+    );
+  } catch (e) {
+    console.error('Recording analysis failure failed:', e);
+  }
+}
+
+// A new run starts: drop the stored failure so the card shows "Analyzing…"
+// again (also after a reload) until this run succeeds or fails.
+async function clearAnalysisFailure(sql: NeonSql, documentId: string, ownerId: string): Promise<void> {
+  try {
+    await sql.query(
+      'UPDATE pending_jobs SET last_error = NULL WHERE document_id = $1 AND user_id = $2 AND last_error IS NOT NULL',
+      [documentId, ownerId],
+    );
+  } catch (e) {
+    console.error('Clearing analysis failure failed:', e);
+  }
+}
+
 async function hashRequest(data: string): Promise<string> {
   const encoder = new TextEncoder();
   const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(data));
@@ -97,6 +151,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
   const rate = await checkAndConsume('analyze-document', sessionUser.id, 25);
   if (!rate.ok) {
+    if (process.env.DATABASE_URL) {
+      await recordAnalysisFailure(neon(process.env.DATABASE_URL), req.body?.documentId, sessionUser.id, 'limit');
+    }
     return res.status(429).json({
       error: `Daily analysis limit reached (${rate.limit}). Try again in ${Math.ceil(rate.retryInSec / 60)} minutes.`,
       retryInSec: rate.retryInSec,
@@ -110,6 +167,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     userId: sessionUser.id,
   });
 
+  // Set once the document is known to be the owner's, so a failure below
+  // can be shown on her card (recordAnalysisFailure).
+  let owned: { sql: NeonSql; documentId: string; userId: string } | null = null;
   try {
     const sql = neon(process.env.DATABASE_URL!);
     const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
@@ -150,6 +210,8 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (docRows.length === 0) {
       return res.status(404).json({ error: 'Document not found' });
     }
+    owned = { sql, documentId, userId };
+    await clearAnalysisFailure(sql, documentId, userId);
     const filePath = docRows[0].file_path as string | null;
     const fileName = (docRows[0].file_name as string | null) ?? req.body.fileName ?? '';
     const mimeType = (docRows[0].mime_type as string | null) ?? req.body.mimeType ?? '';
@@ -176,69 +238,75 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     // their file into this account (same rule as /api/docs/file).
     let documentText = '';
     if (filePath && isOwnBlobUrl(filePath, userId)) {
+      // Only the file read is allowed to fail softly (then the text path
+      // below says no text could be extracted). An AI or database failure
+      // on the PDF/image path must not be caught here: it used to fall
+      // through to a second AI call on placeholder text, which could save an
+      // almost empty analysis and hid the real failure reason.
+      let buffer: Buffer | null = null;
       try {
-        const buffer = await readBlobBuffer(filePath);
-        if (buffer) {
-
-          // iPhone HEIC/HEIF: Claude vision can't read it, so decode to
-          // JPEG first (pure-JS, ~1-3s per photo — acceptable inside a
-          // 300s budget). On decode failure fall through with the
-          // original mime so the error surfaces as the usual unreadable-
-          // format path instead of a hard 500.
-          let effectiveMime = mimeType;
-          let effectiveBuffer = Buffer.from(buffer);
-          const looksHeic =
-            mimeType === 'image/heic' || mimeType === 'image/heif' ||
-            /\.heic$|\.heif$/i.test(fileName || '');
-          if (looksHeic) {
-            try {
-              const jpeg = await heicConvert({ buffer: effectiveBuffer, format: 'JPEG', quality: 0.85 });
-              effectiveBuffer = Buffer.from(jpeg);
-              effectiveMime = 'image/jpeg';
-            } catch (heicErr) {
-              console.error('HEIC decode failed, sending original:', heicErr);
-            }
-          }
-          const base64 = effectiveBuffer.toString('base64');
-
-          // Fetch patient context
-          const profiles = await sql.query('SELECT life_stage, pregnancy_due_date, ivf_phase FROM profiles WHERE id = $1', [userId]);
-          const profile = profiles[0];
-          let patientContext = '';
-          if (profile) {
-            if (profile.life_stage) patientContext += `Patient life stage: ${profile.life_stage}. `;
-            if (profile.life_stage === 'pregnancy' && profile.pregnancy_due_date) patientContext += `Currently pregnant, due date: ${profile.pregnancy_due_date}. `;
-          }
-
-          const today = resolveToday(timezone);
-          const dynamicHeader = buildDynamicHeader(today, patientContext);
-
-          let userContent: Array<Record<string, unknown>>;
-
-          if (mimeType === 'application/pdf') {
-            // Send PDF natively to Claude — it can read PDFs directly
-            userContent = [
-              { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
-              { type: 'text', text: `Analyze this medical document "${fileName}". Read every page carefully. Extract EVERY test result as a separate item — lab reports contain tables with many values. A typical blood test has 10-25 results.\n\n${patientContext}` },
-            ];
-          } else if (['image/jpeg', 'image/png', 'image/jpg', 'image/webp'].includes(effectiveMime)) {
-            // Send image to Claude vision
-            userContent = [
-              { type: 'image', source: { type: 'base64', media_type: effectiveMime, data: base64 } },
-              { type: 'text', text: `Analyze this medical document image "${fileName}". Extract EVERY test result you can see in the image.\n\n${patientContext}` },
-            ];
-          } else {
-            documentText = buffer.toString('utf8');
-            // Fall through to text processing below
-            userContent = [];
-          }
-
-          if (userContent.length > 0) {
-            return await processWithAI(sql, ANTHROPIC_API_KEY, dynamicHeader, userContent, documentId, userId, fileName, res, startedAt);
-          }
-        }
+        buffer = await readBlobBuffer(filePath);
       } catch (e) {
         console.error('File download error:', e);
+      }
+      if (buffer) {
+
+        // iPhone HEIC/HEIF: Claude vision can't read it, so decode to
+        // JPEG first (pure-JS, ~1-3s per photo — acceptable inside a
+        // 300s budget). On decode failure fall through with the
+        // original mime so the error surfaces as the usual unreadable-
+        // format path instead of a hard 500.
+        let effectiveMime = mimeType;
+        let effectiveBuffer = Buffer.from(buffer);
+        const looksHeic =
+          mimeType === 'image/heic' || mimeType === 'image/heif' ||
+          /\.heic$|\.heif$/i.test(fileName || '');
+        if (looksHeic) {
+          try {
+            const jpeg = await heicConvert({ buffer: effectiveBuffer, format: 'JPEG', quality: 0.85 });
+            effectiveBuffer = Buffer.from(jpeg);
+            effectiveMime = 'image/jpeg';
+          } catch (heicErr) {
+            console.error('HEIC decode failed, sending original:', heicErr);
+          }
+        }
+        const base64 = effectiveBuffer.toString('base64');
+
+        // Fetch patient context
+        const profiles = await sql.query('SELECT life_stage, pregnancy_due_date, ivf_phase FROM profiles WHERE id = $1', [userId]);
+        const profile = profiles[0];
+        let patientContext = '';
+        if (profile) {
+          if (profile.life_stage) patientContext += `Patient life stage: ${profile.life_stage}. `;
+          if (profile.life_stage === 'pregnancy' && profile.pregnancy_due_date) patientContext += `Currently pregnant, due date: ${profile.pregnancy_due_date}. `;
+        }
+
+        const today = resolveToday(timezone);
+        const dynamicHeader = buildDynamicHeader(today, patientContext);
+
+        let userContent: Array<Record<string, unknown>>;
+
+        if (mimeType === 'application/pdf') {
+          // Send PDF natively to Claude — it can read PDFs directly
+          userContent = [
+            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
+            { type: 'text', text: `Analyze this medical document "${fileName}". Read every page carefully. Extract EVERY test result as a separate item — lab reports contain tables with many values. A typical blood test has 10-25 results.\n\n${patientContext}` },
+          ];
+        } else if (['image/jpeg', 'image/png', 'image/jpg', 'image/webp'].includes(effectiveMime)) {
+          // Send image to Claude vision
+          userContent = [
+            { type: 'image', source: { type: 'base64', media_type: effectiveMime, data: base64 } },
+            { type: 'text', text: `Analyze this medical document image "${fileName}". Extract EVERY test result you can see in the image.\n\n${patientContext}` },
+          ];
+        } else {
+          documentText = buffer.toString('utf8');
+          // Fall through to text processing below
+          userContent = [];
+        }
+
+        if (userContent.length > 0) {
+          return await processWithAI(sql, ANTHROPIC_API_KEY, dynamicHeader, userContent, documentId, userId, fileName, res, startedAt);
+        }
       }
     }
 
@@ -263,6 +331,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
   } catch (error) {
     console.error('analyze-document error:', error);
+    if (owned) await recordAnalysisFailure(owned.sql, owned.documentId, owned.userId, failureReasonFor(error));
     // Full detail stays in the log; the client gets no internal text.
     return res.status(500).json({ error: 'Analysis failed. Please try again.' });
   }
@@ -492,6 +561,7 @@ async function processWithAI(
     // Drop a malformed reply cached before replies were checked, so her
     // next "re-analyze" asks Claude afresh instead of replaying it.
     await sql.query('DELETE FROM llm_cache WHERE request_hash = $1', [cacheKey]).catch(() => {});
+    await recordAnalysisFailure(sql, documentId, userId, 'unreadable');
     const failureSummary = `⚠️ Analysis returned malformed output and could not be parsed. Please re-analyze this document. If the problem persists, the file may be corrupt or in an unsupported format.`;
     // Leave any prior successful analysis intact (don't overwrite
     // ai_summary on health_documents) — just tell the caller we failed

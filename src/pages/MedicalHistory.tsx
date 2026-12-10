@@ -4,6 +4,8 @@ import { usePrompt } from '@/components/PromptDialog';
 import { deleteDocumentConfirm } from '@/lib/confirmCopy';
 import { lazy, Suspense, useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import ReportChanges from '@/components/records/ReportChanges';
+import { DocAnalysisStatus } from '@/components/records/DocAnalysisStatus';
+import { fetchAnalysisFailures, withoutFailure, type AnalysisFailures } from '@/lib/analysisStatus';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { localDay } from '@/hooks/useStageProfile';
@@ -383,6 +385,9 @@ export default function MedicalHistory() {
   const { user, loading: authLoading } = useAuth();
   const [medicalData, setMedicalData] = useState<MedicalDataItem[]>([]);
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
+  // Documents whose last analysis run failed (id -> plain reason code), so
+  // their card says "Analysis failed · tap to retry" at once.
+  const [analysisFailures, setAnalysisFailures] = useState<AnalysisFailures>({});
   // Documents a connected doctor sent into her Records: id -> who + note.
   const [fromDoctor, setFromDoctor] = useState<Record<string, { doctor_name: string; note: string | null }>>({});
   const [lifeStage, setLifeStage] = useState<string | null>(null);
@@ -509,6 +514,16 @@ export default function MedicalHistory() {
       if (medRes.data) setMedicalData(medRes.data as MedicalDataItem[]);
       if (docRes.data) setDocuments(docRes.data);
       setLoadFailed(Boolean(docRes.error));
+      // Only asked while a card is waiting for its analysis. null = status
+      // not loaded: keep what the cards showed before.
+      if (Array.isArray(docRes.data)) {
+        if ((docRes.data as DocumentInfo[]).some(d => !d.ai_summary)) {
+          const failures = await fetchAnalysisFailures();
+          if (failures) setAnalysisFailures(failures);
+        } else {
+          setAnalysisFailures({});
+        }
+      }
       // "From Dr X" labels. Best effort: without them the list still works.
       fetchDoctorSentDocuments().then(list => {
         const map: Record<string, { doctor_name: string; note: string | null }> = {};
@@ -589,8 +604,10 @@ export default function MedicalHistory() {
       }
     }
     prevPendingRef.current = pendingIds;
+    // A failed analysis won't finish on its own: stop polling for it.
+    const waitingIds = [...pendingIds].filter(id => !analysisFailures[id]);
 
-    if (pendingIds.size === 0 || !user) {
+    if (waitingIds.length === 0 || !user) {
       pendingSinceRef.current = null;
       return;
     }
@@ -614,7 +631,7 @@ export default function MedicalHistory() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [documents, user, fetchData]);
+  }, [documents, analysisFailures, user, fetchData]);
 
   // Listen for external data changes (e.g. other pages' DocumentUpload)
   // and refetch our own list.
@@ -680,6 +697,8 @@ export default function MedicalHistory() {
   const reanalyzeOne = async (doc: DocumentInfo) => {
     if (!user) return;
     setReanalyzingDoc(doc.id);
+    // A retry starts from a clean card: "Analyzing…", not the old failure.
+    setAnalysisFailures(prev => withoutFailure(prev, doc.id));
     try {
       // Re-analysis is now non-destructive: the backend writes a new
       // document_analyses row and only flips the current flag on success.
@@ -692,6 +711,8 @@ export default function MedicalHistory() {
     } catch (err) {
       console.error('Re-analysis failed:', err);
       toast({ variant: 'destructive', title: 'Error', description: 'Analysis failed for this document.' });
+      // Picks up the stored reason, so the card shows why at once.
+      await fetchData();
     } finally {
       setReanalyzingDoc(null);
     }
@@ -1124,19 +1145,13 @@ export default function MedicalHistory() {
                           {fromDoctor[doc.id] && (
                             <span className="text-primary font-medium">· From {fromDoctor[doc.id].doctor_name}</span>
                           )}
-                          {analysisStalled ? (
-                            <span
-                              className="inline-flex items-center gap-1 text-destructive font-medium cursor-pointer hover:underline"
-                              onClick={(e) => { e.stopPropagation(); reanalyzeOne(doc); }}
-                            >
-                              <AlertTriangle className="h-3 w-3" />
-                              Analysis stalled · tap to retry
-                            </span>
-                          ) : !doc.ai_summary ? (
-                            <span className="inline-flex items-center gap-1 text-primary">
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                              Analyzing…
-                            </span>
+                          {!doc.ai_summary ? (
+                            <DocAnalysisStatus
+                              failureReason={analysisFailures[doc.id] ?? null}
+                              stalled={analysisStalled}
+                              retrying={reanalyzingDoc === doc.id}
+                              onRetry={() => reanalyzeOne(doc)}
+                            />
                           ) : (
                             <>
                               {docResults.length > 0 && <span>· {docResults.length} results</span>}

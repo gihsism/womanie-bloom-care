@@ -26,6 +26,7 @@ import connectionsRedeemCode from './_routes/connections/redeem-code.js';
 import connectionsRespond from './_routes/connections/respond.js';
 import db from './_routes/db.js';
 import maintenance from './_routes/maintenance.js';
+import docsAnalysisStatus from './_routes/docs/analysis-status.js';
 import docsDelete from './_routes/docs/delete.js';
 import docsFile from './_routes/docs/file.js';
 import docsFromDoctor from './_routes/docs/from-doctor.js';
@@ -97,6 +98,7 @@ export const ROUTES: Record<string, Handler> = {
   'connections/respond': connectionsRespond,
   'db': db,
   'maintenance': maintenance,
+  'docs/analysis-status': docsAnalysisStatus,
   'docs/delete': docsDelete,
   'docs/file': docsFile,
   'docs/from-doctor': docsFromDoctor,
