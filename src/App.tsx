@@ -1,6 +1,5 @@
 // Application root
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { OnboardingProvider } from "@/contexts/OnboardingContext";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -52,6 +51,8 @@ const Community = lazy(() => import("./pages/Community"));
 // store keeps any early toasts until it mounts, so it needn't block first paint.
 // (Root TooltipProvider removed: no screen used it — the sidebar brings its own.)
 const Toaster = lazy(() => import("@/components/ui/toaster").then((m) => ({ default: m.Toaster })));
+// Same for the Sonner toaster: only Devices calls it, after a tap.
+const Sonner = lazy(() => import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })));
 
 // Heavy pages — lazy loaded (dashboard / doctor / features)
 const PatientDashboard = lazy(() => import("./pages/PatientDashboard"));
@@ -111,9 +112,9 @@ const App = ({ Router = BrowserRouter }: { Router?: RouterComponent } = {}) => (
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
             <Toaster />
+            <Sonner />
           </Suspense>
         </ErrorBoundary>
-        <Sonner />
         <OfflineIndicator />
         <PendingSync />
         <PushZoneSync />
