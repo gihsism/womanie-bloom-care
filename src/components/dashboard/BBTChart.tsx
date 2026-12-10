@@ -19,6 +19,7 @@ import {
   ReferenceLine,
   ReferenceArea,
 } from 'recharts';
+import ChartDataTable from '@/components/ChartDataTable';
 
 // Basal body temperature chart for conception mode. Users log BBT daily
 // via DailyLogging, which currently stamps the value into
@@ -216,6 +217,7 @@ const BBTChart = ({ lastPeriodStart }: BBTChartProps) => {
         </h4>
         <div className="flex items-center gap-1">
           <Button
+            aria-pressed={unit === 'C'}
             variant={unit === 'C' ? 'default' : 'ghost'}
             size="sm"
             className="h-6 text-[11px] px-2"
@@ -224,6 +226,7 @@ const BBTChart = ({ lastPeriodStart }: BBTChartProps) => {
             °C
           </Button>
           <Button
+            aria-pressed={unit === 'F'}
             variant={unit === 'F' ? 'default' : 'ghost'}
             size="sm"
             className="h-6 text-[11px] px-2"
@@ -259,7 +262,15 @@ const BBTChart = ({ lastPeriodStart }: BBTChartProps) => {
         </div>
       </div>
 
-      <div className="h-56">
+      <ChartDataTable
+        caption="Basal body temperature by day"
+        columns={['Date', 'BBT']}
+        rows={points.map(p => [
+          format(parseISO(p.date), DATE_FMT),
+          unit === 'F' ? `${p.tempF.toFixed(2)}°F` : `${p.tempC.toFixed(2)}°C`,
+        ])}
+      />
+      <div className="h-56" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chartData} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />

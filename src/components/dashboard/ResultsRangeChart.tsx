@@ -109,6 +109,9 @@ export default function ResultsRangeChart({ medicalData }: ResultsRangeChartProp
                   'text-muted-foreground'
                 }`}>
                   {item.value} {item.unit}
+                  {(item.status === 'critical' || item.status === 'abnormal') && (
+                    <span className="sr-only">, outside your lab's range</span>
+                  )}
                 </span>
               </div>
               <div className="relative h-5 rounded-full bg-muted overflow-hidden">

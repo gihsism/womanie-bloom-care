@@ -9,6 +9,8 @@ import {
   ComposedChart,
   ReferenceArea,
 } from 'recharts';
+import ChartDataTable from '@/components/ChartDataTable';
+import { prefersReducedMotion } from '@/lib/motion';
 
 // One test's history, shown inside that test's row on Records → Results.
 // It replaces three separate page sections ("Results Breakdown", "How
@@ -69,6 +71,16 @@ export default function TestTrend({ info, summary }: TestTrendProps) {
           </Badge>
         )}
       </div>
+      <ChartDataTable
+        caption="Readings, oldest first"
+        columns={['Date', 'Value', "Your lab's range"]}
+        rows={info.data.map(d => [
+          d.date,
+          `${d.value}${info.unit ? ` ${info.unit}` : ''}`,
+          d.refLow !== null && d.refHigh !== null ? `${d.refLow}–${d.refHigh}` : '—',
+        ])}
+      />
+      <div aria-hidden="true">
       <ResponsiveContainer width="100%" height={140}>
         <ComposedChart data={[
           ...info.data,
@@ -100,6 +112,7 @@ export default function TestTrend({ info, summary }: TestTrendProps) {
             dataKey="value"
             stroke="hsl(var(--primary))"
             strokeWidth={2}
+            isAnimationActive={!prefersReducedMotion()}
             dot={(props: { cx?: number; cy?: number; payload?: { date?: string } }) => {
               const { cx, cy, payload } = props;
               if (payload?.date === 'Next?') {
@@ -110,6 +123,7 @@ export default function TestTrend({ info, summary }: TestTrendProps) {
           />
         </ComposedChart>
       </ResponsiveContainer>
+      </div>
       <p className="text-[10px] text-muted-foreground mt-1">Shaded area = your lab's range. Faded dot = predicted next value.</p>
       {predictedNext !== null && (
         <p className="text-[10px] text-muted-foreground mt-1">

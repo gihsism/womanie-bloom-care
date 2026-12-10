@@ -17,6 +17,8 @@ import {
   ReferenceLine,
   Cell,
 } from 'recharts';
+import ChartDataTable from '@/components/ChartDataTable';
+import { prefersReducedMotion } from '@/lib/motion';
 import { attentionBanner, healthTone } from '@/lib/medical-utils';
 import { Activity, AlertCircle } from 'lucide-react';
 
@@ -141,6 +143,14 @@ const CycleHistoryCard = ({ enabled = true }: CycleHistoryCardProps) => {
     if (diff <= 5) return 'hsl(var(--secondary))';
     return 'hsl(var(--destructive))';
   };
+  // The same three groups in words, for the screen-reader table (the bar
+  // colour alone carried it), using the legend's own wording.
+  const barGroup = (lengthDays: number): string => {
+    const diff = Math.abs(lengthDays - stats.mean);
+    if (diff <= 2) return 'within 2 days of avg';
+    if (diff <= 5) return 'within 5 days';
+    return 'outlier';
+  };
 
   if (!enabled || !loaded) return null;
   if (cycles.length === 0) {
@@ -183,7 +193,17 @@ const CycleHistoryCard = ({ enabled = true }: CycleHistoryCardProps) => {
         </div>
       </div>
 
-      <div className="h-44">
+      <ChartDataTable
+        caption="Cycle lengths, oldest first"
+        columns={['Cycle', 'Started', 'Length', 'Compared with your average']}
+        rows={cycles.map(c => [
+          `Cycle ${c.index}`,
+          format(parseISO(c.startDate), DATE_FMT),
+          `${c.lengthDays} days`,
+          barGroup(c.lengthDays),
+        ])}
+      />
+      <div className="h-44" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={cycles} margin={{ top: 5, right: 5, left: -10, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
@@ -217,7 +237,7 @@ const CycleHistoryCard = ({ enabled = true }: CycleHistoryCardProps) => {
               strokeDasharray="3 3"
               label={{ value: 'avg', position: 'right', fontSize: 9, fill: 'hsl(var(--muted-foreground))' }}
             />
-            <Bar dataKey="lengthDays" radius={[4, 4, 0, 0]}>
+            <Bar dataKey="lengthDays" radius={[4, 4, 0, 0]} isAnimationActive={!prefersReducedMotion()}>
               {cycles.map((c, i) => (
                 <Cell key={`cell-${i}`} fill={barColor(c.lengthDays)} />
               ))}

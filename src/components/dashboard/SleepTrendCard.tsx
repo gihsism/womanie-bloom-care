@@ -18,6 +18,7 @@ import {
   ResponsiveContainer,
   ReferenceArea,
 } from 'recharts';
+import ChartDataTable from '@/components/ChartDataTable';
 
 // Sleep tracking card. DailyLogging now writes "Sleep: 7.5h" and
 // "Sleep quality: 4/5" into daily_health_signals.notes for any mode;
@@ -170,7 +171,16 @@ const SleepTrendCard = () => {
       {/* Chart only when we have hours data — quality-only entries
           don't have a meaningful line. */}
       {entries.some(e => e.hours !== null) && (
-        <div className="h-40">
+        <>
+        <ChartDataTable
+          caption="Sleep by night"
+          columns={['Date', 'Sleep']}
+          rows={entries.filter(e => e.hours !== null).map(e => [
+            format(new Date(`${e.date}T12:00:00`), DATE_FMT),
+            `${(e.hours as number).toFixed(1)}h`,
+          ])}
+        />
+        <div className="h-40" aria-hidden="true">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -218,6 +228,7 @@ const SleepTrendCard = () => {
             </LineChart>
           </ResponsiveContainer>
         </div>
+        </>
       )}
 
       {chronicShort && (
