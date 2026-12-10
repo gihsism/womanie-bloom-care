@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataVersion: () => 0 }));
+vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataVersion: () => 0, useAccountDataLoadFailed: () => ({ failed: false, retry: () => {} }) }));
 vi.mock('@/components/research/EvidenceNote', () => ({ default: () => null }));
 
 import EpdsScreener from './EpdsScreener';

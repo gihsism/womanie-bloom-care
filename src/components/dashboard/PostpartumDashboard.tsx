@@ -1,4 +1,5 @@
 import { DATE_FMT } from '@/lib/dateFormat';
+import { LoadFailed } from '@/components/LoadFailed';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -116,6 +117,10 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
   const [dateError, setDateError] = useState<string | null>(null);
   // The one-time copy of a device-only birth date to the account failed.
   const [copyFailed, setCopyFailed] = useState(false);
+  // No birth date on this device and the account could not be read
+  // (offline...): say so instead of asking for the date again.
+  const [birthLoadFailed, setBirthLoadFailed] = useState(false);
+  const [birthReload, setBirthReload] = useState(0);
 
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [ppdLastCheck, setPpdLastCheck] = useState<string | null>(null);
@@ -148,6 +153,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
         .eq('user_id', userId).order('created_at', { ascending: false }).limit(1);
       // Could not read the account: keep the device date, write nothing
       // (a copy now could add a second birth record).
+      setBirthLoadFailed(!!loadErr && !localBirth);
       if (loadErr) return;
       const rec = data?.[0] as { id?: string; birth_at?: string | null } | undefined;
       if (rec?.birth_at) {
@@ -182,7 +188,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
       const raw = localStorage.getItem(ppdSelfCheckKey(userId));
       if (raw) setPpdLastCheck(raw);
     } catch { /* ignore */ }
-  }, [userId]);
+  }, [userId, birthReload]);
 
   // Re-read the ticks once the account sync has refreshed them (kept out
   // of the effect above so the birth-record logic doesn't run twice).
@@ -247,6 +253,10 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
     try { localStorage.setItem(ppdSelfCheckKey(userId), today); } catch { /* ignore */ }
     pushAccountData(userId, ppdSelfCheckKey(userId));
   };
+
+  if (!birthDate && birthLoadFailed) {
+    return <LoadFailed className="p-4" message="We couldn't load your birth details just now. Check your connection and try again." onRetry={() => setBirthReload(n => n + 1)} />;
+  }
 
   // ── Empty state: we don't know when birth happened ──
   if (!birthDate) {

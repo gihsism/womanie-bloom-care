@@ -6,7 +6,8 @@ import { CalendarCheck, Check, Clock, Info } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/integrations/db/client';
 import { onHealthDataChange } from '@/lib/data-events';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import { gestationalWeek } from '@/lib/pregnancyVaccines';
 import {
   PREGNANCY_SCHEDULE, PREG_CHECKUPS_KEY, SCHEDULE_ASK_LINE, SWISS_CHECKUPS_LINE, doneCount, glucoseTestInPregnancy, scheduleStatus,
@@ -33,6 +34,8 @@ export default function PregnancyCheckupsCard({ dueDate }: { dueDate: Date | nul
   const [labs, setLabs] = useState<LabRow[]>([]);
 
   const accountVersion = useAccountDataVersion([user ? PREG_CHECKUPS_KEY(user.id) : null]);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(user?.id, [user ? PREG_CHECKUPS_KEY(user.id) : null]);
   useEffect(() => {
     if (!user) return;
     try {
@@ -60,6 +63,9 @@ export default function PregnancyCheckupsCard({ dueDate }: { dueDate: Date | nul
 
   const week = gestationalWeek(dueDate);
   if (!dueDate || week === null) return null;
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your check-ups just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
   const glucose = glucoseTestInPregnancy(labs, dueDate);
   const done = doneCount(week, state, glucose);
 

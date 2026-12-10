@@ -7,7 +7,8 @@ import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/AuthContext';
 import { DATE_FMT } from '@/lib/dateFormat';
 import { emitHealthDataChange } from '@/lib/data-events';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import { STAGES, breastKey, parsePrefs, type BreastPrefs } from '@/lib/breastAwareness';
 
 // "Know what's normal for you": breast awareness on the stage page, with
@@ -28,6 +29,8 @@ export default function BreastAwarenessCard({ mode }: { mode: string }) {
   const { user } = useAuth();
   const uid = user?.id ?? '';
   const version = useAccountDataVersion([uid ? breastKey(uid) : null]);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(uid, [uid ? breastKey(uid) : null]);
   const [prefs, setPrefs] = useState<BreastPrefs>({ on: false, last: null });
 
   useEffect(() => {
@@ -36,6 +39,9 @@ export default function BreastAwarenessCard({ mode }: { mode: string }) {
   }, [uid, version]);
 
   if (!uid || !STAGES.includes(mode)) return null;
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your breast check reminder just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
 
   const save = (next: BreastPrefs) => {
     setPrefs(next);

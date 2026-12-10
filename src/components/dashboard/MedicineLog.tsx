@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { LoadFailed } from '@/components/LoadFailed';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { insertLifeEvent } from '@/hooks/useLifeEvents';
@@ -79,6 +80,8 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
   const [confirm, confirmDialog] = useConfirm();
   const [meds, setMeds] = useState<Medication[]>([]);
   const [loaded, setLoaded] = useState(false);
+  // The list could not be read (offline...): say so, not "Add the medicines...".
+  const [loadFailed, setLoadFailed] = useState(false);
   const [adding, setAdding] = useState(false);
   // The medicine being edited (the form is the add form, prefilled).
   const [editing, setEditing] = useState<Medication | null>(null);
@@ -124,8 +127,8 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     if (!userId) return;
     const { data, error: err } = await db.from('medications').select('*')
       .eq('user_id', userId).eq('active', true).order('created_at', { ascending: true });
-    if (err) setError('Could not load your medicines.');
-    else setMeds((data ?? []) as Medication[]);
+    setLoadFailed(!!err);
+    if (!err) setMeds((data ?? []) as Medication[]);
     setLoaded(true);
     // The last period start, for medicines taken only on some cycle days.
     try {
@@ -438,7 +441,11 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
         </div>
       )}
 
-      {loaded && meds.length === 0 && !adding && (
+      {loadFailed && !adding && (
+        <LoadFailed className="p-4" message="We couldn't load your medicines just now. Check your connection and try again." onRetry={() => { void load(); }} />
+      )}
+
+      {loaded && !loadFailed && meds.length === 0 && !adding && (
         <p className="text-xs text-muted-foreground">
           Add the medicines, vitamins or supplements you take. Tap “Taken” each time, and see what’s due today.
         </p>

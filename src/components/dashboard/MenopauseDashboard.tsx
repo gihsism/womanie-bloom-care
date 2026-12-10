@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { LoadFailed } from '@/components/LoadFailed';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -150,6 +151,10 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
   const [signals, setSignals] = useState<SignalRow[]>([]);
   const [lastPeriodStart, setLastPeriodStart] = useState<Date | null>(null);
   const [periodLoaded, setPeriodLoaded] = useState(false);
+  // Her periods / hot flashes could not be read (offline...): say so instead of
+  // "Mark your last period to see your stage" (QA 2026-12-10).
+  const [loadFailed, setLoadFailed] = useState({ signals: false, period: false });
+  const [reloadKey, setReloadKey] = useState(0);
 
   const accountVersion = useAccountDataVersion(userId ? [lsKey(userId, scope, 'trackedSymptoms')] : []);
   // ─── Persist tracked symptoms + myth index per user, per scope ───
@@ -173,16 +178,17 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
   const loadSignals = async () => {
     if (!userId) return;
     try {
-      const { data } = await db
+      const { data, error } = await db
         .from('daily_health_signals')
         .select('signal_date, notes')
         .eq('user_id', userId)
         .gte('signal_date', format(subDays(new Date(), 30), 'yyyy-MM-dd'))
         .order('signal_date', { ascending: false });
-      setSignals(((data as SignalRow[]) || []));
+      setLoadFailed(f => ({ ...f, signals: !!error }));
+      if (!error) setSignals(((data as SignalRow[]) || []));
     } catch (e) {
       console.error('MenopauseDashboard load error', e);
-      setSignals([]);
+      setLoadFailed(f => ({ ...f, signals: true }));
     }
   };
 
@@ -190,7 +196,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
     loadSignals();
     return onHealthDataChange(() => loadSignals());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   // Pull the most recent period start so we can compute the
   // days-since-last-period count for the stage tracker.
@@ -198,12 +204,14 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
     if (!userId) return;
     const load = async () => {
       try {
-        const { data } = await db
+        const { data, error } = await db
           .from('period_tracking')
           .select('period_start_date')
           .eq('user_id', userId)
           .order('period_start_date', { ascending: false })
           .limit(1);
+        setLoadFailed(f => ({ ...f, period: !!error }));
+        if (error) return;
         const row = Array.isArray(data) ? data[0] : null;
         if (row?.period_start_date) {
           setLastPeriodStart(new Date(row.period_start_date as string));
@@ -212,13 +220,14 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
         }
       } catch (e) {
         console.error('Stage tracker period load error', e);
+        setLoadFailed(f => ({ ...f, period: true }));
       } finally {
         setPeriodLoaded(true);
       }
     };
     load();
     return onHealthDataChange(load);
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   const hotFlashStats = useMemo(() => {
     const last7: { date: string; count: number }[] = [];
@@ -388,7 +397,11 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
       {/* Empty-state nudge when menopause mode is on but no period
           history has been logged — the stage tracker can't classify
           without an anchor, so point the user at the calendar. */}
-      {!isPostMenopause && periodLoaded && !lastPeriodStart && (
+      {!isPostMenopause && (loadFailed.period || loadFailed.signals) && (
+        <LoadFailed className="p-4" message="We couldn't load your periods and hot flashes just now. Check your connection and try again." onRetry={() => setReloadKey(k => k + 1)} />
+      )}
+
+      {!isPostMenopause && periodLoaded && !loadFailed.period && !lastPeriodStart && (
         <Card className="p-4 bg-muted/30">
           <div className="flex items-start gap-3">
             <Compass className="h-4 w-4 text-primary mt-0.5" />

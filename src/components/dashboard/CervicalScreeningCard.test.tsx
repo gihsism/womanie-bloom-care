@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 const auth = vi.hoisted(() => ({ user: { id: 'u1' } }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
 const pushed = vi.hoisted(() => [] as string[]);
-vi.mock('@/lib/account-data', () => ({ pushAccountData: (_u: string, k: string) => { pushed.push(k); }, useAccountDataVersion: () => 0 }));
+vi.mock('@/lib/account-data', () => ({ pushAccountData: (_u: string, k: string) => { pushed.push(k); }, useAccountDataVersion: () => 0, useAccountDataLoadFailed: () => ({ failed: false, retry: () => {} }) }));
 
 import CervicalScreeningCard from './CervicalScreeningCard';
 

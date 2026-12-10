@@ -6,7 +6,8 @@ import { useToast } from '@/hooks/use-toast';
 import { differenceInDays, format, parseISO } from 'date-fns';
 import { Syringe, Check, Clock, Info } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
+import { LoadFailed } from '@/components/LoadFailed';
 import { PREGNANCY_VACCINES as VACCINES, PREG_VACCINES_KEY, gestationalDay, rsvFitsDueDate, windowPassed, type Vaccine, type VaccineState } from '@/lib/pregnancyVaccines';
 
 // Pregnancy vaccination checklist — Tdap (Swiss plan ideally 13–26w,
@@ -32,6 +33,8 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
   const [state, setState] = useState<VaccineState>({});
 
   const accountVersion = useAccountDataVersion([user ? STORAGE_KEY(user.id) : null]);
+  // Offline with none of it on this device: say so, not the empty state.
+  const accountLoad = useAccountDataLoadFailed(user?.id, [user ? STORAGE_KEY(user.id) : null]);
   useEffect(() => {
     if (!user) return;
     try {
@@ -125,6 +128,9 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
   };
 
   if (!dueDate || gestWeek === null) return null;
+  if (accountLoad.failed) {
+    return <LoadFailed className="p-4" message="We couldn't load your vaccinations just now. Check your connection and try again." onRetry={accountLoad.retry} />;
+  }
 
   // Sort: due now first, then upcoming, then past-due, then received/declined.
   const ranked = [...VACCINES].sort((a, b) => {

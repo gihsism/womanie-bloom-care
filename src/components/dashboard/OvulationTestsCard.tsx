@@ -1,4 +1,5 @@
 import { DAY_MONTH_FMT } from '@/lib/dateFormat';
+import { LoadFailed } from '@/components/LoadFailed';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { format, subDays } from 'date-fns';
 import { Card } from '@/components/ui/card';
@@ -44,6 +45,8 @@ export default function OvulationTestsCard({ lastPeriodStart, cycleLength }: Pro
   const { toast } = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [starts, setStarts] = useState<string[]>([]);
+  // Her tests / periods could not be read (offline...): not "Log your last period".
+  const [loadFailed, setLoadFailed] = useState(false);
   const [bbtInput, setBbtInput] = useState('');
   const [saving, setSaving] = useState(false);
   const today = ymd(new Date());
@@ -56,10 +59,12 @@ export default function OvulationTestsCard({ lastPeriodStart, cycleLength }: Pro
           .eq('user_id', user.id).gte('signal_date', format(subDays(new Date(), 200), 'yyyy-MM-dd')),
         db.from('period_tracking').select('period_start_date').eq('user_id', user.id),
       ]);
+      setLoadFailed(!!sig.error || !!per.error);
+      if (sig.error || per.error) return;
       setRows(((sig.data as Row[]) ?? []).map(r => ({ ...r, signal_date: String(r.signal_date).slice(0, 10) })));
       setStarts(((per.data as Array<{ period_start_date: string }>) ?? []).map(r => String(r.period_start_date).slice(0, 10)));
     } catch {
-      setRows([]);
+      setLoadFailed(true);
     }
   }, [user]);
 
@@ -113,6 +118,10 @@ export default function OvulationTestsCard({ lastPeriodStart, cycleLength }: Pro
     }
     saveNotes(n => setBbtInNotes(n, c), `Temperature ${c}°C saved`);
   };
+
+  if (loadFailed) {
+    return <LoadFailed className="p-4" message="We couldn't load your ovulation tests just now. Check your connection and try again." onRetry={() => { void load(); }} />;
+  }
 
   if (!cycleStart || !fw) {
     return (
