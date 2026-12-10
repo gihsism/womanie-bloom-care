@@ -34,7 +34,9 @@
 //   "not now" (pregnancy-vaccines.ts); a new push only when the set of due
 //   vaccinations changes. Pregnancy stage only.
 // - A baby at a common vaccination age with nothing logged around it
-//   (baby-vaccines.ts): once per baby and age. Postpartum stage only.
+//   (baby-vaccines.ts): once per baby and age. Any stage, while the baby is
+//   under 2 years (2026-12-10: switching stage after 6 months used to
+//   drop the 9- and 12-month reminders).
 // - The 6-week postnatal check, weeks 5-8 after the birth with no visit
 //   logged since and the milestone not ticked (postnatal-check.ts): once
 //   per birth. Postpartum stage only.
@@ -52,7 +54,7 @@
 import { cycleDayOf, takenOnCycleDay, type CycleSchedule } from './medicine-cycle.js';
 import { supplyReminders, type SupplyMed } from './medicine-supply.js';
 import { gestationalWeek, vaccinesDueNow, type VaccineState } from './pregnancy-vaccines.js';
-import { babyVaccineReminders } from './baby-vaccines.js';
+import { addMonthsLocal, babyVaccineReminders } from './baby-vaccines.js';
 import { postnatalCheckDue, pickBirthDate, POSTNATAL_MILESTONE_ID } from './postnatal-check.js';
 import { appText, pillPushDue } from './pill-reminder.js';
 import { clockDiffersFromPractice, formatPracticeTime, practiceDaysBetween } from './practice-time.js';
@@ -226,6 +228,14 @@ export function wallClock(at: Date, tz: string): Date {
 const localDay = (s: string | null | undefined): Date | null => {
   const m = s ? /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s)) : null;
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+};
+
+/** The baby is under 2 years on her calendar day `now` (false without a birth date). */
+export const underTwo = (birthDate: string | null | undefined, now: Date): boolean => {
+  const birth = localDay(birthDate);
+  if (!birth) return false;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return today >= birth && today < addMonthsLocal(birth, 24);
 };
 
 const inWhen = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
@@ -417,20 +427,23 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
     }
   }
 
-  if (stage === 'postpartum') {
-    // A baby at a common vaccination age (one push per baby and age).
-    for (const b of data.babies ?? []) {
-      const last = b.lastVaccineAt ? wallClock(new Date(b.lastVaccineAt), tz) : null;
-      const [r] = babyVaccineReminders([{ name: b.name, birth_date: b.birth_date, lastVaccineAt: last }], nowWall);
-      if (!r) continue;
-      push('checkups', `babyvax:${b.id}:${r.age}`, {
-        title: 'Vaccination reminder',
-        body: `${r.name} is ${r.age}: a common age for vaccinations. Check the vaccine booklet.`,
-        url: '/dashboard/baby?tab=vax',
-        tag: `baby-vax-${b.id}`,
-      });
-    }
+  // A baby at a common vaccination age (one push per baby and age), in any
+  // stage while the baby is under 2 years: she may have moved on from
+  // postpartum before the 9- and 12-month visits.
+  for (const b of data.babies ?? []) {
+    if (!underTwo(b.birth_date, nowWall)) continue;
+    const last = b.lastVaccineAt ? wallClock(new Date(b.lastVaccineAt), tz) : null;
+    const [r] = babyVaccineReminders([{ name: b.name, birth_date: b.birth_date, lastVaccineAt: last }], nowWall);
+    if (!r) continue;
+    push('checkups', `babyvax:${b.id}:${r.age}`, {
+      title: 'Vaccination reminder',
+      body: `${r.name} is ${r.age}: a common age for vaccinations. Check the vaccine booklet.`,
+      url: '/dashboard/baby?tab=vax',
+      tag: `baby-vax-${b.id}`,
+    });
+  }
 
+  if (stage === 'postpartum') {
     // The 6-week postnatal check (once per birth); skipped when the birth,
     // the visits or the milestone tick could not be read.
     // Same sources as Home: the birth record (her calendar day), else the youngest baby.
