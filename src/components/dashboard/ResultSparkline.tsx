@@ -4,6 +4,13 @@
 // e.g. "Ferritin: 42 μg/L" can tell at a glance whether that's
 // trending up or down from prior readings — without opening the
 // trends card.
+//
+// The drawing is aria-hidden; a screen-reader-only sentence carries the same
+// information ("Trend: latest 42 on 3 Dec 2026, previous 38 on 1 Oct 2026").
+// Both callers show "N readings" right after it, so the count is not repeated.
+
+import { format } from 'date-fns';
+import { DATE_FMT } from '@/lib/dateFormat';
 
 interface Point {
   value: number;
@@ -23,6 +30,17 @@ const STATUS_COLOR: Record<string, string> = {
   normal: 'hsl(var(--muted-foreground))', // green-600
   expected: 'hsl(var(--muted-foreground))',
 };
+
+function when(iso: string): string {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? '' : ` on ${format(new Date(t), DATE_FMT)}`;
+}
+
+function sparklineSummary(sorted: Point[]): string {
+  const latest = sorted[sorted.length - 1];
+  const previous = sorted[sorted.length - 2];
+  return `Trend: latest ${latest.value}${when(latest.date)}, previous ${previous.value}${when(previous.date)}.`;
+}
 
 function statusStroke(s: string | null): string {
   return (s && STATUS_COLOR[s]) || 'hsl(var(--muted-foreground))'; // muted
@@ -56,32 +74,35 @@ export default function ResultSparkline({ points, width = 96, height = 28 }: Pro
   const strokeColor = statusStroke(latest.status);
 
   return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      aria-hidden="true"
-      className="inline-block"
-    >
-      <path
-        d={pathD}
-        fill="none"
-        stroke={strokeColor}
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        opacity={0.6}
-      />
-      {sorted.map((p, i) => (
-        <circle
-          key={i}
-          cx={toX(i)}
-          cy={toY(p.value)}
-          r={i === sorted.length - 1 ? 2.5 : 1.5}
-          fill={statusStroke(p.status)}
-          opacity={i === sorted.length - 1 ? 1 : 0.6}
+    <span className="inline-flex">
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        aria-hidden="true"
+        className="inline-block"
+      >
+        <path
+          d={pathD}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          opacity={0.6}
         />
-      ))}
-    </svg>
+        {sorted.map((p, i) => (
+          <circle
+            key={i}
+            cx={toX(i)}
+            cy={toY(p.value)}
+            r={i === sorted.length - 1 ? 2.5 : 1.5}
+            fill={statusStroke(p.status)}
+            opacity={i === sorted.length - 1 ? 1 : 0.6}
+          />
+        ))}
+      </svg>
+      <span className="sr-only">{sparklineSummary(sorted)}</span>
+    </span>
   );
 }
