@@ -1,7 +1,6 @@
 // Application root
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { OnboardingProvider } from "@/contexts/OnboardingContext";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -98,16 +97,13 @@ function PageLoader() {
   );
 }
 
-const queryClient = new QueryClient();
-
 // The router is swappable only for the build-time pre-render of the public
 // pages (src/entry-prerender.tsx passes a StaticRouter); the browser always
 // uses BrowserRouter.
 type RouterComponent = ComponentType<{ children?: ReactNode }>;
 
 const App = ({ Router = BrowserRouter }: { Router?: RouterComponent } = {}) => (
-  <QueryClientProvider client={queryClient}>
-    <AuthProvider>
+  <AuthProvider>
       <OnboardingProvider>
         {/* Own boundary: this sits outside the page boundary below, so if its
             code file is missing right after a deploy, the error would
@@ -201,8 +197,7 @@ const App = ({ Router = BrowserRouter }: { Router?: RouterComponent } = {}) => (
           <BottomNav />
         </Router>
       </OnboardingProvider>
-    </AuthProvider>
-  </QueryClientProvider>
+  </AuthProvider>
 );
 
 export default App;
