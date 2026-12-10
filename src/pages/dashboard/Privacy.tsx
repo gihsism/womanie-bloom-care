@@ -36,7 +36,7 @@ const SECTIONS: Array<{ icon: typeof Shield; title: string; body: string | strin
     title: 'Who can see it',
     body: [
       "Only you, by default. Every database query routes through an ownership check that forces the session user id onto every read and write — there's no way to ask for another user's rows.",
-      "Doctors only gain access after you explicitly approve a connection request, and only to the fields we expose (documents, analyses, extracted values). You can revoke at any time from Medical History → Connected doctors.",
+      "Doctors only gain access after you explicitly approve a connection request, and only to the fields we expose (documents, analyses, extracted values). You can revoke at any time from Visits → Your doctors.",
       "We (the Womanie team) do not browse user data. We have no tooling that shows another person's account contents.",
     ],
   },
@@ -61,12 +61,12 @@ const SECTIONS: Array<{ icon: typeof Shield; title: string; body: string | strin
   {
     icon: Download,
     title: 'Your rights — take your data with you',
-    body: "Settings → Download my data exports everything Womanie holds on you as a single JSON file: profile, every document, every analysis, cycle + daily logs, chat history, doctor connections. Download whenever you like.",
+    body: "Me → Privacy & your data → Download my data exports everything Womanie holds on you as a single JSON file: profile, every document, every analysis, cycle + daily logs, chat history, doctor connections. Download whenever you like.",
   },
   {
     icon: Trash2,
     title: 'Your rights — be forgotten',
-    body: "Settings → Delete my account wipes every row keyed to your account across the database and best-effort-removes your uploaded files from Blob storage. It's irreversible — we keep nothing.",
+    body: "Me → Privacy & your data → Delete my account wipes every row keyed to your account across the database and best-effort-removes your uploaded files from Blob storage. It's irreversible — we keep nothing.",
   },
 ];
 

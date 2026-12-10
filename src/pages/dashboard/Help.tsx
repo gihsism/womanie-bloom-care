@@ -61,13 +61,13 @@ const FAQS: Array<{ question: string; icon: typeof HelpCircle; answer: string | 
     question: 'Can I download everything Womanie has on me?',
     icon: Download,
     answer:
-      'Yes — Settings → "Download my data" exports your profile, every uploaded document\'s metadata, every analysis, cycle + daily logs, chat history, and doctor connections as a single JSON file. Document file URLs are included so you can grab the raw uploads too.',
+      'Yes — Me → Privacy & your data → "Download my data" exports your profile, every uploaded document\'s metadata, every analysis, cycle + daily logs, chat history, and doctor connections as a single JSON file. Document file URLs are included so you can grab the raw uploads too.',
   },
   {
     question: 'Can I delete my account?',
     icon: Trash2,
     answer:
-      'Yes, permanently, from Settings → "Delete my account". We wipe every row keyed to your account across the database and best-effort remove your uploaded files from Blob storage. This is irreversible — consider downloading your data first.',
+      'Yes, permanently, from Me → Privacy & your data → "Delete my account". We wipe every row keyed to your account across the database and best-effort remove your uploaded files from Blob storage. This is irreversible — consider downloading your data first.',
   },
   {
     question: 'How accurate is the AI, and can it be wrong?',
