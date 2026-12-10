@@ -617,6 +617,26 @@ describe('api/_routes/db: doctor booking alerts on a patient cancel', () => {
     expect(sendPush.mock.calls[0][2].body).toBe('A patient cancelled the visit on Tue 6 Jan, 10:00');
   });
 
+  it('her cancel reason never goes into the phone alert (lock-screen privacy)', async () => {
+    const notes = 'Cancelled by patient: Bleeding heavily, seeing another clinic';
+    vi.mocked(getAuthUser).mockResolvedValue(SESSION_USER);
+    query.mockReset();
+    query.mockImplementation(async (text: string) => {
+      if (/FROM appointments WHERE id = \$1/.test(text)) return [{ ...APT, status: 'scheduled' }];
+      if (/^UPDATE appointments/.test(text)) return [{ ...APT, status: 'cancelled', notes }];
+      if (/FROM push_subscriptions/.test(text)) return subs;
+      return [];
+    });
+    const res = mockRes();
+    await handler(mockReq({ table: 'appointments', operation: 'update', updateData: { status: 'cancelled', notes }, filters: [['id', 'eq', 'a1']] }), res);
+    expect(res._status).toBe(200);
+    expect(sendPush).toHaveBeenCalledTimes(1);
+    const payload = sendPush.mock.calls[0][2];
+    expect(payload.body).toBe('A patient cancelled the visit on Tue 6 Jan, 10:00');
+    const sent = JSON.stringify(payload);
+    expect(sent).not.toMatch(/Bleeding|another clinic|Cancelled by patient/i);
+  });
+
   it('the doctor\'s own cancel is not echoed back to her', async () => {
     wire('doctor', 'cancelled');
     const res = mockRes();

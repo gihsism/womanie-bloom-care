@@ -39,3 +39,31 @@ describe('PatientVisits (doctor): questions under the visit they belong to', () 
     expect(screen.queryByLabelText("Questions she's bringing to this visit")).toBeNull();
   });
 });
+
+describe('PatientVisits (doctor): her cancel reason', () => {
+  const withNotes = (id: string, status: string, notes: string | null) =>
+    ({ id, scheduled_at: '2099-12-10T09:00:00Z', status, consultation_type: 'in_person', notes });
+
+  it('reads "Cancelled by the patient: ..." like the Appointments list, not the raw stored note', () => {
+    render(<PatientVisits appointments={[withNotes('a1', 'cancelled', 'Cancelled by patient: I am travelling')]} />);
+    expect(screen.getByText('Cancelled by the patient: I am travelling')).toBeInTheDocument();
+    expect(screen.queryByText('Cancelled by patient: I am travelling')).toBeNull();
+  });
+
+  it('keeps an older note above her reason', () => {
+    render(<PatientVisits appointments={[withNotes('a1', 'cancelled', 'Bring last labs\n\nCancelled by patient: Sick child')]} />);
+    expect(screen.getByText('Bring last labs')).toBeInTheDocument();
+    expect(screen.getByText('Cancelled by the patient: Sick child')).toBeInTheDocument();
+  });
+
+  it('a doctor-cancelled visit and an ordinary note are shown as before', () => {
+    render(
+      <PatientVisits
+        appointments={[withNotes('a1', 'cancelled', 'Cancelled by doctor: Clinic closed'), withNotes('a2', 'completed', 'Follow up in 3 months')]}
+      />,
+    );
+    expect(screen.getByText('Cancelled by doctor: Clinic closed')).toBeInTheDocument();
+    expect(screen.getByText('Follow up in 3 months')).toBeInTheDocument();
+    expect(screen.queryByText(/Cancelled by the patient/)).toBeNull();
+  });
+});

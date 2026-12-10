@@ -10,7 +10,9 @@ import { formatPracticeDateTime } from './practice-time.js';
 // Rules:
 // - Only the visit's doctor's OWN devices: the query is filtered by
 //   doctor_id and every row is re-checked before sending.
-// - Lock-screen wording stays discreet: no patient name, only the time.
+// - Lock-screen wording stays discreet: no patient name, only the time,
+//   and never the reason she gave when she cancelled (appointments.notes
+//   is not passed in; db.test.ts checks the alert carries none of it).
 // - Best effort: never throws, so a push failure can't fail the booking.
 //   With no VAPID keys (push off) it returns at once without touching
 //   the database.
