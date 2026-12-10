@@ -7,10 +7,11 @@ import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { hoursMin, weeklyLines, weeklySummary, type StatEvent } from '@/lib/babyStats';
-import { footerLine, localDate, parseDay, daysBetween } from '@/lib/visitSummary';
+import { footerLine, localDate, parseDay } from '@/lib/visitSummary';
 import type { GrowthPrintEvent } from '@/components/dashboard/BabyGrowthPrint';
 import { BAG_SCHEDULE_SOURCE, babyVaccinePlan, vaccineMarksFrom, type PlannedDose } from '@/lib/babyVaccineSchedule';
 import { format } from 'date-fns';
+import { babyAgeDays, babyAgeText } from '@/lib/babyAge';
 // WHO growth charts + measurement table: SVG and the WHO tables, loaded
 // only when there are measurements to print.
 const BabyGrowthPrint = lazy(() => import('@/components/dashboard/BabyGrowthPrint'));
@@ -94,11 +95,8 @@ const shortDay = (d: Date) => formatWeekdayDayMonth(d);
 export function babyAge(birthDate: string | null, now: Date): string | null {
   const born = parseDay(birthDate);
   if (!born) return null;
-  const days = daysBetween(born, now);
-  if (days < 0) return null;
-  const age = days < 14 ? `${days} day${days === 1 ? '' : 's'} old`
-    : days < 120 ? `${Math.floor(days / 7)} weeks old`
-    : `${Math.floor(days / 30.4)} months old`;
+  const age = babyAgeText(babyAgeDays(birthDate, now));
+  if (!age) return null;
   return `${age} (born ${localDate(born)})`;
 }
 
