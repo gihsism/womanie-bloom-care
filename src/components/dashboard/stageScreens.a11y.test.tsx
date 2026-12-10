@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { format } from 'date-fns';
 import IVFCalendar, { type IVFEvent } from './ivf/IVFCalendar';
+import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
 
 // Stage screens with a keyboard and a screen reader (A11Y 2026-12-11).
 
@@ -15,7 +16,7 @@ const ev = (id: string, title: string, done: boolean): IVFEvent => ({
 describe('IVF calendar days', () => {
   it('each day says its date, today, its events and whether it is selected (was a bare number and colours)', () => {
     render(<IVFCalendar events={[ev('1', 'Gonal-f', true), ev('2', 'Scan', false)]} onSelectDate={vi.fn()} selectedDate={today} />);
-    const day = screen.getByRole('button', { name: `${format(today, 'EEEE d MMMM')}, today, Gonal-f (done), Scan` });
+    const day = screen.getByRole('button', { name: `${format(today, WEEKDAY_DAY_MONTH_FMT)}, today, Gonal-f (done), Scan` });
     expect(day).toHaveAttribute('aria-current', 'date');
     expect(day).toHaveAttribute('aria-pressed', 'true');
   });

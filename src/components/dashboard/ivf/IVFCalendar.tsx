@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, startOfWeek, endOfWeek, addMonths, subMonths } from 'date-fns';
 import { ChevronLeft, ChevronRight, Syringe, Pill, Stethoscope, Baby, FlaskConical, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
 
 export interface IVFEvent {
   id: string;
@@ -108,7 +109,7 @@ const IVFCalendar = ({ events, onSelectDate, selectedDate }: IVFCalendarProps) =
                   type="button"
                   onClick={() => onSelectDate(date)}
                   aria-label={[
-                    format(date, 'EEEE d MMMM'),
+                    format(date, WEEKDAY_DAY_MONTH_FMT),
                     isToday && 'today',
                     ...dayEvents.map(e => (e.is_completed ? `${e.title} (done)` : e.title)),
                   ].filter(Boolean).join(', ')}
