@@ -177,6 +177,13 @@ describe('Ask AI', () => {
     await screen.findByText('Your ferritin of 9 is low.');
     const followups = await screen.findByTestId('followups');
     expect(followups).toHaveTextContent('What foods raise my ferritin?');
+    // Screen readers: the conversation is a log, read out once the answer
+    // has finished streaming; follow-ups and record chips are named groups.
+    const log = screen.getByRole('log', { name: 'Conversation' });
+    await waitFor(() => expect(log).toHaveAttribute('aria-busy', 'false'));
+    expect(log).toContainElement(screen.getByText('Your ferritin of 9 is low.'));
+    expect(screen.getByRole('group', { name: 'Suggested follow-up questions' })).toBe(followups);
+    expect(screen.getByRole('group', { name: 'From your records' })).toBeInTheDocument();
     expect(screen.queryByText(/\[\[followups/)).toBeNull();
 
     // Rating before the migration: kept in the browser, no error.

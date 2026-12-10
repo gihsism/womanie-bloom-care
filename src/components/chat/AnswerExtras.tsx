@@ -10,7 +10,7 @@ import { FEEDBACK_REASON_LABELS, FEEDBACK_REASONS, MAX_FEEDBACK_COMMENT, type Fe
 export function RecordChips({ records, onOpen }: { records: RecordRef[]; onOpen: (href: string) => void }) {
   if (!records.length) return null;
   return (
-    <div className="mt-3 pt-2.5 border-t border-border/70" aria-label="From your records" data-testid="record-chips">
+    <div className="mt-3 pt-2.5 border-t border-border/70" role="group" aria-label="From your records" data-testid="record-chips">
       <p className="label-mono !text-[10px] mb-1.5">From your records</p>
       <div className="flex flex-wrap gap-1.5">
         {records.map((r) => {
@@ -39,7 +39,7 @@ export function RecordChips({ records, onOpen }: { records: RecordRef[]; onOpen:
 export function FollowUpChips({ questions, onAsk, disabled }: { questions: string[]; onAsk: (q: string) => void; disabled?: boolean }) {
   if (questions.length < 2) return null;
   return (
-    <div className="flex flex-wrap gap-2 pl-10" aria-label="Suggested follow-up questions" data-testid="followups">
+    <div className="flex flex-wrap gap-2 pl-10" role="group" aria-label="Suggested follow-up questions" data-testid="followups">
       {questions.map((q) => (
         <button
           key={q}

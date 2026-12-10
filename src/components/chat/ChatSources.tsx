@@ -6,7 +6,7 @@ import { RESEARCH_DISCLAIMER, type ChatSource } from '@/lib/research-sources';
 export function ChatSources({ sources, onBrowse }: { sources: ChatSource[]; onBrowse?: () => void }) {
   if (sources.length === 0) return null;
   return (
-    <div className="mt-3 pt-2.5 border-t border-border/70" aria-label="Sources">
+    <div className="mt-3 pt-2.5 border-t border-border/70" role="group" aria-label="Sources">
       <p className="label-mono !text-[10px] mb-1.5">Sources</p>
       <ol className="space-y-1.5">
         {sources.map((s) => (

@@ -1061,7 +1061,9 @@ export default function AIDoctorChat() {
       ) : (
         <>
           {/* Messages */}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          {/* role="log": a finished answer is read out once it has arrived;
+              aria-busy holds the announcement while it is still streaming. */}
+          <div ref={scrollRef} role="log" aria-label="Conversation" aria-busy={isStreaming} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
             {messages.map((msg, i) => (
               <div key={i} className="space-y-2">
               <div
@@ -1158,7 +1160,7 @@ export default function AIDoctorChat() {
                   <Bot className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <div className="bg-muted rounded-2xl rounded-bl-md px-4 py-3">
-                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" role="img" aria-label="Loading" />
                 </div>
               </div>
             )}
