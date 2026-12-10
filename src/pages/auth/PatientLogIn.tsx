@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { db } from '@/integrations/db/client';
+import { isDoctorAccount } from '@/lib/doctorAccount';
 
 const PatientLogIn = () => {
   usePublicPageMeta('/auth/login');
@@ -26,6 +26,8 @@ const PatientLogIn = () => {
   // autofill an old saved password that can never work.
   const [googleFirst, setGoogleFirst] = useState(() => { try { return localStorage.getItem('womanie_last_method') === 'google'; } catch { return false; } });
   const [googleOnlyError, setGoogleOnlyError] = useState(false);
+  // Logged in with a doctor account: Doctor portal / My own health.
+  const [doctorChoice, setDoctorChoice] = useState(false);
   const showGoogle = !isNativeApp();
   const leadWithGoogle = showGoogle && googleFirst;
 
@@ -61,16 +63,13 @@ const PatientLogIn = () => {
       }
 
       try { localStorage.setItem('womanie_last_email', email.trim()); localStorage.setItem('womanie_last_method', 'password'); } catch { /* storage blocked */ }
-      // A doctor who logs in here (the main "Log in") belongs in the doctor
-      // portal: she landed in the patient app's privacy-consent screen
-      // ("Womanie stores health information such as your cycle...") (QA
-      // 2026-12-10). If the check fails, the patient app as before.
-      let to = '/dashboard';
-      try {
-        const { data: role } = await db.from('user_roles').select('role').eq('role', 'doctor').maybeSingle();
-        if (role) to = '/doctor/dashboard';
-      } catch { /* keep /dashboard */ }
-      window.location.href = to;
+      // A doctor who logs in here (the main "Log in") landed in the patient
+      // app's privacy-consent screen (QA 2026-12-10). A doctor can also be
+      // a patient, so she picks: "Doctor portal" (the default, first and
+      // focused) or "My own health". If the check fails, the patient app
+      // as before.
+      if (await isDoctorAccount()) { setDoctorChoice(true); return; }
+      window.location.href = '/dashboard';
     } catch {
       toast({ variant: 'destructive', title: 'Error', description: 'Something went wrong' });
     } finally {
@@ -82,6 +81,27 @@ const PatientLogIn = () => {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (doctorChoice) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-4 pb-16">
+        <Card className="w-full max-w-md p-8 space-y-6" role="region" aria-labelledby="login-choice-title">
+          <div className="text-center">
+            <h1 id="login-choice-title" className="text-2xl font-bold mb-2">Where would you like to go?</h1>
+            <p className="text-muted-foreground">Your account has the doctor portal and your own health space.</p>
+          </div>
+          <div className="space-y-3">
+            <Button className="w-full" autoFocus onClick={() => { window.location.href = '/doctor/dashboard'; }}>
+              Doctor portal
+            </Button>
+            <Button variant="outline" className="w-full" onClick={() => { window.location.href = '/dashboard'; }}>
+              My own health
+            </Button>
+          </div>
+        </Card>
       </div>
     );
   }
