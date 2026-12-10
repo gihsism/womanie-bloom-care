@@ -28,7 +28,10 @@ const SECTIONS: Array<{ icon: typeof Shield; title: string; body: string | strin
     body: [
       "Your profile, cycle logs, extracted lab values, analyses, chat history, and connections: Neon (managed Postgres) in a US region.",
       "Uploaded documents: Vercel Blob storage, keyed under your user id.",
-      "Nothing is stored on the device the browser runs on, except a session cookie and a small local cache for notification preferences.",
+      "On your device, in this browser's local storage, the app keeps copies so it opens quickly and keeps working offline: entries you make in some trackers and checklists (for example weight, blood pressure, pregnancy, baby, IVF, contraception and screening records), changes waiting to be sent while you are offline, your last signed-in session, the email you last signed in with, your onboarding answers, your settings (such as reminders and notification choices) and small display choices such as cards you closed. If you set an app-lock PIN, only a salted hash of it is kept, never the PIN itself.",
+      "The app's own files (code, fonts and pictures) are kept in the browser's cache by its service worker, so Womanie opens without a connection. That cache does not hold your health data.",
+      "Cookies: one session cookie keeps you signed in, and a short-lived one protects the Google sign-in step. Womanie uses no advertising or tracking cookies.",
+      "Me → Privacy & your data → \"Delete my account\" also removes these local copies from the browser you use to delete it. Another phone or browser where you used Womanie keeps its copy until you clear that browser's data for womanie.info.",
     ],
   },
   {
@@ -36,7 +39,7 @@ const SECTIONS: Array<{ icon: typeof Shield; title: string; body: string | strin
     title: 'Who can see it',
     body: [
       "Only you, by default. Every database query routes through an ownership check that forces the session user id onto every read and write — there's no way to ask for another user's rows.",
-      "Doctors only gain access after you explicitly approve a connection request, and only to the fields we expose (documents, analyses, extracted values). You can revoke at any time from Medical History → Connected doctors.",
+      "Doctors only gain access after you explicitly approve a connection request, and only to the fields we expose (documents, analyses, extracted values). You can revoke access at any time from Visits → Your doctors.",
       "We (the Womanie team) do not browse user data. We have no tooling that shows another person's account contents.",
     ],
   },
@@ -55,18 +58,18 @@ const SECTIONS: Array<{ icon: typeof Shield; title: string; body: string | strin
     body: [
       "Connecting a doctor happens in three steps: you generate an 8-character code, they enter it, and you approve the resulting pending request before anything is shared.",
       "Approved doctors see your uploaded documents (metadata + extracted values + summaries) but cannot edit or delete them. They never see your chat history or your account settings.",
-      "Unused codes expire in 24 hours; you can also cancel an unredeemed code from Share with doctor.",
+      "Unused codes expire in 24 hours; you can also cancel an unredeemed code from Records → Share with doctor.",
     ],
   },
   {
     icon: Download,
     title: 'Your rights — take your data with you',
-    body: "Settings → Download my data exports everything Womanie holds on you as a single JSON file: profile, every document, every analysis, cycle + daily logs, chat history, doctor connections. Download whenever you like.",
+    body: "Me → Privacy & your data → \"Download my data\" exports everything Womanie holds on you as a single JSON file: profile, every document, every analysis, cycle + daily logs, chat history, doctor connections. Download whenever you like.",
   },
   {
     icon: Trash2,
     title: 'Your rights — be forgotten',
-    body: "Settings → Delete my account wipes every row keyed to your account across the database and best-effort-removes your uploaded files from Blob storage. It's irreversible — we keep nothing.",
+    body: "Me → Privacy & your data → \"Delete my account\" wipes every row keyed to your account across the database and best-effort-removes your uploaded files from Blob storage. It's irreversible — we keep nothing.",
   },
 ];
 

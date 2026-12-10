@@ -293,3 +293,37 @@ describe('appointments/book notifies the doctor', () => {
     expect(res._status).toBe(200);
   });
 });
+
+describe('appointments/book: the hidden test doctor (is_test_only, migration 031)', () => {
+  beforeEach(() => {
+    query.mockReset();
+    query
+      .mockResolvedValueOnce([{ ...DOCTOR_ROW[0], is_test_only: 'true' }])
+      .mockResolvedValueOnce(LOCK)
+      .mockResolvedValueOnce(INSERTED_ROW)
+      .mockResolvedValueOnce([]);
+  });
+
+  it('a normal patient cannot book her: 404 not_bookable, and nothing is written', async () => {
+    vi.mocked(getAuthUser).mockResolvedValue(SESSION_USER);
+    const res = mockRes();
+    await handler(mockReq({ doctor_id: 'doc_1', scheduled_at: FUTURE }), res);
+    expect(res._status).toBe(404);
+    expect((res._body as Record<string, string>).code).toBe('not_bookable');
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('an account without an email is treated as a normal patient (fails closed)', async () => {
+    vi.mocked(getAuthUser).mockResolvedValue({ id: 'user_p2', sessionId: 's' });
+    const res = mockRes();
+    await handler(mockReq({ doctor_id: 'doc_1', scheduled_at: FUTURE }), res);
+    expect(res._status).toBe(404);
+  });
+
+  it('a @womanie.test account books her as usual', async () => {
+    vi.mocked(getAuthUser).mockResolvedValue({ id: 'user_t1', email: 'UX-Review@Womanie.test', sessionId: 's' });
+    const res = mockRes();
+    await handler(mockReq({ doctor_id: 'doc_1', scheduled_at: FUTURE }), res);
+    expect(res._status).toBe(200);
+  });
+});

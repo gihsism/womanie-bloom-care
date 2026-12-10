@@ -6,4 +6,4 @@
 // the consent screen, and the server refuses an acceptance of any other
 // version, so an out-of-date app can never record agreement to wording
 // she was not shown.
-export const PRIVACY_POLICY_VERSION = '2026-11-26';
+export const PRIVACY_POLICY_VERSION = '2026-12-11';

@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   vomitWindowHours,
+  VOMIT_WINDOW_TEXT,
+  sicknessRule,
+  SWISS_COMBINED_SOURCE, SOURCES_LINE,
   classifyLate, missedPillGuidance, hoursLateSince, choiceForHours, LATE_CHOICES,
   isPillType, MISSED_AFTER_HOURS, EC_OPTIONS, UNSURE_FOOTER, PILL_TYPES, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE,
 } from './missedPill';
@@ -128,12 +131,31 @@ describe('hours late helpers', () => {
   });
 });
 
-describe('vomitWindowHours', () => {
-  it('is 2 h for the combined pill and 3 h for every mini-pill (the reminders card used to say 2 h for all)', () => {
-    expect(vomitWindowHours('combined')).toBe(3); // FSRH CHC 2019 / NHS: 3 h, not the older 2 h
-    expect(vomitWindowHours('pop-desogestrel')).toBe(3);
-    expect(vomitWindowHours('pop-drospirenone')).toBe(3);
-    expect(vomitWindowHours('pop-traditional')).toBe(3);
+describe('vomiting and diarrhoea (FSRH CHC 2019 7.2.4; FSRH POP 2022 9.1, 9.2, Table 2)', () => {
+  it('combined 3 h; traditional mini-pill 2 h; desogestrel and drospirenone up to 4 h (the "3–4 hours" range)', () => {
+    expect(vomitWindowHours('combined')).toBe(3);
+    expect(vomitWindowHours('pop-traditional')).toBe(2);
+    expect(vomitWindowHours('pop-desogestrel')).toBe(4);
+    expect(vomitWindowHours('pop-drospirenone')).toBe(4);
+    expect(VOMIT_WINDOW_TEXT['pop-traditional']).toBe('2 hours');
+    expect(VOMIT_WINDOW_TEXT['pop-desogestrel']).toBe('3–4 hours');
+    expect(VOMIT_WINDOW_TEXT['pop-drospirenone']).toBe('3–4 hours');
+  });
+  it('combined pill: vomiting within 3 h or severe diarrhoea for more than 24 h = follow the missed-pill steps', () => {
+    expect(sicknessRule('combined')).toMatch(/within 3 hours.*severe diarrhoea for more than 24 hours.*missed-pill steps/);
+  });
+  it('mini-pill: take another pill of the same type as soon as possible; missed-pill steps only if it is later than 3 / 12 / 24 h', () => {
+    const trad = sicknessRule('pop-traditional');
+    expect(trad).toMatch(/vomit within 2 hours/);
+    expect(trad).toMatch(/severe watery diarrhoea soon after one/);
+    expect(trad).toMatch(/take another pill of the same type as soon as possible/);
+    expect(trad).toMatch(/more than 3 hours after your usual time/);
+    expect(sicknessRule('pop-desogestrel')).toMatch(/within 3–4 hours.*more than 12 hours after/);
+    expect(sicknessRule('pop-drospirenone')).toMatch(/within 3–4 hours.*more than 24 hours after/);
+    // Diarrhoea on a mini-pill has no time limit in FSRH and is not "counts as missed".
+    for (const t of ['pop-traditional', 'pop-desogestrel', 'pop-drospirenone'] as const) {
+      expect(sicknessRule(t)).not.toMatch(/counts like a missed pill|for more than 24 hours/);
+    }
   });
 });
 
@@ -158,5 +180,21 @@ describe('citation audit 2026-12-10', () => {
     const steps = missedPillGuidance('pop-desogestrel', 12).steps.join(' ');
     expect(steps).toContain('Up to 12 hours late counts as a late pill');
     expect(steps).not.toMatch(/Less than \d+ hours late/);
+  });
+});
+
+describe('Swiss 12-hour rule for the combined pill: kept, source labelled', () => {
+  it('names the source as "pharmaSuisse/IENK table, 2021" on every combined late or missed result and in the sources line', () => {
+    expect(SWISS_COMBINED_SOURCE).toBe('pharmaSuisse/IENK table, 2021');
+    expect(SOURCES_LINE).toContain('pharmaSuisse/IENK table, 2021');
+    for (const h of [6, 18, 48]) {
+      expect(missedPillGuidance('combined', h, 10).ruleSource).toContain('pharmaSuisse/IENK table, 2021');
+    }
+    expect(MISSED_AFTER_HOURS.combined).toBe(12);
+  });
+  it('no Swiss-rule label on mini-pills, break pills or a pill that is not late', () => {
+    expect(missedPillGuidance('pop-traditional', 6).ruleSource).toBeNull();
+    expect(missedPillGuidance('combined', 0).ruleSource).toBeNull();
+    expect(missedPillGuidance('combined', 30, 25).ruleSource).toBeNull();
   });
 });

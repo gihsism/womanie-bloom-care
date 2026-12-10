@@ -4,6 +4,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { fitsSchedule, type ScheduleWindow } from '../../_lib/practice-time.js';
 import { notifyDoctorOfBooking } from '../../_lib/doctor-notify.js';
+import { isTestAccountEmail, isTestOnlyDoctor } from '../../_lib/doctor-public.js';
 
 // Server-side booking with conflict check. The /api/db generic router
 // can insert into appointments, but it can't run a "WHERE NOT EXISTS
@@ -65,7 +66,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     // Confirm doctor exists + is verified + has bookable settings, and
     // load her opening hours and visit length in the same round-trip.
     const docRows = await sql.query(
-      `SELECT dp.user_id, dp.is_verified, dp.verification_status, cs.is_available, cs.consultation_duration, cs.video_enabled,
+      `SELECT dp.user_id, dp.is_verified, dp.verification_status, to_jsonb(dp) ->> 'is_test_only' AS is_test_only, cs.is_available, cs.consultation_duration, cs.video_enabled,
               (SELECT COALESCE(json_agg(json_build_object(
                         'day_of_week', ds.day_of_week, 'start_time', ds.start_time,
                         'end_time', ds.end_time, 'is_active', ds.is_active)), '[]'::json)
@@ -76,11 +77,13 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         WHERE dp.user_id = $1`,
       [body.doctor_id]
     ) as Array<{
-      user_id: string; is_verified: boolean; verification_status?: string | null; is_available: boolean | null;
+      user_id: string; is_verified: boolean; verification_status?: string | null; is_test_only?: string | boolean | null; is_available: boolean | null;
       consultation_duration?: number | null; video_enabled?: boolean | null;
       schedule?: ScheduleWindow[] | string | null;
     }>;
-    if (docRows.length === 0) {
+    // A test-only doctor (migration 031) is bookable by test accounts
+    // (@womanie.test) only; to anyone else she does not exist.
+    if (docRows.length === 0 || (isTestOnlyDoctor(docRows[0]) && !isTestAccountEmail(user.email))) {
       return res.status(404).json({ error: 'Doctor not found', code: 'not_bookable' });
     }
     const doc = docRows[0];

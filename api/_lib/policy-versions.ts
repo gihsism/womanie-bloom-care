@@ -23,8 +23,8 @@ export interface PolicyVersion {
 
 export const POLICY_VERSIONS: Partial<Record<ConsentDocument, PolicyVersion>> = {
   privacy_policy: {
-    version: '2026-11-26',
-    sha256: '5fc8aa4cc990125128eb69b0ea530af42d0848fbe6b71d91740fa3b175cf8f0d',
+    version: '2026-12-11',
+    sha256: 'f76518aac33ebf9e14bc64e3303740f268e8985643a80233ad7bd3a38bff3247',
     url: '/privacy',
   },
 };

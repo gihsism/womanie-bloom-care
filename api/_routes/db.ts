@@ -103,6 +103,10 @@ const PROTECTED_COLUMNS: Record<string, string[]> = {
     // after approval would keep the "verified" badge on a licence nobody
     // checked. A correction goes through support.
     'license_number',
+    // Test-only doctor (migration 031): set by scripts/seed-test-doctor.mjs
+    // only, so no account can hide itself from, or reveal a test doctor to,
+    // real patients.
+    'is_test_only',
   ],
   // "From Dr X": set only by /api/docs/from-doctor after its consent check,
   // so a patient can't label her own upload as coming from a doctor.

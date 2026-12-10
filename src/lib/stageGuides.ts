@@ -134,9 +134,10 @@ export const GUIDES: Guide[] = [
     // (menstruation in girls and adolescents as a vital sign: cycles 21-45
     // days in the first years, periods up to 7 days). Citation audit
     // 2026-12-10: NHS gives the first period as "usually between age 8 and
-    // 17", average about 12 (the card said 10 to 16). The see-a-doctor age
-    // (16 here; NHS and ACOG say 15, or 13 with no other signs of puberty)
-    // is left for the founder: .planning/CITATIONS_2026-12-10.md.
+    // 17", average about 12 (the card said 10 to 16). See-a-doctor age
+    // (founder decision 2026-12-11, was 16): NHS and ACOG say 15, or 13 if
+    // there are no other signs of puberty such as breast development
+    // (.planning/CITATIONS_2026-12-10.md row 45).
     id: 'first-periods-normal',
     title: 'What is normal in the first years',
     stages: ['pre-menstrual'],
@@ -151,7 +152,7 @@ export const GUIDES: Guide[] = [
         ],
       },
     ],
-    seeDoctor: 'See a doctor if your periods have not started by 16, if you soak a pad every 1 to 2 hours, if a period lasts more than 7 days, if pain stops you going to school even with painkillers, or if periods stop for more than 3 months after they had started coming regularly.',
+    seeDoctor: 'See a doctor if your periods have not started by 15, or by 13 if there are no other signs of puberty such as breast development, if you soak a pad every 1 to 2 hours, if a period lasts more than 7 days, if pain stops you going to school even with painkillers, or if periods stop for more than 3 months after they had started coming regularly.',
     source: 'NHS (Starting periods, Periods) and the American College of Obstetricians and Gynecologists (Committee Opinion 651).',
   },
 ];
