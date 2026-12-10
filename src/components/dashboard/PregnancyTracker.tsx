@@ -1,4 +1,6 @@
 import { DATE_FMT } from '@/lib/dateFormat';
+import { useConfirm } from '@/components/ConfirmDialog';
+import { endPregnancyTrackingConfirm } from '@/lib/confirmCopy';
 import { useState, useEffect, useMemo } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -301,6 +303,7 @@ interface PregnancyTrackerProps {
 
 const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToPostpartum }: PregnancyTrackerProps) => {
   const { user } = useAuth();
+  const [confirm, confirmDialog] = useConfirm();
   // localStorage key tracks "user dismissed the past-due transition
   // prompt." Lets a user who's a few days overdue but still pregnant
   // hide the card without us being pushy.
@@ -484,6 +487,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       {/* Past-due transition — surfaces from 14 days past the due
           date if the user hasn't dismissed it. Babies arriving up to
           ~10 days past due is medically expected; from 14 days the
@@ -611,9 +615,10 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
                 variant="outline"
                 size="sm"
                 className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
-                onClick={() => {
-                  onResetPregnancy();
+                onClick={async () => {
+                  if (!(await confirm(endPregnancyTrackingConfirm()))) return;
                   setEditDialogOpen(false);
+                  onResetPregnancy();
                 }}
               >
                 <RotateCcw className="h-3.5 w-3.5" />

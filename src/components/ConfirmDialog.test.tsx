@@ -15,6 +15,7 @@ import {
   deleteAccountConfirm,
   unshareVisitListConfirm,
   discardKickSessionConfirm,
+  endPregnancyTrackingConfirm,
   discardContractionConfirm,
   clearContractionsConfirm,
   untickBagConfirm,
@@ -103,6 +104,7 @@ describe('confirm wording', () => {
       stopMedicineConfirm('Iron'), deleteDocumentConfirm('Blood test.pdf'), deleteChatConfirm('Is my TSH normal?'),
       deleteAllChatsConfirm(), deleteAccountConfirm(), unshareVisitListConfirm(), discardKickSessionConfirm(),
       discardContractionConfirm(), clearContractionsConfirm(), untickBagConfirm(), deleteNoteConfirm(), removeAvatarConfirm(),
+      endPregnancyTrackingConfirm(),
     ];
     for (const o of all) {
       expect(o.destructive).toBe(true);
@@ -140,6 +142,7 @@ describe('no browser confirm left on any action', () => {
     'src/pages/dashboard/Settings.tsx',
     'src/components/dashboard/VisitPrepCard.tsx',
     'src/components/dashboard/KickCounter.tsx',
+    'src/components/dashboard/PregnancyTracker.tsx',
     'src/components/dashboard/ContractionTimer.tsx',
     'src/components/dashboard/HospitalBagChecklist.tsx',
     'src/components/doctor/patient/PatientNotes.tsx',

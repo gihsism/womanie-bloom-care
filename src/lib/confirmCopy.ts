@@ -133,6 +133,16 @@ export function discardKickSessionConfirm(): ConfirmOptions {
   };
 }
 
+export function endPregnancyTrackingConfirm(): ConfirmOptions {
+  return {
+    title: 'End pregnancy tracking?',
+    description: 'Your due date is cleared and the week-by-week view goes back to the start. Everything you logged stays saved, and you can set it up again anytime.',
+    confirmLabel: 'End tracking',
+    cancelLabel: 'Keep tracking',
+    destructive: true,
+  };
+}
+
 export function discardContractionConfirm(): ConfirmOptions {
   return {
     title: 'Discard this contraction?',
