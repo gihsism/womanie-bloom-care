@@ -513,27 +513,36 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
           <div className="grid gap-3 sm:grid-cols-2">
             {currentSymptoms.map(symptom => {
               const isActive = trackedSymptoms.has(symptom.id);
+              const headingId = `meno-symptom-${symptom.id}`;
+              // The heading stays a real heading (outside the button). The toggle is
+              // an empty button stretched over the card, named by the heading and
+              // described by the text. Same look as the old whole-card button.
               return (
-                <button
+                <div
                   key={symptom.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => toggleSymptom(symptom.id)}
-                  className={`text-left p-4 rounded-xl border transition-all ${
+                  className={`relative text-left p-4 rounded-xl border transition-all ${
                     isActive ? 'bg-primary/10 border-primary/30 shadow-sm' : 'bg-card border-border hover:bg-muted/50'
                   }`}
                 >
+                  <button
+                    type="button"
+                    aria-pressed={isActive}
+                    aria-labelledby={headingId}
+                    aria-describedby={`${headingId}-desc`}
+                    onClick={() => toggleSymptom(symptom.id)}
+                    className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  />
                   <div className="flex items-start gap-3">
                     <span className="text-2xl" aria-hidden="true">{symptom.emoji}</span>
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
-                        <h4 className="text-sm font-semibold">{symptom.label}</h4>
+                        <h4 id={headingId} className="text-sm font-semibold">{symptom.label}</h4>
                         {isActive && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
                       </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed">{symptom.description}</p>
+                      <p id={`${headingId}-desc`} className="text-xs text-muted-foreground leading-relaxed">{symptom.description}</p>
                     </div>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

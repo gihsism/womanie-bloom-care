@@ -22,6 +22,22 @@ describe('IVF calendar days', () => {
   });
 });
 
+describe('no heading lost inside a button', () => {
+  it('no <button> on the stage screens wraps an <h1>-<h6> (e.g. menopause symptom cards)', () => {
+    const files = import.meta.glob('/src/components/dashboard/**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    const offenders: string[] = [];
+    for (const [path, src] of Object.entries(files)) {
+      if (path.includes('.test.')) continue;
+      // From "<button" to its "</button>", never across a self-closing "/>" line end.
+      for (const m of src.matchAll(/<button\b(?:(?!<\/button>|\/>\s*$)[\s\S])*?<\/button>/gm)) {
+        if (/<h[1-6]\b/.test(m[0])) offenders.push(path);
+      }
+    }
+    expect(offenders).toEqual([]);
+    expect(files['/src/components/dashboard/MenopauseDashboard.tsx']).toMatch(/aria-labelledby=\{headingId\}/);
+  });
+});
+
 describe('no mouse-only cards on the patient screens', () => {
   it('every <Card onClick> is also a keyboard button (role, tabIndex, Enter/Space)', () => {
     const files = {
