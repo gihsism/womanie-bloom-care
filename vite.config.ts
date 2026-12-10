@@ -39,7 +39,10 @@ export default defineConfig(() => ({
         display: "standalone",
         orientation: "portrait",
         scope: "/",
-        start_url: "/",
+        // The installed app opens her dashboard when signed in, the landing
+        // page when signed out (src/pages/AppStart.tsx). id stays "/", so
+        // installed copies remain the same app.
+        start_url: "/start",
         // Real PNG icons generated from the brand mark (public/*.png).
         // SVG stays as the scalable "any" icon; the 192/512 PNGs satisfy
         // the Android install prompt + Lighthouse, and the 512 doubles as
