@@ -361,11 +361,12 @@ const Appointments = () => {
               variant="ghost"
               size="sm"
               className="text-xs gap-1 text-muted-foreground hover:text-foreground"
-              onClick={() => navigate(`/dashboard/appointments/${apt.id}/prep`)}
-              data-testid="visit-prep-sheet-link"
+              asChild
             >
-              <FileText className="h-3.5 w-3.5" />
-              Prep sheet
+              <Link to={`/dashboard/appointments/${apt.id}/prep`} data-testid="visit-prep-sheet-link">
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                Prep sheet
+              </Link>
             </Button>
             <Button
               variant="ghost"
@@ -448,15 +449,14 @@ const Appointments = () => {
             </div>
           )}
           {/* For a doctor who is not on Womanie: a printable one-pager. */}
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard/visit-summary/print')}
-            className="mt-3 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+          <Link
+            to="/dashboard/visit-summary/print"
+            className="tap-target mt-3 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
             data-testid="visits-visit-summary"
           >
-            <FileText className="h-4 w-4" />
+            <FileText className="h-4 w-4" aria-hidden="true" />
             Seeing a doctor who isn't on Womanie? Prepare a visit summary
-          </button>
+          </Link>
         </section>
 
         {/* Notes from your doctor: hides itself when there are none. */}
