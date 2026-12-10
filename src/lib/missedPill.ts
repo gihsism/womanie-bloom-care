@@ -21,13 +21,25 @@
 //     in the pill-free interval or in the first week"; one missed pill:
 //     EC "not usually required but may need to be considered if pills have
 //     been missed earlier in the packet or in the last week of the previous
-//     packet". Vomiting within 3 hours of a combined pill = take another
-//     pill (FSRH CHC 2019; NHS "Combined pill: sickness or diarrhoea";
-//     Qlaira / Zoely leaflets allow 4 h - the leaflet wins). FSRH POP 2022
-//     Table 2 gives the makers' times instead: 3-4 h for desogestrel and
-//     drospirenone, 2 h for traditional (levonorgestrel / norethisterone)
-//     POPs; the app uses 3 h for every type (citation audit 2026-12-10,
-//     left for the founder).
+//     packet". Vomiting / diarrhoea, combined pill: FSRH CHC 2019
+//     (amended 2023) section 7.2.4, "follow the instructions for missed
+//     pills if vomiting occurs within 3 hours of taking COC or severe
+//     diarrhoea occurs for >24 hours" (Qlaira / Zoely leaflets allow 4 h -
+//     the leaflet wins).
+//   - Vomiting / diarrhoea, mini-pill (founder decision 2026-12-11; the app
+//     used 3 h for every type before): FSRH POP 2022 (amended July 2023)
+//     section 9.1 and Table 2 "Vomiting after the progestogen-only pill is
+//     taken", the makers' times: drospirenone 3-4 hours, levonorgestrel
+//     traditional POP 2 hours, norethisterone "Not stated. GDG suggest 2
+//     hours as above", desogestrel 3-4 hours. "Another pill of the same
+//     type should be taken as soon as possible. If this replacement tablet
+//     is not taken within 3 hours (traditional POP), 12 hours (DSG POP) or
+//     24 hours (DRSP POP) of the time at which the original pill was due,
+//     missed pill rules should be followed." Section 9.2: "severe watery
+//     diarrhoea soon after taking a POP" -> "take another pill of the same
+//     type as soon as possible. There is no evidence as to how long after
+//     pill consumption severe diarrhoea would affect absorption"; the time
+//     of the replacement pill decides whether missed-pill rules apply.
 //   - Drospirenone (FSRH POP 2022): EC if sex without a condom while
 //     pills were missed and before 7 pills in a row were taken again;
 //     missed in days 1-7 -> EC if sex without a condom in the 4
@@ -114,13 +126,44 @@ export function classifyLate(pillType: PillType, hoursLate: number, packDay?: nu
 }
 
 /**
- * Vomiting within this many hours of a pill counts like a missed pill:
- * 3 h for every type. FSRH CHC 2019 / NHS give 3 h for the combined pill;
- * FSRH POP 2022 Table 2 gives 3-4 h (desogestrel, drospirenone) and 2 h
- * (traditional POP). Kept per type so a brand rule can differ later.
+ * Vomiting within this many hours of a pill means it may not have been
+ * absorbed (see the header): combined 3 h (FSRH CHC 2019 7.2.4); mini-pill
+ * per FSRH POP 2022 Table 2, traditional 2 h, desogestrel and drospirenone
+ * "3-4 hours". For the 3-4 hour range this returns the upper end, so the app
+ * never tells someone a pill is safe while the guideline's range still
+ * covers it. The wording shown to her is VOMIT_WINDOW_TEXT (the range as
+ * FSRH gives it).
  */
-export function vomitWindowHours(_pillType: PillType): number {
-  return 3;
+export function vomitWindowHours(pillType: PillType): number {
+  return VOMIT_WINDOW_MAX_HOURS[pillType];
+}
+
+const VOMIT_WINDOW_MAX_HOURS: Record<PillType, number> = {
+  combined: 3,
+  'pop-traditional': 2,
+  'pop-desogestrel': 4,
+  'pop-drospirenone': 4,
+};
+
+/** The vomiting window as the guideline words it ("2 hours", "3–4 hours"). */
+export const VOMIT_WINDOW_TEXT: Record<PillType, string> = {
+  combined: '3 hours',
+  'pop-traditional': '2 hours',
+  'pop-desogestrel': '3–4 hours',
+  'pop-drospirenone': '3–4 hours',
+};
+
+/**
+ * What to do after vomiting or severe diarrhoea, per pill type, in the
+ * guideline's terms (FSRH CHC 2019 7.2.4 for the combined pill; FSRH POP
+ * 2022 9.1, 9.2 and Table 2 for mini-pills).
+ */
+export function sicknessRule(pillType: PillType): string {
+  if (pillType === 'combined') {
+    return 'Vomiting within 3 hours of a pill, or severe diarrhoea for more than 24 hours, counts like a missed pill: follow the missed-pill steps.';
+  }
+  const replaceBy = MISSED_AFTER_HOURS[pillType];
+  return `If you vomit within ${VOMIT_WINDOW_TEXT[pillType]} of a pill, or have severe watery diarrhoea soon after one, take another pill of the same type as soon as possible. If that extra pill is taken more than ${replaceBy} hours after your usual time, follow the missed-pill steps.`;
 }
 
 /** The sources line under the guidance (plain names, no links needed on paper). */

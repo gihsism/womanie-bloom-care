@@ -25,6 +25,16 @@ describe('MissedPillGuidance sheet', () => {
       <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined" estimatedHours={2} packDay={null} onChangePillType={vi.fn()} />,
     );
     expect(screen.getByTestId('missed-pill-sources').textContent).toMatch(/IENK .*FSRH .*CDC U\.S\. Selected Practice Recommendations/);
-    expect(screen.getByText(/Vomiting within 3 hours of a pill/)).toBeInTheDocument();
+    expect(screen.getByTestId('missed-pill-sickness').textContent).toMatch(/^Vomiting within 3 hours of a pill, or severe diarrhoea for more than 24 hours/);
+  });
+  it('mini-pill: the vomiting window follows FSRH POP 2022 Table 2 for the chosen type', () => {
+    const { rerender } = render(
+      <MissedPillGuidance open onOpenChange={vi.fn()} pillType="pop-traditional" estimatedHours={1} packDay={null} onChangePillType={vi.fn()} />,
+    );
+    expect(screen.getByTestId('missed-pill-sickness').textContent).toMatch(/within 2 hours of a pill.*more than 3 hours after your usual time/);
+    rerender(
+      <MissedPillGuidance open onOpenChange={vi.fn()} pillType="pop-desogestrel" estimatedHours={1} packDay={null} onChangePillType={vi.fn()} />,
+    );
+    expect(screen.getByTestId('missed-pill-sickness').textContent).toMatch(/within 3–4 hours of a pill.*more than 12 hours after your usual time/);
   });
 });

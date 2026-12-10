@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
 import { LoadFailed } from '@/components/LoadFailed';
 import { parsePillStatus, yesterdayPillUnanswered, pillPackDay, type PillStatus } from '@/lib/pillLog';
-import { PILL_TYPES, DEFAULT_PILL_TYPE, isPillType, hoursLateSince, vomitWindowHours, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, type PillType } from '@/lib/missedPill';
+import { PILL_TYPES, DEFAULT_PILL_TYPE, isPillType, hoursLateSince, sicknessRule, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, type PillType } from '@/lib/missedPill';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import MissedPillGuidance from './MissedPillGuidance';
 import MethodDatesCard from './contraception/MethodDatesCard';
@@ -671,7 +671,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           </div>
           <div className="flex items-start gap-2">
             <span className="text-primary">•</span>
-            <span>Vomiting or diarrhea within {vomitWindowHours(pillType)} hours of taking a pill may reduce effectiveness.</span>
+            <span>Vomiting or severe diarrhoea can stop a pill working. {sicknessRule(pillType)}</span>
           </div>
           <div className="flex items-start gap-2">
             <span className="text-primary">•</span>
