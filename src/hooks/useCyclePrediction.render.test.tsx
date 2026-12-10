@@ -22,7 +22,7 @@ describe("useCyclePrediction (core hook)", () => {
   it("tier 1: no data falls back to population averages", () => {
     const p = predict({ periodRecords: [], daySignals: {} });
     expect(p.tier).toBe(1);
-    expect(p.averageCycleLength).toBe(29); // round(28.5)
+    expect(p.averageCycleLength).toBe(28); // the app-wide 28-day default (was round(28.5) = 29)
     expect(p.averagePeriodLength).toBe(5);
     expect(p.confidenceLevel).toBe("low");
     expect(p.cyclesLogged).toBe(0);

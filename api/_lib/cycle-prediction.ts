@@ -109,7 +109,11 @@ export interface CyclePredictionInput {
 }
 
 // Constants
-const POPULATION_CYCLE_LENGTH = 28.5;
+// 28, the same default the cycle calendar, the Home dial's fallback and
+// "Next 3 cycles" ("Based on a 28-day default") use. It was 28.5, which
+// Math.round made 29: with one logged period Home said "Day 8 of 29, next
+// period around 1 Jan" while the calendar on the same account said 31 Dec.
+const POPULATION_CYCLE_LENGTH = 28;
 const POPULATION_PERIOD_LENGTH = 5;
 const MIN_VALID_CYCLE = 18;
 const MAX_VALID_CYCLE = 60;

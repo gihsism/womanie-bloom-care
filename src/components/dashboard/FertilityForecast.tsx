@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/integrations/db/client';
 import { onHealthDataChange } from '@/lib/data-events';
 import { CalendarRange, Sparkles } from 'lucide-react';
-import { addDays, differenceInDays, format, parseISO, subMonths } from 'date-fns';
+import { addDays, differenceInCalendarDays, differenceInDays, format, parseISO, subMonths } from 'date-fns';
 
 // Three-month fertility forecast for conception + menstrual-cycle
 // modes. The dashboard has cards for the *current* cycle's status
@@ -48,6 +48,11 @@ interface ForecastCycle {
   fertileEnd: Date;
   ovulation: Date;
   cycleLength: number;
+}
+
+/** Whole calendar days from today to a cycle start (1 Jan seen on 10 Dec at 9:00 is 22, not 21). */
+export function forecastDaysAway(start: Date, now: Date): number {
+  return differenceInCalendarDays(start, now);
 }
 
 const FertilityForecast = ({ lastPeriodStart, cycleLengthFallback = 28 }: FertilityForecastProps) => {
@@ -184,7 +189,7 @@ const FertilityForecast = ({ lastPeriodStart, cycleLengthFallback = 28 }: Fertil
 
       <ul className="space-y-2">
         {cycles.map((c) => {
-          const daysAway = differenceInDays(c.startDate, today);
+          const daysAway = forecastDaysAway(c.startDate, today);
           return (
             <li key={c.index} className="border rounded-lg p-3 space-y-2">
               <div className="flex items-center justify-between flex-wrap gap-2">
