@@ -151,3 +151,12 @@ describe('ring and patch rules (leaflet limits, stricter than FSRH)', () => {
     expect(EFFECTIVENESS_NOTE).toMatch(/lower number is typical use[\s\S]*higher number is perfect use/);
   });
 });
+
+describe('citation audit 2026-12-10', () => {
+  it('the late-pill line matches the hour rule: exactly at the limit is still late ("up to", not "less than")', () => {
+    expect(classifyLate('pop-desogestrel', 12)).toBe('late');
+    const steps = missedPillGuidance('pop-desogestrel', 12).steps.join(' ');
+    expect(steps).toContain('Up to 12 hours late counts as a late pill');
+    expect(steps).not.toMatch(/Less than \d+ hours late/);
+  });
+});

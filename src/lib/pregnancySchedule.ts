@@ -159,9 +159,14 @@ export const PREGNANCY_SCHEDULE: ScheduleItem[] = [
 export const SCHEDULE_ASK_LINE =
   'How many check-ups you have, when they are and what your insurance covers: ask your midwife or doctor.';
 
-/** Swiss check-up count, shown under the ask line. */
+/**
+ * Swiss check-up count, shown under the ask line. Cost sharing (BAG FAQ 4.1 /
+ * 4.4, checked 2026-12-10): until 31 December 2026 the exemption for other
+ * medical care starts in week 13; from 1 January 2027 it runs from the first
+ * day of the pregnancy to 8 weeks (56 days) after the birth.
+ */
 export const SWISS_CHECKUPS_LINE = {
-  note: 'In Switzerland, basic insurance covers seven check-ups with a doctor or midwife in a normal pregnancy, more if needed in a high-risk pregnancy. You pay no deductible or co-payment for these maternity services, and from week 13 until eight weeks after the birth none for other medical care either.',
+  note: 'In Switzerland, basic insurance covers seven check-ups with a doctor or midwife in a normal pregnancy, more if needed in a high-risk pregnancy. You pay no deductible or co-payment for these maternity services. For other medical care, from 1 January 2027 you pay none from the first day of the pregnancy until eight weeks after the birth (until the end of 2026 this starts in week 13).',
   source: BAG_MATERNITY,
 };
 

@@ -32,3 +32,25 @@ describe('stageGuides', () => {
     expect(METHODS.filter(m => /sexually transmitted/.test(m.note ?? '')).map(m => m.name)).toEqual(['Condom', 'Internal (female) condom']);
   });
 });
+
+describe('citation audit 2026-12-10', () => {
+  it('methods table uses the NHS typical-use figures (NFP 76%, diaphragm or cap not known)', () => {
+    const m = (name: string) => METHODS.find(x => x.name === name)!;
+    expect(m('Natural family planning').typical).toBe('76%');
+    expect(m('Diaphragm or cap').typical).toBe('Not known');
+    expect(m('Diaphragm or cap').note).toMatch(/92 to 96%/);
+    expect(JSON.stringify(METHODS)).not.toMatch(/76 to 88%|71 to 88%/);
+  });
+  it('first period age follows the NHS range (8 to 17, about 12 on average)', () => {
+    const t = JSON.stringify(GUIDES.find(g => g.id === 'first-periods-normal'));
+    expect(t).toContain('between 8 and 17');
+    expect(t).not.toContain('between 10 and 16');
+  });
+  it('hot flushes: cooling and avoiding triggers are not presented as proven to reduce flushes (Menopause Society 2023)', () => {
+    const t = JSON.stringify(GUIDES.find(x => x.id === 'menopause-non-hormonal'));
+    expect(t).not.toMatch(/help many women/);
+    expect(t).toMatch(/studies have not shown that cooling makes flushes less frequent/);
+    expect(t).toMatch(/studies have not shown that it reduces hot flushes/);
+    expect(t).not.toMatch(/Stopping smoking and a healthy weight can make hot flushes less frequent/);
+  });
+});

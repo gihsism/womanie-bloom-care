@@ -40,6 +40,10 @@ describe('PREGNANCY_SCHEDULE sources', () => {
       if (s.swiss) expect(s.swiss.source.url, s.key).toMatch(/^https:\/\/www\.(bag\.admin\.ch|rosenfluh\.ch)\//);
     }
     expect(SWISS_CHECKUPS_LINE.note).toMatch(/seven check-ups/);
+    // Citation audit 2026-12-10 (BAG FAQ 4.1 / 4.4): from 1 January 2027 the
+    // cost-sharing exemption starts on the first day of pregnancy, not week 13.
+    expect(SWISS_CHECKUPS_LINE.note).toMatch(/from 1 January 2027[^.]*first day of the pregnancy until eight weeks after the birth/);
+    expect(SWISS_CHECKUPS_LINE.note).toMatch(/until the end of 2026 this starts in week 13/);
     // KLV Art. 13 b quater (EDI 9 June 2026): first-trimester pre-eclampsia test covered from 1 July 2026.
     const pe = item('first-trimester-scan').swissMore;
     expect(pe?.note).toMatch(/1 July 2026/);

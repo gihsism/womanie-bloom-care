@@ -21,10 +21,13 @@
 //     in the pill-free interval or in the first week"; one missed pill:
 //     EC "not usually required but may need to be considered if pills have
 //     been missed earlier in the packet or in the last week of the previous
-//     packet". Vomiting within 3 hours of any pill (combined or
-//     progestogen-only) = take another pill (FSRH CHC 2019 + POP 2022;
-//     NHS "Combined pill: sickness or diarrhoea"; Qlaira / Zoely leaflets
-//     allow 4 h - the leaflet wins).
+//     packet". Vomiting within 3 hours of a combined pill = take another
+//     pill (FSRH CHC 2019; NHS "Combined pill: sickness or diarrhoea";
+//     Qlaira / Zoely leaflets allow 4 h - the leaflet wins). FSRH POP 2022
+//     Table 2 gives the makers' times instead: 3-4 h for desogestrel and
+//     drospirenone, 2 h for traditional (levonorgestrel / norethisterone)
+//     POPs; the app uses 3 h for every type (citation audit 2026-12-10,
+//     left for the founder).
 //   - Drospirenone (FSRH POP 2022): EC if sex without a condom while
 //     pills were missed and before 7 pills in a row were taken again;
 //     missed in days 1-7 -> EC if sex without a condom in the 4
@@ -112,8 +115,9 @@ export function classifyLate(pillType: PillType, hoursLate: number, packDay?: nu
 
 /**
  * Vomiting within this many hours of a pill counts like a missed pill:
- * 3 h for combined and progestogen-only pills alike (FSRH CHC 2019 and
- * POP 2022, NHS). Kept per type so a brand rule can differ later.
+ * 3 h for every type. FSRH CHC 2019 / NHS give 3 h for the combined pill;
+ * FSRH POP 2022 Table 2 gives 3-4 h (desogestrel, drospirenone) and 2 h
+ * (traditional POP). Kept per type so a brand rule can differ later.
  */
 export function vomitWindowHours(_pillType: PillType): number {
   return 3;
@@ -232,7 +236,7 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
       steps: [
         TAKE_NOW,
         CARRY_ON,
-        `Less than ${window} hours late counts as a late pill for this type, not a missed one.`,
+        `Up to ${window} hours late counts as a late pill for this type, not a missed one.`,
       ],
       extraProtection: null,
       emergency: null,

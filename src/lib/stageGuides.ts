@@ -55,9 +55,14 @@ export const GUIDES: Guide[] = [
   },
   {
     // NICE NG23 Menopause (2024 update); The Menopause Society 2023
-    // nonhormone therapy position statement (CBT and clinical hypnosis
-    // recommended for hot flushes; supplements, paced breathing and
-    // exercise not shown to reduce them).
+    // nonhormone therapy position statement (pmid 37252752): recommended
+    // for hot flushes = CBT, clinical hypnosis, SSRIs/SNRIs, gabapentin,
+    // fezolinetant (Level I), weight loss (Levels II-III); NOT recommended
+    // (evidence too limited) = paced breathing, supplements / herbal
+    // remedies, cooling techniques, avoiding triggers, exercise, yoga.
+    // Citation audit 2026-12-10: the everyday section said these "help many
+    // women"; it now says they make a flush easier to live with but are not
+    // shown to make flushes less frequent, as the statement says.
     id: 'menopause-non-hormonal',
     title: 'Help for hot flushes and sleep without hormones',
     stages: ['menopause', 'post-menopause'],
@@ -72,11 +77,11 @@ export const GUIDES: Guide[] = [
         ],
       },
       {
-        heading: 'Everyday things that help many women',
+        heading: 'Everyday things',
         points: [
-          'Layers you can take off, a fan by the bed, a cooler bedroom.',
-          'Notice your own triggers: often alcohol, caffeine, spicy food, hot drinks, stress.',
-          'Stopping smoking and a healthy weight can make hot flushes less frequent.',
+          'Layers you can take off, a fan by the bed, a cooler bedroom can make a flush easier to get through, though studies have not shown that cooling makes flushes less frequent.',
+          'Some women notice their own triggers, often alcohol, caffeine, spicy food, hot drinks or stress. Avoiding them is worth a try, but studies have not shown that it reduces hot flushes.',
+          'Losing weight, if you are overweight, may reduce hot flushes. Stopping smoking is good for your heart and bones.',
           'Regular exercise helps sleep, mood, heart and bones, even though it does not reliably reduce hot flushes.',
         ],
       },
@@ -127,7 +132,11 @@ export const GUIDES: Guide[] = [
   {
     // NHS "Starting periods" and "Periods"; ACOG Committee Opinion 651
     // (menstruation in girls and adolescents as a vital sign: cycles 21-45
-    // days in the first years, periods up to 7 days).
+    // days in the first years, periods up to 7 days). Citation audit
+    // 2026-12-10: NHS gives the first period as "usually between age 8 and
+    // 17", average about 12 (the card said 10 to 16). The see-a-doctor age
+    // (16 here; NHS and ACOG say 15, or 13 with no other signs of puberty)
+    // is left for the founder: .planning/CITATIONS_2026-12-10.md.
     id: 'first-periods-normal',
     title: 'What is normal in the first years',
     stages: ['pre-menstrual'],
@@ -135,7 +144,7 @@ export const GUIDES: Guide[] = [
     sections: [
       {
         points: [
-          'The first period usually comes between 10 and 16, often about 2 years after breasts start to grow.',
+          'The first period usually comes between 8 and 17, at about 12 on average, often about 2 years after breasts start to grow.',
           'In the first years, the time from one period to the next can be anywhere from about 3 to 6 weeks (21 to 45 days), and can change from month to month.',
           'A period usually lasts 2 to 7 days. It can look like a lot, but it is usually only a few tablespoons of blood.',
           'Some pain or cramps on the first days is common: a hot water bottle, moving around and a painkiller such as ibuprofen or paracetamol (as on the pack) can help.',
@@ -153,7 +162,11 @@ export function guidesFor(stage: string): Guide[] {
 
 // ── Contraception methods compared ───────────────────────────────────
 // Effectiveness "with typical use" as NHS Contraception guide states it
-// (from Trussell's figures, used by WHO / FSRH).
+// (from Trussell's figures, used by WHO / FSRH). Citation audit 2026-12-10
+// against nhs.uk "How well it works at preventing pregnancy": natural family
+// planning typical use is 76% (the 91-99% range is perfect use), and for
+// diaphragms and caps the NHS gives typical use as unknown (92-96% perfect
+// use, estimate); the table had 76-88% and 71-88%.
 
 export interface Method {
   name: string;
@@ -174,6 +187,6 @@ export const METHODS: Method[] = [
   { name: 'Patch', typical: '91%', thinkAbout: 'Every week', hormones: 'Yes' },
   { name: 'Condom', typical: '82%', thinkAbout: 'Every time you have sex', hormones: 'No', note: 'The only method that also protects against sexually transmitted infections' },
   { name: 'Internal (female) condom', typical: '79%', thinkAbout: 'Every time you have sex', hormones: 'No', note: 'Also protects against sexually transmitted infections' },
-  { name: 'Diaphragm or cap', typical: '71 to 88%', thinkAbout: 'Every time you have sex, with spermicide', hormones: 'No' },
-  { name: 'Natural family planning', typical: '76 to 88%', thinkAbout: 'Every day (temperature, mucus, dates)', hormones: 'No', note: 'Needs teaching to use well' },
+  { name: 'Diaphragm or cap', typical: 'Not known', thinkAbout: 'Every time you have sex, with spermicide', hormones: 'No', note: 'With perfect use 92 to 96% (NHS estimate); no typical-use figure' },
+  { name: 'Natural family planning', typical: '76%', thinkAbout: 'Every day (temperature, mucus, dates)', hormones: 'No', note: 'Needs teaching to use well' },
 ];
