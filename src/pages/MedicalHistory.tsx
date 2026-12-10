@@ -1039,7 +1039,7 @@ export default function MedicalHistory() {
         {segment === 'documents' && hasDocuments && (
           <Card className="overflow-hidden">
             <div className="p-4 pb-3 flex items-center justify-between">
-              <h3 className="text-sm font-medium">My Documents ({documents.length})</h3>
+              <h2 className="text-sm font-medium">My Documents ({documents.length})</h2>
             </div>
             {/* Filter chips — quick scoping when the doc list grows
                 past a screenful. Counts show inline so the user
@@ -1067,6 +1067,7 @@ export default function MedicalHistory() {
                     <button
                       key={c.key}
                       type="button"
+                      aria-pressed={docFilter === c.key}
                       onClick={() => setDocFilter(c.key)}
                       className={`tap-target flex-shrink-0 text-xs px-3 py-1 rounded-full whitespace-nowrap transition-colors ${
                         docFilter === c.key
@@ -1134,13 +1135,15 @@ export default function MedicalHistory() {
                 return (
                   <div key={doc.id} id={`doc-card-${doc.id}`} className="scroll-mt-16">
                     <button
+                      type="button"
+                      aria-expanded={isExpanded}
                       onClick={() => setExpandedDocId(isExpanded ? null : doc.id)}
                       className="w-full flex items-center gap-3 py-3 px-4 hover:bg-muted/30 transition-colors text-left"
                     >
-                      <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
+                      <div aria-hidden="true" className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
                         abnormals > 0 ? 'bg-destructive/70' : docResults.length > 0 ? 'bg-foreground/35' : 'bg-muted-foreground/40'
                       }`} />
-                      <span className="text-base flex-shrink-0">{categoryIcon}</span>
+                      <span className="text-base flex-shrink-0" aria-hidden="true">{categoryIcon}</span>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{doc.ai_suggested_name || doc.file_name}</p>
                         <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
@@ -1509,10 +1512,10 @@ export default function MedicalHistory() {
                 {/* ⚠️ Things that need attention — front and center */}
                 {flaggedItems.length > 0 && (
                   <div id="attention" className="scroll-mt-20">
-                    <h3 className="text-sm font-medium mb-3 flex items-center gap-2">
+                    <h2 className="text-sm font-medium mb-3 flex items-center gap-2">
                       <Eye className="h-4 w-4 text-destructive" />
                       Talk to your doctor about
-                    </h3>
+                    </h2>
                     <div className="space-y-3">
                       {flaggedItems.map(item => (
                         <ResultCard key={item.id} item={item} styles={numberStyles} />
@@ -1594,7 +1597,7 @@ export default function MedicalHistory() {
                   <div id="results" className="scroll-mt-20">
                     <div className="flex items-center gap-2 mb-3">
                       <FlaskConical className="h-4 w-4 text-primary flex-shrink-0" />
-                      <h3 className="text-sm font-medium flex-shrink-0">All results</h3>
+                      <h2 className="text-sm font-medium flex-shrink-0">All results</h2>
                       {/* Shrinks instead of pushing the page wider than a phone. */}
                       <div className="relative ml-auto min-w-0 w-40 sm:w-52">
                         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
