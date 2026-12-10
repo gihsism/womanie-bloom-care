@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/integrations/db/client';
 import { onHealthDataChange, emitHealthDataChange } from '@/lib/data-events';
+import { updateDayNotes } from '@/lib/dayNotes';
 import { parseBbtC, METHOD_TEXT, type SignalLike } from '@/lib/ovulation';
 import {
   currentFertileWindow, windowHeadline, cycleChartPoints, parseOpk, setOpkInNotes, setBbtInNotes,
@@ -89,13 +90,9 @@ export default function OvulationTestsCard({ lastPeriodStart, cycleLength }: Pro
     if (!user) return;
     setSaving(true);
     try {
-      const { data: existing } = await db.from('daily_health_signals').select('notes')
-        .eq('user_id', user.id).eq('signal_date', today).maybeSingle();
-      const notes = change((existing?.notes ?? null) as string | null);
-      await db.from('daily_health_signals').upsert(
-        { user_id: user.id, signal_date: today, notes },
-        { onConflict: 'user_id,signal_date' },
-      );
+      // Throws on a failed read or save: the catch below says so, and the
+      // day's other entries are never overwritten from a failed read.
+      await updateDayNotes(user.id, today, change);
       emitHealthDataChange();
       toast({ title: done });
     } catch {

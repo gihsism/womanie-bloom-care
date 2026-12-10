@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { format, differenceInDays, parseISO, subDays } from 'date-fns';
 import { onHealthDataChange, emitHealthDataChange } from '@/lib/data-events';
+import { updateDayNotes } from '@/lib/dayNotes';
 import {
   Pill,
   Clock,
@@ -251,25 +252,9 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
   const handleTakePill = async (status: PillStatus = 'on-time', day: string = today) => {
     if (!userId) return;
     try {
-      // Read existing today row to preserve other note segments + structured fields.
-      const { data: existing } = await db
-        .from('daily_health_signals')
-        .select('notes')
-        .eq('user_id', userId)
-        .eq('signal_date', day)
-        .maybeSingle();
-
-      const newNotes = setPillInNotes((existing?.notes ?? null) as string | null, status);
-      await db
-        .from('daily_health_signals')
-        .upsert(
-          {
-            user_id: userId,
-            signal_date: day,
-            notes: newNotes,
-          },
-          { onConflict: 'user_id,signal_date' }
-        );
+      // Keeps the day's other note segments; throws on a failed read or
+      // save, so a failure shows the error toast below, never "Logged!".
+      await updateDayNotes(userId, day, notes => setPillInNotes(notes, status));
 
       // First pill of a pack? Stamp the pack start. Not for a missed pill:
       // nothing was taken, and a pack day guessed from it would put the miss
