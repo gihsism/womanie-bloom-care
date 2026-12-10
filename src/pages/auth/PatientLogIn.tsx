@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { db } from '@/integrations/db/client';
 
 const PatientLogIn = () => {
   usePublicPageMeta('/auth/login');
@@ -60,7 +61,16 @@ const PatientLogIn = () => {
       }
 
       try { localStorage.setItem('womanie_last_email', email.trim()); localStorage.setItem('womanie_last_method', 'password'); } catch { /* storage blocked */ }
-      window.location.href = '/dashboard';
+      // A doctor who logs in here (the main "Log in") belongs in the doctor
+      // portal: she landed in the patient app's privacy-consent screen
+      // ("Womanie stores health information such as your cycle...") (QA
+      // 2026-12-10). If the check fails, the patient app as before.
+      let to = '/dashboard';
+      try {
+        const { data: role } = await db.from('user_roles').select('role').eq('role', 'doctor').maybeSingle();
+        if (role) to = '/doctor/dashboard';
+      } catch { /* keep /dashboard */ }
+      window.location.href = to;
     } catch {
       toast({ variant: 'destructive', title: 'Error', description: 'Something went wrong' });
     } finally {
