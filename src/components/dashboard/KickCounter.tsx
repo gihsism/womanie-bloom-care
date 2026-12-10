@@ -63,7 +63,7 @@ const KickCounter = () => {
   const [confirm, confirmDialog] = useConfirm();
   const [current, setCurrent] = useState<KickSession | null>(null);
   const [lastDone, setLastDone] = useState<KickSession | null>(null);
-  const { events, pending, addOrQueue, error } = useOfflineLifeEvents<KickData>('kick_session', {
+  const { events, pending, addOrQueue, remove, removePending, error } = useOfflineLifeEvents<KickData>('kick_session', {
     limit: HISTORY_LIMIT,
     beforeLoad: async (id) => {
       await importLocalOnce<KickSession, KickData>(id, HISTORY_STORAGE_KEY(id), 'kick_session', k =>
@@ -159,6 +159,13 @@ const KickCounter = () => {
       setLastDone(done);
       void saveCompleted(done);
     }
+  };
+
+  // A session saved by mistake: off the device queue if it has not synced
+  // yet, else off the account (as ContractionTimer's removeOne).
+  const removeOne = (id: string) => {
+    if (pendingIds.has(id)) removePending(id);
+    else void remove(id);
   };
 
   const reset = async () => {
@@ -270,6 +277,15 @@ const KickCounter = () => {
                       aria-label={c === 'none' ? 'like your usual' : 'slower or shorter than usual'}
                       className={`inline-block h-1.5 w-1.5 rounded-full ${c === 'none' ? healthTone.ok.dot : healthTone.watch.dot}`}
                     />
+                    <button
+                      type="button"
+                      onClick={() => removeOne(s.id)}
+                      className="text-muted-foreground/60 hover:text-destructive px-1"
+                      aria-label={`Remove this session, ${format(new Date(s.startedAt), 'EEE d MMM, HH:mm')}`}
+                      title="Remove"
+                    >
+                      ×
+                    </button>
                   </span>
                 </li>
               );
