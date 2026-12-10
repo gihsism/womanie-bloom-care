@@ -23,6 +23,7 @@ import PostpartumPelvicFloor from './PostpartumPelvicFloor';
 import PostpartumRecoveryCheckin from './PostpartumRecoveryCheckin';
 import PostpartumNutrition from './PostpartumNutrition';
 import { moodCheckWindowOver } from '@/lib/postnatalCheck';
+import { youngestBirthDate } from '@/lib/babies';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { EPDS_HISTORY_KEY, latestEpdsDate, laterDay, onEpdsSaved } from '@/lib/epdsHistory';
 
@@ -39,15 +40,6 @@ import { EPDS_HISTORY_KEY, latestEpdsDate, laterDay, onEpdsSaved } from '@/lib/e
 //
 // Birth date lives in localStorage (same approach as DOB until the
 // profiles schema picks up a column for it).
-
-/** The latest valid 'YYYY-MM-DD' among the babies' birth dates (the youngest baby). */
-function youngestBirthDate(dates: Array<string | null | undefined>): string | null {
-  const days = dates
-    .map(d => (d ? String(d).slice(0, 10) : ''))
-    .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
-    .sort();
-  return days.length ? days[days.length - 1] : null;
-}
 
 const lsKey = (userId: string) => `womanie_postpartum_birth_${userId}`;
 

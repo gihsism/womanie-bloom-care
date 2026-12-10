@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { db } from '@/integrations/db/client';
+import { youngestBaby } from '@/lib/babies';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLifeEvents, importLocalOnce, type LifeEvent } from '@/hooks/useLifeEvents';
 import { sleepTodayMin, sleepsToday } from '@/lib/bodyMap';
@@ -798,6 +799,8 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
   const [newDate, setNewDate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState(initialTab);
+  // "Add another baby" form, for a second baby (or twins).
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -805,7 +808,8 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
     if (err) setError('Could not load your baby’s profile.');
     const rows = (data ?? []) as BabyRow[];
     setBabies(rows);
-    setBabyId(prev => prev && rows.some(b => b.id === prev) ? prev : rows[0]?.id ?? null);
+    // The youngest baby by default, as Home and the after-birth page.
+    setBabyId(prev => prev && rows.some(b => b.id === prev) ? prev : youngestBaby(rows)?.id ?? null);
     setLoaded(true);
   }, [userId]);
   useEffect(() => { void load(); }, [load]);
@@ -815,7 +819,7 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
     const { data, error: err } = await db.from('babies').insert({ user_id: userId, name, birth_date: newDate || null }).select('*');
     if (err) { setError('Could not save. Try again.'); return; }
     const row = (Array.isArray(data) ? data[0] : data) as BabyRow;
-    setBabies(prev => [...prev, row]); setBabyId(row.id); setNewName(''); setNewDate(''); setError(null);
+    setBabies(prev => [...prev, row]); setBabyId(row.id); setNewName(''); setNewDate(''); setError(null); setAdding(false);
   };
 
   const baby = useMemo(() => babies.find(b => b.id === babyId) ?? null, [babies, babyId]);
@@ -842,24 +846,34 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
           {baby ? baby.name : 'Baby tracker'}
           {ageText && <Badge variant="outline" className="text-[10px] font-normal">{ageText}</Badge>}
         </h3>
-        {babies.length > 1 && (
-          <div className="flex gap-1">
-            {babies.map(b => (
+        {baby && (
+          <div className="flex flex-wrap justify-end gap-1">
+            {babies.length > 1 && babies.map(b => (
               <Button key={b.id} size="sm" variant={b.id === babyId ? 'default' : 'outline'} aria-pressed={b.id === babyId} className="h-7 text-xs" onClick={() => setBabyId(b.id)}>{b.name}</Button>
             ))}
+            {!adding && (
+              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" onClick={() => { setNewName(''); setNewDate(''); setAdding(true); }}>
+                <Plus className="h-3 w-3" />Add another baby
+              </Button>
+            )}
           </div>
         )}
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
 
-      {loaded && !baby && (
+      {loaded && (!baby || adding) && (
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Add your baby to start logging feeds, sleep, nappies and growth.</p>
+          <p className="text-xs text-muted-foreground">
+            {baby ? 'Add your new baby. Each baby keeps their own feeds, sleep, nappies and growth.' : 'Add your baby to start logging feeds, sleep, nappies and growth.'}
+          </p>
           <div className="grid grid-cols-2 gap-2">
             <div><Label htmlFor="b-name" className="text-xs">Name</Label><Input id="b-name" value={newName} onChange={e => setNewName(e.target.value)} placeholder="Baby" /></div>
             <div><Label htmlFor="b-date" className="text-xs">Birth date</Label><Input id="b-date" type="date" value={newDate} onChange={e => setNewDate(e.target.value)} /></div>
           </div>
-          <Button size="sm" onClick={addBaby}>Add baby</Button>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={addBaby}>Add baby</Button>
+            {baby && <Button size="sm" variant="ghost" onClick={() => { setAdding(false); setError(null); }}>Cancel</Button>}
+          </div>
         </div>
       )}
 

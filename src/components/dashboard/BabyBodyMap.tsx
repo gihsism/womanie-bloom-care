@@ -2,6 +2,7 @@ import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
 import { useCallback, useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import { db } from '@/integrations/db/client';
+import { youngestBaby } from '@/lib/babies';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLifeEvents } from '@/hooks/useLifeEvents';
 import { onHealthDataChange } from '@/lib/data-events';
@@ -33,7 +34,9 @@ export default function BabyBodyMap() {
   const load = useCallback(async () => {
     if (!user) return;
     const { data } = await db.from('babies').select('id, name, birth_date, sex').eq('user_id', user.id).order('created_at', { ascending: true });
-    const b = ((data as Baby[] | null) ?? [])[0] ?? null;
+    // The youngest baby, as the baby tracker and the after-birth page:
+    // with an older child added first, Home showed the older child.
+    const b = youngestBaby((data as Baby[] | null) ?? []);
     setBaby(b);
     setLoaded(true);
   }, [user]);
