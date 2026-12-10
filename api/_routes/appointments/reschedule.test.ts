@@ -96,6 +96,20 @@ describe('appointments/reschedule security invariants', () => {
     expect(res._status).toBe(404);
   });
 
+  // Ownership invariant: the SELECT must bind the session user's id as $2 (patient_id).
+  // A refactor that dropped `AND a.patient_id = $2` or substituted a body-supplied value
+  // would let any authenticated user move another patient's appointment by supplying a
+  // foreign appointment_id — their session would not be checked against the row owner.
+  it('SELECT binds session user id as patient_id ($2), never a client-supplied value', async () => {
+    const res = mockRes();
+    await handler(mockReq({ appointment_id: 'apt_1', scheduled_at: FUTURE }), res);
+    expect(res._status).toBe(200);
+    const [, params] = query.mock.calls[0] as [string, unknown[]];
+    // params[0] is $1 = appointment_id (a stable row id, not sensitive)
+    // params[1] is $2 = patient_id (the ownership gate — must be the session user, never body-supplied)
+    expect(params[1]).toBe(SESSION_USER.id);
+  });
+
   it('returns 400 when the appointment is not in scheduled state', async () => {
     query.mockReset();
     query.mockResolvedValue([{ id: 'apt_1', doctor_id: 'doc_1', duration: 30, status: 'cancelled' }]);

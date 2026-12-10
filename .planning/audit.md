@@ -189,6 +189,21 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-10 — Test coverage: added ownership-invariant test for appointments/reschedule
+appointments/reschedule.ts is the endpoint a patient uses to move her own appointment to a
+new time. The existing tests verified that an appointment not found by the SELECT gives 404,
+but no test explicitly checked that the SELECT's $2 parameter is the session user's id (not
+a body-supplied value). Without this guard, a refactor that dropped `AND a.patient_id = $2`
+from the WHERE clause, or accidentally substituted a client-sent patient_id, would let any
+authenticated user move another patient's appointment by supplying a foreign appointment_id.
+book.test.ts had the equivalent INSERT-binding invariant for the booking path; reschedule
+was the only appointments handler missing it.
+Added one test to api/_routes/appointments/reschedule.test.ts: 'SELECT binds session user
+id as patient_id ($2), never a client-supplied value' — calls the handler on the success
+path and asserts that query.mock.calls[0][1][1] (the second SQL parameter) equals the
+session user's id. 14 tests total (up from 13). tsc 0, eslint 0, vitest run 3775/3778 pass
+(3 pre-existing skips), vite build clean.
+
 ### 2026-12-09 — Test coverage: added ownership-invariant tests for connections/respond
 connections/respond.ts is the endpoint through which a patient accepts, rejects, or
 revokes a doctor_patient_connections row. It had TOCTOU-guard tests (the atomic status
