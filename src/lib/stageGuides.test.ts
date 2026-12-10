@@ -46,6 +46,11 @@ describe('citation audit 2026-12-10', () => {
     expect(t).toContain('between 8 and 17');
     expect(t).not.toContain('between 10 and 16');
   });
+  it('see a doctor if periods have not started by 15, or by 13 with no other signs of puberty (NHS, ACOG)', () => {
+    const g = GUIDES.find(x => x.id === 'first-periods-normal')!;
+    expect(g.seeDoctor).toMatch(/not started by 15, or by 13 if there are no other signs of puberty such as breast development/);
+    expect(g.seeDoctor).not.toMatch(/by 16/);
+  });
   it('hot flushes: cooling and avoiding triggers are not presented as proven to reduce flushes (Menopause Society 2023)', () => {
     const t = JSON.stringify(GUIDES.find(x => x.id === 'menopause-non-hormonal'));
     expect(t).not.toMatch(/help many women/);

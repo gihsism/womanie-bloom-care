@@ -65,5 +65,9 @@ What a user sees most: Home/Today, the pregnancy check-ups and weekly notes, pos
 2. **Vomiting window for mini-pills:** the app uses 3 h for every pill. FSRH POP 2022 says 2 h for traditional POPs and 3-4 h for desogestrel/drospirenone. "Severe diarrhoea" has no time limit, and the advice is "take another pill", not "counts as missed".
 3. **Swiss combined-pill rule:** 12 h rests on the IENK 2021 table, because the May 2026 companion table was not found online. Confirm it is unchanged.
 
+## Founder decisions, 11 December 2026
+
+1. **First period, see-a-doctor age:** now 15, or 13 if there are no other signs of puberty such as breast development (NHS, ACOG). Test in `stageGuides.test.ts`.
+
 ## Not covered this round
 Uncited copy (for example "heart beats around 150 times per minute" at week 8, the employer and leave notes, protein 1.0-1.2 g/kg) has no citation to check. It is out of scope here, but a future round could source or soften it.
