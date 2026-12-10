@@ -142,44 +142,58 @@ export function useStageProfile() {
     if (user) fetchProfile(user.id);
   }, [user, location.key, fetchProfile]);
 
-  const setPregnancyDue = async (date: Date) => {
+  // The db client never throws: a failed save comes back as `error`. On a
+  // failure the screen goes back to what was saved before and she is told.
+  const saveFailed = (title: string) =>
+    toast({ title, description: 'Check your connection and try again.', variant: 'destructive' });
+
+  const setPregnancyDue = async (date: Date): Promise<boolean> => {
+    const previous = pregnancyDueDate;
     setPregnancyDueDate(date);
-    if (!user) return;
-    try {
-      await db.from('profiles').update({ pregnancy_due_date: format(date, 'yyyy-MM-dd') }).eq('id', user.id);
-    } catch (error) {
+    if (!user) return false;
+    const { error } = await db.from('profiles').update({ pregnancy_due_date: format(date, 'yyyy-MM-dd') }).eq('id', user.id);
+    if (error) {
       console.error('Error saving due date:', error);
+      setPregnancyDueDate(previous);
+      saveFailed('Could not save your due date');
+      return false;
     }
+    return true;
   };
 
-  const resetPregnancy = async () => {
+  const resetPregnancy = async (): Promise<boolean> => {
+    const previous = pregnancyDueDate;
     setPregnancyDueDate(null);
-    if (!user) return;
-    try {
-      await db.from('profiles').update({ pregnancy_due_date: null }).eq('id', user.id);
-      toast({ title: 'Pregnancy tracking reset', description: 'You can set it up again anytime.' });
-    } catch (error) {
+    if (!user) return false;
+    const { error } = await db.from('profiles').update({ pregnancy_due_date: null }).eq('id', user.id);
+    if (error) {
       console.error('Error resetting pregnancy:', error);
+      setPregnancyDueDate(previous);
+      saveFailed('Could not reset pregnancy tracking');
+      return false;
     }
+    toast({ title: 'Pregnancy tracking reset', description: 'You can set it up again anytime.' });
+    return true;
   };
 
   // Past-due transition: when a user is 14+ days past their due date,
   // PregnancyTracker surfaces a "did baby arrive?" prompt. Yes → life_stage
   // flips to postpartum and the pregnancy due date is cleared.
-  const switchToPostpartum = async () => {
-    if (!user) return;
-    try {
-      await db.from('profiles').update({ life_stage: 'postpartum', pregnancy_due_date: null }).eq('id', user.id);
-      setPregnancyDueDate(null);
-      setSelectedMode('postpartum');
-      toast({
-        title: 'Switched to after birth',
-        description: "Add your baby's birth date in the recovery section to anchor recovery milestones.",
-      });
-    } catch (error) {
+  const switchToPostpartum = async (): Promise<boolean> => {
+    if (!user) return false;
+    const { error } = await db.from('profiles').update({ life_stage: 'postpartum', pregnancy_due_date: null }).eq('id', user.id);
+    if (error) {
       console.error('Error switching to postpartum:', error);
       toast({ title: 'Could not switch mode', description: 'Try again in a moment.', variant: 'destructive' });
+      return false;
     }
+    setPregnancyDueDate(null);
+    setSelectedMode('postpartum');
+    toast({
+      title: 'Switched to after birth',
+      description: "Add your baby's birth date in the recovery section to anchor recovery milestones.",
+    });
+    return true;
   };
 
   const setIVFStart = async (date: Date, phase: string) => {
