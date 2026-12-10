@@ -164,7 +164,10 @@ export default function NewDocInsights({ documents, medicalData }: Props) {
     return out;
   }, [latestDoc, medicalData]);
 
-  if (!latestDoc || dismissed || insights.length === 0) return null;
+  // Nothing earlier to compare with (her first report, or only tests she
+  // never had before): the banner would just repeat the "Talk to your
+  // doctor about" list under it, so it stays hidden (QA 2026-12-10).
+  if (!latestDoc || dismissed || !insights.some(i => i.prev)) return null;
 
   const visible = insights.slice(0, 6);
   const hiddenCount = insights.length - visible.length;
@@ -198,10 +201,7 @@ export default function NewDocInsights({ documents, medicalData }: Props) {
           <div className="flex items-start justify-between gap-2 mb-2">
             <div>
               <p className="text-sm font-medium">
-                {/* Nothing earlier to compare with (her first report, or
-                    tests she never had before): "changed since your last
-                    test" was untrue there (QA 2026-12-10). */}
-                {insights.some(i => i.prev) ? "What's changed since your last test" : 'What stands out in your newest test'}
+                What's changed since your last test
               </p>
               <p className="text-[11px] text-muted-foreground">
                 Based on your newest document

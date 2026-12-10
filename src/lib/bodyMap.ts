@@ -2,6 +2,7 @@
 // hotspot on the figure shows one live fact. Kept free of React and the
 // database so the rules are unit-tested.
 
+import { babyAgeDays } from './babyAge';
 import { labNumber, parseLabRange, type LabParseContext } from './labValue';
 
 export interface LabLike {
@@ -205,13 +206,9 @@ export function postMenopauseBleed(mode: string, months: number | null): boolean
   return mode === 'post-menopause' && months != null && months < 12;
 }
 
-/** Day of life, birth day = day 1. */
+/** Day of life, birth day = day 0 (same count as "N weeks old"; src/lib/babyAge.ts). */
 export function dayOfLife(birthDate: string | null | undefined, now: Date): number | null {
-  if (!birthDate) return null;
-  const b = new Date(`${birthDate.slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(b.getTime())) return null;
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.floor((today.getTime() - b.getTime()) / 86400000) + 1;
+  return babyAgeDays(birthDate, now);
 }
 
 // ---- Cycle dial (period / conception) -------------------------------------

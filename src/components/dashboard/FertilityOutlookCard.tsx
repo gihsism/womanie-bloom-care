@@ -92,7 +92,7 @@ export default function FertilityOutlookCard({ mode }: FertilityOutlookCardProps
       else { color = 'red'; detail = 'Natural conception possible but increasingly uncommon; specialist consult advisable.'; }
       out.push({ label: 'Age', value: `${ctx.age}`, color, detail });
     } else {
-      out.push({ label: 'Age', value: 'unknown', color: 'muted', detail: 'Add your date of birth in Settings → Personal info.' });
+      out.push({ label: 'Age', value: 'unknown', color: 'muted', detail: 'Add your date of birth in Me → Profile.' });
     }
 
     // 2. AMH (ovarian reserve). Uses the same assessment from the

@@ -82,7 +82,7 @@ export default function BabyBodyMap() {
   const sentence = !feeds.loaded || !sleeps.loaded ? '' : [
     sleepText,
     lf?.nextSide ? `Next: ${lf.nextSide}.` : null,
-    day && day > 0 && day < 50 ? `Day ${day} of life.` : null,
+    day === 0 ? 'Born today.' : day && day > 0 && day < 50 ? `Day ${day} of life.` : null,
   ].filter(Boolean).join(' ');
 
   return (

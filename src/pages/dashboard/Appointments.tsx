@@ -125,12 +125,9 @@ const Appointments = () => {
       setLoadFailed(false);
     } catch (e) {
       console.error('Failed to load appointments:', e);
+      // The page says "We couldn't load your visits." with Try again; a
+      // toast on top repeated it with the browser's "Failed to fetch".
       setLoadFailed(true);
-      toast({
-        variant: 'destructive',
-        title: 'Could not load your visits',
-        description: errorMessage(e, 'Please try again.'),
-      });
     } finally {
       setLoaded(true);
     }

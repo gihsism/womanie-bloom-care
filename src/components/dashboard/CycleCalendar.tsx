@@ -23,6 +23,7 @@ import { useCyclePrediction, useSymptomPatterns, getCurrentCycleDay, isActivePer
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { pregnancyBreaksFromBirths } from '@/lib/cycleInsights';
 import { planPeriodStart } from '@/lib/periodStartPlan';
+import { LoadFailed } from '@/components/LoadFailed';
 
 interface CycleCalendarProps {
   lastPeriodStart?: Date;
@@ -49,6 +50,7 @@ const CycleCalendar = ({
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [periodRecords, setPeriodRecords] = useState<PeriodRecord[]>([]);
   const [manualCycleLength, setManualCycleLength] = useState<number | null>(null);
   const [manualPeriodLength, setManualPeriodLength] = useState<number | null>(null);
@@ -114,6 +116,9 @@ const CycleCalendar = ({
 
       // An empty list is a real answer: after she removes her only period
       // the calendar must stop showing it (it kept the old rows before).
+      // A failed read is not: offline it said "Start tracking your cycle"
+      // to someone with periods logged (QA 2026-12-10).
+      setLoadFailed(!!periodError);
       if (!periodError) {
         // Calendar days only ('YYYY-MM-DD'), as useCycleModel reads them: a
         // timestamp at UTC midnight is the day before west of UTC.
@@ -157,6 +162,7 @@ const CycleCalendar = ({
       ].filter((x): x is string => !!x));
     } catch (error) {
       console.error('Error loading calendar data:', error);
+      setLoadFailed(true);
       toast({ title: 'Error', description: 'Failed to load calendar data', variant: 'destructive' });
     } finally {
       setIsLoading(false);
@@ -490,8 +496,12 @@ const CycleCalendar = ({
         />
       )}
 
+      {showCycleInfo && !hasAnyData && loadFailed && (
+        <LoadFailed message="We couldn't load your periods just now. Check your connection and try again." onRetry={() => { void loadCalendarData(); }} className="p-6" />
+      )}
+
       {/* Empty state when no period data */}
-      {showCycleInfo && !hasAnyData && (
+      {showCycleInfo && !hasAnyData && !loadFailed && (
         <Card className="p-6 text-center space-y-3 border-dashed border-2 border-primary/30 bg-primary/5">
           <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
             <Sparkles className="h-6 w-6 text-primary" />

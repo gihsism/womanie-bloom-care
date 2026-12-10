@@ -11,6 +11,9 @@ import { useTodaySignals } from '@/hooks/useTodaySignals';
 import { rankedTodayItems, primaryActionFor, secondaryActionFor, moreFor } from '@/lib/todayItems';
 import { stageLabel } from '@/lib/stageLabels';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { LoadFailed } from '@/components/LoadFailed';
+import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
+import { format } from 'date-fns';
 
 // The Log sheet (today's log + medicines) is closed when Home opens, so it
 // doesn't hold up the first paint: it downloads just after (see the effect
@@ -30,6 +33,19 @@ const CycleDialHero = lazy(() => import('@/components/dashboard/CycleDialHero'))
 const PillRingHero = lazy(() => import('@/components/dashboard/PillRingHero'));
 const MenopauseBodyMap = lazy(() => import('@/components/dashboard/MenopauseBodyMap'));
 const IVFTimelineHero = lazy(() => import('@/components/dashboard/IVFTimelineHero'));
+
+// Her last period could not be loaded (offline, dead zone): say so instead
+// of "Log your last period to start tracking". Home heroes carry no buttons
+// of their own; it loads again by itself once she is back online.
+function CycleLoadFailedHero() {
+  return (
+    <section className="mb-6" aria-label="Your cycle at a glance">
+      <p className="label-mono">{format(new Date(), WEEKDAY_DAY_MONTH_FMT)}</p>
+      <h2 className="font-display text-[38px] leading-[1.02] font-normal mt-1">Your cycle</h2>
+      <p className="mt-1 text-[15px]" role="alert">We couldn't load your cycle just now. Check your connection and open Home again.</p>
+    </section>
+  );
+}
 
 function HomeSkeleton() {
   return (
@@ -89,16 +105,27 @@ const PatientDashboard = () => {
     if (!loading && !user) navigate('/auth/login');
   }, [user, loading, navigate]);
 
+  if (!loading && user && !mode && p.profileFailed) {
+    return (
+      <main className="min-h-screen bg-background px-4 py-6">
+        <LoadFailed message="We couldn't load your Home just now. Check your connection and try again." onRetry={p.retry} />
+      </main>
+    );
+  }
   if (loading || !mode) return <HomeSkeleton />;
   if (!user) return null;
 
-  const name = profile?.full_name;
+  // Until her profile arrives (or when it cannot be loaded), greet her by
+  // the name on her account rather than "there".
+  const name = profile?.full_name || user.name || user.user_metadata?.full_name;
   const firstName = name ? name.split(' ')[0] : 'there';
   const primaryOpts = { weeksPregnant, dailyPill: hasDailyPill(user.id) };
 
   const hero =
     mode === 'pregnancy' && pregnancyDueDate ? <PregnancyBodyMap dueDate={pregnancyDueDate} name={name} />
     : mode === 'postpartum' ? <BabyBodyMap />
+    : (mode === 'menstrual-cycle' || mode === 'conception') && !periodData && p.periodFailed
+      ? <CycleLoadFailedHero />
     : (mode === 'menstrual-cycle' || mode === 'conception') && periodData
       ? <CycleDialHero lastPeriodStart={periodData.lastPeriodStart} cycleLength={periodData.cycleLength} name={name} mode={mode} />
     : mode === 'contraception' ? <PillRingHero name={name} />

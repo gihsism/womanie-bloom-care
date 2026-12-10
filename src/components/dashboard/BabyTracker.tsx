@@ -22,6 +22,7 @@ const BabyStatsTab = lazy(() => import('./BabyStatsTab'));
 // WHO growth charts + "Add a measurement" (recharts, WHO tables): loaded with the Growth tab.
 const BabyGrowthChart = lazy(() => import('./BabyGrowthChart'));
 import { differenceInMinutes, format, isToday, isYesterday, parseISO } from 'date-fns';
+import { babyAgeDays, babyAgeText } from '@/lib/babyAge';
 
 // Baby tracker: feeds, sleep, nappies, growth and vaccinations, per baby
 // (table babies; entries are life_events tagged with baby_id).
@@ -830,13 +831,7 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
     setBabies(prev => prev.map(b => (b.id === baby.id ? { ...b, ...patch } : b)));
     return true;
   };
-  const ageText = baby?.birth_date ? (() => {
-    const days = Math.floor((Date.now() - new Date(`${baby.birth_date}T00:00:00`).getTime()) / 86400000);
-    if (days < 0) return null;
-    if (days < 14) return `${days} day${days === 1 ? '' : 's'} old`;
-    if (days < 120) return `${Math.floor(days / 7)} weeks old`;
-    return `${Math.floor(days / 30.4)} months old`;
-  })() : null;
+  const ageText = babyAgeText(babyAgeDays(baby?.birth_date, new Date()));
 
   return (
     <Card className="p-4 space-y-3">
