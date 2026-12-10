@@ -105,7 +105,15 @@ const IVFCalendar = ({ events, onSelectDate, selectedDate }: IVFCalendarProps) =
               return (
                 <button
                   key={date.toISOString()}
+                  type="button"
                   onClick={() => onSelectDate(date)}
+                  aria-label={[
+                    format(date, 'EEEE d MMMM'),
+                    isToday && 'today',
+                    ...dayEvents.map(e => (e.is_completed ? `${e.title} (done)` : e.title)),
+                  ].filter(Boolean).join(', ')}
+                  aria-current={isToday ? 'date' : undefined}
+                  aria-pressed={!!isSelected}
                   className={cn(
                     "relative aspect-square flex flex-col items-center justify-center rounded-lg transition-all text-xs",
                     "hover:scale-105 active:scale-95",

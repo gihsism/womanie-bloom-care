@@ -516,13 +516,15 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
               return (
                 <button
                   key={symptom.id}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => toggleSymptom(symptom.id)}
                   className={`text-left p-4 rounded-xl border transition-all ${
                     isActive ? 'bg-primary/10 border-primary/30 shadow-sm' : 'bg-card border-border hover:bg-muted/50'
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <span className="text-2xl">{symptom.emoji}</span>
+                    <span className="text-2xl" aria-hidden="true">{symptom.emoji}</span>
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
                         <h4 className="text-sm font-semibold">{symptom.label}</h4>
@@ -622,8 +624,11 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
 
       {/* CTA */}
       <Card
-        className="p-5 bg-gradient-to-r from-primary/10 to-secondary/10 border-primary/20 cursor-pointer"
+        className="p-5 bg-gradient-to-r from-primary/10 to-secondary/10 border-primary/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onNavigateToDoctorChat}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigateToDoctorChat?.(); } }}
       >
         <div className="flex items-center gap-4">
           <div className="w-11 h-11 rounded-2xl bg-primary/20 flex items-center justify-center flex-shrink-0">

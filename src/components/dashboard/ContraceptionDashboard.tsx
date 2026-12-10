@@ -331,13 +331,15 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
             {CONTRACEPTION_METHODS.map((method) => (
               <button
                 key={method.id}
+                type="button"
+                aria-pressed={methodChosen && selectedMethod === method.id}
                 onClick={() => { setSelectedMethod(method.id); setMethodChosen(true); setShowMethodPicker(false); }}
                 className={cn(
                   'flex items-center gap-2 p-3 rounded-xl border text-left transition-all',
                   methodChosen && selectedMethod === method.id ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/50'
                 )}
               >
-                <span className="text-xl">{method.emoji}</span>
+                <span className="text-xl" aria-hidden="true">{method.emoji}</span>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium truncate">{method.label}</p>
                   <p className="text-[10px] text-muted-foreground">{method.effectiveness}</p>
@@ -610,13 +612,15 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
             return (
               <button
                 key={effect.id}
+                type="button"
+                aria-pressed={isActive}
                 onClick={() => toggleSideEffect(effect.id)}
                 className={cn(
                   'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all border',
                   isActive ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted/50'
                 )}
               >
-                <span>{effect.emoji}</span>
+                <span aria-hidden="true">{effect.emoji}</span>
                 {effect.label}
               </button>
             );
@@ -692,8 +696,11 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
 
       {/* Doctor Chat CTA */}
       <Card
-        className="p-4 bg-gradient-to-r from-primary/10 to-secondary/10 border-primary/20 cursor-pointer"
+        className="p-4 bg-gradient-to-r from-primary/10 to-secondary/10 border-primary/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onNavigateToDoctorChat}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigateToDoctorChat?.(); } }}
       >
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center flex-shrink-0">

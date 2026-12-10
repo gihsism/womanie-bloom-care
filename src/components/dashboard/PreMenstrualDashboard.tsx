@@ -310,6 +310,8 @@ export default function PreMenstrualDashboard() {
                 return (
                   <button
                     key={item.id}
+                    type="button"
+                    aria-pressed={isChecked}
                     onClick={() => toggleCheck(item.id)}
                     className={`w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all ${
                       isChecked
@@ -317,7 +319,7 @@ export default function PreMenstrualDashboard() {
                         : 'bg-muted/40 border border-transparent hover:bg-muted/60'
                     }`}
                   >
-                    <span className="text-lg">{item.emoji}</span>
+                    <span className="text-lg" aria-hidden="true">{item.emoji}</span>
                     <span className={`flex-1 text-sm ${isChecked ? 'font-medium' : ''}`}>
                       {item.label}
                     </span>

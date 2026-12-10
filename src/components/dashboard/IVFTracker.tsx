@@ -173,11 +173,13 @@ const IVFTracker = ({ ivfStartDate, ivfPhase, onSetIVFStart, onUpdatePhase, with
           </p>
           <div className="space-y-3 max-w-xs mx-auto text-left">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Current Phase</label>
-              <div className="grid grid-cols-2 gap-2">
+              <p id="ivf-start-phase-label" className="text-sm font-medium">Current Phase</p>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="ivf-start-phase-label">
                 {IVF_PHASES.slice(0, 6).map((phase) => (
                   <button
                     key={phase.key}
+                    type="button"
+                    aria-pressed={selectedStartPhase === phase.key}
                     onClick={() => setSelectedStartPhase(phase.key)}
                     className={cn(
                       "text-left p-2.5 rounded-xl border-2 transition-all text-sm",
@@ -186,7 +188,7 @@ const IVFTracker = ({ ivfStartDate, ivfPhase, onSetIVFStart, onUpdatePhase, with
                         : "border-transparent bg-muted/50 hover:bg-muted"
                     )}
                   >
-                    <span className="mr-1.5">{phase.icon}</span>
+                    <span className="mr-1.5" aria-hidden="true">{phase.icon}</span>
                     {phase.label}
                   </button>
                 ))}
