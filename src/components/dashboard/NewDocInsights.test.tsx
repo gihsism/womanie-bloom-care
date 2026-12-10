@@ -52,10 +52,28 @@ describe('NewDocInsights ("what changed" banner after an upload)', () => {
     expect(container.textContent).toMatch(/1 worsened/);
   });
 
-  it('her first report is not described as a change since a last test', () => {
-    show([doc('first', '2026-12-10T08:00:00Z')], [lab('a', 'first', 'Ferritin', '9', 'abnormal', '2026-12-02')]);
-    expect(screen.queryByText(/since your last test/i)).toBeNull();
-    expect(screen.getByText('What stands out in your newest test')).toBeInTheDocument();
+  it('her first report: no banner at all (nothing earlier to compare; the doctor list already shows it)', () => {
+    const { container } = show([doc('first', '2026-12-10T08:00:00Z')], [lab('a', 'first', 'Ferritin', '9', 'abnormal', '2026-12-02')]);
+    expect(container.textContent).toBe('');
+  });
+
+  it('a later report with only tests she never had before: no banner either', () => {
+    const { container } = show(
+      [doc('new', '2026-11-28T10:00:00Z'), doc('prev', '2026-06-01T10:00:00Z')],
+      [lab('a', 'new', 'Ferritin', '9', 'abnormal', '2026-11-20'), lab('b', 'prev', 'TSH', '2.1', 'normal', '2026-05-20')],
+    );
+    expect(container.textContent).toBe('');
+  });
+
+  it('a new concern still shows next to a real change', () => {
+    show(
+      [doc('new', '2026-11-28T10:00:00Z'), doc('prev', '2026-06-01T10:00:00Z')],
+      [
+        lab('a', 'new', 'Ferritin', '9', 'abnormal', '2026-11-20'), lab('b', 'prev', 'Ferritin', '40', 'normal', '2026-05-20'),
+        lab('c', 'new', 'Vitamin D', '12', 'abnormal', '2026-11-20'),
+      ],
+    );
+    expect(screen.getByText(/1 worsened · 1 new concern/)).toBeInTheDocument();
   });
 
   it('keeps the "since your last test" heading when an earlier reading exists', () => {
