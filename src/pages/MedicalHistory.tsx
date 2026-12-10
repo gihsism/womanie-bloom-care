@@ -29,14 +29,16 @@ import { normalizeLifeStage } from '@/lib/lifeStage';
 import { pregnancyStart } from '@/lib/labWindow';
 // IMPORTANT: These custom components provide AI-powered health analysis.
 // Do NOT remove these imports — they are used in the health records page below.
-import CycleImpactSection from '@/components/dashboard/CycleImpactSection';
-import PersonalizedInsights from '@/components/dashboard/PersonalizedInsights';
+// The ones inside the collapsed "More about your results" panel load right
+// after the page instead of with it (~100 KB raw off the Records first load).
+const CycleImpactSection = lazy(() => import('@/components/dashboard/CycleImpactSection'));
+const PersonalizedInsights = lazy(() => import('@/components/dashboard/PersonalizedInsights'));
 import CycleUpdateSuggestions from '@/components/dashboard/CycleUpdateSuggestions';
-import HealthCategories from '@/components/dashboard/HealthCategories';
-import SmartRecommendations from '@/components/dashboard/SmartRecommendations';
-import TestComparisonTable from '@/components/dashboard/TestComparisonTable';
+const HealthCategories = lazy(() => import('@/components/dashboard/HealthCategories'));
+const SmartRecommendations = lazy(() => import('@/components/dashboard/SmartRecommendations'));
+const TestComparisonTable = lazy(() => import('@/components/dashboard/TestComparisonTable'));
 import HealthTimeline from '@/components/dashboard/HealthTimeline';
-import ResultsRangeChart from '@/components/dashboard/ResultsRangeChart';
+const ResultsRangeChart = lazy(() => import('@/components/dashboard/ResultsRangeChart'));
 import DocumentCycleAlert from '@/components/dashboard/DocumentCycleAlert';
 import WeeklySummary from '@/components/dashboard/WeeklySummary';
 import OverdueTests from '@/components/dashboard/OverdueTests';
@@ -1755,27 +1757,27 @@ export default function MedicalHistory() {
                   </summary>
                   <div className="space-y-6 border-t border-border p-4">
                 {/* ============ VISUAL RANGE CHART ============ */}
-                <ResultsRangeChart medicalData={medicalData} />
+                <Suspense fallback={null}><ResultsRangeChart medicalData={medicalData} /></Suspense>
 
                 {/* Health by body system category with per-category scores */}
                 <div id="categories" className="scroll-mt-20">
-                <HealthCategories medicalData={medicalData} />
+                <Suspense fallback={null}><HealthCategories medicalData={medicalData} /></Suspense>
                 </div>
 
                 {/* Detects cycle phase from hormones and explains what each means */}
-                <CycleImpactSection labResults={stats.labResults} lifeStage={lifeStage} />
+                <Suspense fallback={null}><CycleImpactSection labResults={stats.labResults} lifeStage={lifeStage} /></Suspense>
 
                 {/* Cross-references multiple test results to surface health patterns */}
                 <div id="insights" className="scroll-mt-20">
-                <PersonalizedInsights medicalData={medicalData} lifeStage={lifeStage} />
+                <Suspense fallback={null}><PersonalizedInsights medicalData={medicalData} lifeStage={lifeStage} /></Suspense>
                 </div>
 
                 {/* Smart recommendations: missing tests, stale results, retests needed */}
-                <SmartRecommendations medicalData={medicalData} lifeStage={lifeStage} />
+                <Suspense fallback={null}><SmartRecommendations medicalData={medicalData} lifeStage={lifeStage} /></Suspense>
 
                 {/* ============ TEST COMPARISON & TRENDS ============ */}
                 <div id="trends" className="scroll-mt-20">
-                <TestComparisonTable medicalData={medicalData} />
+                <Suspense fallback={null}><TestComparisonTable medicalData={medicalData} /></Suspense>
                 </div>
 
                 {/* Checkup timing */}
