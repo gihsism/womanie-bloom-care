@@ -3,6 +3,7 @@ import {
   vomitWindowHours,
   VOMIT_WINDOW_TEXT,
   sicknessRule,
+  SWISS_COMBINED_SOURCE, SOURCES_LINE,
   classifyLate, missedPillGuidance, hoursLateSince, choiceForHours, LATE_CHOICES,
   isPillType, MISSED_AFTER_HOURS, EC_OPTIONS, UNSURE_FOOTER, PILL_TYPES, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE,
 } from './missedPill';
@@ -179,5 +180,21 @@ describe('citation audit 2026-12-10', () => {
     const steps = missedPillGuidance('pop-desogestrel', 12).steps.join(' ');
     expect(steps).toContain('Up to 12 hours late counts as a late pill');
     expect(steps).not.toMatch(/Less than \d+ hours late/);
+  });
+});
+
+describe('Swiss 12-hour rule for the combined pill: kept, source labelled', () => {
+  it('names the source as "pharmaSuisse/IENK table, 2021" on every combined late or missed result and in the sources line', () => {
+    expect(SWISS_COMBINED_SOURCE).toBe('pharmaSuisse/IENK table, 2021');
+    expect(SOURCES_LINE).toContain('pharmaSuisse/IENK table, 2021');
+    for (const h of [6, 18, 48]) {
+      expect(missedPillGuidance('combined', h, 10).ruleSource).toContain('pharmaSuisse/IENK table, 2021');
+    }
+    expect(MISSED_AFTER_HOURS.combined).toBe(12);
+  });
+  it('no Swiss-rule label on mini-pills, break pills or a pill that is not late', () => {
+    expect(missedPillGuidance('pop-traditional', 6).ruleSource).toBeNull();
+    expect(missedPillGuidance('combined', 0).ruleSource).toBeNull();
+    expect(missedPillGuidance('combined', 30, 25).ruleSource).toBeNull();
   });
 });

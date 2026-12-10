@@ -73,6 +73,9 @@ export default function MissedPillGuidance({ open, onOpenChange, pillType, estim
           <ol className="list-decimal pl-5 space-y-1 text-sm">
             {g.steps.map(s => <li key={s}>{s}</li>)}
           </ol>
+          {g.ruleSource && (
+            <p className="text-xs text-muted-foreground mt-1.5" data-testid="missed-pill-rule-source">{g.ruleSource}</p>
+          )}
         </div>
 
         {g.extraProtection && (

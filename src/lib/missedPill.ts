@@ -166,9 +166,21 @@ export function sicknessRule(pillType: PillType): string {
   return `If you vomit within ${VOMIT_WINDOW_TEXT[pillType]} of a pill, or have severe watery diarrhoea soon after one, take another pill of the same type as soon as possible. If that extra pill is taken more than ${replaceBy} hours after your usual time, follow the missed-pill steps.`;
 }
 
+/**
+ * The visible label for the Swiss 12-hour rule for the combined pill
+ * (founder decision 2026-12-11: keep the rule, name its source). The IENK
+ * May 2026 companion table could not be found online, so this stays the
+ * latest table checked.
+ */
+export const SWISS_COMBINED_SOURCE = 'pharmaSuisse/IENK table, 2021';
+
+/** Shown on every combined-pill late / missed result: the 12-hour rule and its source. */
+export const COMBINED_RULE_LINE =
+  `Combined pill: up to 12 hours late is a late pill, more than 12 hours is a missed one (Swiss rule, ${SWISS_COMBINED_SOURCE}; UK guidance allows 24 hours).`;
+
 /** The sources line under the guidance (plain names, no links needed on paper). */
 export const SOURCES_LINE =
-  'Based on: the Swiss pharmacists\' guidance (IENK / pharmaSuisse 2021) and Swiss pill leaflets, FSRH (UK) missed-pill guidance for progestogen-only pills, and the CDC U.S. Selected Practice Recommendations for Contraceptive Use (2024). Where they differ, the app uses the stricter rule (for the combined pill, 12 hours instead of the UK\'s 24).';
+  `Based on: the Swiss pharmacists' guidance (${SWISS_COMBINED_SOURCE}) and Swiss pill leaflets, FSRH (UK) missed-pill guidance for progestogen-only pills, and the CDC U.S. Selected Practice Recommendations for Contraceptive Use (2024). Where they differ, the app uses the stricter rule (for the combined pill, 12 hours instead of the UK's 24).`;
 
 /**
  * Ring out / patch off (checked 2026-11-28). The package leaflets are
@@ -228,6 +240,8 @@ export interface MissedPillGuidance {
   emergency: { consider: boolean; text: string } | null;
   /** Always shown last. */
   footer: string;
+  /** Where the hour limit for this result comes from, shown on the sheet (combined pill: the Swiss table), or null. */
+  ruleSource: string | null;
 }
 
 export const EC_OPTIONS =
@@ -241,7 +255,8 @@ const CARRY_ON = 'Take the next pill at your usual time, even if that means two 
 
 export function missedPillGuidance(pillType: PillType, hoursLate: number, packDay?: number | null): MissedPillGuidance {
   const level = classifyLate(pillType, hoursLate, packDay);
-  const base = { footer: UNSURE_FOOTER };
+  const showsSwissRule = pillType === 'combined' && (level === 'late' || level === 'missed' || level === 'missed-2plus');
+  const base = { footer: UNSURE_FOOTER, ruleSource: showsSwissRule ? COMBINED_RULE_LINE : null };
 
   if (level === 'break') {
     return {

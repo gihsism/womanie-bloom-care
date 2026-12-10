@@ -69,6 +69,7 @@ What a user sees most: Home/Today, the pregnancy check-ups and weekly notes, pos
 
 1. **First period, see-a-doctor age:** now 15, or 13 if there are no other signs of puberty such as breast development (NHS, ACOG). Test in `stageGuides.test.ts`.
 2. **Vomiting / diarrhoea on the pill:** follows FSRH exactly per pill type. Mini-pill (FSRH POP 2022, amended July 2023, 9.1/9.2/Table 2): vomiting within 2 hours (levonorgestrel, norethisterone) or 3–4 hours (desogestrel, drospirenone), or severe watery diarrhoea soon after a pill = take another pill of the same type as soon as possible; missed-pill steps only if that pill is more than 3 / 12 / 24 hours after the usual time. Combined pill (FSRH CHC 2019, 7.2.4): vomiting within 3 hours or severe diarrhoea for more than 24 hours = follow the missed-pill steps. `src/lib/missedPill.ts` (`sicknessRule`, `VOMIT_WINDOW_TEXT`), tests in `missedPill.test.ts` and `MissedPillGuidance.test.tsx`.
+3. **Swiss 12-hour rule for the combined pill:** kept. Every combined late or missed result on the missed-pill sheet now shows the rule with its source, "pharmaSuisse/IENK table, 2021", and the sources line names it the same way (`SWISS_COMBINED_SOURCE`). Tests in both missed-pill test files.
 
 ## Not covered this round
 Uncited copy (for example "heart beats around 150 times per minute" at week 8, the employer and leave notes, protein 1.0-1.2 g/kg) has no citation to check. It is out of scope here, but a future round could source or soften it.

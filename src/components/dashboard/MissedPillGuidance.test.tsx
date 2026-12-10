@@ -37,4 +37,15 @@ describe('MissedPillGuidance sheet', () => {
     );
     expect(screen.getByTestId('missed-pill-sickness').textContent).toMatch(/within 3–4 hours of a pill.*more than 12 hours after your usual time/);
   });
+  it('combined pill: the Swiss 12-hour rule is shown with its source (pharmaSuisse/IENK table, 2021); not on a mini-pill', () => {
+    const { rerender } = render(
+      <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined" estimatedHours={8} packDay={null} onChangePillType={vi.fn()} />,
+    );
+    expect(screen.getByTestId('missed-pill-rule-source').textContent).toMatch(/12 hours.*pharmaSuisse\/IENK table, 2021/);
+    expect(screen.getByTestId('missed-pill-sources').textContent).toContain('pharmaSuisse/IENK table, 2021');
+    rerender(
+      <MissedPillGuidance open onOpenChange={vi.fn()} pillType="pop-desogestrel" estimatedHours={8} packDay={null} onChangePillType={vi.fn()} />,
+    );
+    expect(screen.queryByTestId('missed-pill-rule-source')).toBeNull();
+  });
 });
