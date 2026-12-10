@@ -152,7 +152,7 @@ describe('Round 2 placements', () => {
     expect(records).toContain('<RecheckHints stage={mode} dueDate={pregnancyDueDate} />');
   });
   it('every upcoming visit links to its prep sheet', () => {
-    expect(visits).toContain('navigate(`/dashboard/appointments/${apt.id}/prep`)');
+    expect(visits).toContain('<Link to={`/dashboard/appointments/${apt.id}/prep`}');
     expect(read('../App.tsx')).toContain('path="/dashboard/appointments/:id/prep"');
   });
 });
