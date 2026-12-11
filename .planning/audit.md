@@ -199,6 +199,25 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-11 — Test coverage: added 7 missing invariant tests for doctors/schedule
+doctors/schedule.ts is the endpoint a doctor uses to atomically replace their weekly
+availability. The file had only 2 tests (role-check and happy-path), leaving 7 genuine
+behavioural invariants untested. Added: (1) ROUTES registration guard — the handler must
+be in api/router.ts, not a standalone function, enforcing the Hobby-plan 12-function cap;
+(2) OPTIONS returns 200 without calling getAuthUser (CORS preflight must never 401); (3)
+returns 401 without a session, with no DB calls; (4) returns 405 for non-POST methods
+without calling getAuthUser; (5) returns 400 for invalid day input before any DB query —
+the input gate fires before the role check, so a bad day_of_week never reaches Neon; (6)
+ownership invariant — the DELETE and every INSERT bind user.id from the session as
+doctor_id: a refactor that read a body-supplied doctor_id would let any authenticated user
+wipe and overwrite another doctor's schedule; (7) atomicity guard — the original handler
+did a non-atomic DELETE + INSERT via two separate /api/db calls; a failed INSERT left the
+doctor with zero schedule rows and zero bookable slots until they re-saved; both operations
+now run inside sql.transaction and the test checks that a single transaction call receives
+one DELETE + one INSERT per saved day.
+9 tests total (up from 2). tsc 0, eslint 0, vitest run 3927/3930 pass (3 pre-existing
+skips), vite build clean.
+
 ### 2026-12-10 — Test coverage: added ownership-invariant test for appointments/reschedule
 appointments/reschedule.ts is the endpoint a patient uses to move her own appointment to a
 new time. The existing tests verified that an appointment not found by the SELECT gives 404,
