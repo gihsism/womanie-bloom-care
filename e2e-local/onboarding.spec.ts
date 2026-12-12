@@ -69,7 +69,14 @@ for (const c of CASES) {
     await page.goto('/welcome');
     await page.getByRole('button', { name: /Answer a few setup questions/ }).click();
     await page.getByRole('button', { name: 'Skip for now' }).click();
-    await page.getByText(c.choice, { exact: true }).click();
+    // Pick the stage by its radio (named by the stage title). Each card has an
+    // empty <label> stretched over it so a tap anywhere on the card selects the
+    // stage; a click aimed at the title text hits that label first, which is
+    // intended (a real tap there selects it) but fails Playwright's check that
+    // the target itself receives the click.
+    const radio = page.getByRole('radio', { name: c.choice, exact: true });
+    await radio.click();
+    await expect(radio).toBeChecked();
     await page.getByRole('button', { name: 'Continue' }).click();
 
     if (c.stage !== 'pre-menstrual' && c.stage !== 'ivf') {
