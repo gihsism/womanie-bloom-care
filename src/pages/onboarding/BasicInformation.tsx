@@ -67,13 +67,13 @@ const BasicInformation = () => {
       <div className="mb-4 flex items-center justify-between">
         <button
           onClick={() => navigate('/welcome')}
-          className="flex items-center gap-2 text-foreground hover:text-primary"
+          className="tap-target flex items-center gap-2 text-foreground hover:text-primary"
           aria-label="Go back"
         >
           <ArrowLeft className="h-5 w-5" />
           <span className="text-sm">Back</span>
         </button>
-        <a href="/" onClick={(e) => { e.preventDefault(); window.location.href = '/'; }} className="text-xl font-bold text-primary hover:opacity-80 transition-opacity">
+        <a href="/" onClick={(e) => { e.preventDefault(); window.location.href = '/'; }} className="tap-target text-xl font-bold text-primary hover:opacity-80 transition-opacity">
           Womanie
         </a>
       </div>

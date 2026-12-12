@@ -109,11 +109,11 @@ const PatientLogIn = () => {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <div className="p-4 flex items-center justify-between">
-        <a href="/auth/select-type" className="flex items-center gap-2 text-foreground hover:text-primary">
+        <a href="/auth/select-type" className="tap-target flex items-center gap-2 text-foreground hover:text-primary">
           <ArrowLeft className="h-5 w-5" />
           <span className="text-sm">Back</span>
         </a>
-        <a href="/" className="text-xl font-bold text-primary hover:opacity-80 transition-opacity">
+        <a href="/" className="tap-target text-xl font-bold text-primary hover:opacity-80 transition-opacity">
           Womanie
         </a>
       </div>
@@ -156,7 +156,7 @@ const PatientLogIn = () => {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
-                <Link to="/auth/forgot-password" state={{ email: email.trim() }} className="text-xs text-primary hover:underline">
+                <Link to="/auth/forgot-password" state={{ email: email.trim() }} className="tap-target text-xs text-primary hover:underline">
                   Forgot password?
                 </Link>
               </div>

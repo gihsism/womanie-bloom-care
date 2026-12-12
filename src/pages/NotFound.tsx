@@ -24,7 +24,7 @@ const NotFound = () => {
     // "Go back"; this page opts out so the way out is always visible.
     <div className="min-h-screen bg-background flex flex-col" data-hide-install-banner>
       <div className="p-4 flex justify-center border-b border-border">
-        <button type="button" onClick={() => { window.location.href = '/'; }} className="text-xl font-bold text-primary hover:opacity-80 transition-opacity">
+        <button type="button" onClick={() => { window.location.href = '/'; }} className="tap-target text-xl font-bold text-primary hover:opacity-80 transition-opacity">
           Womanie
         </button>
       </div>

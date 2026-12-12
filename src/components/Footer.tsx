@@ -72,7 +72,7 @@ const Footer = ({ showNewsletter = true }: { showNewsletter?: boolean }) => {
           <div className="flex items-center gap-2">
             <Link
               to="/"
-              className="text-xl font-bold text-primary hover:opacity-80 transition-opacity"
+              className="tap-target text-xl font-bold text-primary hover:opacity-80 transition-opacity"
             >
               Womanie
             </Link>

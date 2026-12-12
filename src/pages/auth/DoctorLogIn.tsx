@@ -135,13 +135,13 @@ const DoctorLogIn = () => {
       <div className="p-4 flex items-center justify-between">
         <button
           onClick={() => navigate('/auth/select-type')}
-          className="flex items-center gap-2 text-foreground hover:text-primary"
+          className="tap-target flex items-center gap-2 text-foreground hover:text-primary"
           aria-label="Go back"
         >
           <ArrowLeft className="h-5 w-5" />
           <span className="text-sm">Back</span>
         </button>
-        <a href="/" onClick={(e) => { e.preventDefault(); window.location.href = '/'; }} className="text-xl font-bold text-primary hover:opacity-80 transition-opacity">
+        <a href="/" onClick={(e) => { e.preventDefault(); window.location.href = '/'; }} className="tap-target text-xl font-bold text-primary hover:opacity-80 transition-opacity">
           Womanie
         </a>
       </div>
@@ -189,7 +189,7 @@ const DoctorLogIn = () => {
                 <label htmlFor="password" className="text-sm font-medium">
                   Password
                 </label>
-                <Link to="/auth/forgot-password?doctor=1" state={{ email: formData.email.trim() }} className="text-sm text-primary hover:underline">
+                <Link to="/auth/forgot-password?doctor=1" state={{ email: formData.email.trim() }} className="tap-target text-sm text-primary hover:underline">
                   Forgot password?
                 </Link>
               </div>
@@ -229,7 +229,7 @@ const DoctorLogIn = () => {
               <button
                 type="button"
                 onClick={() => navigate('/auth/doctor-signup')}
-                className="text-secondary hover:underline font-medium"
+                className="tap-target text-secondary hover:underline font-medium"
               >
                 Register as a doctor
               </button>
@@ -237,7 +237,7 @@ const DoctorLogIn = () => {
               <button
                 type="button"
                 onClick={() => navigate('/auth/login')}
-                className="text-primary hover:underline font-medium"
+                className="tap-target text-primary hover:underline font-medium"
               >
                 I'm a patient
               </button>

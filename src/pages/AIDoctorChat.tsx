@@ -987,7 +987,7 @@ export default function AIDoctorChat() {
       <div className="border-b border-border bg-card sticky top-0 z-10">
         <div className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2">
           {showPast && (
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowPast(false)} aria-label="Back to chat">
+            <Button variant="ghost" size="icon" className="tap-target h-8 w-8" onClick={() => setShowPast(false)} aria-label="Back to chat">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           )}
@@ -1234,7 +1234,7 @@ export default function AIDoctorChat() {
               <button
                 type="button"
                 onClick={() => navigate('/dashboard/appointments')}
-                className="text-primary hover:underline underline-offset-2"
+                className="tap-target text-primary hover:underline underline-offset-2"
               >
                 Prefer a real doctor? Book a visit &rarr;
               </button>

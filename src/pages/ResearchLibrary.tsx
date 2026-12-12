@@ -101,7 +101,7 @@ export default function ResearchLibrary() {
     <div className="min-h-screen bg-background overflow-x-hidden">
       <header className="border-b border-border bg-card sticky top-0 z-10">
         <div className="px-3 py-2.5 flex items-center gap-2 max-w-3xl mx-auto">
-          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => navigate(-1)} aria-label="Back">
+          <Button variant="ghost" size="icon" className="tap-target h-8 w-8 shrink-0" onClick={() => navigate(-1)} aria-label="Back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="min-w-0">

@@ -24,6 +24,7 @@ vi.mock('@/integrations/db/client', () => ({
 }));
 
 import Settings from './Settings';
+import { pushAccountData } from '@/lib/account-data';
 
 window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 
@@ -233,5 +234,21 @@ describe('Me (Settings as a list of rows)', () => {
     const group = screen.getByRole('radiogroup', { name: 'Life stage' });
     expect(group).toContainElement(screen.getByRole('radio', { name: 'Pregnancy' }));
     expect(screen.getByRole('radio', { name: 'Pregnancy' })).toHaveClass('tap-target');
+  });
+
+  it('opening Me or Reminders saves nothing; flipping a switch saves it once', async () => {
+    const push = vi.mocked(pushAccountData);
+    push.mockClear();
+    localStorage.setItem('womanie_notification_prefs_u1', JSON.stringify({ cycleReminders: true, appointmentReminders: true, healthTips: true }));
+    const { unmount } = renderAt('/dashboard/settings');
+    await screen.findByTestId('me-list');
+    unmount();
+    renderAt('/dashboard/settings#notifications');
+    const sw = await screen.findByRole('switch', { name: 'Visit rows in the app' });
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(sw);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('u1', 'womanie_notification_prefs_u1');
+    expect(JSON.parse(localStorage.getItem('womanie_notification_prefs_u1') ?? '{}')).toMatchObject({ appointmentReminders: false, cycleReminders: true });
   });
 });

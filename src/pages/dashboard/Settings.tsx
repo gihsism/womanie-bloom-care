@@ -326,13 +326,17 @@ const Settings = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, accountVersion]);
 
-  useEffect(() => {
+  // Saved only when she flips a switch. Saving from an effect on
+  // `notifications` wrote to her account every time the Me page opened
+  // (and again after every account refresh), with nothing changed.
+  const saveNotification = (key: keyof NotificationPrefs, checked: boolean) => {
+    const next = { ...notifications, [key]: checked };
+    setNotifications(next);
     try {
-      localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(notifications));
+      localStorage.setItem(NOTIFICATION_STORAGE_KEY, JSON.stringify(next));
       pushAccountData(user?.id, NOTIFICATION_STORAGE_KEY);
     } catch { /* ignore */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notifications]);
+  };
 
   const stagePicked = useRef(false);
   const loadSettings = useCallback(async () => {
@@ -738,7 +742,7 @@ const Settings = () => {
                   <Switch id={`inapp-${key}`}
                     checked={notifications[key]}
                     onCheckedChange={(checked) => {
-                      setNotifications(prev => ({ ...prev, [key]: checked }));
+                      saveNotification(key, checked);
                       toast({ title: `${IN_APP_SWITCHES[key].label}: ${checked ? 'on' : 'off'}` });
                     }}
                   />
