@@ -195,6 +195,22 @@ export async function installMockApi(page: Page, opts: MockOptions): Promise<Moc
       case '/api/me/consents': return json(route, { consents: [] });
       case '/api/docs/pending-retries': return json(route, { retries: [] });
       case '/api/docs/from-doctor': return json(route, { documents: [] });
+      // Same answer as api/_routes/docs/analysis-status.ts: her own documents
+      // that still have no analysis and whose last run stored a failure in
+      // pending_jobs.last_error, as reason codes only (anything else -> 'error').
+      case '/api/docs/analysis-status': {
+        const pending = new Set(['unreadable', 'busy', 'limit', 'error']);
+        const failures = (tables.pending_jobs ?? [])
+          .filter((j) => j.user_id === userId && j.last_error != null)
+          .filter((j) => (tables.health_documents ?? []).some((h) =>
+            h.id === j.document_id && h.user_id === userId && h.ai_summary == null))
+          .slice(0, 100)
+          .map((j) => ({
+            documentId: String(j.document_id),
+            reason: typeof j.last_error === 'string' && pending.has(j.last_error) ? j.last_error : 'error',
+          }));
+        return json(route, { failures });
+      }
       case '/api/connections/pending': return json(route, { pending: [] });
       case '/api/connections/approved': return json(route, { approved: [] });
       case '/api/push/config': return json(route, { enabled: false });
