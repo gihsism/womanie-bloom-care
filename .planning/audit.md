@@ -199,6 +199,13 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-13 — Added missing unit tests for api/_lib/medicine-supply.ts
+`medicine-supply.ts` contained the comment "Pure, unit-tested" but had no test file.
+Added `api/_lib/medicine-supply.test.ts` with 32 tests covering `supplyEnd` (null guards,
+course-only, pack calculation with ceil division, both present → earlier wins), `supplyLabel`
+(all 6 label variants), `supplyReminders` (window boundary, past-due exclusion, sort order,
+pack-based supply), and `supplyNote`. All 3960 tests pass; TypeScript, ESLint, and Vite build clean.
+
 ### 2026-12-12 — No genuine work this run — verified healthy
 Reviewed all API handlers, api/_lib/ logic files, and recent code changes.
 Every handler has test coverage (own test file, push-routes.test.ts, or the
