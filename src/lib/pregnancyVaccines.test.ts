@@ -24,8 +24,11 @@ describe('pregnancy vaccines due now', () => {
   });
 
   it('maternal RSV only for a due date between October and March (Swiss plan 2026)', () => {
-    expect(vaccinesDueNow({}, 33, new Date(2027, 0, 10)).map(v => v.key)).toEqual(['tdap', 'flu', 'rsv', 'covid']);
-    expect(vaccinesDueNow({}, 33, new Date(2027, 6, 10)).map(v => v.key)).toEqual(['tdap', 'flu', 'covid']);
+    // nowAtWeek33: fixed reference so the test is time-independent (week * 7 < windowEndDay 252).
+    // Jan 10 2027 due → conception Apr 5 2026 → week 33 = Apr 5 + 231 = Nov 22 2026.
+    expect(vaccinesDueNow({}, 33, new Date(2027, 0, 10), new Date(2026, 10, 22)).map(v => v.key)).toEqual(['tdap', 'flu', 'rsv', 'covid']);
+    // Jul 10 2027 due → conception Oct 3 2026 → week 33 = Oct 3 + 231 = May 22 2027.
+    expect(vaccinesDueNow({}, 33, new Date(2027, 6, 10), new Date(2027, 4, 22)).map(v => v.key)).toEqual(['tdap', 'flu', 'covid']);
     expect(rsvFitsDueDate(new Date(2027, 9, 1))).toBe(true);
     expect(rsvFitsDueDate(new Date(2027, 2, 31))).toBe(true);
     expect(rsvFitsDueDate(new Date(2027, 3, 1))).toBe(false);

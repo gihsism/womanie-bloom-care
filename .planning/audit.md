@@ -199,6 +199,22 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-14 — Fixed time-dependent RSV vaccine test; added cycle-prediction tests for medical reasoning paths
+
+**Bug fixed (`src/lib/pregnancyVaccines.test.ts`):** Two assertions in the RSV season test called
+`vaccinesDueNow({}, 33, dueDate)` without passing `now`, so the function's default `new Date()` was
+used to compute the gestational day from the due date. As of ~Dec 18 2026, today's date gives a
+gestational day > 252 (the RSV window end) for the Jan 2027 due date in the test, causing RSV to be
+silently dropped from the recommendations even at gestational week 33. The test was always semantically
+correct; it just needed a fixed, consistent `now` matching week 33 for each due date so it stays
+time-independent. The underlying function logic is unchanged.
+
+**Tests added (`api/_lib/cycle-prediction.test.ts`, 18 tests):** `computeCyclePrediction` has 425 lines
+of branching medical logic — tier selection, risk factors for TSH/FSH/PCOS/prolactin/testosterone, age
+adjustment (perimenopausal threshold), anomaly detection, cycle trend analysis, manual overrides, and
+pregnancy-break handling — but prior tests only covered the 28-day default and no-data cases. Added
+targeted tests for all these paths. All 3978/3978 tests pass; TypeScript, ESLint, and Vite build clean.
+
 ### 2026-12-13 — Added missing unit tests for api/_lib/medicine-supply.ts
 `medicine-supply.ts` contained the comment "Pure, unit-tested" but had no test file.
 Added `api/_lib/medicine-supply.test.ts` with 32 tests covering `supplyEnd` (null guards,
