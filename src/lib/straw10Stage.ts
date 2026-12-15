@@ -62,9 +62,10 @@ export function straw10Stage(
   }
 
   // No-period-for-12-months rule (FMP confirmed retrospectively).
+  // Boundary mirrors the FSH path: ≤12 months → +1a (first year), 13-72 → +1b (1-6 years).
   if (monthsSince !== null && monthsSince >= 12) {
     return {
-      stage: monthsSince <= 72 ? '+1a' : '+1b',
+      stage: monthsSince <= 12 ? '+1a' : '+1b',
       rationale: `${monthsSince} months since your last logged period meets the 12-month definition of menopause.`,
       monthsSinceLastPeriod: monthsSince,
     };

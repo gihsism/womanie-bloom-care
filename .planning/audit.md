@@ -199,6 +199,10 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-15 — Fixed STRAW+10 staging bug: women 13-72 months post-FMP were incorrectly staged +1a instead of +1b
+
+`src/lib/straw10Stage.ts` had a boundary mismatch in the no-FSH path: the condition `monthsSince <= 72 ? '+1a' : '+1b'` mapped the entire 1-6 year postmenopause window to +1a, contradicting STRAW+10 (which defines +1a as only the first 12 months after FMP and +1b as months 13-72). The FSH path above it correctly used `monthsSince <= 12`. Fixed to `monthsSince <= 12 ? '+1a' : '+1b'`. Added 21 tests in `src/lib/straw10Stage.test.ts` covering all major branches (unknown, +1a/+1b boundaries, FSH paths, recent-bleed, cycle variability stages -1/-2/-3b, too-few). Updated one pre-existing test in `PerimenopauseStageCard.test.tsx` that was asserting the old incorrect behavior.
+
 ### 2026-12-14 — Fixed time-dependent RSV vaccine test; added cycle-prediction tests for medical reasoning paths
 
 **Bug fixed (`src/lib/pregnancyVaccines.test.ts`):** Two assertions in the RSV season test called

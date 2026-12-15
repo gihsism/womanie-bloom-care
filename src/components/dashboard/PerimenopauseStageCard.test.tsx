@@ -48,7 +48,10 @@ describe('straw10Stage: "cycles are still regular" needs the evidence and the ri
     expect(stage(periods(91, 63, 35, 7), 'post-menopause')).toBe('recent-bleed');
   });
   it('After menopause: 12+ months without a period stages as postmenopause', () => {
-    expect(stage(periods(400), 'post-menopause')).toBe('+1a');
+    // 12 months (365 days) since last period → +1a (first year of postmenopause)
+    expect(stage(periods(365), 'post-menopause')).toBe('+1a');
+    // 13+ months (400 days) since last period → +1b (1-6 years of postmenopause)
+    expect(stage(periods(400), 'post-menopause')).toBe('+1b');
     expect(stage([], 'post-menopause')).toBe('unknown');
   });
 });
