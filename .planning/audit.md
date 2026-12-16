@@ -199,6 +199,10 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-16 — Test coverage: added 28 missing unit tests for api/_lib/postnatal-check.ts
+
+`api/_lib/postnatal-check.ts` carried the comment "Pure, so the window and the 'already has a visit' rule are unit-tested" but had no test file. Added `api/_lib/postnatal-check.test.ts` with 28 tests covering: `postnatalCheckDue` window boundaries (one day before/inside/last day/one day after the 35–56 day window), null/NaN birth date, ticked milestone suppression, visit suppression (after birth, on birth day, before birth, NaN visit ignored, upcoming visit), and `moodCheckWindowOver` boundary (at week 26 / at week 27, Infinity, NaN). Added `pickBirthDate` tests: all-null inputs, birthRecordAt takes priority, time component stripped to midnight, youngest baby selected when multiple, deviceDate fallback, malformed date rejection, null entry mixed with valid baby. All 4027/4027 tests pass; tsc 0, eslint 0, Vite build clean.
+
 ### 2026-12-15 — Fixed STRAW+10 staging bug: women 13-72 months post-FMP were incorrectly staged +1a instead of +1b
 
 `src/lib/straw10Stage.ts` had a boundary mismatch in the no-FSH path: the condition `monthsSince <= 72 ? '+1a' : '+1b'` mapped the entire 1-6 year postmenopause window to +1a, contradicting STRAW+10 (which defines +1a as only the first 12 months after FMP and +1b as months 13-72). The FSH path above it correctly used `monthsSince <= 12`. Fixed to `monthsSince <= 12 ? '+1a' : '+1b'`. Added 21 tests in `src/lib/straw10Stage.test.ts` covering all major branches (unknown, +1a/+1b boundaries, FSH paths, recent-bleed, cycle variability stages -1/-2/-3b, too-few). Updated one pre-existing test in `PerimenopauseStageCard.test.tsx` that was asserting the old incorrect behavior.
