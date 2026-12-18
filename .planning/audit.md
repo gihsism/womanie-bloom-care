@@ -199,6 +199,8 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-18 — No genuine work this run — verified healthy (tsc clean, 4034 tests pass; untested-looking api/_lib modules such as ovulation are covered via src/lib re-exports)
+
 ### 2026-12-17 — Test coverage: added 7 unit tests for bookingPayload in api/_lib/doctor-notify.ts
 
 `api/_lib/doctor-notify.ts` contains `bookingPayload`, which formats the push notifications sent to a doctor when a patient books, moves, or cancels an appointment. The function had no tests despite a comment in the code claiming "db.test.ts checks the alert carries none of it [patient notes]" — that check was never written. Added `api/_lib/doctor-notify.test.ts` with 7 tests covering: correct wording for all three event types (`booked`/`moved`/`cancelled`), timezone correctness (notification shows Zurich wall-clock time, not UTC — the slot `08:30 UTC` must appear as `09:30` in January), the privacy invariant that the notification title is always `Womanie` with no patient name, the URL always points to `/doctor/dashboard`, and the tag format `booking-{appointmentId}-{event}` used for notification deduplication. All 4034/4034 tests pass; tsc 0, eslint 0, Vite build clean.
