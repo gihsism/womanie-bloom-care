@@ -98,11 +98,39 @@ const initialData: OnboardingData = {
   currentStep: 1,
 };
 
-export const OnboardingProvider = ({ children }: { children: ReactNode }) => {
-  const [data, setData] = useState<OnboardingData>(() => {
+// The answers are kept as JSON, which turns every Date into a string. After
+// a reload half-way through sign-up the forms called .getFullYear() on that
+// string and the page crashed, so the date fields are turned back into Dates.
+const DATE_FIELDS: Array<[keyof OnboardingData, string]> = [
+  ['basicInfo', 'dateOfBirth'],
+  ['regularCycle', 'lastPeriodStart'],
+  ['tryingToConceive', 'lastPeriodStart'],
+  ['pregnancy', 'lastPeriodDate'],
+  ['pregnancy', 'dueDate'],
+  ['menopause', 'lastPeriod'],
+  ['postpartum', 'birthDate'],
+];
+
+function loadSaved(): OnboardingData {
+  try {
     const saved = localStorage.getItem('womanie-onboarding');
-    return saved ? JSON.parse(saved) : initialData;
-  });
+    if (!saved) return initialData;
+    const data = JSON.parse(saved) as OnboardingData;
+    for (const [section, field] of DATE_FIELDS) {
+      const part = data[section] as Record<string, unknown> | undefined;
+      if (part && typeof part[field] === 'string') {
+        const d = new Date(part[field] as string);
+        part[field] = Number.isNaN(d.getTime()) ? undefined : d;
+      }
+    }
+    return { ...initialData, ...data, basicInfo: { ...initialData.basicInfo, ...data.basicInfo } };
+  } catch {
+    return initialData;
+  }
+}
+
+export const OnboardingProvider = ({ children }: { children: ReactNode }) => {
+  const [data, setData] = useState<OnboardingData>(loadSaved);
 
   useEffect(() => {
     localStorage.setItem('womanie-onboarding', JSON.stringify(data));
