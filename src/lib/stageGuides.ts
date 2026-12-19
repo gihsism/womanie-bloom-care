@@ -54,7 +54,7 @@ export const GUIDES: Guide[] = [
     source: 'Swiss pharmacists\' guidance (IENK / pharmaSuisse, sexuelle-gesundheit.ch) and the FSRH emergency contraception guideline.',
   },
   {
-    // NICE NG23 Menopause (2024 update); The Menopause Society 2023
+    // NICE NG23 Menopause (last updated 15 Apr 2026; recs used here unchanged); The Menopause Society 2023
     // nonhormone therapy position statement (pmid 37252752): recommended
     // for hot flushes = CBT, clinical hypnosis, SSRIs/SNRIs, gabapentin,
     // fezolinetant (Level I), weight loss (Levels II-III); NOT recommended
@@ -92,7 +92,7 @@ export const GUIDES: Guide[] = [
         ],
       },
     ],
-    source: 'NICE guideline NG23 (Menopause, 2024) and The Menopause Society 2023 statement on non-hormone therapy.',
+    source: 'NICE guideline NG23 (Menopause, updated 2026) and The Menopause Society 2023 statement on non-hormone therapy.',
   },
   {
     // NICE NG23 (vaginal oestrogen: low dose, can be used long term, with
