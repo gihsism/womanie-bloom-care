@@ -10,7 +10,8 @@
 //     7 days of condoms after 2+ missed; week 1 -> consider emergency
 //     contraception (EC), week 3 -> skip the pill-free break.
 //   - FSRH Clinical Guideline: Progestogen-only Pills (Aug 2022, amended
-//     2023) — traditional POP (levonorgestrel / norethisterone) is missed
+//     30 Apr 2026 for UKMEC 2025; checked 2026-12-19: Tables 1 and 2
+//     unchanged) — traditional POP (levonorgestrel / norethisterone) is missed
 //     at more than 3 h late, desogestrel at more than 12 h late,
 //     drospirenone 4 mg (24+4) at more than 24 h late. Take one pill now,
 //     condoms for 48 h (drospirenone: 7 days); EC if there was sex without
@@ -27,7 +28,7 @@
 //     diarrhoea occurs for >24 hours" (Qlaira / Zoely leaflets allow 4 h -
 //     the leaflet wins).
 //   - Vomiting / diarrhoea, mini-pill (founder decision 2026-12-11; the app
-//     used 3 h for every type before): FSRH POP 2022 (amended July 2023)
+//     used 3 h for every type before): FSRH POP 2022 (amended Apr 2026)
 //     section 9.1 and Table 2 "Vomiting after the progestogen-only pill is
 //     taken", the makers' times: drospirenone 3-4 hours, levonorgestrel
 //     traditional POP 2 hours, norethisterone "Not stated. GDG suggest 2
