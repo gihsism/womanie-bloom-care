@@ -14,6 +14,7 @@ import { format } from 'date-fns';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import ProgressBar from '@/components/onboarding/ProgressBar';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { dobInFuture, withDobPart } from '@/lib/dobParts';
 
 const BasicInformation = () => {
   usePageTitle('Getting started');
@@ -33,7 +34,7 @@ const BasicInformation = () => {
   const [bloodType, setBloodType] = useState(data.basicInfo.bloodType || '');
 
   const isFormValid = () => {
-    if (!dateOfBirth) return false;
+    if (!dateOfBirth || dobInFuture(dateOfBirth)) return false;
     if (heightUnit === 'cm' && (!height || Number(height) <= 0)) return false;
     if (heightUnit === 'ft' && (!heightFeet || Number(heightFeet) <= 0)) return false;
     if (!weight || Number(weight) <= 0) return false;
@@ -100,9 +101,7 @@ const BasicInformation = () => {
                 <Select 
                   value={dateOfBirth ? dateOfBirth.getFullYear().toString() : ''} 
                   onValueChange={(year) => {
-                    const newDate = dateOfBirth ? new Date(dateOfBirth) : new Date();
-                    newDate.setFullYear(parseInt(year));
-                    setDateOfBirth(newDate);
+                    setDateOfBirth(withDobPart(dateOfBirth, 'year', parseInt(year)));
                   }}
                 >
                   <SelectTrigger aria-label="Birth year" className="flex-1">
@@ -118,9 +117,7 @@ const BasicInformation = () => {
                 <Select 
                   value={dateOfBirth ? dateOfBirth.getMonth().toString() : ''} 
                   onValueChange={(month) => {
-                    const newDate = dateOfBirth ? new Date(dateOfBirth) : new Date();
-                    newDate.setMonth(parseInt(month));
-                    setDateOfBirth(newDate);
+                    setDateOfBirth(withDobPart(dateOfBirth, 'month', parseInt(month)));
                   }}
                 >
                   <SelectTrigger aria-label="Birth month" className="flex-1">
@@ -146,9 +143,7 @@ const BasicInformation = () => {
                     }
                     const day = parseInt(value);
                     if (day >= 1 && day <= 31) {
-                      const newDate = dateOfBirth ? new Date(dateOfBirth) : new Date();
-                      newDate.setDate(day);
-                      setDateOfBirth(newDate);
+                      setDateOfBirth(withDobPart(dateOfBirth, 'day', day));
                     }
                   }}
                   className="w-20"
@@ -183,6 +178,9 @@ const BasicInformation = () => {
                   />
                 </PopoverContent>
               </Popover>
+              {dobInFuture(dateOfBirth) && (
+                <p role="alert" className="text-sm text-destructive">Your date of birth cannot be in the future.</p>
+              )}
             </div>
 
             {/* Height */}

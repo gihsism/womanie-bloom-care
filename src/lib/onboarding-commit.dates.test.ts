@@ -43,4 +43,19 @@ describe('onboarding saves the calendar day that was picked', () => {
     await commitOnboarding({ id: 'u1' }, { ...data, lifeStage: { stage: 'pregnant' }, pregnancy: { dateType: 'dueDate', dueDate: new Date(2027, 1, 14) } } as unknown as OnboardingData);
     expect(upserts.find((u) => u.table === 'profiles')?.row.pregnancy_due_date).toBe('2027-02-14');
   });
+
+  it('a date of birth in the future (saved before sign-up refused it) is not saved; the rest is', async () => {
+    store.clear();
+    const next = new Date();
+    const future = new Date(next.getFullYear() + 1, 0, 15);
+    const base = { lifeStage: { stage: '' }, currentStep: 4 };
+    await commitOnboarding({ id: 'u2' }, { ...base, basicInfo: { dateOfBirth: future, height: 168, heightUnit: 'cm', weight: 60, weightUnit: 'kg', bloodType: '' } } as unknown as OnboardingData);
+    const saved = JSON.parse(store.get('womanie_basic_info_u2')!);
+    expect(saved.dateOfBirth).toBeNull();
+    expect(saved.heightCm).toBe(168);
+
+    // Only a future date of birth and nothing else: nothing is written.
+    await commitOnboarding({ id: 'u3' }, { ...base, basicInfo: { dateOfBirth: future, height: 0, heightUnit: 'cm', weight: 0, weightUnit: 'kg', bloodType: '' } } as unknown as OnboardingData);
+    expect(store.has('womanie_basic_info_u3')).toBe(false);
+  });
 });

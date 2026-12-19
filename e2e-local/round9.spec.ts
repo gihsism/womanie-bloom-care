@@ -36,6 +36,9 @@ test.describe('IVF: a brand-new account enters the clinic dates', () => {
     await expect(journey.getByTestId('ivf-stim-day')).toHaveText('Stim day 3');
     await expect.poll(() => api.tables.ivf_plans?.length ?? 0).toBe(1);
     expect(JSON.parse(String(api.tables.ivf_plans[0].plan)).scans).toEqual([day(0)]);
+    // Saving reloads the stage data; leaving mid-request aborts it and the
+    // page logs "Failed to fetch" (a navigation the test makes, not a bug).
+    await page.waitForLoadState('networkidle');
 
     await page.goto('/dashboard');
     await expect(today(page).getByRole('button', { name: 'Monitoring scan today' })).toBeVisible();
@@ -72,6 +75,8 @@ test.describe('Contraception: a brand-new account picks a method and enters its 
     await card.getByLabel('Remove or replace by').fill(day(5));
     await card.getByTestId('method-save-dates').click();
     await expect(card.getByTestId('method-due')).toContainText('Implant replacement due');
+    // As above: let the stage data reload finish before leaving the page.
+    await page.waitForLoadState('networkidle');
 
     await page.goto('/dashboard');
     await expect(today(page).getByRole('button', { name: /^Implant replacement due .*: book a visit$/ })).toBeVisible();

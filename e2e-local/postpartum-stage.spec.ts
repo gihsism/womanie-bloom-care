@@ -37,7 +37,7 @@ test.describe('After birth: the mother\'s page', () => {
     const card = page.getByTestId('recovery-milestones');
     await expect(card).toContainText('0/9 done');
     await card.getByText(/Already past \/ done/).click();
-    await card.getByRole('button', { name: 'Mark "6-week postnatal visit (you, not baby)" done' }).click();
+    await card.getByRole('button', { name: 'Mark "Postnatal check-up for you (weeks 6–10)" done' }).click();
     await expect(card).toContainText('1/9 done');
     expect(api.unhandled).toEqual([]);
     expect(consoleErrors).toEqual([]);

@@ -252,3 +252,24 @@ describe('Me (Settings as a list of rows)', () => {
     expect(JSON.parse(localStorage.getItem('womanie_notification_prefs_u1') ?? '{}')).toMatchObject({ appointmentReminders: false, cycleReminders: true });
   });
 });
+
+describe('Me > Profile: date of birth', () => {
+  beforeEach(() => { localStorage.clear(); vi.mocked(pushAccountData).mockClear(); profileLoad.next = null; });
+
+  it('a future date is refused with the sign-up message and never saved', () => {
+    localStorage.setItem('womanie_basic_info_u1', JSON.stringify({ dateOfBirth: '1990-04-12' }));
+    renderAt('/dashboard/settings#profile');
+    const dob = screen.getByLabelText('Date of birth');
+    expect(dob).toHaveValue('1990-04-12');
+    const future = `${new Date().getFullYear() + 1}-01-15`;
+    fireEvent.change(dob, { target: { value: future } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Your date of birth cannot be in the future.');
+    expect(dob).toHaveAttribute('aria-invalid', 'true');
+    expect(JSON.parse(localStorage.getItem('womanie_basic_info_u1') ?? '{}').dateOfBirth).toBe('1990-04-12');
+    expect(pushAccountData).not.toHaveBeenCalled();
+
+    fireEvent.change(dob, { target: { value: '1991-05-20' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('womanie_basic_info_u1') ?? '{}').dateOfBirth).toBe('1991-05-20');
+  });
+});

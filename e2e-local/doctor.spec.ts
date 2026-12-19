@@ -12,7 +12,7 @@ test('dashboard: the day, the patient list, appointments and opening hours', asy
   await page.goto('/doctor/dashboard');
 
   const day = page.getByTestId('doctor-day-schedule');
-  const lena = day.getByRole('button', { name: /Lena Muster/ });
+  const lena = day.getByRole('link', { name: /Lena Muster/ });
   await expect(lena).toContainText('New: 1 result out of range, 2 new documents');
   await expect(lena).toContainText('1 open question');
   await expect(lena).toContainText(/^\d{2}:\d{2}/); // 24-hour time
@@ -22,7 +22,7 @@ test('dashboard: the day, the patient list, appointments and opening hours', asy
 
   await page.getByRole('tab', { name: 'Appointments' }).click();
   // Only Lena's chart can open; Sara's visit says when it will.
-  await expect(page.getByRole('button', { name: 'Open chart' })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /^Open chart/ })).toHaveCount(1);
   await expect(page.getByText('Chart opens once she approves')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Profile & settings' }).click();
@@ -43,7 +43,7 @@ test('dashboard: the day, the patient list, appointments and opening hours', asy
 test('open a patient who shared: Before the visit, the same flagged count everywhere, trends', async ({ page, consoleErrors }) => {
   const api = await mockDoctor(page);
   await page.goto('/doctor/dashboard');
-  await page.getByTestId('doctor-day-schedule').getByRole('button', { name: /Lena Muster/ }).click();
+  await page.getByTestId('doctor-day-schedule').getByRole('link', { name: /Lena Muster/ }).click();
   await expect(page).toHaveURL(/\/doctor\/patient\/pat-1/);
 
   const brief = page.locator('[aria-labelledby="visit-brief-title"]');
