@@ -1,0 +1,30 @@
+import { describe, it, expect } from 'vitest';
+import { withDobPart } from './dobParts';
+
+const ymd = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+
+describe('withDobPart (onboarding date of birth)', () => {
+  it('typing day 31 in February keeps February (was 3 March)', () => {
+    expect(ymd(withDobPart(new Date(1990, 1, 19), 'day', 31))).toBe('1990-2-28');
+  });
+
+  it('picking February when the date is on the 31st keeps February', () => {
+    expect(ymd(withDobPart(new Date(1990, 0, 31), 'month', 1))).toBe('1990-2-28');
+  });
+
+  it('first part picked on the 31st of a month (today) does not skip a month', () => {
+    const now = new Date(2026, 11, 31);
+    expect(ymd(withDobPart(undefined, 'month', 10, now))).toBe('2026-11-30');
+  });
+
+  it('29 February survives a leap year and is clamped in a common year', () => {
+    const leap = withDobPart(new Date(1992, 1, 1), 'day', 29);
+    expect(ymd(leap)).toBe('1992-2-29');
+    expect(ymd(withDobPart(leap, 'year', 1991))).toBe('1991-2-28');
+  });
+
+  it('a normal change only touches its own part', () => {
+    expect(ymd(withDobPart(new Date(1990, 4, 12), 'year', 1985))).toBe('1985-5-12');
+    expect(ymd(withDobPart(new Date(1990, 4, 12), 'day', 3))).toBe('1990-5-3');
+  });
+});
