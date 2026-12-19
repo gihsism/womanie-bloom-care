@@ -299,7 +299,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
       {isPostMenopause && (
         <div className="grid grid-cols-3 gap-2">
           {[
-            { icon: Bone, label: 'Bones', emoji: '🦴', color: 'bg-primary/5' },
+            { icon: Bone, label: 'Bone', emoji: '🦴', color: 'bg-primary/5' },
             { icon: HeartPulse, label: 'Heart', emoji: '❤️', color: 'bg-destructive/5' },
             { icon: Brain, label: 'Brain', emoji: '🧠', color: 'bg-secondary/10' },
           ].map(p => (
