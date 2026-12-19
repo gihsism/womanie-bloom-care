@@ -36,3 +36,15 @@ describe('PregnancyVaccinations: whooping cough on the Swiss plan', () => {
     expect(tdapRow().getByText(/Window passed — ask your doctor or midwife/)).toBeInTheDocument();
   });
 });
+
+// Guideline audit 2026-12-19: the RSV advice now rests on the BAG RSV
+// "Update 2026" (BAG-Bulletin 2026, 1, 29 Sep 2026), which replaced the
+// 2025 bulletin; the advice itself did not change.
+describe('PregnancyVaccinations: sources line', () => {
+  it('cites the current BAG RSV bulletin, not the 2025 ones', () => {
+    render(<PregnancyVaccinations dueDate={DUE} />);
+    const ref = screen.getByText(/Reference: ACOG 2026/);
+    expect(ref.textContent).toContain('BAG-Bulletin 2026, 1, Update 2026 of 29 September 2026');
+    expect(ref.textContent).not.toContain('35 and 36/2025');
+  });
+});

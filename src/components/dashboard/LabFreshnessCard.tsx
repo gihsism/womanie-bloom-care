@@ -30,7 +30,7 @@ interface LabFreshnessCardProps {
 // intervals, not guideline intervals: USPSTF finds too little evidence to
 // screen the thyroid of women without symptoms, so the reasons below say
 // why a value matters rather than calling a recheck "routine". FSH is not
-// listed for menopause: NICE NG23 (2015, updated 2024) and The Menopause
+// listed for menopause: NICE NG23 (2015, updated 2026) and The Menopause
 // Society say not to use FSH to diagnose menopause after 45. AMH is not
 // listed for conception: ASRM says AMH does not predict natural fertility,
 // so a yearly AMH nudge while trying to conceive had no source.

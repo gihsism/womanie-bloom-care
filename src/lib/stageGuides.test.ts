@@ -59,3 +59,11 @@ describe('citation audit 2026-12-10', () => {
     expect(t).not.toMatch(/Stopping smoking and a healthy weight can make hot flushes less frequent/);
   });
 });
+
+describe('guideline audit 2026-12-19', () => {
+  it('cites NICE NG23 at its current edition (last updated April 2026)', () => {
+    const g = GUIDES.find(x => x.id === 'menopause-non-hormonal')!;
+    expect(g.source).toContain('NG23 (Menopause, updated 2026)');
+    expect(g.source).not.toContain('2024');
+  });
+});
