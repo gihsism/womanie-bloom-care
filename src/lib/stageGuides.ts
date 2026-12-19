@@ -22,7 +22,7 @@ export const GUIDES: Guide[] = [
     // Swiss practice: IENK / pharmaSuisse (sexuelle-gesundheit.ch), as in
     // lib/missedPill.ts; timings: levonorgestrel up to 72 h, ulipristal up
     // to 120 h, copper IUD up to 5 days (FSRH Emergency Contraception
-    // guideline 2017, amended 2023; Swiss leaflets).
+    // guideline 2017, amended April 2026; timings unchanged; Swiss leaflets).
     id: 'emergency-contraception',
     title: 'Emergency contraception',
     stages: ['menstrual-cycle', 'contraception'],
