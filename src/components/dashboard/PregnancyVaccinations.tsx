@@ -206,7 +206,7 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
         <span>
           Reference: ACOG 2026 maternal immunization schedule and CDC guidance for pregnancy; Swiss timing from the{' '}
           <a href="https://www.bag.admin.ch/de/schweizerischer-impfplan" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">BAG Swiss vaccination schedule</a>{' '}
-          (BAG-Bulletins 35 and 36/2025). Status is saved
+          (Swiss vaccination plan 2026; RSV: BAG-Bulletin 2026, 1, Update 2026 of 29 September 2026). Status is saved
           to your account — share with your doctor or midwife at the next visit. Schedules update annually.
         </span>
       </p>
