@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dobInFuture, withDobPart } from './dobParts';
+import { dobInFuture, todayYmd, withDobPart, ymdInFuture } from './dobParts';
 
 const ymd = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
@@ -29,6 +29,16 @@ describe('withDobPart (onboarding date of birth)', () => {
     expect(dobInFuture(new Date(1990, 4, 12), now)).toBe(false);
     expect(dobInFuture(new Date(2026, 11, 20), now)).toBe(true);
     expect(dobInFuture(undefined, now)).toBe(false);
+  });
+
+  it('ymdInFuture / todayYmd work on yyyy-mm-dd in local time', () => {
+    const now = new Date(2026, 11, 19, 23, 30);
+    expect(todayYmd(now)).toBe('2026-12-19');
+    expect(ymdInFuture('2026-12-19', now)).toBe(false);
+    expect(ymdInFuture('2026-12-20', now)).toBe(true);
+    expect(ymdInFuture('1990-04-12', now)).toBe(false);
+    expect(ymdInFuture('', now)).toBe(false);
+    expect(ymdInFuture(null, now)).toBe(false);
   });
 
   it('a normal change only touches its own part', () => {

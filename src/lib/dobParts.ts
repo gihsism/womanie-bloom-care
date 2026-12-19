@@ -15,6 +15,19 @@ export function withDobPart(prev: Date | undefined, part: DobPart, value: number
   return new Date(year, month, Math.min(day, lastDay));
 }
 
+/** A saved or typed 'yyyy-mm-dd' date of birth after today (Me > Profile, saved sign-up answers). */
+export function ymdInFuture(ymd: string | null | undefined, now: Date = new Date()): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd ?? '');
+  if (!m) return false;
+  return dobInFuture(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), now);
+}
+
+/** Today as 'yyyy-mm-dd' in her time zone, for a date input's max. */
+export function todayYmd(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 /** The year/month/day boxes allow this year's later days; the calendar picker does not. */
 export function dobInFuture(dob: Date | undefined, now: Date = new Date()): boolean {
   if (!dob) return false;

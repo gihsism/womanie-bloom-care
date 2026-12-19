@@ -32,6 +32,7 @@ import { IN_APP_SWITCHES, REMINDER_OVERVIEW, phoneLabel, type InAppPref } from '
 import { useAttentionCount } from '@/hooks/useAttentionCount';
 import { MeRow, MeGroup } from './me/MeRow';
 import { ME_SECTIONS, meSectionFromHash } from './me/sections';
+import { todayYmd, ymdInFuture } from '@/lib/dobParts';
 
 // Labels come from the one label map (src/lib/lifeStageLabels.ts); the
 // stored values (profiles.life_stage) are unchanged.
@@ -98,6 +99,8 @@ const Settings = () => {
     weightKg: number | null;
     bloodType: string | null;
   }>({ dateOfBirth: null, heightCm: null, weightKg: null, bloodType: null });
+  // A typed date of birth that is refused (in the future): shown, never saved.
+  const [dobDraft, setDobDraft] = useState<string | null>(null);
 
   const accountVersion = useAccountDataVersion([basicInfoKey, user ? `womanie_notification_prefs_${user.id}` : null]);
   useEffect(() => {
@@ -615,12 +618,22 @@ const Settings = () => {
                 <Input
                   id="dob"
                   type="date"
-                  value={basicInfo.dateOfBirth ?? ''}
-                  onChange={(e) =>
-                    saveBasicInfo({ ...basicInfo, dateOfBirth: e.target.value || null })
-                  }
+                  max={todayYmd()}
+                  value={dobDraft ?? basicInfo.dateOfBirth ?? ''}
+                  aria-invalid={dobDraft !== null}
+                  aria-describedby={dobDraft !== null ? 'dob-error' : undefined}
+                  onChange={(e) => {
+                    // A future date is not saved; the field keeps what she
+                    // typed and says why (same rule as sign-up).
+                    if (ymdInFuture(e.target.value)) { setDobDraft(e.target.value); return; }
+                    setDobDraft(null);
+                    saveBasicInfo({ ...basicInfo, dateOfBirth: e.target.value || null });
+                  }}
                 />
-                {ageFromDob(basicInfo.dateOfBirth) !== null && (
+                {dobDraft !== null && (
+                  <p id="dob-error" role="alert" className="text-sm text-destructive">Your date of birth cannot be in the future.</p>
+                )}
+                {dobDraft === null && ageFromDob(basicInfo.dateOfBirth) !== null && (
                   <p className="text-[11px] text-muted-foreground">
                     Age {ageFromDob(basicInfo.dateOfBirth)}
                   </p>
