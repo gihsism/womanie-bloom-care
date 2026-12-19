@@ -14,7 +14,7 @@ import { format } from 'date-fns';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import ProgressBar from '@/components/onboarding/ProgressBar';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { withDobPart } from '@/lib/dobParts';
+import { dobInFuture, withDobPart } from '@/lib/dobParts';
 
 const BasicInformation = () => {
   usePageTitle('Getting started');
@@ -34,7 +34,7 @@ const BasicInformation = () => {
   const [bloodType, setBloodType] = useState(data.basicInfo.bloodType || '');
 
   const isFormValid = () => {
-    if (!dateOfBirth) return false;
+    if (!dateOfBirth || dobInFuture(dateOfBirth)) return false;
     if (heightUnit === 'cm' && (!height || Number(height) <= 0)) return false;
     if (heightUnit === 'ft' && (!heightFeet || Number(heightFeet) <= 0)) return false;
     if (!weight || Number(weight) <= 0) return false;
@@ -178,6 +178,9 @@ const BasicInformation = () => {
                   />
                 </PopoverContent>
               </Popover>
+              {dobInFuture(dateOfBirth) && (
+                <p role="alert" className="text-sm text-destructive">Your date of birth cannot be in the future.</p>
+              )}
             </div>
 
             {/* Height */}

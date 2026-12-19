@@ -25,6 +25,19 @@ describe('onboarding after a reload', () => {
     expect(screen.getByRole('button', { name: /1990/ })).toBeInTheDocument();
   });
 
+  it('a date of birth later this year (typed in the boxes) is refused with a message', () => {
+    const later = new Date();
+    later.setFullYear(later.getFullYear() + 1);
+    save({
+      basicInfo: { dateOfBirth: later, height: 168, heightUnit: 'cm', weight: 60, weightUnit: 'kg', bloodType: '' },
+      lifeStage: { stage: '' },
+      currentStep: 1,
+    });
+    render(<MemoryRouter><OnboardingProvider><BasicInformation /></OnboardingProvider></MemoryRouter>);
+    expect(screen.getByRole('alert')).toHaveTextContent('Your date of birth cannot be in the future.');
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+
   it('every saved date is a Date again; a broken save starts fresh', () => {
     save({
       basicInfo: { dateOfBirth: null, height: 0, heightUnit: 'cm', weight: 0, weightUnit: 'kg', bloodType: '' },

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { withDobPart } from './dobParts';
+import { dobInFuture, withDobPart } from './dobParts';
 
 const ymd = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
@@ -21,6 +21,14 @@ describe('withDobPart (onboarding date of birth)', () => {
     const leap = withDobPart(new Date(1992, 1, 1), 'day', 29);
     expect(ymd(leap)).toBe('1992-2-29');
     expect(ymd(withDobPart(leap, 'year', 1991))).toBe('1991-2-28');
+  });
+
+  it('dobInFuture: later today-or-before is fine, tomorrow is not', () => {
+    const now = new Date(2026, 11, 19, 23, 30);
+    expect(dobInFuture(new Date(2026, 11, 19, 0, 0), now)).toBe(false);
+    expect(dobInFuture(new Date(1990, 4, 12), now)).toBe(false);
+    expect(dobInFuture(new Date(2026, 11, 20), now)).toBe(true);
+    expect(dobInFuture(undefined, now)).toBe(false);
   });
 
   it('a normal change only touches its own part', () => {

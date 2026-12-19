@@ -14,3 +14,10 @@ export function withDobPart(prev: Date | undefined, part: DobPart, value: number
   const lastDay = new Date(year, month + 1, 0).getDate();
   return new Date(year, month, Math.min(day, lastDay));
 }
+
+/** The year/month/day boxes allow this year's later days; the calendar picker does not. */
+export function dobInFuture(dob: Date | undefined, now: Date = new Date()): boolean {
+  if (!dob) return false;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return new Date(dob.getFullYear(), dob.getMonth(), dob.getDate()) > today;
+}
