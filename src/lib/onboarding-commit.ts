@@ -4,6 +4,7 @@ import type { OnboardingData } from '@/contexts/OnboardingContext';
 import { pushAccountData } from '@/lib/account-data';
 import { ttcStartFromDuration } from '@/lib/ttc';
 import { saveTtcStart } from '@/hooks/useTtcStart';
+import { ymdInFuture } from '@/lib/dobParts';
 
 // Persists everything the user told us during the 3-step onboarding flow
 // into the database. Was previously dropped on the floor:
@@ -182,12 +183,17 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
 
   // --- localStorage fallback for unschematized basic info ---
   const basic = data.basicInfo;
-  if (basic && (basic.dateOfBirth || basic.height || basic.weight || basic.bloodType)) {
+  // A date of birth in the future (possible in answers saved before sign-up
+  // refused it) is never saved: Me > Profile then shows the field empty and
+  // asks for it again.
+  const dob = basic?.dateOfBirth ? localYmd(basic.dateOfBirth) : null;
+  const dobToSave = dob && !ymdInFuture(dob) ? dob : null;
+  if (basic && (dobToSave || basic.height || basic.weight || basic.bloodType)) {
     try {
       localStorage.setItem(
         `womanie_basic_info_${user.id}`,
         JSON.stringify({
-          dateOfBirth: basic.dateOfBirth ? localYmd(basic.dateOfBirth) : null,
+          dateOfBirth: dobToSave,
           heightCm: basic.height || null,
           weightKg: basic.weightUnit === 'kg' ? basic.weight : basic.weight ? basic.weight * 0.453592 : null,
           bloodType: basic.bloodType || null,
