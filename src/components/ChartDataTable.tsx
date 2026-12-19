@@ -12,8 +12,12 @@ export default function ChartDataTable({
   columns: string[];
   rows: Array<Array<string | number>>;
 }) {
+  // sr-only goes on a wrapping div, not on the table: a table never
+  // shrinks below its content's width, so an sr-only table still pushed
+  // the page 17 px sideways on a 320 px phone (Records, a trend open).
   return (
-    <table className="sr-only">
+    <div className="sr-only">
+    <table>
       <caption>{caption}</caption>
       <thead>
         <tr>
@@ -30,5 +34,6 @@ export default function ChartDataTable({
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
