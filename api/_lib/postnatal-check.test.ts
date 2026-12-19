@@ -96,6 +96,11 @@ describe('postnatalCheckDue — visit suppression', () => {
 });
 
 describe('pickBirthDate', () => {
+  // pickBirthDate returns local midnight; toISOString() would read it as the
+  // day before anywhere east of UTC (it failed in Zurich).
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const ymd = (d: Date | null | undefined) => d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : null;
+
   it('returns null when all inputs are absent', () => {
     expect(pickBirthDate(null, [], null)).toBeNull();
     expect(pickBirthDate(undefined, [null, undefined], undefined)).toBeNull();
@@ -103,7 +108,7 @@ describe('pickBirthDate', () => {
 
   it('uses birthRecordAt (ISO timestamp) first', () => {
     const result = pickBirthDate('2026-04-15T08:30:00Z', ['2026-01-01'], '2026-03-01');
-    expect(result?.toISOString().slice(0, 10)).toBe('2026-04-15');
+    expect(ymd(result)).toBe('2026-04-15');
   });
 
   it('strips the time component from birthRecordAt', () => {
@@ -115,12 +120,12 @@ describe('pickBirthDate', () => {
 
   it('falls back to the youngest baby when birthRecordAt is null', () => {
     const result = pickBirthDate(null, ['2026-03-10', '2026-11-01', '2025-07-20'], null);
-    expect(result?.toISOString().slice(0, 10)).toBe('2026-11-01');
+    expect(ymd(result)).toBe('2026-11-01');
   });
 
   it('falls back to deviceDate when no birthRecord and no babies', () => {
     const result = pickBirthDate(null, [null, undefined], '2026-08-22');
-    expect(result?.toISOString().slice(0, 10)).toBe('2026-08-22');
+    expect(ymd(result)).toBe('2026-08-22');
   });
 
   it('rejects malformed baby date strings', () => {
@@ -130,7 +135,7 @@ describe('pickBirthDate', () => {
 
   it('rejects a null baby entry mixed with a valid one', () => {
     const result = pickBirthDate(null, [null, '2026-06-15', undefined], null);
-    expect(result?.toISOString().slice(0, 10)).toBe('2026-06-15');
+    expect(ymd(result)).toBe('2026-06-15');
   });
 });
 
