@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, renderHook, screen } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { OnboardingProvider, useOnboarding } from '@/contexts/OnboardingContext';
@@ -23,6 +23,19 @@ describe('onboarding after a reload', () => {
     render(<MemoryRouter><OnboardingProvider><BasicInformation /></OnboardingProvider></MemoryRouter>);
     expect(screen.getByRole('spinbutton', { name: 'Birth day' })).toHaveValue(12);
     expect(screen.getByRole('button', { name: /1990/ })).toBeInTheDocument();
+  });
+
+  it('typing day 31 with February chosen keeps February (was 3 March)', () => {
+    save({
+      basicInfo: { dateOfBirth: new Date(1990, 1, 19), height: 168, heightUnit: 'cm', weight: 60, weightUnit: 'kg', bloodType: '' },
+      lifeStage: { stage: '' },
+      currentStep: 1,
+    });
+    render(<MemoryRouter><OnboardingProvider><BasicInformation /></OnboardingProvider></MemoryRouter>);
+    const day = screen.getByRole('spinbutton', { name: 'Birth day' });
+    fireEvent.change(day, { target: { value: '31' } });
+    expect(day).toHaveValue(28);
+    expect(screen.getByRole('button', { name: /28.*(02|Feb).*1990/ })).toBeInTheDocument();
   });
 
   it('a date of birth later this year (typed in the boxes) is refused with a message', () => {
