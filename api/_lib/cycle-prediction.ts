@@ -9,7 +9,7 @@
 // zone in the app; on the server the caller passes `now` as her wall clock
 // (push-schedule.ts wallClock) and reads the results' local fields.
 
-import { parseISO, differenceInDays, addDays, format, startOfDay } from 'date-fns';
+import { parseISO, differenceInDays, differenceInCalendarDays, addDays, format, startOfDay } from 'date-fns';
 import { detectOvulation, learnLuteal, type OvulationEstimate, type LearnedCycle, type ProgesteroneLab } from './ovulation.js';
 
 export interface PeriodRecord {
@@ -73,6 +73,15 @@ export interface CyclePrediction {
   learnedCycles: LearnedCycle[];
   /** predictedPeriodStart was worked out from this cycle's ovulation (not rolled on by the average). */
   periodFromOvulation: boolean;
+  /**
+   * The period start this cycle's ovulation (LH / temperature) points to,
+   * kept until 14 days past it: the rule every "late" reads
+   * (lib/periodLate.ts). predictedPeriodStart drops it the day after, so a
+   * late count read from that jumped (1 day late → 8 days late, or
+   * "1 day late?" → "due in 1 day"). null when no ovulation was found or
+   * she set her cycle length by hand.
+   */
+  ovulationBasedStart: Date | null;
 }
 
 export interface OnboardingEstimates {
@@ -269,9 +278,12 @@ export function computeCyclePrediction({
     // Ovulation seen this cycle → the period follows one luteal phase later.
     // That beats any average of cycle lengths (unless she set it by hand).
     let periodFromOvulation = false;
+    let ovulationBasedStart: Date | null = null;
     if (preciseCurrent && !manualOverrides?.cycleLength) {
       const fromOv = addDays(preciseCurrent.date, lutealLength);
       if (differenceInDays(fromOv, now) >= -1) { predictedPeriodStart = fromOv; periodFromOvulation = true; }
+      // Same 14-day late window as Home (MAX_LATE_DAYS in src/lib/todayItems.ts).
+      if (differenceInCalendarDays(startOfDay(now), fromOv) <= 14) ovulationBasedStart = fromOv;
     }
     const predictedPeriodEnd = addDays(predictedPeriodStart, avgPeriodLength - 1);
 
@@ -450,6 +462,6 @@ export function computeCyclePrediction({
       currentCycleAnomaly, anomalyMessage, excludedCycles,
       riskFactors, ageAdjusted,
       lutealLength, lutealSource: luteal.source, currentOvulation, learnedCycles: luteal.cycles,
-      periodFromOvulation,
+      periodFromOvulation, ovulationBasedStart,
     };
 }

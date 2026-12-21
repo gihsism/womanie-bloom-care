@@ -42,7 +42,7 @@ const TodayStatusCard = ({
   // itself waits for the confidence window: variance shifts the day by 1-2.
   const storedLength = latestRecord ? storedCycleLength(latestRecord.cycle_length) : 0;
   const timing = latestRecord
-    ? periodTiming(latestRecord.period_start_date, storedLength, today, prediction.periodFromOvulation ? prediction.predictedPeriodStart : null)
+    ? periodTiming(latestRecord.period_start_date, storedLength, today, prediction.ovulationBasedStart ?? null)
     : null;
   const periodLateBy = timing?.lateBy ?? 0;
   // More than 14 days late: "No period logged for N days", no predictions.

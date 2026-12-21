@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
 import { computeCyclePhase } from './cycle-phase';
 import { periodLateBy, periodTiming, storedCycleLength, periodDaysUntilWithOvulation } from './periodLate';
 import { cycleQuestion } from './chatSuggestions';
+import { knownLifeStage } from './lifeStage';
 import { buildPersonalContextBlock, allowedCycleLine } from '../../api/_lib/chat-context';
 import { getCurrentCycleDay, getPredictionMessage } from '@/hooks/useCyclePrediction';
 import { computeCyclePrediction, type CyclePrediction, type PeriodRecord } from '../../api/_lib/cycle-prediction';
@@ -85,8 +86,8 @@ describe('one rule for "late" (periodTiming)', () => {
     expect(periodTiming('2026-12-01', 28, now, new Date(2026, 11, 30))?.lateBy).toBe(1);
   });
   it('past 14 days late is stale, not late', () => {
-    expect(periodTiming('2026-12-01', 28, new Date(2027, 0, 13))).toEqual({ daysSince: 43, lateBy: 0, stale: true });
-    expect(periodTiming('2026-12-01', 28, new Date(2027, 0, 12))).toEqual({ daysSince: 42, lateBy: 14, stale: false });
+    expect(periodTiming('2026-12-01', 28, new Date(2027, 0, 13))).toEqual({ daysSince: 43, lateBy: 0, stale: true, daysUntil: -15 });
+    expect(periodTiming('2026-12-01', 28, new Date(2027, 0, 12))).toEqual({ daysSince: 42, lateBy: 14, stale: false, daysUntil: -14 });
   });
   it('AI chat, calendar and Home read the same stored length', () => {
     expect(storedCycleLength(32)).toBe(32);
@@ -97,10 +98,10 @@ describe('one rule for "late" (periodTiming)', () => {
   });
   it('Home counts to the ovulation-based day instead of "late"', () => {
     const now = new Date(2026, 11, 31, 9);
-    expect(periodDaysUntilWithOvulation(-2, { periodFromOvulation: true, predictedPeriodStart: new Date(2027, 0, 3) }, now)).toBe(3);
-    expect(periodDaysUntilWithOvulation(-2, { periodFromOvulation: false, predictedPeriodStart: new Date(2027, 0, 26) }, now)).toBe(-2);
+    expect(periodDaysUntilWithOvulation(-2, { ovulationBasedStart: new Date(2027, 0, 3) }, now)).toBe(3);
+    expect(periodDaysUntilWithOvulation(-2, { ovulationBasedStart: null }, now)).toBe(-2);
     expect(periodDaysUntilWithOvulation(null, null, now)).toBeNull();
-    expect(periodDaysUntilWithOvulation(-2, { periodFromOvulation: true, predictedPeriodStart: new Date(2026, 11, 30) }, now)).toBe(-1);
+    expect(periodDaysUntilWithOvulation(-2, { ovulationBasedStart: new Date(2026, 11, 30) }, now)).toBe(-1);
   });
   it('the prediction flags a period worked out from this cycle\'s LH surge', () => {
     // 28-day cycles; this cycle (started 1 Dec) had its first positive LH on 25 Dec (late ovulation, 26 Dec).
@@ -252,10 +253,10 @@ describe('AI chat late lines by stage', () => {
     expect(computeCyclePhase(p, at(2026, 11, 10), { lifeStage: 'contraception' })?.phase).toBe('follicular');
   });
   it('a period this cycle\'s ovulation moved later is not "late" for the AI either', () => {
-    const r = computeCyclePhase(p, at(2026, 11, 31), { lifeStage: 'menstrual-cycle', periodFromOvulation: new Date(2027, 0, 3) });
+    const r = computeCyclePhase(p, at(2026, 11, 31), { lifeStage: 'menstrual-cycle', ovulationBasedStart: new Date(2027, 0, 3) });
     expect(r?.phase).not.toBe('late');
     expect(r?.daysToNextPeriod).toBe(3);
-    const r2 = computeCyclePhase(p, at(2026, 11, 31), { lifeStage: 'menstrual-cycle', periodFromOvulation: new Date(2026, 11, 30) });
+    const r2 = computeCyclePhase(p, at(2026, 11, 31), { lifeStage: 'menstrual-cycle', ovulationBasedStart: new Date(2026, 11, 30) });
     expect(r2?.phase).toBe('late');
     expect(r2?.summary).toMatch(/predicted 1 day ago/);
   });
@@ -283,5 +284,54 @@ describe('server gate for late lines (chat-context)', () => {
   });
   it('ordinary phase lines pass as before', () => {
     expect(block('Cycle day 9 of ~28, follicular phase, next period predicted in ~20 days', 'contraception')).toContain('follicular');
+  });
+});
+
+// Final re-check fix 1: the ovulation-based due date stays for the whole
+// late window, so the late count runs on one day at a time.
+describe('ovulationBasedStart (CyclePrediction)', () => {
+  // 28-day cycle started 1 Dec; first positive LH 25 Dec → ovulation 26 Dec → period due 9 Jan.
+  const recs = [{ period_start_date: '2026-12-01', period_end_date: '2026-12-05', cycle_length: 28 }];
+  const sig = { '2026-12-25': { date: '2026-12-25', symptoms: [], intercourse: [], mood: [], discharge: 'none', notes: 'LH test: positive' } };
+  const lateOn = (d: Date) => {
+    const p = computeCyclePrediction({ periodRecords: recs, daySignals: sig }, d);
+    return { p, late: periodTiming('2026-12-01', 28, d, p.ovulationBasedStart)?.lateBy, until: periodDaysUntilWithOvulation(-99, p, d) };
+  };
+  it('late by 1, 2, 3 ... days counted from 9 Jan, no jump to the stored rule (which would say 12, 13 ...)', () => {
+    expect(lateOn(new Date(2027, 0, 10, 9)).late).toBe(1);
+    const day2 = lateOn(new Date(2027, 0, 11, 9));
+    expect(day2.p.periodFromOvulation).toBe(false); // the calendar's "Next period" has rolled on
+    expect(day2.p.ovulationBasedStart?.getTime()).toBe(new Date(2027, 0, 9).getTime());
+    expect(day2.late).toBe(2);
+    expect(day2.until).toBe(-2);
+    expect(lateOn(new Date(2027, 0, 23, 9)).late).toBe(14);
+  });
+  it('before the ovulation-based day it is "due in N days", never "late" by the stored rule', () => {
+    const r = lateOn(new Date(2027, 0, 8, 9)); // stored rule: 11 days late
+    expect(r.late).toBe(0);
+    expect(r.until).toBe(1);
+  });
+  it('dropped after 14 days late (stale)', () => {
+    expect(lateOn(new Date(2027, 0, 24, 9)).p.ovulationBasedStart).toBeNull();
+  });
+  it('the calendar\'s next period is unchanged (rolls on as before)', () => {
+    const r = lateOn(new Date(2027, 0, 11, 9));
+    expect(r.p.predictedPeriodStart.getTime()).toBe(new Date(2027, 0, 26).getTime());
+  });
+});
+
+describe('known stages only (AI chat)', () => {
+  it('unknown stage is null, aliases map', () => {
+    expect(knownLifeStage('ttc')).toBe('conception');
+    expect(knownLifeStage('menopause')).toBe('menopause');
+    expect(knownLifeStage('something-else')).toBeNull();
+    expect(knownLifeStage(null)).toBeNull();
+  });
+});
+
+describe('server 90-day cap on the late line', () => {
+  it('drops "Cycle day N" late lines from 90 days since the last start', () => {
+    expect(allowedCycleLine('Cycle day 91; next period was predicted 1 day ago (~90-day cycle) and has not been logged yet', 'menstrual-cycle')).toBe(false);
+    expect(allowedCycleLine('Cycle day 90; next period was predicted 2 days ago (~87-day cycle) and has not been logged yet', 'menstrual-cycle')).toBe(true);
   });
 });

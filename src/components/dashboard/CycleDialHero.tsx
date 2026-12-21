@@ -55,12 +55,11 @@ export default function CycleDialHero({
   // One rule with the calendar and the AI chat (lib/periodLate.ts); an
   // ovulation found this cycle that moved the period later is not "late".
   const lastIso = format(lastPeriodStart, 'yyyy-MM-dd');
-  const timing = periodTiming(lastIso, cycleLength, now, usable && p.periodFromOvulation ? p.predictedPeriodStart : null);
+  const timing = periodTiming(lastIso, cycleLength, now, usable ? p.ovulationBasedStart ?? null : null);
   const lateBy = timing?.lateBy ?? 0;
   // Due today (Home's "Period likely today" row): same stop-on-the-last-day
   // dial, otherwise it wrapped to "Day 1 of 28 · next period in 28 days".
-  const dueToday = !!timing && !timing.stale && lateBy === 0 && timing.daysSince === cycleLength
-    && !(usable && p.periodFromOvulation);
+  const dueToday = !!timing && !timing.stale && timing.daysUntil === 0;
   // More than 14 days late: no dial built from a wrapped prediction (it
   // showed a next period and a fertile window she has no basis for), just
   // the plain fact (QA 2026-12-21; same line as the calendar and the AI chat).
@@ -79,7 +78,10 @@ export default function CycleDialHero({
   // Not "late" until her full prediction has loaded: an ovulation found this
   // cycle may have moved the period, and "late" must not flash up first.
   const waiting = late && !loaded;
-  const dialLen = late ? cycleLength : len;
+  // Late: the ring is the expected cycle (stored length, or up to the
+  // ovulation-based start) and stops on its last day.
+  const expectedLen = timing ? timing.daysSince + timing.daysUntil : cycleLength;
+  const dialLen = late ? expectedLen : len;
   const dialNow = late ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - lateBy - 1) : now;
   const d = cycleDial(late ? lastPeriodStart : start, dialLen, dialNow, usable ? Math.min(p.averagePeriodLength, 8) : 5, late ? undefined : ovuDay);
   const L = d.length;
@@ -111,13 +113,13 @@ export default function CycleDialHero({
     <section className="mb-6" aria-label="Your cycle at a glance">
       <p className="label-mono">{format(now, WEEKDAY_DAY_MONTH_FMT)}</p>
       <h2 className="font-display text-[38px] leading-[1.02] font-normal mt-1">
-        Day {late ? L + lateBy + 1 : d.day} {!late && <span className="text-muted-foreground">of {L}</span>}
+        Day {late ? (timing?.daysSince ?? L + lateBy) + 1 : d.day} {!late && <span className="text-muted-foreground">of {L}</span>}
       </h2>
       <p className="mt-1 text-[15px]">{sentence}</p>
 
       <div className="relative mx-auto mt-2 w-full max-w-[240px]" style={{ aspectRatio: '320 / 285' }}>
         <svg viewBox="0 0 320 285" className="absolute inset-0 h-full w-full" role="img"
-          aria-label={late ? `Cycle day ${L + lateBy + 1}.${sentence ? ` ${sentence}` : ''}` : `Cycle day ${d.day} of ${L}. ${phase.name}. Next period in ${d.daysToPeriod} days.`}>
+          aria-label={late ? `Cycle day ${(timing?.daysSince ?? L + lateBy) + 1}.${sentence ? ` ${sentence}` : ''}` : `Cycle day ${d.day} of ${L}. ${phase.name}. Next period in ${d.daysToPeriod} days.`}>
           <defs>
             <radialGradient id="cd-glow" cx=".5" cy=".5" r=".55">
               <stop offset="0" stopColor="hsl(var(--primary))" stopOpacity=".13" />

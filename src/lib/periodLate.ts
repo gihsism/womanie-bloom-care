@@ -61,14 +61,16 @@ export interface PeriodTiming {
   lateBy: number;
   /** More than MAX_LATE_DAYS late: "No period logged for N days", no predictions. */
   stale: boolean;
+  /** Days to the expected start (0 = due today, negative = late). */
+  daysUntil: number;
 }
 
 /**
  * Where she is against her expected period, in local calendar days. The
  * expected start is last logged start + stored cycle length
- * (storedCycleLength), or, when given, `periodFromOvulation`: the start the
+ * (storedCycleLength), or, when given, `ovulationBasedStart`: the start the
  * prediction worked out from an ovulation found in this cycle's LH /
- * temperature logs (CyclePrediction.periodFromOvulation). A late ovulation
+ * temperature logs (CyclePrediction.ovulationBasedStart). A late ovulation
  * moves the period, so lateness then counts from that day, also once it
  * has passed (QA 2026-12-21). null for an unreadable start.
  */
@@ -76,14 +78,14 @@ export function periodTiming(
   lastStart: string,
   cycleLength: number,
   now = new Date(),
-  periodFromOvulation: Date | null = null,
+  ovulationBasedStart: Date | null = null,
 ): PeriodTiming | null {
   const start = localDay(lastStart);
   if (!start || !(cycleLength > 0)) return null;
   const daysSince = differenceInCalendarDays(now, start);
-  const due = periodFromOvulation ? differenceInCalendarDays(now, periodFromOvulation) : daysSince - cycleLength;
+  const due = ovulationBasedStart ? differenceInCalendarDays(now, ovulationBasedStart) : daysSince - cycleLength;
   const stale = due > MAX_LATE_DAYS;
-  return { daysSince, lateBy: due > 0 && !stale ? due : 0, stale };
+  return { daysSince, lateBy: due > 0 && !stale ? due : 0, stale, daysUntil: -due };
 }
 
 /**
@@ -92,9 +94,9 @@ export function periodTiming(
  * cycle calendar's late note read the prediction, which has already rolled
  * on to the next cycle by then, so it never showed (QA 2026-12-21).
  */
-export function periodLateBy(lastStart: string | null | undefined, cycleLength: number, now = new Date(), periodFromOvulation: Date | null = null): number {
+export function periodLateBy(lastStart: string | null | undefined, cycleLength: number, now = new Date(), ovulationBasedStart: Date | null = null): number {
   if (!lastStart) return 0;
-  return periodTiming(lastStart, cycleLength, now, periodFromOvulation)?.lateBy ?? 0;
+  return periodTiming(lastStart, cycleLength, now, ovulationBasedStart)?.lateBy ?? 0;
 }
 
 /**
@@ -106,11 +108,11 @@ export function periodLateBy(lastStart: string | null | undefined, cycleLength: 
  */
 export function periodDaysUntilWithOvulation(
   storedDaysUntil: number | null | undefined,
-  prediction: { periodFromOvulation: boolean; predictedPeriodStart: Date } | null,
+  prediction: { ovulationBasedStart: Date | null } | null,
   now = new Date(),
 ): number | null {
   if (storedDaysUntil == null) return null;
-  if (prediction?.periodFromOvulation) return differenceInCalendarDays(prediction.predictedPeriodStart, now);
+  if (prediction?.ovulationBasedStart) return differenceInCalendarDays(prediction.ovulationBasedStart, now);
   return storedDaysUntil;
 }
 

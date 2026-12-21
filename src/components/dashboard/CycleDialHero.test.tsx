@@ -84,7 +84,7 @@ describe('CycleDialHero when the period is late', () => {
     model.value = {
       loaded: true,
       periodRecords: [{ period_start_date: '2026-11-04' }],
-      prediction: { predictedPeriodStart: new Date(2026, 11, 6), predictedOvulationDate: new Date(2026, 10, 22), averageCycleLength: 28, averagePeriodLength: 5, periodFromOvulation: true },
+      prediction: { predictedPeriodStart: new Date(2026, 11, 6), predictedOvulationDate: new Date(2026, 10, 22), averageCycleLength: 28, averagePeriodLength: 5, periodFromOvulation: true, ovulationBasedStart: new Date(2026, 11, 6) },
     };
     show();
     expect(screen.queryByText(/late\?/)).toBeNull();
@@ -100,5 +100,17 @@ describe('CycleDialHero when the period is late', () => {
     };
     show();
     expect(screen.getByText('Next period in about 12 days, between 29 Nov-5 Dec.')).toBeTruthy();
+  });
+
+  it('late from the ovulation-based day: counts from it, heading is the real cycle day', () => {
+    vi.setSystemTime(new Date(2026, 11, 8, 12, 0)); // stored rule: 6 days late; ovulation says due 6 Dec
+    model.value = {
+      loaded: true,
+      periodRecords: [{ period_start_date: '2026-11-04' }],
+      prediction: { predictedPeriodStart: new Date(2027, 0, 3), predictedOvulationDate: new Date(2026, 11, 20), averageCycleLength: 28, averagePeriodLength: 5, periodFromOvulation: false, ovulationBasedStart: new Date(2026, 11, 6) },
+    };
+    show();
+    expect(screen.getByRole('heading', { level: 2 }).textContent?.trim()).toBe('Day 35');
+    expect(screen.getByText('Period 2 days late? Log it if it started.')).toBeTruthy();
   });
 });

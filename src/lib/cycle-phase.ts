@@ -66,14 +66,14 @@ const PHASE_NOTE: Record<CyclePhase, string> = {
 export interface CyclePhaseOptions {
   /** Her life stage. "Late" and "no period logged" only for 'menstrual-cycle' / 'conception'. */
   lifeStage?: string | null;
-  /** CyclePrediction.predictedPeriodStart when periodFromOvulation: the period this cycle's ovulation points to. */
-  periodFromOvulation?: Date | null;
+  /** CyclePrediction.ovulationBasedStart: the period this cycle's ovulation points to. */
+  ovulationBasedStart?: Date | null;
 }
 
 export function computeCyclePhase(
   periods: PeriodInput[],
   nowMs: number,
-  { lifeStage = null, periodFromOvulation = null }: CyclePhaseOptions = {},
+  { lifeStage = null, ovulationBasedStart = null }: CyclePhaseOptions = {},
 ): CyclePhaseResult | null {
   if (!periods || periods.length === 0) return null;
 
@@ -87,7 +87,7 @@ export function computeCyclePhase(
   // A period this cycle's ovulation moved later is the expected one, as on
   // Home and the calendar (lib/periodLate.ts).
   const lastStart = localDay(sorted[0].period_start_date);
-  const fromOvLen = lastStart && periodFromOvulation ? differenceInCalendarDays(periodFromOvulation, lastStart) : null;
+  const fromOvLen = lastStart && ovulationBasedStart ? differenceInCalendarDays(ovulationBasedStart, lastStart) : null;
   const cycleLength = fromOvLen != null && fromOvLen >= 15 && fromOvLen <= 90 ? fromOvLen : storedCycleLength(sorted[0].cycle_length);
   // Local calendar days, not ms to UTC midnight (QA 2026-12-21): that put
   // the cycle day one behind after local midnight east of UTC and one

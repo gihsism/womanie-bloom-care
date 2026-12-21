@@ -23,7 +23,7 @@ import { db } from '@/integrations/db/client';
 import { computeCyclePhase } from '@/lib/cycle-phase';
 import { useCycleModel } from '@/hooks/useCycleModel';
 import { LATE_PERIOD_STAGES } from '@/lib/periodLate';
-import { normalizeLifeStage } from '@/lib/lifeStage';
+import { knownLifeStage } from '@/lib/lifeStage';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import { NO_REMOTE_IMAGES, tablesToLists } from '@/lib/safeMarkdown';
@@ -358,13 +358,18 @@ export default function AIDoctorChat() {
   // (cycle stages only) tells whether this cycle's ovulation moved her
   // period, so the AI agrees with Home and the calendar (QA 2026-12-21).
   const rawChatStage = medicalContext?.match(/Life stage: ([\w-]+)/)?.[1] ?? null;
-  const chatStage = rawChatStage ? normalizeLifeStage(rawChatStage) : null;
-  const cycleModel = useCycleModel(LATE_PERIOD_STAGES.includes(chatStage ?? ''));
-  const periodFromOvulation = cycleModel.loaded && cycleModel.prediction.periodFromOvulation ? cycleModel.prediction.predictedPeriodStart : null;
-  const cyclePhaseOpts = { lifeStage: chatStage, periodFromOvulation };
-  const [recentPeriods, setRecentPeriods] = useState<{ period_start_date: string; cycle_length: number | null }[]>([]);
+  // Only a known stage or alias counts: an unknown one is not "cycle tracking" here.
+  const chatStage = knownLifeStage(rawChatStage);
+  const cycleStage = LATE_PERIOD_STAGES.includes(chatStage ?? '');
+  const cycleModel = useCycleModel(cycleStage);
+  const ovulationBasedStart = cycleModel.loaded ? cycleModel.prediction.ovulationBasedStart : null;
+  const cyclePhaseOpts = { lifeStage: chatStage, ovulationBasedStart };
+  // In the cycle stages the cycle model already holds her periods (newest
+  // first); other stages read the last three here, once her stage is known.
+  const [otherStagePeriods, setRecentPeriods] = useState<{ period_start_date: string; cycle_length: number | null }[]>([]);
+  const recentPeriods = cycleStage ? cycleModel.periodRecords.slice(0, 3) : otherStagePeriods;
   useEffect(() => {
-    if (!user) return;
+    if (!user || medicalContext === null || cycleStage) return;
     let cancelled = false;
     (async () => {
       try {
@@ -378,7 +383,7 @@ export default function AIDoctorChat() {
       } catch { /* non-fatal — chat works without cycle context */ }
     })();
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user, medicalContext === null, cycleStage]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 

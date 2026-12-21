@@ -39,8 +39,12 @@ const LATE_LINE = /has not been logged yet|^No period logged for/i;
 export function allowedCycleLine(line: string, stage: string): boolean {
   if (!LATE_LINE.test(line)) return true;
   if (!STAGES_WITH_LATE_PERIOD.has(stage.trim().toLowerCase())) return false;
-  const days = /^No period logged for (\d+) days/i.exec(line);
-  return !(days && Number(days[1]) >= 90);
+  // 90 days since her last logged start, from either line: "No period
+  // logged for N days" or the late line's "Cycle day N" (= N - 1 days).
+  const stale = /^No period logged for (\d+) days/i.exec(line);
+  if (stale && Number(stale[1]) >= 90) return false;
+  const day = /^Cycle day (\d+)/i.exec(line);
+  return !(day && Number(day[1]) - 1 >= 90);
 }
 
 /** Doctor notes are copied in full up to this many characters each. */
