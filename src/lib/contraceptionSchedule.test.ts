@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   contraceptionRows, methodSummaryLines, parseMethodDates, ringPatchState, addDays,
   REPLACE_HEADS_UP_DAYS, STALE_AFTER_DAYS,
+  cycleDayOn, cycleStartTooOld, savedRingPatchDates,
 } from './contraceptionSchedule';
 
 // Friday 2026-11-27, 09:00 local
@@ -83,5 +84,35 @@ describe('methodSummaryLines (prep sheet)', () => {
       .toEqual(['Method: Implant', 'Put in: 4 Mar 2025', 'Replace by: 4 Mar 2028']);
     expect(methodSummaryLines('ring', { cycleStart: day(-3) }, NOW))
       .toEqual(['Method: Vaginal ring', 'Current cycle started: 24 Nov 2026', 'Next: Ring out (ring-free week): 15 Dec 2026']);
+  });
+});
+
+// Ring / patch missed-dose sheet (independent review 2026-12-21, blocker 1):
+// the dashboard hands the sheet her saved dates; the week comes from the day
+// the mistake happened, never from today.
+describe('cycleDayOn / savedRingPatchDates (ring / patch sheet)', () => {
+  const d = { cycleStart: '2026-12-14', schedule: 'usual' as const };
+  it('cycle day on a given date: day 1 on the start, day 8 a week later, null from 28 days after (no wrap), null before or on her own schedule', () => {
+    expect(cycleDayOn(d, '2026-12-14')).toBe(1);
+    expect(cycleDayOn(d, '2026-12-18')).toBe(5);
+    expect(cycleDayOn(d, '2026-12-21')).toBe(8);
+    expect(cycleDayOn(d, '2027-01-10')).toBe(28); // 27 days after the start: last day counted
+    expect(cycleDayOn(d, '2027-01-09')).toBe(27);
+    expect(cycleDayOn(d, '2027-01-11')).toBeNull();
+    expect(cycleDayOn({ cycleStart: '2026-09-21', schedule: 'usual' }, '2026-12-21')).toBeNull();
+    expect(cycleStartTooOld({ cycleStart: '2026-09-21', schedule: 'usual' }, '2026-12-21')).toBe(true);
+    expect(cycleStartTooOld(d, '2027-01-10')).toBe(false);
+    expect(cycleStartTooOld(d, '2027-01-11')).toBe(true); // 28 days after: no longer counted
+    expect(cycleDayOn(d, '2026-12-13')).toBeNull();
+    expect(cycleDayOn({ ...d, schedule: 'own' }, '2026-12-21')).toBeNull();
+    expect(cycleDayOn({}, '2026-12-21')).toBeNull();
+    expect(cycleDayOn(d, '')).toBeNull();
+  });
+  it('reads the saved dates per method; nothing saved or broken storage -> {}', () => {
+    const raw = JSON.stringify({ ring: { cycleStart: '2026-12-14', schedule: 'usual' }, patch: { cycleStart: 'x' } });
+    expect(savedRingPatchDates(raw, 'ring')).toEqual({ cycleStart: '2026-12-14', schedule: 'usual' });
+    expect(savedRingPatchDates(raw, 'patch')).toEqual({});
+    expect(savedRingPatchDates(null, 'ring')).toEqual({});
+    expect(savedRingPatchDates('{not json', 'ring')).toEqual({});
   });
 });
