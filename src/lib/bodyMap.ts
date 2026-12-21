@@ -222,12 +222,19 @@ export const postMenopauseBleedText = (onHrt: boolean) => (onHrt ? HRT_BLEED_TEX
  */
 export const CONTRACEPTION_12M_TEXT = 'Hormonal contraception or a hormonal coil can stop periods, so 12 months without one does not confirm menopause. Ask your doctor.';
 export const CONTRACEPTION_GAP_TEXT = 'Hormonal contraception or a hormonal coil can stop periods or make them irregular, so a gap without one does not show your stage. Ask your doctor.';
-export const UNDER_40_TEXT = 'Under 40, 12 months without a period is a reason to see your doctor: it can be premature ovarian insufficiency, which needs its own care.';
+// Re-review 2026-12-21 B2: NICE NG23 1.7.2 diagnoses premature ovarian
+// insufficiency under 40 on no or infrequent periods plus a raised FSH on 2
+// samples 4-6 weeks apart (1.7.3: not one test), so this shows from 60 days.
+export const UNDER_40_TEXT = 'Under 40, missed or infrequent periods are a reason to see your doctor: it can be premature ovarian insufficiency, which needs its own care.';
+export const ON_HRT_STAGE_TEXT = 'On HRT, your bleeds are withdrawal bleeds, so they cannot show your stage.';
+/** Under 40: missed or infrequent periods are a reason to see a doctor (NG23 1.7.2). */
+export const under40 = (age: number | null | undefined) => typeof age === 'number' && age < 40;
 export const AGE_40_45_TEXT = 'Between 40 and 45, your doctor may confirm menopause with an FSH blood test.';
 export function menopauseConfirmation(o: { age?: number | null; contraception?: string | null }): { reached: boolean; note: string | null } {
   if (o.contraception) return { reached: false, note: CONTRACEPTION_12M_TEXT };
   if (typeof o.age === 'number' && o.age < 40) return { reached: false, note: UNDER_40_TEXT };
-  if (typeof o.age === 'number' && o.age <= 45) return { reached: true, note: AGE_40_45_TEXT };
+  // FSH note only under 45: from 45 no test is needed (NG23 1.3.1, re-review point 4).
+  if (typeof o.age === 'number' && o.age < 45) return { reached: true, note: AGE_40_45_TEXT };
   return { reached: true, note: null };
 }
 export function postMenopauseBleed(mode: string, months: number | null): boolean {

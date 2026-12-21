@@ -33,7 +33,9 @@ describe('medicine kinds: systemic HRT, hormonal contraception, other', () => {
     ], NOW);
     expect(c).toEqual({ onHrt: true, contraception: null });
     expect(medicineContext([{ name: 'Mirena', active: true }], NOW).contraception).toBe('coil');
-    expect(medicineContext([{ name: 'Cerazette', active: true }], NOW).contraception).toBe('systemic');
+    expect(medicineContext([{ name: 'Cerazette', active: true }], NOW).contraception).toBe('progestogen-only');
+    // combined / high-dose wins over a coil (it decides whether FSH can be read)
+    expect(medicineContext([{ name: 'Mirena', active: true }, { name: 'Microgynon', active: true }], NOW).contraception).toBe('combined-or-high-dose');
   });
 });
 
@@ -47,8 +49,9 @@ describe('B1 a bleed on HRT is not the red-flag message', () => {
     expect(straw10Stage([day(30)], { ...base, mode: 'post-menopause', onHrt: true }).stage).toBe('bleed-on-hrt');
     expect(straw10Stage([day(30)], { ...base, mode: 'post-menopause' }).stage).toBe('recent-bleed');
   });
-  it('Menopause page: a bleed after 12 months without one, on HRT → bleed-on-hrt', () => {
-    expect(straw10Stage([day(500), day(20)], { ...base, mode: 'menopause', onHrt: true }).stage).toBe('bleed-on-hrt');
+  // Re-review B3: on HRT the Menopause page cannot read bleeds at all.
+  it('Menopause page: a bleed after 12 months without one, on HRT → on-hrt', () => {
+    expect(straw10Stage([day(500), day(20)], { ...base, mode: 'menopause', onHrt: true }).stage).toBe('on-hrt');
   });
 });
 
@@ -69,18 +72,18 @@ describe('hormonal contraception: 12 months without a period does not confirm me
     expect(r.rationale).toBe('Hormonal contraception or a hormonal coil can stop periods, so 12 months without one does not confirm menopause. Ask your doctor.');
   });
   it('60+ days on the pill is not called the late transition either', () => {
-    expect(straw10Stage([day(90)], { ...base, mode: 'menopause', contraception: 'systemic' }).stage).toBe('contraception');
+    expect(straw10Stage([day(90)], { ...base, mode: 'menopause', contraception: 'progestogen-only' }).stage).toBe('contraception');
   });
-  it('FSH is not used on the pill / injection (NG23 1.3.5), but is on a coil', () => {
+  it('FSH is not used on combined contraception / high-dose progestogen (NG23 1.3.5), but is on a coil', () => {
     const rows = [day(70), day(40), day(12)];
-    expect(straw10Stage(rows, { ...base, menopausalFsh: true, mode: 'menopause', contraception: 'systemic' }).rationale).not.toMatch(/FSH/);
+    expect(straw10Stage(rows, { ...base, menopausalFsh: true, mode: 'menopause', contraception: 'combined-or-high-dose' }).rationale).not.toMatch(/FSH/);
     expect(straw10Stage([day(20)], { ...base, menopausalFsh: true, mode: 'menopause', contraception: 'coil' }).stage).toBe('-1');
   });
   it('tracker and Home: no "Menopause reached" on contraception', () => {
     const t = lastPeriodTracker(ago(400), NOW, { contraception: 'coil' });
     expect(t?.stageName).not.toBe('Menopause reached');
     expect(t?.stageDescription).toMatch(/does not confirm menopause/);
-    expect(menopauseConfirmation({ contraception: 'systemic', age: 50 }).reached).toBe(false);
+    expect(menopauseConfirmation({ contraception: 'combined-or-high-dose', age: 50 }).reached).toBe(false);
   });
 });
 
@@ -118,5 +121,70 @@ describe('non-blocking review points', () => {
     expect(lastPeriodTracker('2025-12-22', NOW)?.stage).not.toBe('reached');
     expect(lastPeriodMonths('2025-12-22', NOW)).toBe(11);
     expect(straw10Stage([{ period_start_date: '2025-12-22' }], { ...base, mode: 'menopause' }).stage).not.toBe('+1a');
+  });
+});
+
+// ---- Re-review of fd03f882 ----
+import { UNDER_40_TEXT, AGE_40_45_TEXT } from './bodyMap';
+import { contraceptionType } from './menopauseInsights';
+
+describe('R-B1 local vaginal oestrogen, testosterone alone, progesterone cream are not "on HRT"', () => {
+  it('keeps the firm bleed text for them', () => {
+    for (const n of ['Vagifem', 'Ovestin cream', 'Estriol cream', 'Gynoflor', 'Imvaggis', 'Blissel gel', 'Intrarosa', 'Prasterone pessary', 'Estradiol vaginal tablet', 'Estring', 'Testogel', 'Testosterone gel', 'Progesterone cream']) {
+      expect(medicineContext([{ name: n, active: true }], NOW).onHrt, n).toBe(false);
+    }
+  });
+  it('systemic HRT still counts, also next to a coil in one entry', () => {
+    for (const n of ['Estradiol gel', 'Elleste Duet', 'Climen', 'Kliovance', 'Angeliq', 'Novofem', 'FemSeven Conti', 'Progynova', 'Zumenon', 'Estradiol gel + testosterone']) {
+      expect(medicineContext([{ name: n, active: true }], NOW).onHrt, n).toBe(true);
+    }
+    expect(medicineContext([{ name: 'Oestrogel with Mirena', active: true }], NOW)).toEqual({ onHrt: true, contraception: 'coil' });
+  });
+});
+
+describe('R-B2 under 40: missed or infrequent periods → see a doctor (NG23 1.7.2)', () => {
+  const u40 = { ...base, mode: 'menopause', age: 35 };
+  it('60+ days without a period, a 60+ day gap, or a high FSH → see-doctor', () => {
+    expect(straw10Stage([day(90)], u40).stage).toBe('see-doctor');
+    expect(straw10Stage([day(130), day(40), day(10)], u40).stage).toBe('see-doctor');
+    expect(straw10Stage([day(20)], { ...u40, menopausalFsh: true }).stage).toBe('see-doctor');
+    expect(straw10Stage([day(90)], u40).rationale).toContain(UNDER_40_TEXT);
+  });
+  it('the text', () => {
+    expect(UNDER_40_TEXT).toBe('Under 40, missed or infrequent periods are a reason to see your doctor: it can be premature ovarian insufficiency, which needs its own care.');
+  });
+  it('tracker: 60+ days under 40 is not "Late perimenopause"', () => {
+    const t = lastPeriodTracker(ago(90), NOW, { age: 35 });
+    expect(t?.stageName).toBe('Worth seeing your doctor');
+    expect(t?.stageDescription).toBe(UNDER_40_TEXT);
+  });
+});
+
+describe('R-B3 on HRT, the Menopause page cannot read bleeds as cycles', () => {
+  const ON_HRT = 'On HRT, your bleeds are withdrawal bleeds, so they cannot show your stage.';
+  it('STRAW: regular bleeds on HRT → on-hrt, not -3b', () => {
+    const r = straw10Stage([day(57), day(29), day(1)], { ...base, mode: 'menopause', onHrt: true });
+    expect(r.stage).toBe('on-hrt');
+  });
+  it('tracker: "Stage unclear", not "Still having periods"', () => {
+    const t = lastPeriodTracker(ago(10), NOW, { onHrt: true });
+    expect(t?.stageName).toBe('Stage unclear');
+    expect(t?.stageDescription).toBe(ON_HRT);
+  });
+});
+
+describe('R non-blocking: types, FSH note age, brands', () => {
+  it('contraception types: coil, progestogen-only (FSH still readable), combined or high-dose progestogen (NG23 1.3.5)', () => {
+    expect(contraceptionType('Mirena')).toBe('coil');
+    for (const n of ['Cerazette', 'Nexplanon implant', 'Progestogen-only pill', 'Slynd']) expect(contraceptionType(n), n).toBe('progestogen-only');
+    for (const n of ['Microgynon', 'Yasminelle', 'NuvaRing', 'Depo-Provera', 'Norethisterone 5 mg', 'Medroxyprogesterone', 'Provera', 'Primolut N']) expect(contraceptionType(n), n).toBe('combined-or-high-dose');
+  });
+  it('FSH ignored on combined / high-dose progestogen, read on the mini-pill / implant', () => {
+    expect(straw10Stage([day(20)], { ...base, menopausalFsh: true, mode: 'menopause', contraception: 'progestogen-only' }).stage).toBe('-1');
+    expect(straw10Stage([day(20)], { ...base, menopausalFsh: true, mode: 'menopause', contraception: 'combined-or-high-dose' }).stage).toBe('too-few');
+  });
+  it('FSH note only under 45 (45+ needs no test, NG23 1.3.1)', () => {
+    expect(menopauseConfirmation({ age: 44 }).note).toBe(AGE_40_45_TEXT);
+    expect(menopauseConfirmation({ age: 45 }).note).toBeNull();
   });
 });

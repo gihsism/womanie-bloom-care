@@ -8,9 +8,11 @@ import { medicineContext, type MedicationInput, type MedicineContext } from '@/l
 // menopause bleeding and 12-month texts (medical review 2026-12-21). If the
 // list cannot be read she is treated as on neither: the bleeding text then
 // stays the red-flag one, the safer error.
-export function useMedicineContext(): MedicineContext {
+export function useMedicineContext(): MedicineContext & { loaded: boolean } {
   const { user } = useAuth();
   const [meds, setMeds] = useState<MedicationInput[]>([]);
+  // Screens wait for this, so the red-flag text does not flash before the HRT text.
+  const [loaded, setLoaded] = useState(false);
   const load = useCallback(async () => {
     if (!user) return;
     try {
@@ -18,9 +20,11 @@ export function useMedicineContext(): MedicineContext {
       setMeds(error ? [] : ((data ?? []) as MedicationInput[]));
     } catch {
       setMeds([]);
+    } finally {
+      setLoaded(true);
     }
   }, [user]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => onHealthDataChange(() => { void load(); }), [load]);
-  return medicineContext(meds);
+  return { ...medicineContext(meds), loaded };
 }

@@ -142,7 +142,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
   const userId = user?.id;
   const scope = isPostMenopause ? 'post' : 'meno';
   // Contraception and age decide whether 12 months confirm menopause (medical review 2026-12-21).
-  const { contraception } = useMedicineContext();
+  const { contraception, onHrt } = useMedicineContext();
   const { age } = useUserHealthContext();
   const [trackedSymptoms, setTrackedSymptoms] = useState<Set<string>>(new Set());
   const [activeSection, setActiveSection] = useState<string | null>('symptoms');
@@ -307,7 +307,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
           menopause, so we surface progress toward it explicitly. */}
       {!isPostMenopause && !withHero && periodLoaded && lastPeriodStart && (() => {
         // src/lib/menopauseTracker.ts: local days, the STRAW+10 60-day line.
-        const tracker = lastPeriodTracker(lastPeriodStart, new Date(), { age, contraception });
+        const tracker = lastPeriodTracker(lastPeriodStart, new Date(), { age, contraception, onHrt });
         if (!tracker) return null;
         const { daysSince, stageName, stageDescription } = tracker;
         const monthsSince = daysSince / 30.44;

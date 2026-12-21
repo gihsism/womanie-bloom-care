@@ -15,7 +15,7 @@
 import { differenceInCalendarDays } from 'date-fns';
 import { localDay } from './localDay';
 import { LATE_TRANSITION_GAP_DAYS } from './straw10Stage';
-import { CONTRACEPTION_GAP_TEXT, lastPeriodMonths, menopauseConfirmation } from './bodyMap';
+import { CONTRACEPTION_GAP_TEXT, lastPeriodMonths, menopauseConfirmation, ON_HRT_STAGE_TEXT, under40, UNDER_40_TEXT } from './bodyMap';
 
 export interface LastPeriodTracker {
   daysSince: number;
@@ -27,11 +27,13 @@ export interface LastPeriodTracker {
 export function lastPeriodTracker(
   lastStart: string | null | undefined,
   now = new Date(),
-  who: { age?: number | null; contraception?: string | null } = {},
+  who: { age?: number | null; contraception?: string | null; onHrt?: boolean } = {},
 ): LastPeriodTracker | null {
   const start = localDay(lastStart);
   if (!start) return null;
   const daysSince = Math.max(0, differenceInCalendarDays(now, start));
+  // Re-review B3: on HRT her bleeds are withdrawal bleeds.
+  if (who.onHrt) return { daysSince, stage: 'unconfirmed', stageName: 'Stage unclear', stageDescription: ON_HRT_STAGE_TEXT };
   // One 12-month rule with Home and the STRAW+10 card: calendar months (review point 4).
   if ((lastPeriodMonths(lastStart, now) ?? 0) >= 12) {
     const conf = menopauseConfirmation(who);
@@ -45,6 +47,8 @@ export function lastPeriodTracker(
   }
   if (daysSince >= LATE_TRANSITION_GAP_DAYS) {
     if (who.contraception) return { daysSince, stage: 'unconfirmed', stageName: 'Stage unclear', stageDescription: CONTRACEPTION_GAP_TEXT };
+    // Re-review B2 (NG23 1.7.2): under 40, missed periods → see a doctor.
+    if (under40(who.age)) return { daysSince, stage: 'unconfirmed', stageName: 'Worth seeing your doctor', stageDescription: UNDER_40_TEXT };
     return {
       daysSince, stage: 'late', stageName: 'Late perimenopause',
       stageDescription: '60 days or more since your last period: in STRAW+10 terms the late menopausal transition, which usually lasts 1–3 years. Hot flushes, sleep and mood changes are common now.',

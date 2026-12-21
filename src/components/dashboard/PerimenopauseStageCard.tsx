@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format, formatDistanceToNowStrict, parseISO } from 'date-fns';
 import { MIN_PERIODS_FOR_REGULAR, straw10Stage, type Straw10Stage } from '@/lib/straw10Stage';
-import { HRT_BLEED_TEXT, POST_MENOPAUSE_BLEED_TEXT, UNDER_40_TEXT } from '@/lib/bodyMap';
+import { HRT_BLEED_TEXT, ON_HRT_STAGE_TEXT, POST_MENOPAUSE_BLEED_TEXT, UNDER_40_TEXT } from '@/lib/bodyMap';
 import { useMedicineContext } from '@/hooks/useMedicineContext';
 import { Flower2, Info, MessageCircle } from 'lucide-react';
 
@@ -85,6 +85,11 @@ const STAGE_DESCRIPTION: Record<Stage, { label: string; body: string }> = {
     label: 'Worth seeing your doctor',
     body: UNDER_40_TEXT,
   },
+  // Re-review B3: on HRT the Menopause page cannot read bleeds as cycles.
+  'on-hrt': {
+    label: 'Stage unclear',
+    body: ON_HRT_STAGE_TEXT,
+  },
   unknown: {
     label: 'Stage unclear',
     body: 'Log at least one period (even an estimated date) so we can stage it. Lab results like FSH help refine the estimate.',
@@ -100,7 +105,7 @@ interface PerimenopauseStageCardProps {
 export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardProps) {
   const { user } = useAuth();
   const ctx = useUserHealthContext();
-  const { onHrt, contraception } = useMedicineContext();
+  const { onHrt, contraception, loaded: medsLoaded } = useMedicineContext();
   const navigate = useNavigate();
   const [periodRecords, setPeriodRecords] = useState<Array<{
     period_start_date: string;
@@ -129,7 +134,7 @@ export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardP
   );
 
   if (mode !== 'menopause' && mode !== 'post-menopause') return null;
-  if (!loaded || !ctx.loaded) return null;
+  if (!loaded || !ctx.loaded || !medsLoaded) return null;
 
   const def = STAGE_DESCRIPTION[result.stage];
 
@@ -166,6 +171,12 @@ export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardP
           )}
         </span>
       </p>
+
+      {!contraception && !onHrt && (
+        <p className="text-[11px] text-muted-foreground mt-2">
+          Using hormonal contraception or a coil? Add it to your medicines so we can read your stage correctly.
+        </p>
+      )}
 
       <p className="text-[10px] text-muted-foreground mt-2 leading-relaxed">
         Reference: STRAW+10 (2012 Workshop on the Stages of Reproductive Aging). Approximation

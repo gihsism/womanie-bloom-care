@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, differenceInDays, differenceInMonths, parseISO } from 'date-fns';
-import { CONTRACEPTION_12M_TEXT, CONTRACEPTION_GAP_TEXT, menopauseConfirmation } from './bodyMap';
+import { CONTRACEPTION_12M_TEXT, CONTRACEPTION_GAP_TEXT, HRT_BLEED_TEXT, menopauseConfirmation, under40, UNDER_40_TEXT } from './bodyMap';
 
 // STRAW+10 staging for the Menopause and After-menopause stage pages
 // (PerimenopauseStageCard). Pure, so the rules are testable.
@@ -31,8 +31,11 @@ import { CONTRACEPTION_12M_TEXT, CONTRACEPTION_GAP_TEXT, menopauseConfirmation }
 //    break in logging (B2); After menopause keeps 'recent-bleed';
 //  - hormonal contraception / coil: no postmenopause stage and no -1 from a
 //    gap ('contraception'), FSH ignored on the pill / injection (NG23
-//    1.3.1/1.3.2/1.3.5); under 40, 12 months → 'see-doctor' (possible POI),
-//    40-45 adds the FSH note (NG23 1.3.6);
+//    1.3.1/1.3.2/1.3.5); 40-44 adds the FSH note (NG23 1.3.6);
+//  - re-review: under 40, 60+ days, a 60+ day gap, a high FSH or 12 months
+//    → 'see-doctor' (NG23 1.7.2, possible POI); on HRT the Menopause page
+//    says 'on-hrt' (withdrawal bleeds are not cycles), After menopause
+//    keeps 'bleed-on-hrt';
 //  - only gaps ending in the last 2 years, at most the last 10, count (an
 //    old pregnancy / breastfeeding gap must not lock in -1); with 2+ such
 //    gaps the cycles decide and FSH is supporting text.
@@ -50,7 +53,8 @@ export type Straw10Stage =
   | 'gap-bleed' // menopause page, a period after 12+ months without one logged
   | 'bleed-on-hrt' // a bleed while she takes HRT
   | 'contraception' // hormonal contraception / coil: gaps do not stage
-  | 'see-doctor' // under 40, 12 months without a period (possible POI)
+  | 'see-doctor' // under 40, missed or infrequent periods (possible POI)
+  | 'on-hrt' // menopause page on HRT: bleeds are withdrawal bleeds
   | 'unknown';
 
 /** Logged periods needed before cycles can be called regular. */
@@ -83,8 +87,8 @@ export interface Straw10Options {
   now?: Date;
   /** Taking HRT now (menopauseInsights.medicineContext). */
   onHrt?: boolean;
-  /** A hormonal method she uses now. */
-  contraception?: 'coil' | 'systemic' | null;
+  /** A hormonal method she uses now (menopauseInsights.ContraceptionType). */
+  contraception?: 'coil' | 'progestogen-only' | 'combined-or-high-dose' | null;
   age?: number | null;
 }
 
@@ -96,7 +100,8 @@ export function straw10Stage(
   const post = opts.mode === 'post-menopause';
   const contraception = opts.contraception ?? null;
   // NICE NG23 1.3.5: FSH says nothing on combined contraception or high-dose progestogen.
-  const fsh = opts.menopausalFsh && contraception !== 'systemic';
+  const fsh = opts.menopausalFsh && contraception !== 'combined-or-high-dose';
+  const young = under40(opts.age);
   const sorted = [...records]
     .filter(r => !Number.isNaN(Date.parse(r.period_start_date)))
     .sort((a, b) => Date.parse(a.period_start_date) - Date.parse(b.period_start_date));
@@ -107,6 +112,9 @@ export function straw10Stage(
   const daysSince = lastDate ? differenceInCalendarDays(now, lastDate) : null;
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const result = (stage: Straw10Stage, rationale: string): Straw10Result => ({ stage, rationale, monthsSinceLastPeriod: monthsSince });
+
+  // Menopause page on HRT: the bleeds she logs are withdrawal bleeds.
+  if (!post && opts.onHrt && sorted.length > 0) return result('on-hrt', HRT_BLEED_TEXT);
 
   // A bleed after 12+ months without one.
   if (monthsSince !== null && monthsSince < 12 && sorted.length >= 2 && lastDate) {
@@ -141,6 +149,7 @@ export function straw10Stage(
   // The stretch running now: 60+ days with no period logged.
   if (daysSince !== null && daysSince >= LATE_TRANSITION_GAP_DAYS) {
     if (contraception) return result('contraception', CONTRACEPTION_GAP_TEXT);
+    if (young) return result('see-doctor', `No period logged for ${daysSince} days. ${UNDER_40_TEXT}`);
     return result('-1', `No period logged for ${daysSince} days. If you have had none since, that is a gap of 60+ days, the STRAW+10 marker of the late menopausal transition.${fshNote}`);
   }
 
@@ -158,6 +167,7 @@ export function straw10Stage(
 
   if (maxGap >= LATE_TRANSITION_GAP_DAYS) {
     if (contraception) return result('contraception', CONTRACEPTION_GAP_TEXT);
+    if (young) return result('see-doctor', `Recent cycle gap of ${maxGap} days. ${UNDER_40_TEXT}`);
     return result('-1', `Recent cycle gap of ${maxGap} days meets the 60-day threshold for late menopausal transition.${fshNote}`);
   }
 
@@ -171,6 +181,7 @@ export function straw10Stage(
 
   // Too few recent cycles: a high FSH is a late-transition marker.
   if (fsh && monthsSince !== null) {
+    if (young) return result('see-doctor', `FSH in the menopausal range. ${UNDER_40_TEXT} One FSH test is not enough to tell; your doctor would repeat it.`);
     return result('-1', `FSH in the menopausal range (above 25 IU/L) and last logged period ${monthsSince === 0 ? 'less than a month' : plural(monthsSince, 'month')} ago. FSH goes up and down in these years; menopause is confirmed only after 12 months without a period.`);
   }
   if (sorted.length > 0) {
