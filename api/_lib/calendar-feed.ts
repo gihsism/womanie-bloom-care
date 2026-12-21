@@ -300,14 +300,16 @@ export function buildFeedEvents(input: FeedInput): FeedEvent[] {
           allDay: allDay(start, 1),
         });
         if (!NO_BREAK_PILLS.has(pillType ?? '')) {
-          const pause = addDays(start, 21);
+          // Combined 24/4 (added 2026-12-21): 24 hormone pills, then 4 without from day 25.
+          const hormoneDays = pillType === 'combined-24-4' ? 24 : 21;
+          const pause = addDays(start, hormoneDays);
           events.push({
             uid: `${key}-pill-break-${ymdLocal(pause)}`,
             kind: 'pill',
             summary: reminder('Pill-free days start'),
-            description: `Pack day 22: the 7 pill-free (or placebo) days, as on your contraception card in Womanie. ${url}`,
+            description: `Pack day ${hormoneDays + 1}: the ${28 - hormoneDays} pill-free (or placebo) days, as on your contraception card in Womanie. ${url}`,
             url,
-            allDay: allDay(pause, 7),
+            allDay: allDay(pause, 28 - hormoneDays),
           });
         }
       }

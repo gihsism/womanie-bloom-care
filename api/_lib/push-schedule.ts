@@ -116,6 +116,8 @@ export interface UserData {
   contraceptionMethod?: unknown;
   pillReminderTime?: unknown;
   pillPackStart?: unknown;
+  /** 'contraception:pillType' (24/4 packs: days 22-24 are hormone pills). */
+  pillType?: unknown;
   /** Her daily_health_signals of the last 8 days (pill ticks); undefined = could not be read. */
   pillSignals?: Array<{ signal_date: string | Date; notes: string | null }>;
 }
@@ -329,6 +331,7 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
       method: appText(data.contraceptionMethod),
       reminderTime: appText(data.pillReminderTime),
       packStartDate: appText(data.pillPackStart),
+      pillType: appText(data.pillType),
       signals: data.pillSignals,
       nowWall: wallClock(now, tz),
     });

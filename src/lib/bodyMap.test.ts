@@ -157,6 +157,12 @@ describe('pillRing', () => {
     expect(r.pills[21].placebo).toBe(true);
     expect(r.streak).toBe(3); // missed on the 12th breaks it
   });
+  it('24/4 packs (2026-12-21): pills 22-24 are hormone pills, 25-28 placebo; no break for 28', () => {
+    const r = pillRing(m, '2026-11-04', now2, 24);
+    expect(r.pills.filter(p => p.placebo).map(p => p.index)).toEqual([25, 26, 27, 28]);
+    expect(pillRing(m, '2026-11-04', now2).pills.filter(p => p.placebo).map(p => p.index)).toEqual([22, 23, 24, 25, 26, 27, 28]);
+    expect(pillRing(m, '2026-11-04', now2, 28).pills.some(p => p.placebo)).toBe(false);
+  });
   it('without a pack start shows the last 28 days; untaken today does not break the streak yet', () => {
     const m2 = new Map(m); m2.delete('2026-11-15');
     const r = pillRing(m2, null, now2);

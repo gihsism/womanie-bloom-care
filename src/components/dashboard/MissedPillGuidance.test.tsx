@@ -30,6 +30,19 @@ describe('MissedPillGuidance sheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Under 3 h' }));
     expect(dialog().querySelector('.lucide-shield-check')).not.toBeNull();
   });
+  it('combined 24/4 (2026-12-21): pack day 23 at 12-24 h is a missed hormone pill, not a break pill; 21/7 day 23 stays a break pill', () => {
+    const { rerender } = render(
+      <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined-24-4" estimatedHours={18} packDay={23} onChangePillType={vi.fn()} />,
+    );
+    expect(screen.getByText('One pill missed')).toBeInTheDocument();
+    expect(screen.getByText(/Combined pill \(24 \+ 4\) · pack day 23/)).toBeInTheDocument();
+    expect(screen.getByTestId('missed-pill-rule-source').textContent).toMatch(/12 hours late or more is a missed one/);
+    expect(screen.getByTestId('missed-pill-sickness').textContent).toMatch(/^Vomiting within 3–4 hours of a hormone pill/);
+    rerender(
+      <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined" estimatedHours={18} packDay={23} onChangePillType={vi.fn()} />,
+    );
+    expect(screen.getByText('This was a break-week pill')).toBeInTheDocument();
+  });
   it('desogestrel: 8 hours late is still protected', () => {
     render(
       <MissedPillGuidance open onOpenChange={vi.fn()} pillType="pop-desogestrel" estimatedHours={8} packDay={null} onChangePillType={vi.fn()} />,

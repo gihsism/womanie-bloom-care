@@ -22,3 +22,26 @@ describe('yesterdayPillUnanswered (the card answers Home\'s "Yesterday\'s pill n
     expect(yesterdayPillUnanswered([tick('2026-11-22')], 5, now)).toBe(true);
   });
 });
+
+describe('hormone-pill days by pill type (24/4 packs, 2026-12-21)', () => {
+  it('lastHormonePillDay: 21/7 21, 24/4 24, mini-pills 28 (drospirenone 24); nothing saved or unknown -> 21', async () => {
+    const { lastHormonePillDay } = await import('./pillLog');
+    expect(lastHormonePillDay('combined')).toBe(21);
+    expect(lastHormonePillDay('combined-24-4')).toBe(24);
+    expect(lastHormonePillDay('pop-drospirenone')).toBe(24);
+    expect(lastHormonePillDay('pop-desogestrel')).toBe(28);
+    expect(lastHormonePillDay(null)).toBe(21);
+    expect(lastHormonePillDay('something')).toBe(21);
+  });
+  it('yesterdayPillUnanswered asks on day 23 of a 24/4 pack, not of a 21/7 pack', () => {
+    const now = new Date(2026, 10, 26, 10, 0);
+    const rows = [{ signal_date: '2026-11-23', notes: 'Pill: on-time' }];
+    expect(yesterdayPillUnanswered(rows, 23, now)).toBe(false);
+    expect(yesterdayPillUnanswered(rows, 23, now, 24)).toBe(true);
+    expect(yesterdayPillUnanswered(rows, 24, now, 24)).toBe(true);
+    expect(yesterdayPillUnanswered(rows, 25, now, 24)).toBe(false); // break days, as day 22 of a 21/7 pack
+    expect(yesterdayPillUnanswered(rows, 26, now, 24)).toBe(false);
+    expect(yesterdayPillUnanswered(rows, 1, now, 24)).toBe(false);
+    expect(yesterdayPillUnanswered(rows, 1, now, 28)).toBe(true);
+  });
+});

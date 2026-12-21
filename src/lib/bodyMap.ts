@@ -273,10 +273,11 @@ export function pillFromNotes(notes: string | null | undefined): 'taken' | 'late
 
 /**
  * 28 pills. With a known pack start the ring is the current pack (days
- * 22-28 are the break / placebo week); without one it is the last 28 days
- * ending today.
+ * after lastHormoneDay are the break / placebo days: 22-28 for 21/7, 25-28
+ * for 24/4, none for mini-pills taken every day; lib/pillLog.ts
+ * lastHormonePillDay); without one it is the last 28 days ending today.
  */
-export function pillRing(byDate: Map<string, 'taken' | 'late' | 'missed'>, packStart: string | null, now: Date): PillRing {
+export function pillRing(byDate: Map<string, 'taken' | 'late' | 'missed'>, packStart: string | null, now: Date, lastHormoneDay = 21): PillRing {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let packDay: number | null = null;
   let first: Date;
@@ -301,7 +302,7 @@ export function pillRing(byDate: Map<string, 'taken' | 'late' | 'missed'>, packS
       index: i + 1,
       date: key,
       mark: (future ? 'future' : byDate.get(key) ?? 'none') as PillMark,
-      placebo: packDay != null && i >= 21,
+      placebo: packDay != null && i >= lastHormoneDay,
       today: isToday,
     };
   });

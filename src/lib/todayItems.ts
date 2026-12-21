@@ -80,9 +80,11 @@ export interface TodaySignals {
    * Contraceptive pill ticks (contraception + daily pill only). reminderTime
    * is the HH:MM she set on the contraception card; takenYesterday is null
    * when she isn't ticking regularly (no nag for people who never tick);
-   * packDay 22–28 is the pill-free week of a 21/7 pack, as the card assumes.
+   * packDay 22–28 is the pill-free week of a 21/7 pack, as the card assumes;
+   * lastHormoneDay (lib/pillLog.ts lastHormonePillDay, from her saved pill
+   * type; 21 when missing) moves it: 24/4 packs -> days 25–28, no break -> none.
    */
-  pill?: { reminderTime: string; takenToday: boolean; takenYesterday: boolean | null; packDay?: number | null } | null;
+  pill?: { reminderTime: string; takenToday: boolean; takenYesterday: boolean | null; packDay?: number | null; lastHormoneDay?: number } | null;
   /**
    * Trying to conceive: today's ovulation test (in the fertile window,
    * for someone who tests) and today's temperature (for someone who
@@ -270,12 +272,13 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
 //    postnatal check, baby vaccination age, mood check due, period due in
 //    the next 2 days or late.
   const pill = s.pill;
-  if (mode === 'contraception' && pill && !(pill.packDay != null && pill.packDay > 21)) {
+  const lastHormoneDay = pill?.lastHormoneDay ?? 21;
+  if (mode === 'contraception' && pill && !(pill.packDay != null && pill.packDay > lastHormoneDay)) {
     const due = minutesOf(pill.reminderTime);
     const nowMin = now.getHours() * 60 + now.getMinutes();
     if (!pill.takenToday && due != null && nowMin >= due) {
       items.push({ id: 'pill-missed', label: `Today's pill not ticked yet (due ${pill.reminderTime})`, target: `${STAGE_PAGE}#contraception` });
-    } else if (pill.takenYesterday === false && !(pill.packDay != null && pill.packDay === 1)) {
+    } else if (pill.takenYesterday === false && !(pill.packDay != null && pill.packDay === 1 && lastHormoneDay < 28)) {
       items.push({ id: 'pill-missed', label: "Yesterday's pill not ticked. Missed it?", target: `${STAGE_PAGE}#contraception` });
     }
   }
