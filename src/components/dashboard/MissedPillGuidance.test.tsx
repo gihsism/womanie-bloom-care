@@ -38,6 +38,9 @@ describe('MissedPillGuidance sheet', () => {
     expect(screen.getByText(/Combined pill \(24 \+ 4\) · pack day 23/)).toBeInTheDocument();
     expect(screen.getByTestId('missed-pill-rule-source').textContent).toMatch(/12 hours late or more is a missed one/);
     expect(screen.getByTestId('missed-pill-sickness').textContent).toMatch(/^Vomiting within 3–4 hours of a hormone pill/);
+    expect(screen.getByRole('button', { name: '48 h to under 7½ days' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '7½ days or more' }));
+    expect(screen.getByText('More than 7 pills missed')).toBeInTheDocument();
     rerender(
       <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined" estimatedHours={18} packDay={23} onChangePillType={vi.fn()} />,
     );

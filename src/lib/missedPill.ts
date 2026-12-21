@@ -111,13 +111,36 @@
 //     Eloine® (24/4 regimen EE/drospirenone), Zoely® (24/4 regimen
 //     estradiol/ nomegestrol acetate)"; FSRH CHC 2019 (amended 2023) 8.1:
 //     "Providers should refer women who use these brands to the advice given
-//     on the label." So the app follows the Swiss Fachinformation, the
+//     on the label." So the app follows the Swiss product information, the
 //     stricter one where the leaflets differ, inside the IENK chart's
 //     structure (week 1 high risk, more than 7 missed = new pack, late
 //     restart after the break = high risk, EC recommended when high risk,
-//     "Im Zweifelsfall ... immer empfohlen"). Swiss Fachinformation for
-//     ethinylestradiol 20 ug / drospirenone 3 mg 24+4 (Eloine, compendium.ch
-//     / arzneimittelinfo.ch, updated 08/2021): "Wird die Einnahme mehr als
+//     "Im Zweifelsfall ... immer empfohlen"). Sources (re-cited after the
+//     medical review of 2026-12-21):
+//       * Swiss patient leaflet (Patienteninformation) for ethinylestradiol
+//         20 ug / drospirenone 3 mg 24+4 (YAZ / Eloine, arzneimittelinfo.ch,
+//         "Diese Packungsbeilage wurde im August 2021 letztmals durch die
+//         Arzneimittelbehörde (Swissmedic) geprüft"): "Wenn Sie den üblichen
+//         Einnahmezeitpunkt um weniger als 12 Stunden überschritten haben,
+//         ist die Zuverlässigkeit der Pille" [noch gegeben]; "Wenn Sie die
+//         Einnahme der Filmtablette um mehr als 12 Stunden versäumt haben,
+//         ist möglicherweise kein vollständiger" [Schutz mehr gegeben];
+//         days 1-7: "Hat in der Woche, bevor Sie die Einnahme vergessen
+//         haben, bereits ein Geschlechtsverkehr stattgefunden, besteht die"
+//         [Möglichkeit einer Schwangerschaft].
+//       * Swiss patient leaflet for estradiol / nomegestrol acetate 24+4
+//         (Zoely, swissmedicinfo.ch authNr 61355, "im Januar 2025 letztmals
+//         durch die Arzneimittelbehörde (Swissmedic) geprüft"): "Wenn der
+//         Einnahmezeitpunkt um 12 Stunden oder mehr überschritten wurde, sind
+//         Sie möglicherweise nicht mehr zuverlässig vor einer Schwangerschaft
+//         geschützt"; "1.-7. Einnahmetag ... Hatten Sie in der Woche, bevor
+//         Sie die Tabletten vergessen haben, Geschlechtsverkehr, so besteht
+//         die Möglichkeit, dass Sie schwanger geworden sind"; "8.-17." and
+//         "18.-24. Einnahmetag ... Sie lassen die gelben Placebotabletten
+//         aus" (Möglichkeit 1). The same option covers it.
+//       * The Swiss professional information (Fachinformation) of the same
+//         drospirenone 24+4 pill, as quoted below (it needs a login on
+//         compendium.ch; the same text is public on ch.oddb.org): "Wird die Einnahme mehr als
 //     12 Stunden über den üblichen Zeitpunkt hinaus vergessen, ist der
 //     Konzeptionsschutz möglicherweise reduziert"; "Die Einnahme darf nicht
 //     für länger als 7 Tage unterbrochen werden (das empfohlene
@@ -146,6 +169,10 @@
 //       * weeks: 1 = days 1-7, 2 = days 8-14, 3 = days 15-24 (the leaflet's
 //         ranges; Zoely's last range 18-24 lies inside 15-24, so skipping
 //         the 4 pills without hormones from day 15 covers both);
+//       * EC after a high-risk miss: the leaflets say pregnancy is possible
+//         after sex in the week before; EC works within 5 days, so (as for
+//         21/7) "last 5 days" = EC recommended, and 6-7 days ago = ask a
+//         pharmacist (review fix 2, 2026-12-21);
 //       * one missed pill in days 1-7: high risk (leaflet: 7 days of condoms
 //         and pregnancy possible after sex in the 7 days before), EC
 //         recommended; in days 15-24: skip the 4 pills without hormones
@@ -404,7 +431,11 @@ export const COMBINED_24_4_BREAK_RULE_LINE =
 
 /** Break-day pill of a 24 + 4 combined pack, "48 h to under 8 days" picked: the next pack may already be 12 hours or more late. */
 export const NEXT_PACK_MAYBE_LATE_LINE_24_4 =
-  'If your next pack should have started 12 hours or more ago: start it now, use condoms for 7 days; if you had sex without a condom in the last 7 days, emergency contraception is recommended.';
+  'If your next pack should have started 12 hours or more ago: start it now, use condoms for 7 days. If you had sex without a condom in the last 5 days, emergency contraception is recommended; if it was 6–7 days ago, ask a pharmacist (pregnancy is possible).';
+
+/** Combined 24/4, high-risk miss (review fix 2, 2026-12-21): EC within 5 days; the leaflets' week before -> 6-7 days ask a pharmacist. */
+export const EC_WEEK1_24_4 =
+  'If you had sex without a condom in the last 5 days, emergency contraception is recommended; if it was 6–7 days ago, ask a pharmacist (pregnancy is possible).';
 
 /** Shown on every combined-pill late / missed result: the hour rule and its source. */
 export const COMBINED_RULE_LINE =
@@ -689,12 +720,27 @@ export const LATE_CHOICES: { id: string; label: string; hours: number }[] = [
   { id: '8days', label: '8 days or more', hours: 200 },
 ];
 
-export function choiceForHours(hours: number): string {
+/**
+ * The sheet's choices for her pill type. Combined 24/4 (review fix 1,
+ * 2026-12-21): more than 7 missed starts at 180 h (7 x 24 + 12), so the last
+ * two buttons read "48 h to under 7½ days" / "7½ days or more" (same ids and
+ * hours: 60 h and 200 h).
+ */
+export function lateChoices(pillType?: PillType): { id: string; label: string; hours: number }[] {
+  if (pillType !== 'combined-24-4') return LATE_CHOICES;
+  return LATE_CHOICES.map(c =>
+    c.id === '48plus' ? { ...c, label: '48 h to under 7½ days' }
+      : c.id === '8days' ? { ...c, label: '7½ days or more' }
+        : c);
+}
+
+export function choiceForHours(hours: number, pillType?: PillType): string {
   if (hours < 3) return 'lt3';
   if (hours < 12) return '3-12';
   if (hours < 24) return '12-24';
   if (hours < 48) return '24-48';
-  if (hours < COMBINED_MORE_THAN_7_HOURS) return '48plus';
+  const eightPlus = pillType != null && isCombinedPill(pillType) ? moreThan7Hours(pillType) : COMBINED_MORE_THAN_7_HOURS;
+  if (hours < eightPlus) return '48plus';
   return '8days';
 }
 
@@ -984,7 +1030,9 @@ function combined244Guidance(
   const SKIP_BREAK_IF = 'If this was in days 15 to 24 of the pack: finish the hormone pills, leave out the 4 pills without hormones and start the next pack straight away.';
   // Fachinformation 1.-7. Einnahmetag: pregnancy possible after sex "in den
   // vorangegangenen 7 Tagen"; IENK: high risk -> "NK empfohlen".
-  const EC_WEEK1 = 'If you had sex without a condom in the last 7 days, emergency contraception is recommended: talk to a pharmacist today.';
+  // Review fix 2 (2026-12-21): EC works within 5 days; the leaflets' "in der
+  // Woche, bevor" -> 6-7 days ago is a pharmacist question (pregnancy possible).
+  const EC_WEEK1 = EC_WEEK1_24_4;
 
   if (level === 'late-restart' && packDay != null) {
     return {
@@ -1024,7 +1072,7 @@ function combined244Guidance(
     : [TAKE_NOW, CARRY_ON];
   if (week3) steps.push(SKIP_BREAK);
   if (unknown) steps.push(SKIP_BREAK_IF);
-  if (twoPlus) steps.push('If you missed more than 7 pills in a row, start a new pack instead and use condoms for 7 days; if you had sex without a condom in the last 7 days, emergency contraception is recommended.');
+  if (twoPlus) steps.push(`If you missed more than 7 pills in a row, start a new pack instead and use condoms for 7 days. ${EC_WEEK1}`);
 
   if (week1) {
     // Fachinformation 1.-7. Einnahmetag: 7 days of condoms after any missed
@@ -1054,7 +1102,7 @@ function combined244Guidance(
         : 'If this was in the first 7 days of the pack, or you missed other pills in the 7 days before it, use condoms or avoid sex for the next 7 days.',
       emergency: {
         consider: true,
-        text: `If the missed pill was in the first 7 days of the pack and you had sex without a condom in the last 7 days, emergency contraception is recommended: talk to a pharmacist today. Later in the pack, ask a pharmacist today if you also missed pills in the 7 days before it. ${EC_IN_DOUBT} ${EC_OPTIONS}`,
+        text: `Missed pill in the first 7 days of the pack: ${EC_WEEK1} Later in the pack, ask a pharmacist today if you also missed pills in the 7 days before it. ${EC_IN_DOUBT} ${EC_OPTIONS}`,
       },
     };
   }

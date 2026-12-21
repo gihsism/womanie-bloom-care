@@ -3,7 +3,7 @@ import {
   ACTIVE_DAYS, COMBINED_24_4_BREAK_RULE_LINE, COMBINED_24_4_MORE_THAN_7_HOURS, COMBINED_24_4_RULE_LINE, COMBINED_BREAK_RULE_LINE,
   COMBINED_RULE_LINE, DEFAULT_PILL_TYPE, LATE_CHOICES, MISSED_AFTER_HOURS, NEXT_PACK_DUE_STEP, NEXT_PACK_MAYBE_LATE_LINE,
   NEXT_PACK_MAYBE_LATE_LINE_24_4, PILL_TYPES, SOURCES_LINE, VOMIT_WINDOW_TEXT, BREAK_PILL_NO_HORMONES_STEP,
-  classifyLate, isCombinedPill, isPillType, lateRestartHours, missedPillGuidance, nextPackDueHours, sicknessRule, vomitWindowHours,
+  EC_WEEK1_24_4, choiceForHours, lateChoices, classifyLate, isCombinedPill, isPillType, lateRestartHours, missedPillGuidance, nextPackDueHours, sicknessRule, vomitWindowHours,
 } from './missedPill';
 
 // Combined pill with 24 hormone pills + 4 without (follow-up NB 4, guideline
@@ -93,7 +93,8 @@ describe('combined 24/4: weeks 1 = days 1-7, 2 = days 8-14, 3 = days 15-24', () 
     const d7 = missedPillGuidance(T, 18, 7);
     expect(d7.extraProtection).toBe('Use condoms or avoid sex for the next 7 days.');
     expect(d7.emergency?.consider).toBe(true);
-    expect(d7.emergency?.text).toMatch(/^The missed pill was in the first 7 days of the pack\. If you had sex without a condom in the last 7 days, emergency contraception is recommended: talk to a pharmacist today\./);
+    expect(d7.emergency?.text).toMatch(/^The missed pill was in the first 7 days of the pack\. If you had sex without a condom in the last 5 days, emergency contraception is recommended; if it was 6–7 days ago, ask a pharmacist \(pregnancy is possible\)\./);
+    expect(d7.emergency?.text).not.toMatch(/last 7 days/);
     expect(d7.emergency?.text).not.toMatch(/not needed/);
     const d1 = missedPillGuidance(T, 18, 1);
     expect(d1.emergency?.consider).toBe(true);
@@ -126,7 +127,7 @@ describe('combined 24/4: weeks 1 = days 1-7, 2 = days 8-14, 3 = days 15-24', () 
     for (const h of [18, 60]) {
       const g = missedPillGuidance(T, h, null);
       expect(g.emergency?.consider).toBe(true);
-      expect(g.emergency?.text).toMatch(/^If the missed pill was in the first 7 days of the pack and you had sex without a condom in the last 7 days, emergency contraception is recommended/);
+      expect(g.emergency?.text).toMatch(/^Missed pill in the first 7 days of the pack: If you had sex without a condom in the last 5 days, emergency contraception is recommended; if it was 6–7 days ago, ask a pharmacist/);
       expect(g.emergency?.text).not.toMatch(/not needed/);
       expect(g.steps.some(s => s.startsWith('If this was in days 15 to 24 of the pack'))).toBe(true);
       expect(g.extraProtection).not.toBeNull();
@@ -150,7 +151,7 @@ describe('combined 24/4: break days 25-28 and the late restart (next pack 12 h o
       expect(g.title).toBe('Your next pack is late');
       expect(g.extraProtection).toBe('Use condoms or avoid sex for the next 7 days.');
       expect(g.emergency?.consider).toBe(true);
-      expect(g.emergency?.text).toMatch(/^Your next pack started 12 hours or more late, so your break was longer than 4 days; that counts like a missed pill in the first week\. If you had sex without a condom in the last 7 days, emergency contraception is recommended/);
+      expect(g.emergency?.text).toMatch(/^Your next pack started 12 hours or more late, so your break was longer than 4 days; that counts like a missed pill in the first week\. If you had sex without a condom in the last 5 days, emergency contraception is recommended; if it was 6–7 days ago, ask a pharmacist \(pregnancy is possible\)\./);
       expect(g.ruleSource).toBe(COMBINED_24_4_BREAK_RULE_LINE);
       expect(g.steps).toContain('Leave out any pills without hormones you missed.');
     });
@@ -172,7 +173,7 @@ describe('combined 24/4: break days 25-28 and the late restart (next pack 12 h o
       expect(g.emergency?.consider).toBe(true);
       expect(g.steps.join(' ')).not.toMatch(/does not change your protection/);
     }
-    expect(NEXT_PACK_MAYBE_LATE_LINE_24_4).toMatch(/^If your next pack should have started 12 hours or more ago: start it now, use condoms for 7 days/);
+    expect(NEXT_PACK_MAYBE_LATE_LINE_24_4).toBe('If your next pack should have started 12 hours or more ago: start it now, use condoms for 7 days. If you had sex without a condom in the last 5 days, emergency contraception is recommended; if it was 6–7 days ago, ask a pharmacist (pregnancy is possible).');
     expect(classifyLate(T, btn('48plus'), 27)).toBe('late-restart');
     expect(classifyLate(T, btn('48plus'), 28)).toBe('late-restart');
   });
@@ -210,5 +211,35 @@ describe('combined 24/4: no reassurance beside a flagged EC box', () => {
         }
       }
     }
+  });
+});
+
+describe('combined 24/4: review fixes (medical review 2026-12-21)', () => {
+  it('fix 1: the sheet choice follows 180 h for 24/4 (179.9 h -> "48 h to under 7½ days", 180 h -> "7½ days or more"); 21/7 keeps 192 h', () => {
+    expect(choiceForHours(179.9, T)).toBe('48plus');
+    expect(choiceForHours(180, T)).toBe('8days');
+    expect(choiceForHours(180, 'combined')).toBe('48plus');
+    expect(choiceForHours(191.9, 'combined')).toBe('48plus');
+    expect(choiceForHours(192, 'combined')).toBe('8days');
+    expect(choiceForHours(180)).toBe('48plus');
+    const c = lateChoices(T);
+    expect(c.find(x => x.id === '48plus')!.label).toBe('48 h to under 7½ days');
+    expect(c.find(x => x.id === '8days')!.label).toBe('7½ days or more');
+    expect(c.map(x => x.hours)).toEqual(LATE_CHOICES.map(x => x.hours));
+    expect(lateChoices('combined')).toBe(LATE_CHOICES);
+    // real hours in 180-192 on a hormone day reach "more than 7" through the button
+    const h = c.find(x => x.id === choiceForHours(185, T))!.hours;
+    expect(classifyLate(T, h, 10)).toBe('missed-8plus');
+  });
+  it('fix 2: no 24/4 text says "last 7 days" about sex; every high-risk box says 5 days and 6–7 days -> pharmacist', () => {
+    expect(EC_WEEK1_24_4).toBe('If you had sex without a condom in the last 5 days, emergency contraception is recommended; if it was 6–7 days ago, ask a pharmacist (pregnancy is possible).');
+    for (const c of LATE_CHOICES) for (const d of [null, ...Array.from({ length: 28 }, (_, i) => i + 1)]) {
+      const g = missedPillGuidance(T, c.hours, d);
+      const all = [...g.steps, g.emergency?.text ?? ''].join(' ');
+      expect(all, `${c.id} day ${d}`).not.toMatch(/sex without a condom in the last 7 days/);
+      if (g.emergency?.consider) expect(all, `${c.id} day ${d}`).toMatch(/last 5 days/);
+    }
+    const two = missedPillGuidance(T, 60, 10);
+    expect(two.steps.find(s => s.startsWith('If you missed more than 7 pills'))).toBe(`If you missed more than 7 pills in a row, start a new pack instead and use condoms for 7 days. ${EC_WEEK1_24_4}`);
   });
 });
