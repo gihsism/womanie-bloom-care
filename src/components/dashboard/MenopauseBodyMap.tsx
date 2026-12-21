@@ -4,7 +4,7 @@ import { format, subDays } from 'date-fns';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
-import { hotFlushes, lastPeriodMonths, menopauseConfirmation, ON_HRT_STAGE_TEXT, postMenopauseBleed, postMenopauseBleedText, under40, UNDER_40_TEXT } from '@/lib/bodyMap';
+import { hotFlushes, lastPeriodMonths, menopauseConfirmation, menopauseHeroNote, ON_HRT_STAGE_TEXT, postMenopauseBleed, postMenopauseBleedText } from '@/lib/bodyMap';
 import { useMedicineContext } from '@/hooks/useMedicineContext';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { DetailsLink } from '@/components/dashboard/HomeBlocks';
@@ -74,12 +74,11 @@ export default function MenopauseBodyMap({ mode }: { name?: string | null; mode:
   const conf = menopauseConfirmation({ age, contraception });
   const reached = twelve && conf.reached;
   // 12 months that do not confirm menopause (contraception, under 40): the note instead.
-  // Re-review: under 40, 2+ months without a period → see a doctor (NG23 1.7.2);
-  // Menopause page on HRT: bleeds are withdrawal bleeds, the count says nothing.
-  const hrtUnclear = onHrt && mode !== 'post-menopause' && months != null && !twelve;
-  const youngGap = !contraception && !hrtUnclear && under40(age) && months != null && months >= 2;
-  const unconfirmed = (twelve && !conf.reached) || hrtUnclear || youngGap;
-  const unconfirmedNote = hrtUnclear ? ON_HRT_STAGE_TEXT : youngGap && !twelve ? UNDER_40_TEXT : conf.note;
+  // Under 12 months: on HRT, contraception or under 40 a note replaces the countdown (bodyMap.menopauseHeroNote).
+  const heroNote = menopauseHeroNote({ months, mode, onHrt, contraception, age });
+  const hrtUnclear = heroNote === ON_HRT_STAGE_TEXT;
+  const unconfirmed = (twelve && !conf.reached) || heroNote != null;
+  const unconfirmedNote = heroNote ?? conf.note;
   const note = conf.note ? ` ${conf.note}` : '';
   const bleedText = postMenopauseBleedText(onHrt);
   const scaleY = (m: number) => 30 + (Math.min(12, m) / 12) * 260;

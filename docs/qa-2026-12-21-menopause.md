@@ -106,3 +106,13 @@ green.
 | 3 | Non-blocking | this doc | NG23 1.3.5 = combined contraception and high-dose progestogen, not the implant / mini-pill (code follows). | - |
 | 4 | Non-blocking | `bodyMap.menopauseConfirmation` | FSH note only under 45. | NG23 1.3.1 |
 | 5 | Non-blocking | `PerimenopauseStageCard.tsx` | New line when no contraception or HRT is found: "Using hormonal contraception or a coil? Add it to your medicines so we can read your stage correctly." The contraception-stage setting is not read. | - |
+
+## After the PASS (re-review of 1d437d0d): 4 follow-ups
+
+Tests: last block of `src/lib/menopauseReview1221.test.ts`. Gate: typecheck,
+vitest 426 files / 4333 tests (3 skipped), `vite build` green.
+
+1. Home hero, Menopause mode, hormonal contraception at 2-11 months: the contraception gap text instead of "N months without a period; 12 in a row marks menopause" (`bodyMap.menopauseHeroNote`, which now holds the hero's HRT / contraception / under-40 note).
+2. Contraception texts now read "Hormonal contraception, a hormonal coil or progestogen tablets can stop periods, so 12 months without one does not confirm menopause. Ask your doctor." and "Hormonal contraception, a hormonal coil or progestogen tablets can stop periods or make them irregular, so a gap without one does not show your stage. Ask your doctor." (the round-1 table above quotes the earlier wording).
+3. Visanne / dienogest added to the high-dose progestogen group; Femring (systemic oestrogen vaginal ring) counts as systemic HRT.
+4. Menopause page under 40, a period after a 12-month gap: "Worth seeing your doctor" with the under-40 sentence instead of "bleeding after menopause".

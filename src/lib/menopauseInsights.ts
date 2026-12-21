@@ -95,7 +95,7 @@ export interface MenopauseInsight {
 // QA 2026-12-21: bare "hormone" also caught "Thyroid hormone" (levothyroxine,
 // common at this age), so the HRT questions said "I started Thyroid hormone ...".
 // Re-review 2026-12-21: "mirena" moved to the coil match; brands added.
-const HORMONE = /\b(hrt|mht|(?<!(?:thyroid|growth)[\s-]?)hormone|oestr|estr|estrad|oestrad|evorel|estradot|sandrena|oestrogel|estrogel|lenzetto|femoston|kliogest|kliofem|kliovance|indivina|activelle|premarin|conjugated|utrogest|progest|dydrogesterone|duphaston|tibolon|livial|bijuva|duavee|elleste|climen|angeliq|novofem|femseven|progynova|zumenon|testosteron|testogel|androfeme)/i;
+const HORMONE = /\b(hrt|mht|(?<!(?:thyroid|growth)[\s-]?)hormone|oestr|estr|estrad|oestrad|evorel|estradot|sandrena|oestrogel|estrogel|lenzetto|femoston|kliogest|kliofem|kliovance|indivina|activelle|premarin|conjugated|utrogest|progest|dydrogesterone|duphaston|tibolon|livial|bijuva|duavee|femring|elleste|climen|angeliq|novofem|femseven|progynova|zumenon|testosteron|testogel|androfeme)/i;
 const MENOPAUSE_NON_HORMONAL = /\b(fezolinetant|veoza|elinzanetant|lynkuet|clonidin|gabapentin|oxybutynin)/i;
 // Medical review 2026-12-21: hormonal contraception is matched apart from
 // HRT, so a contraception-only user is not asked HRT questions and is not
@@ -107,7 +107,7 @@ const MENOPAUSE_NON_HORMONAL = /\b(fezolinetant|veoza|elinzanetant|lynkuet|cloni
 // can stop periods (NG23 1.3.2), also when they are the progestogen of HRT.
 const CONTRACEPTIVE_COIL = /\b(mirena|kyleena|jaydess|levosert|benilexa|liletta|skyla|hormon(?:al|e)?[\s-]*(?:coil|iud|ius|spirale)|hormonspirale|lng[\s-]?iu[sd]|ius)\b/i;
 const CONTRACEPTIVE_POP = /\b((?:mini|progestogen[\s-]*only|progestin[\s-]*only|contraceptive)[\s-]*(?:pill|implant)|(?:mini|progestogen[\s-]*only)[\s-]*pill|pop|desogestrel|cerazette|cerelle|slynd|nexplanon|implanon)\b/i;
-const CONTRACEPTIVE_COMBINED_OR_HIGH = /\b((?:combined|contraceptive|birth[\s-]*control|the)[\s-]*(?:pill|patch|ring|injection)|coc|drospirenon\w*|yaz|yasmin\w*|microgynon|rigevidon|marvelon|qlaira|zoely|depo[\s-]*provera|sayana\w*|nuvaring|evra|antibaby\w*|pille|norethisteron\w*|medroxyprogesteron\w*|provera|primolut\w*)\b/i;
+const CONTRACEPTIVE_COMBINED_OR_HIGH = /\b((?:combined|contraceptive|birth[\s-]*control|the)[\s-]*(?:pill|patch|ring|injection)|coc|drospirenon\w*|yaz|yasmin\w*|microgynon|rigevidon|marvelon|qlaira|zoely|depo[\s-]*provera|sayana\w*|nuvaring|evra|antibaby\w*|pille|norethisteron\w*|medroxyprogesteron\w*|provera|primolut\w*|visanne|dienogest\w*)\b/i;
 // Local or non-oestrogen treatments: a bleed on them is not an expected
 // withdrawal bleed, so they are not "on HRT" for the bleed text (re-review B1).
 const LOCAL_ONLY = /\b(estriol|oestriol|vaginal\w*|vagina|pessar\w*|cream|creme|ovules?|vagifem|ovestin|gynoflor|imvaggis|blissel|intrarosa|prasterone|estring|vagirux)\b/i;
@@ -139,6 +139,8 @@ export function medicineKind(name: string): MedicineKind {
 
 /** HRT that gives a withdrawal bleed: not local / vaginal only, not testosterone alone. */
 export function isSystemicHrt(name: string): boolean {
+  // Femring is a vaginal ring that releases systemic oestrogen (follow-up after the PASS).
+  if (/\bfemring\b/i.test(name)) return true;
   if (!namesHrt(name) || LOCAL_ONLY.test(name)) return false;
   return HORMONE.test(withoutContraception(name).replace(TESTOSTERONE, ' '));
 }

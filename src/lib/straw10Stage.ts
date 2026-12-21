@@ -122,6 +122,7 @@ export function straw10Stage(
     if (gapMonths >= 12) {
       const said = `Your last logged period came after ${gapMonths} months without one.`;
       if (opts.onHrt) return result('bleed-on-hrt', `${said} You are logging HRT.`);
+      if (!post && young) return result('see-doctor', `${said} ${UNDER_40_TEXT}`);
       if (post) return result('recent-bleed', `${said} If you really had no period in between, this counts as bleeding after menopause.`);
       return result('gap-bleed', `${said} The gap may also be a break in logging.`);
     }

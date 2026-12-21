@@ -69,7 +69,7 @@ describe('hormonal contraception: 12 months without a period does not confirm me
   it('STRAW card: no postmenopause stage on a coil or the pill', () => {
     const r = straw10Stage([day(400)], { ...base, mode: 'menopause', contraception: 'coil' });
     expect(r.stage).toBe('contraception');
-    expect(r.rationale).toBe('Hormonal contraception or a hormonal coil can stop periods, so 12 months without one does not confirm menopause. Ask your doctor.');
+    expect(r.rationale).toBe(CONTRACEPTION_12M_TEXT);
   });
   it('60+ days on the pill is not called the late transition either', () => {
     expect(straw10Stage([day(90)], { ...base, mode: 'menopause', contraception: 'progestogen-only' }).stage).toBe('contraception');
@@ -186,5 +186,32 @@ describe('R non-blocking: types, FSH note age, brands', () => {
   it('FSH note only under 45 (45+ needs no test, NG23 1.3.1)', () => {
     expect(menopauseConfirmation({ age: 44 }).note).toBe(AGE_40_45_TEXT);
     expect(menopauseConfirmation({ age: 45 }).note).toBeNull();
+  });
+});
+
+// ---- Re-review PASS, 4 follow-ups ----
+import { menopauseHeroNote, CONTRACEPTION_12M_TEXT, CONTRACEPTION_GAP_TEXT } from './bodyMap';
+
+describe('follow-ups after the PASS', () => {
+  it('1: Home, Menopause mode, contraception at 2-11 months → the contraception gap text', () => {
+    expect(menopauseHeroNote({ months: 3, mode: 'menopause', onHrt: false, contraception: 'coil', age: 48 })).toBe(CONTRACEPTION_GAP_TEXT);
+    expect(menopauseHeroNote({ months: 1, mode: 'menopause', onHrt: false, contraception: 'coil', age: 48 })).toBeNull();
+    expect(menopauseHeroNote({ months: 3, mode: 'menopause', onHrt: false, contraception: null, age: 48 })).toBeNull();
+    expect(menopauseHeroNote({ months: 3, mode: 'menopause', onHrt: false, contraception: null, age: 35 })).toBe(UNDER_40_TEXT);
+  });
+  it('2: the contraception texts name progestogen tablets', () => {
+    expect(CONTRACEPTION_12M_TEXT).toBe('Hormonal contraception, a hormonal coil or progestogen tablets can stop periods, so 12 months without one does not confirm menopause. Ask your doctor.');
+    expect(CONTRACEPTION_GAP_TEXT).toMatch(/^Hormonal contraception, a hormonal coil or progestogen tablets can stop periods/);
+  });
+  it('3: Visanne / dienogest is high-dose progestogen; Femring is systemic HRT', () => {
+    expect(contraceptionType('Visanne')).toBe('combined-or-high-dose');
+    expect(contraceptionType('Dienogest 2 mg')).toBe('combined-or-high-dose');
+    expect(medicineContext([{ name: 'Femring vaginal ring', active: true }], NOW).onHrt).toBe(true);
+  });
+  it('4: under 40, a period after a long gap on the Menopause page → see a doctor, not "after menopause"', () => {
+    const r = straw10Stage([day(500), day(472), day(20)], { ...base, mode: 'menopause', age: 35 });
+    expect(r.stage).toBe('see-doctor');
+    expect(r.rationale).toContain(UNDER_40_TEXT);
+    expect(r.rationale).not.toMatch(/after menopause/);
   });
 });

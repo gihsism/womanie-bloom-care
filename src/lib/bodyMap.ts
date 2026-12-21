@@ -220,8 +220,8 @@ export const postMenopauseBleedText = (onHrt: boolean) => (onHrt ? HRT_BLEED_TEX
  * reason to see a doctor (possible premature ovarian insufficiency); from 40
  * to 45 a doctor may confirm it with an FSH test.
  */
-export const CONTRACEPTION_12M_TEXT = 'Hormonal contraception or a hormonal coil can stop periods, so 12 months without one does not confirm menopause. Ask your doctor.';
-export const CONTRACEPTION_GAP_TEXT = 'Hormonal contraception or a hormonal coil can stop periods or make them irregular, so a gap without one does not show your stage. Ask your doctor.';
+export const CONTRACEPTION_12M_TEXT = 'Hormonal contraception, a hormonal coil or progestogen tablets can stop periods, so 12 months without one does not confirm menopause. Ask your doctor.';
+export const CONTRACEPTION_GAP_TEXT = 'Hormonal contraception, a hormonal coil or progestogen tablets can stop periods or make them irregular, so a gap without one does not show your stage. Ask your doctor.';
 // Re-review 2026-12-21 B2: NICE NG23 1.7.2 diagnoses premature ovarian
 // insufficiency under 40 on no or infrequent periods plus a raised FSH on 2
 // samples 4-6 weeks apart (1.7.3: not one test), so this shows from 60 days.
@@ -230,6 +230,21 @@ export const ON_HRT_STAGE_TEXT = 'On HRT, your bleeds are withdrawal bleeds, so 
 /** Under 40: missed or infrequent periods are a reason to see a doctor (NG23 1.7.2). */
 export const under40 = (age: number | null | undefined) => typeof age === 'number' && age < 40;
 export const AGE_40_45_TEXT = 'Between 40 and 45, your doctor may confirm menopause with an FSH blood test.';
+/**
+ * Home hero, under 12 months: the note that replaces "N months without a
+ * period; 12 in a row marks menopause", or null. On HRT (Menopause mode) the
+ * bleeds are withdrawal bleeds; with contraception from 2 months the gap text;
+ * under 40 from 2 months the POI text (NG23 1.7.2).
+ */
+export function menopauseHeroNote(o: { months: number | null; mode: string; onHrt: boolean; contraception: string | null; age: number | null | undefined }): string | null {
+  if (o.months == null || o.months >= 12) return null;
+  if (o.onHrt && o.mode !== 'post-menopause') return ON_HRT_STAGE_TEXT;
+  if (o.months < 2) return null;
+  if (o.contraception) return CONTRACEPTION_GAP_TEXT;
+  if (under40(o.age)) return UNDER_40_TEXT;
+  return null;
+}
+
 export function menopauseConfirmation(o: { age?: number | null; contraception?: string | null }): { reached: boolean; note: string | null } {
   if (o.contraception) return { reached: false, note: CONTRACEPTION_12M_TEXT };
   if (typeof o.age === 'number' && o.age < 40) return { reached: false, note: UNDER_40_TEXT };
