@@ -72,4 +72,27 @@ describe('RingPatchGuidance sheet (IENK 8.2026)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More than 5 weeks' }));
     expect(screen.getByText('Ring in for more than 5 weeks')).toBeInTheDocument();
   });
+  it('second review blocker: an old saved start (2026-09-21) + event 2026-12-21 stays "Not sure", with the update-your-dates line; no "Today is day" hint', () => {
+    render(<RingPatchGuidance open onOpenChange={vi.fn()} method="ring" dates={{ cycleStart: '2026-09-21', schedule: 'usual' }} today={TODAY} />);
+    fireEvent.click(screen.getByRole('button', { name: '48 h or more' }));
+    expect(screen.queryByTestId('ring-patch-today')).toBeNull();
+    fireEvent.change(screen.getByLabelText('On which day did the ring come out?'), { target: { value: '2026-12-21' } });
+    expect(screen.getByRole('button', { name: 'Not sure' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Week 2' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('ring-patch-stale-start').textContent).toBe('Your saved cycle start is more than 4 weeks before that day; pick the week yourself or update your dates.');
+    expect(screen.getByText('Emergency contraception may be needed')).toBeInTheDocument();
+  });
+  it('a date in the free week (day 22-28) or before the start stays "Not sure", after a week was set', () => {
+    render(<RingPatchGuidance open onOpenChange={vi.fn()} method="ring" dates={DAY8} today="2027-01-10" />);
+    fireEvent.click(screen.getByRole('button', { name: '48 h or more' }));
+    const field = () => screen.getByLabelText('On which day did the ring come out?');
+    fireEvent.change(field(), { target: { value: '2026-12-18' } });
+    expect(screen.getByRole('button', { name: 'Week 1' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(field(), { target: { value: '2027-01-04' } }); // day 22
+    expect(screen.getByRole('button', { name: 'Not sure' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('ring-patch-stale-start')).toBeNull();
+    fireEvent.change(field(), { target: { value: '2026-12-18' } });
+    fireEvent.change(field(), { target: { value: '2026-12-10' } }); // before the start
+    expect(screen.getByRole('button', { name: 'Not sure' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });

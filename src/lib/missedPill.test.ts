@@ -466,3 +466,12 @@ describe('review wording fixes (non-blocking 1, 2, 3, 5, 6)', () => {
     expect(ringPatchGuidance('ring', 'worn-long', 32).title).toBe('Ring in for more than 4, up to 5 weeks');
   });
 });
+
+describe('combined pill: 192 h or more on a break day is more than 7 missed (second review, optional)', () => {
+  it('pack day 25 at 192 h -> missed-8plus; at 191.9 h still a break pill; mini-pills unchanged', () => {
+    expect(classifyLate('combined', 192, 25)).toBe('missed-8plus');
+    expect(missedPillGuidance('combined', 200, 25).title).toBe('More than 7 pills missed');
+    expect(classifyLate('combined', 191.9, 25)).toBe('break');
+    expect(classifyLate('pop-drospirenone', 200, 26)).toBe('break');
+  });
+});

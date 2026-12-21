@@ -144,6 +144,9 @@ export type LateLevel =
   | 'break';         // the missed pill was a break / hormone-free pill
 
 export function classifyLate(pillType: PillType, hoursLate: number, packDay?: number | null): LateLevel {
+  // 192 h late or more on a combined pill is more than 7 missed whatever the
+  // pack day: from a break day it also runs 4 days or more into the next pack.
+  if (pillType === 'combined' && Number.isFinite(hoursLate) && hoursLate >= COMBINED_MORE_THAN_7_HOURS) return 'missed-8plus';
   if (packDay != null && packDay > ACTIVE_DAYS[pillType]) return 'break';
   if (!Number.isFinite(hoursLate) || hoursLate <= 0) return 'not-late';
   const limit = MISSED_AFTER_HOURS[pillType];

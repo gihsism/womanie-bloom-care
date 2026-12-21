@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import {
   ringPatchGuidance, ringPatchWeek, type RingPatchMethod, type RingPatchSituation, type RingPatchWeek,
 } from '@/lib/missedPill';
-import { cycleDayOn, localDay, type MethodDates } from '@/lib/contraceptionSchedule';
+import { cycleDayOn, cycleStartTooOld, localDay, type MethodDates } from '@/lib/contraceptionSchedule';
 
 // The "what to do now" sheet after a ring was out / a patch came off or was
 // changed late. Rules and the source quotes: src/lib/missedPill.ts (Swiss
@@ -129,10 +129,11 @@ export default function RingPatchGuidance({ open, onOpenChange, method, dates, t
   const safe = g ? g.risk === 'none' || g.risk === 'low' : true;
   const name = method === 'ring' ? 'Vaginal ring' : 'Patch';
 
+  const staleStart = eventDate !== '' && cycleStartTooOld(dates, eventDate);
   const onDate = (v: string) => {
     setEventDate(v);
     const w = ringPatchWeek(cycleDayOn(dates, v));
-    setWeekChoice(WEEKS.find(x => x.week === w)?.id ?? 'unsure');
+    setWeekChoice(w == null ? 'unsure' : `w${w}`);
   };
 
   return (
@@ -181,6 +182,9 @@ export default function RingPatchGuidance({ open, onOpenChange, method, dates, t
               value={weekChoice}
               onPick={setWeekChoice}
             />
+            {staleStart && (
+              <p className="text-[11px] text-muted-foreground" data-testid="ring-patch-stale-start">Your saved cycle start is more than 4 weeks before that day; pick the week yourself or update your dates.</p>
+            )}
             {todayDay != null && (
               <p className="text-[11px] text-muted-foreground" data-testid="ring-patch-today">Today is day {todayDay} of your cycle.</p>
             )}
