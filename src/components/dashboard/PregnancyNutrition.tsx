@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Apple, Info, AlertCircle } from 'lucide-react';
+import { trimesterForWeek } from '@/lib/pregnancyWeeks';
 
 // Trimester-aware nutrition focus for pregnancy mode. Adapts to the
 // week count PregnancyTracker computes from pregnancy_due_date.
@@ -142,11 +143,7 @@ const AVOID = [
 ];
 
 export default function PregnancyNutrition({ weeksPregnant }: Props) {
-  const trimester = useMemo(() => {
-    if (weeksPregnant < 14) return 1;
-    if (weeksPregnant < 27) return 2;
-    return 3;
-  }, [weeksPregnant]);
+  const trimester = useMemo(() => trimesterForWeek(weeksPregnant), [weeksPregnant]);
 
   const tips = trimester === 1 ? T1_TIPS : trimester === 2 ? T2_TIPS : T3_TIPS;
   const trimesterLabel = trimester === 1 ? 'First trimester' : trimester === 2 ? 'Second trimester' : 'Third trimester';

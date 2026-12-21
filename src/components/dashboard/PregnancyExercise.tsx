@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Activity, Info, AlertCircle } from 'lucide-react';
+import { trimesterForWeek } from '@/lib/pregnancyWeeks';
 
 // Trimester-aware movement guidance for pregnancy mode.
 // Conservative — defers to clinician on the always-cleared question.
@@ -89,9 +90,8 @@ const ALWAYS_STOP_AND_CALL = [
 
 export default function PregnancyExercise({ weeksPregnant }: Props) {
   const tips = useMemo(() => {
-    if (weeksPregnant < 14) return T1;
-    if (weeksPregnant < 27) return T2;
-    return T3;
+    const t = trimesterForWeek(weeksPregnant);
+    return t === 1 ? T1 : t === 2 ? T2 : T3;
   }, [weeksPregnant]);
 
   return (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { format } from 'date-fns';
+import { differenceInCalendarDays, format } from 'date-fns';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -64,9 +64,15 @@ export function usableCycleLength(raw: unknown): number {
   return raw != null && Number.isFinite(n) && n >= 15 && n <= 60 ? Math.round(n) : 28;
 }
 
+/**
+ * Completed weeks of pregnancy: (280 - (due date - today)) / 7 in calendar
+ * days (ACOG reVITALize). It subtracted milliseconds, so with one DST change
+ * between the last period and the due date the week turned over an hour
+ * off midnight (QA 2026-12-21).
+ */
 export function weeksPregnantFrom(dueDate: Date | null, now = Date.now()): number | null {
   if (!dueDate) return null;
-  return Math.max(0, Math.floor((now - (dueDate.getTime() - 280 * 86400000)) / (7 * 86400000)));
+  return Math.max(0, Math.floor((280 - differenceInCalendarDays(dueDate, now)) / 7));
 }
 
 export function useStageProfile() {

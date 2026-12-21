@@ -56,6 +56,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { getWeekData } from './pregnancyWeekData';
+import { trimesterForWeek, dueDateFromWeek } from '@/lib/pregnancyWeeks';
 
 
 // Format helpers shared by display sites. Length switches from mm to cm
@@ -336,7 +337,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
     const weeksPregnant = Math.floor(totalDays / 7);
     const daysExtra = totalDays % 7;
     const daysUntilDue = differenceInCalendarDays(dueDate, today);
-    const trimester = weeksPregnant < 13 ? 1 : weeksPregnant < 27 ? 2 : 3;
+    const trimester = trimesterForWeek(weeksPregnant);
     const trimesterLabel = trimester === 1 ? 'First' : trimester === 2 ? 'Second' : 'Third';
     const trimesterKey = trimester === 1 ? 'first' : trimester === 2 ? 'second' : 'third';
     const progressPercent = Math.min(100, Math.round((totalDays / 280) * 100));
@@ -633,9 +634,8 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
                 if (editMethod === 'due_date' && editDueDateInput) {
                   onSetDueDate(parseISO(editDueDateInput));
                 } else if (editMethod === 'week' && editWeekInput) {
-                  const week = Math.max(1, Math.min(42, Number(editWeekInput)));
-                  const newDueDate = addDays(new Date(), (40 - week) * 7);
-                  onSetDueDate(newDueDate);
+                  const newDueDate = dueDateFromWeek(Number(editWeekInput), new Date(), dueDate);
+                  if (newDueDate && newDueDate !== dueDate) onSetDueDate(newDueDate);
                 }
                 setEditDialogOpen(false);
               }}
