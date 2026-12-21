@@ -7,7 +7,7 @@ import {
   classifyLate, missedPillGuidance, hoursLateSince, choiceForHours, LATE_CHOICES,
   isPillType, MISSED_AFTER_HOURS, EC_OPTIONS, UNSURE_FOOTER, PILL_TYPES, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE,
   LEAFLET_STRICTER_LINE, RING_PATCH_RULE_SOURCE, ringPatchGuidance, ringPatchWeek, COMBINED_MORE_THAN_7_HOURS,
-  FIRST_PATCH_WARNING, EC_IN_DOUBT, ringPatchEcOptions,
+  FIRST_PATCH_WARNING, EC_IN_DOUBT, ringPatchEcOptions, combinedLateRestartHours, nextPackDaysLate,
 } from './missedPill';
 
 describe('classifyLate: hour limits by pill type (Swiss IENK for the combined pill, FSRH for mini-pills)', () => {
@@ -467,11 +467,73 @@ describe('review wording fixes (non-blocking 1, 2, 3, 5, 6)', () => {
   });
 });
 
-describe('combined pill: 192 h or more on a break day is more than 7 missed (second review, optional)', () => {
-  it('pack day 25 at 192 h -> missed-8plus; at 191.9 h still a break pill; mini-pills unchanged', () => {
-    expect(classifyLate('combined', 192, 25)).toBe('missed-8plus');
-    expect(missedPillGuidance('combined', 200, 25).title).toBe('More than 7 pills missed');
-    expect(classifyLate('combined', 191.9, 25)).toBe('break');
+describe('combined pill: 192 h or more on a break day is a late restart, not "more than 7 in a row" (medical review 2026-12-21)', () => {
+  it('pack day 25 at 191.9 h and 192 h -> late restart (next pack days late); mini-pills unchanged', () => {
+    expect(classifyLate('combined', 191.9, 25)).toBe('late-restart');
+    expect(classifyLate('combined', 192, 25)).toBe('late-restart');
+    const g = missedPillGuidance('combined', 200, 25);
+    expect(g.title).toBe('Your next pack is late');
+    expect(g.emergency?.text).not.toMatch(/More than 7 pills were missed in a row/);
+    expect(g.emergency?.text).toMatch(/^Your next pack is 4 days late/);
     expect(classifyLate('pop-drospirenone', 200, 26)).toBe('break');
+  });
+  it('hormone-pill days at 192 h are still more than 7 missed', () => {
+    expect(classifyLate('combined', 192, 21)).toBe('missed-8plus');
+    expect(classifyLate('combined', 192, 10)).toBe('missed-8plus');
+    expect(classifyLate('combined', 192)).toBe('missed-8plus');
+  });
+});
+
+// IENK 8.2026 p. 3: "Wird die Einnahme nach der Pause um ≥ 24 Stunden verspätet
+// wieder begonnen (≥ 9 vollständige Tage seit Einnahme der letzten aktiven
+// Pille), gilt ... das Schwangerschaftsrisiko als hoch."
+describe('combined pill: break-day pill so late that the next pack restarts 24 h or more late (IENK p. 3)', () => {
+  const thresholds: [number, number][] = [[22, 192], [23, 168], [24, 144], [25, 120], [26, 96], [27, 72], [28, 48]];
+  it('thresholds = (30 - pack day) x 24 = 216 h (9 full days) since the day-21 pill', () => {
+    for (const [day, h] of thresholds) {
+      expect(combinedLateRestartHours(day)).toBe(h);
+      expect((day - 21) * 24 + h).toBe(9 * 24);
+    }
+    expect(combinedLateRestartHours(21)).toBeNull();
+    expect(combinedLateRestartHours(null)).toBeNull();
+    expect(combinedLateRestartHours(29)).toBeNull();
+  });
+  for (const [day, h] of thresholds) {
+    it(`pack day ${day}: ${h - 0.1} h is still a break pill, ${h} h is a late restart (high risk)`, () => {
+      expect(classifyLate('combined', h - 0.1, day)).toBe('break');
+      expect(missedPillGuidance('combined', h - 0.1, day).title).toBe('This was a break-week pill');
+      expect(missedPillGuidance('combined', h - 0.1, day).emergency).toBeNull();
+      expect(classifyLate('combined', h, day)).toBe('late-restart');
+      const g = missedPillGuidance('combined', h, day);
+      expect(g.level).toBe('late-restart');
+      expect(g.title).toBe('Your next pack is late');
+      expect(g.steps[0]).toBe('Start your next pack now: take its first pill today, then one a day at your usual time.');
+      expect(g.extraProtection).toBe('Use condoms or avoid sex for the next 7 days.');
+      expect(g.emergency?.consider).toBe(true);
+      expect(g.emergency?.text).toMatch(/^Your next pack is 1 day late, so your break was longer than 7 days\. If you had sex without a condom in the last 5 days, emergency contraception is recommended/);
+      expect(g.emergency?.text).toContain(EC_IN_DOUBT);
+      expect(g.ruleSource).not.toBeNull();
+    });
+  }
+  it('the reviewer\'s case: pack day 25 at 191.9 h is high risk, next pack 3 days late', () => {
+    const g = missedPillGuidance('combined', 191.9, 25);
+    expect(g.level).toBe('late-restart');
+    expect(g.emergency?.text).toMatch(/^Your next pack is 3 days late/);
+    expect(g.steps.join(' ')).not.toMatch(/break-week|does not change your protection/);
+  });
+  it('day count: day 28 at 48 h = 1 day, 71.9 h = 1 day, 72 h = 2 days; day 22 at 216 h = 2 days', () => {
+    expect(nextPackDaysLate(48, 28)).toBe(1);
+    expect(nextPackDaysLate(71.9, 28)).toBe(1);
+    expect(nextPackDaysLate(72, 28)).toBe(2);
+    expect(nextPackDaysLate(216, 22)).toBe(2);
+  });
+  it('the sheet buttons reach it: "48 h to under 8 days" (60 h) on day 28 is a late restart, on day 27 still a break pill', () => {
+    const h = LATE_CHOICES.find(c => c.id === '48plus')!.hours;
+    expect(classifyLate('combined', h, 28)).toBe('late-restart');
+    expect(classifyLate('combined', h, 27)).toBe('break');
+  });
+  it('mini-pills and unknown pack day are not affected', () => {
+    expect(classifyLate('pop-drospirenone', 100, 28)).toBe('break');
+    expect(classifyLate('combined', 100, null)).toBe('missed-2plus');
   });
 });

@@ -141,11 +141,41 @@ export type LateLevel =
   | 'missed'         // past the window (combined: one pill)
   | 'missed-2plus'   // combined only: 48 h or more late = two or more pills missed (IENK 8.2026)
   | 'missed-8plus'   // combined only: 192 h (8 days) or more late = more than 7 pills missed (IENK "> 7 Pillen")
+  | 'late-restart'   // combined only: a break-day pill so late that the next pack's day 1 is 24 h or more overdue (IENK p. 3)
   | 'break';         // the missed pill was a break / hormone-free pill
 
+/**
+ * Combined 21/7 pill, break day (pack day 22-28): hours late from which the
+ * NEXT pack counts as restarted 24 h or more late. IENK 8.2026 p. 3,
+ * "Hinweise": "Die hormonfreie Pause dauert max. 7 Tage. Wird die Einnahme
+ * nach der Pause um ≥ 24 Stunden verspätet wieder begonnen (≥ 9 vollständige
+ * Tage seit Einnahme der letzten aktiven Pille), gilt bei ungeschütztem
+ * Geschlechtsverkehr das Schwangerschaftsrisiko als hoch."
+ * Arithmetic: pack day d is due (d - 21) x 24 h after the last active pill
+ * (day 21); the next pack's day 1 (= pack day 29) is due 8 x 24 = 192 h after
+ * it. Hours late h on day d = (d - 21) x 24 + h since the last active pill;
+ * that is >= 9 full days (216 h, i.e. day 1 >= 24 h overdue) exactly when
+ * h >= (30 - d) x 24: day 22 -> 192 h, 23 -> 168, 24 -> 144, 25 -> 120,
+ * 26 -> 96, 27 -> 72, 28 -> 48. Returns null outside the break.
+ */
+export function combinedLateRestartHours(packDay: number | null | undefined): number | null {
+  if (packDay == null || packDay <= ACTIVE_DAYS.combined || packDay > 28) return null;
+  return (30 - packDay) * 24;
+}
+
+/** Whole days the next pack is overdue (at least 1) for a combined break-day pill this late. */
+export function nextPackDaysLate(hoursLate: number, packDay: number): number {
+  return Math.max(1, Math.floor((hoursLate - (29 - packDay) * 24) / 24));
+}
+
 export function classifyLate(pillType: PillType, hoursLate: number, packDay?: number | null): LateLevel {
-  // 192 h late or more on a combined pill is more than 7 missed whatever the
-  // pack day: from a break day it also runs 4 days or more into the next pack.
+  // Combined pill, break day (22-28): late enough that the next pack's day 1
+  // is 24 h or more overdue = a late restart, high risk (IENK p. 3, see
+  // combinedLateRestartHours). This also covers 192 h or more from a break
+  // day: the next pack is days late, not "more than 7 pills in a row".
+  const restartAt = pillType === 'combined' ? combinedLateRestartHours(packDay) : null;
+  if (restartAt != null && Number.isFinite(hoursLate) && hoursLate >= restartAt) return 'late-restart';
+  // 192 h late or more on a combined hormone-pill day is more than 7 missed.
   if (pillType === 'combined' && Number.isFinite(hoursLate) && hoursLate >= COMBINED_MORE_THAN_7_HOURS) return 'missed-8plus';
   if (packDay != null && packDay > ACTIVE_DAYS[pillType]) return 'break';
   if (!Number.isFinite(hoursLate) || hoursLate <= 0) return 'not-late';
@@ -541,7 +571,7 @@ const CARRY_ON = 'Take the next pill at your usual time, even if that means two 
 
 export function missedPillGuidance(pillType: PillType, hoursLate: number, packDay?: number | null): MissedPillGuidance {
   const level = classifyLate(pillType, hoursLate, packDay);
-  const showsSwissRule = pillType === 'combined' && (level === 'late' || level === 'missed' || level === 'missed-2plus' || level === 'missed-8plus');
+  const showsSwissRule = pillType === 'combined' && (level === 'late' || level === 'missed' || level === 'missed-2plus' || level === 'missed-8plus' || level === 'late-restart');
   const base = { footer: UNSURE_FOOTER, ruleSource: showsSwissRule ? COMBINED_RULE_LINE : null };
 
   if (level === 'break') {
@@ -597,6 +627,28 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
     const week3 = packDay != null && packDay >= 15 && packDay <= 21;
     const SKIP_BREAK = 'This was in the last week of hormone pills: finish them, then skip the break and start the next pack straight away.';
     const IN_DOUBT = EC_IN_DOUBT;
+    if (level === 'late-restart' && packDay != null) {
+      // IENK p. 3: restart "≥ 24 Stunden verspätet" after the break (≥ 9 full
+      // days since the last hormone pill) -> high risk; "Neue Packung
+      // beginnen + 7 Tage Barrieremethode"; high risk -> "Notfallkontrazeption
+      // (NK) empfohlen".
+      const days = nextPackDaysLate(hoursLate, packDay);
+      const dayWord = days === 1 ? 'day' : 'days';
+      return {
+        ...base,
+        level,
+        title: 'Your next pack is late',
+        steps: [
+          'Start your next pack now: take its first pill today, then one a day at your usual time.',
+          'Leave out any break pills you missed.',
+        ],
+        extraProtection: 'Use condoms or avoid sex for the next 7 days.',
+        emergency: {
+          consider: true,
+          text: `Your next pack is ${days} ${dayWord} late, so your break was longer than 7 days. If you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. ${IN_DOUBT} ${EC_OPTIONS}`,
+        },
+      };
+    }
     if (level === 'missed-8plus') {
       // IENK p. 3: "> 7 Pillen -> Hohes Risiko, Neue Packung beginnen + 7 Tage Barrieremethode".
       return {
