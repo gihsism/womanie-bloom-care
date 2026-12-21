@@ -21,6 +21,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { db } from '@/integrations/db/client';
 import { computeCyclePhase } from '@/lib/cycle-phase';
+import { useCycleModel } from '@/hooks/useCycleModel';
+import { LATE_PERIOD_STAGES } from '@/lib/periodLate';
+import { knownLifeStage } from '@/lib/lifeStage';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import { NO_REMOTE_IMAGES, tablesToLists } from '@/lib/safeMarkdown';
@@ -351,9 +354,22 @@ export default function AIDoctorChat() {
   // Recent periods, used only to derive a coarse current-cycle-phase
   // line for the chat context. computeCyclePhase stays silent when the
   // data is stale or implausible, so this is safe to load opportunistically.
-  const [recentPeriods, setRecentPeriods] = useState<{ period_start_date: string; cycle_length: number | null }[]>([]);
+  // Her stage (from the medical context line) gates "late"; the cycle model
+  // (cycle stages only) tells whether this cycle's ovulation moved her
+  // period, so the AI agrees with Home and the calendar (QA 2026-12-21).
+  const rawChatStage = medicalContext?.match(/Life stage: ([\w-]+)/)?.[1] ?? null;
+  // Only a known stage or alias counts: an unknown one is not "cycle tracking" here.
+  const chatStage = knownLifeStage(rawChatStage);
+  const cycleStage = LATE_PERIOD_STAGES.includes(chatStage ?? '');
+  const cycleModel = useCycleModel(cycleStage);
+  const ovulationBasedStart = cycleModel.loaded ? cycleModel.prediction.ovulationBasedStart : null;
+  const cyclePhaseOpts = { lifeStage: chatStage, ovulationBasedStart };
+  // In the cycle stages the cycle model already holds her periods (newest
+  // first); other stages read the last three here, once her stage is known.
+  const [otherStagePeriods, setRecentPeriods] = useState<{ period_start_date: string; cycle_length: number | null }[]>([]);
+  const recentPeriods = cycleStage ? cycleModel.periodRecords.slice(0, 3) : otherStagePeriods;
   useEffect(() => {
-    if (!user) return;
+    if (!user || medicalContext === null || cycleStage) return;
     let cancelled = false;
     (async () => {
       try {
@@ -367,7 +383,7 @@ export default function AIDoctorChat() {
       } catch { /* non-fatal — chat works without cycle context */ }
     })();
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user, medicalContext === null, cycleStage]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -636,7 +652,7 @@ export default function AIDoctorChat() {
     const stageNow = medicalContext?.match(/Life stage: ([\w-]+)/)?.[1] ?? null;
     const cyclePhase =
       postpartumWeeks === null && stageNow !== 'pregnancy' && stageNow !== 'postpartum'
-        ? (computeCyclePhase(recentPeriods, Date.now())?.summary ?? null)
+        ? (computeCyclePhase(recentPeriods, Date.now(), cyclePhaseOpts)?.summary ?? null)
         : null;
 
     const personalContext = healthContext.loaded
@@ -944,7 +960,7 @@ export default function AIDoctorChat() {
     pregnancyWeek: preg?.week ?? null,
     postpartumWeeks: lifeStage === 'postpartum' && user ? readPostpartumWeeks(user.id) : null,
     ivfPhase: lifeStage === 'ivf' ? starterInfo.ivfPhase : null,
-    cyclePhase: computeCyclePhase(recentPeriods, Date.now())?.phase ?? null,
+    cyclePhase: computeCyclePhase(recentPeriods, Date.now(), cyclePhaseOpts)?.phase ?? null,
     flaggedLabs: starterInfo.flaggedLabs,
   });
 

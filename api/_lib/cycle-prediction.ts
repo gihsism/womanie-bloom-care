@@ -71,6 +71,17 @@ export interface CyclePrediction {
   currentOvulation: OvulationEstimate | null;
   // Past cycles where an ovulation day was found.
   learnedCycles: LearnedCycle[];
+  /** predictedPeriodStart was worked out from this cycle's ovulation (not rolled on by the average). */
+  periodFromOvulation: boolean;
+  /**
+   * The period start this cycle's ovulation (LH / temperature) points to,
+   * kept for as long as that ovulation is this cycle's: the rule every "late" reads
+   * (lib/periodLate.ts). predictedPeriodStart drops it the day after, so a
+   * late count read from that jumped (1 day late → 8 days late, or
+   * "1 day late?" → "due in 1 day"). null when no ovulation was found or
+   * she set her cycle length by hand.
+   */
+  ovulationBasedStart: Date | null;
 }
 
 export interface OnboardingEstimates {
@@ -266,9 +277,16 @@ export function computeCyclePrediction({
     }
     // Ovulation seen this cycle → the period follows one luteal phase later.
     // That beats any average of cycle lengths (unless she set it by hand).
+    let periodFromOvulation = false;
+    let ovulationBasedStart: Date | null = null;
     if (preciseCurrent && !manualOverrides?.cycleLength) {
       const fromOv = addDays(preciseCurrent.date, lutealLength);
-      if (differenceInDays(fromOv, now) >= -1) predictedPeriodStart = fromOv;
+      if (differenceInDays(fromOv, now) >= -1) { predictedPeriodStart = fromOv; periodFromOvulation = true; }
+      // Kept while this ovulation is the one found in this cycle: the
+      // lateness rule itself turns it into "No period logged" 14 days past.
+      // A 14-day cut here made an early ovulation jump back to the stored
+      // rule (day 39 "14 late" -> day 40 "12 late").
+      ovulationBasedStart = fromOv;
     }
     const predictedPeriodEnd = addDays(predictedPeriodStart, avgPeriodLength - 1);
 
@@ -295,10 +313,18 @@ export function computeCyclePrediction({
       ageAdjusted = true;
     }
     const isRegular = standardDeviation < regularityThreshold;
-    const baseWindow = isRegular ? 1 : Math.min(Math.ceil(standardDeviation), 7);
+    // The window comes from her spread at every age. It used isRegular, so
+    // at 40+ an SD of 3-5 days got ±1 day (narrower than the ±4-5 a woman
+    // of 35 with the same cycles gets) while the perimenopause note below
+    // promises "a wider window than for younger users" (QA 2026-12-21).
+    // Cycles vary more in the menopausal transition (STRAW+10, Harlow et
+    // al., Menopause 2012;19:387-395). The one extra day either side at 40+
+    // is our own conservative product choice, not a STRAW figure.
+    const baseWindow = standardDeviation < 3 ? 1 : Math.min(Math.ceil(standardDeviation), 7);
     // Widen the window when we have signal that the prediction is less
     // reliable than the variance alone implies.
     let confidenceWindow = baseWindow;
+    if (ageAdjusted) confidenceWindow = Math.min(confidenceWindow + 1, 7);
     if (healthContext?.tshOutOfRange) confidenceWindow = Math.min(confidenceWindow + 1, 7);
     if (healthContext?.highFsh) confidenceWindow = Math.min(confidenceWindow + 1, 7);
     if (healthContext?.pcosLhFshPattern) confidenceWindow = Math.min(confidenceWindow + 2, 10);
@@ -365,7 +391,25 @@ export function computeCyclePrediction({
     }
 
     if (excludedCycles > 0) {
-      const msg = 'One of your cycles was excluded — it may have been logged incorrectly. You can review it in Cycle History.';
+      // Either can be real, not a logging slip (medical review 2026-12-21):
+      // 60+ day gaps are a sign of the late menopausal transition (STRAW+10),
+      // and bleeding under 18 days apart can be bleeding between periods.
+      const longGaps = rawCycleLengths.filter(l => l > MAX_VALID_CYCLE).length;
+      const shortGaps = rawCycleLengths.filter(l => l < MIN_VALID_CYCLE).length;
+      const head = excludedCycles === 1
+        ? 'One gap between your period starts was left out of the averages'
+        : `${excludedCycles} gaps between your period starts were left out of the averages`;
+      const notes: string[] = [];
+      // "In your 40s" only when she is: under 40 (or age unknown) a real gap
+      // this long is a reason to see a doctor, not an expected change.
+      const age = healthContext?.age ?? null;
+      if (longGaps > 0) {
+        notes.push(age !== null && age >= 40
+          ? `A gap over 60 days can be a missed log, but cycles can genuinely stretch this long ${age < 50 ? 'in your 40s' : 'as menopause approaches'}.`
+          : 'A gap over 60 days can be a missed log; if it was real, a gap this long is worth mentioning to your doctor.');
+      }
+      if (shortGaps > 0) notes.push('Bleeding less than 18 days after a period can be a double entry; if it was real, bleeding between periods is worth mentioning to your doctor.');
+      const msg = `${head} (under 18 or over 60 days). ${notes.join(' ')} You can review your periods in Cycle History.`;
       anomalyMessage = anomalyMessage ? `${anomalyMessage} ${msg}` : msg;
       currentCycleAnomaly = true;
     }
@@ -407,7 +451,7 @@ export function computeCyclePrediction({
     }
     if (ageAdjusted && cyclesLogged >= 3) {
       riskFactors.push(
-        `Perimenopausal range (age ${healthContext?.age}): more cycle variance is normal — the prediction allows a wider window than for younger users.`
+        `${(healthContext?.age ?? 40) < 50 ? 'In your 40s' : 'From your 40s on'} cycles often vary more, so the prediction allows a wider window than for younger users.`
       );
     }
 
@@ -421,5 +465,6 @@ export function computeCyclePrediction({
       currentCycleAnomaly, anomalyMessage, excludedCycles,
       riskFactors, ageAdjusted,
       lutealLength, lutealSource: luteal.source, currentOvulation, learnedCycles: luteal.cycles,
+      periodFromOvulation, ovulationBasedStart,
     };
 }

@@ -125,7 +125,8 @@ export function labLatest(key: HormoneKey, title: string, value: number, unit: s
   return { key, title, value, unit, status, dateRecorded };
 }
 
-export function useUserHealthContext(): UserHealthContext {
+/** `enabled` false: nothing is loaded (Home outside the cycle stages). */
+export function useUserHealthContext(enabled = true): UserHealthContext {
   const { user } = useAuth();
   const [state, setState] = useState<UserHealthContext>(EMPTY);
 
@@ -134,6 +135,7 @@ export function useUserHealthContext(): UserHealthContext {
       setState(EMPTY);
       return;
     }
+    if (!enabled) return;
     const age = readAgeFromLocal(user.id);
     try {
       const { data } = await db
@@ -190,7 +192,7 @@ export function useUserHealthContext(): UserHealthContext {
       console.error('useUserHealthContext: load failed', e);
       setState(s => ({ ...s, loaded: true, age }));
     }
-  }, [user]);
+  }, [user, enabled]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => onHealthDataChange(load), [load]);

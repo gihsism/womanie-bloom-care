@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import TodayStatusCard from './calendar/TodayStatusCard';
+import { saveCycleLength, cycleSettingsSaveOutcome, type CycleLengthDb } from '@/lib/cycleSettings';
 import CalendarGrid from './calendar/CalendarGrid';
 import CalendarLegend from './calendar/CalendarLegend';
 import DailyLogSheet from './calendar/DailyLogSheet';
@@ -439,7 +440,7 @@ const CycleCalendar = ({
     ? parseISO(periodRecords[0].period_start_date)
     : initialPeriodStart || new Date(2025, 9, 1);
 
-  const currentCycleDay = hasAnyData ? getCurrentCycleDay(lastPeriodStart, cycleLength) : 0;
+  const currentCycleDay = hasAnyData ? getCurrentCycleDay(lastPeriodStart) : 0;
 
   const handleDateSelect = (date: Date) => {
     setSelectedDate(date);
@@ -447,23 +448,16 @@ const CycleCalendar = ({
   };
 
   const handleSaveCycleSettings = async () => {
+    // A failed write keeps the dialog open and says so (lib/cycleSettings.ts).
+    const saved = periodRecords.length > 0 && user
+      ? await saveCycleLength(db as unknown as CycleLengthDb, user.id, periodRecords[0].period_start_date, tempCycleLength)
+      : true;
+    const outcome = cycleSettingsSaveOutcome(saved, tempCycleLength, tempPeriodLength);
+    toast(outcome.toast);
+    if (!outcome.apply) return;
     setManualCycleLength(tempCycleLength);
     setManualPeriodLength(tempPeriodLength);
-    if (periodRecords.length > 0) {
-      try {
-        if (user) {
-          await db
-            .from('period_tracking')
-            .update({ cycle_length: tempCycleLength })
-            .eq('user_id', user.id)
-            .eq('period_start_date', periodRecords[0].period_start_date);
-        }
-      } catch (error) {
-        console.error('Error updating cycle length:', error);
-      }
-    }
     setIsSettingsOpen(false);
-    toast({ title: 'Settings saved', description: `Cycle: ${tempCycleLength} days, Period: ${tempPeriodLength} days` });
   };
 
   const showCycleInfo = !['pregnancy', 'menopause', 'post-menopause'].includes(selectedMode);
@@ -554,7 +548,9 @@ const CycleCalendar = ({
                   <DialogHeader>
                     <DialogTitle>Cycle Settings</DialogTitle>
                     <DialogDescription>
-                      {`Predicted cycle length: ${prediction.averageCycleLength} days (${prediction.isRegular ? 'regular' : 'irregular'})`}
+                      {/* Regular / irregular only from 3+ counted cycles, as the Today card:
+                          with 0-1 cycles the spread is 0 and it said "regular" (QA 2026-12-21). */}
+                      {`Predicted cycle length: ${prediction.averageCycleLength} days (${prediction.cyclesCounted >= 3 ? (prediction.isRegular ? 'regular' : 'irregular') : 'too few cycles logged to say if regular'})`}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">

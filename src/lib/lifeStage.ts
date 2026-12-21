@@ -37,3 +37,15 @@ export function normalizeLifeStage(raw: unknown): LifeStage {
   if ((LIFE_STAGES as readonly string[]).includes(v)) return v as LifeStage;
   return LIFE_STAGE_ALIASES[v] ?? 'menstrual-cycle';
 }
+
+/**
+ * A stage or alias we know, else null. normalizeLifeStage falls back to
+ * 'menstrual-cycle' (Home treats a profile with no stage as cycle
+ * tracking); where a wrong cycle stage would send "your period is late"
+ * (the AI chat), an unknown stage must stay unknown (QA 2026-12-21).
+ */
+export function knownLifeStage(raw: unknown): LifeStage | null {
+  const v = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if ((LIFE_STAGES as readonly string[]).includes(v)) return v as LifeStage;
+  return LIFE_STAGE_ALIASES[v] ?? null;
+}

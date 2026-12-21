@@ -16,17 +16,24 @@ describe('computeCyclePhase', () => {
     expect(computeCyclePhase([], NOW)).toBeNull();
   });
 
-  it('returns null for an implausibly short cycle length', () => {
-    expect(computeCyclePhase([periodStartingDaysAgo(2, 10)], NOW)).toBeNull();
+  // QA 2026-12-21: the stored length is read as Home reads it
+  // (storedCycleLength: 15-90 days, else 28), so "late" agrees everywhere.
+  it('an implausible stored cycle length falls back to 28, as on Home', () => {
+    expect(computeCyclePhase([periodStartingDaysAgo(2, 10)], NOW)?.cycleLength).toBe(28);
+    expect(computeCyclePhase([periodStartingDaysAgo(2, 400)], NOW)?.cycleLength).toBe(28);
   });
 
-  it('returns null for an implausibly long cycle length', () => {
-    expect(computeCyclePhase([periodStartingDaysAgo(2, 90)], NOW)).toBeNull();
+  it('up to 14 days past the expected start she is late', () => {
+    const r = computeCyclePhase([periodStartingDaysAgo(40, 28)], NOW, { lifeStage: 'menstrual-cycle' });
+    expect(r?.phase).toBe('late');
+    expect(r?.summary).toMatch(/predicted 12 days ago/);
   });
 
-  it('returns null when the last period is stale (user stopped logging)', () => {
-    // 40 days into a 28-day cycle → more than cycleLength + 7 grace → silent.
-    expect(computeCyclePhase([periodStartingDaysAgo(40, 28)], NOW)).toBeNull();
+  it('more than 14 days late: "No period logged for N days", no phase from a wrapped prediction', () => {
+    const r = computeCyclePhase([periodStartingDaysAgo(43, 28)], NOW, { lifeStage: 'menstrual-cycle' });
+    expect(r?.phase).toBe('no-recent-period');
+    expect(r?.summary).toMatch(/^No period logged for 43 days/);
+    expect(r?.summary).not.toMatch(/next period predicted in/);
   });
 
   it('returns null for a future-dated period', () => {

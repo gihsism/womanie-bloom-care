@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { format } from 'date-fns';
 import { localDay } from '@/lib/localDay';
+import { storedCycleLength } from '@/lib/periodLate';
 import { weeksPregnantFrom } from '@/lib/pregnancyWeeks';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -32,15 +33,9 @@ export interface PeriodData {
   cycleLength: number;
 }
 
-/**
- * The cycle length stored on her last period row. A row without one (or
- * with an unreadable value) made Home crash ("Invalid time value") and the
- * hero loop over an empty step: fall back to 28, as the stage page does.
- */
-export function storedCycleLength(raw: unknown): number {
-  const n = Number(raw);
-  return raw != null && raw !== '' && Number.isFinite(n) && n >= 15 && n <= 90 ? Math.round(n) : 28;
-}
+// Lives in lib/periodLate.ts so Home, the cycle calendar and the AI chat
+// read "late" from one cycle length (QA 2026-12-21).
+export { storedCycleLength };
 
 
 /**

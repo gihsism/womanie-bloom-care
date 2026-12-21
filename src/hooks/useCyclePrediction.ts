@@ -1,6 +1,6 @@
 import { DAY_MONTH_FMT, formatDayRange } from '@/lib/dateFormat';
 import { useMemo } from 'react';
-import { parseISO, differenceInDays, addDays, format, isSameDay } from 'date-fns';
+import { parseISO, differenceInCalendarDays, addDays, format, isSameDay } from 'date-fns';
 import type { UserHealthContext } from './useUserHealthContext';
 import {
   computeCyclePrediction,
@@ -97,10 +97,16 @@ export function useSymptomPatterns(
   }, [periodRecords, daySignals, cycleLength]);
 }
 
-export function getCurrentCycleDay(lastPeriodStart: Date, cycleLength: number): number {
-  const diffDays = differenceInDays(new Date(), lastPeriodStart);
-  const day = (diffDays % cycleLength) + 1;
-  return day > 0 ? day : day + cycleLength;
+/**
+ * Cycle day today (1 = first day of the last logged period), in local
+ * calendar days. Past the predicted start it keeps counting (day 31 of a
+ * 28-day cycle: her period is late), as Home's dial does; the % wrap said
+ * "3rd day of cycle" there. A start in the future gives 0 (QA 2026-12-21).
+ * More than 14 days late the calendar says "No period logged for N days".
+ */
+export function getCurrentCycleDay(lastPeriodStart: Date): number {
+  const diffDays = differenceInCalendarDays(new Date(), lastPeriodStart);
+  return diffDays < 0 ? 0 : diffDays + 1;
 }
 
 export function isInFertileWindow(date: Date, start: Date, end: Date): boolean {
@@ -111,8 +117,13 @@ export function isOvulationDay(date: Date, predicted: Date): boolean {
   return isSameDay(date, predicted);
 }
 
+/** One date only when the window is ±1 day; a window widened by labs or age is a range (QA 2026-12-21). */
+export function predictionIsOneDay(prediction: Pick<CyclePrediction, 'isRegular' | 'confidenceWindow'>): boolean {
+  return prediction.isRegular && prediction.confidenceWindow <= 1;
+}
+
 export function getPredictionMessage(prediction: CyclePrediction): string {
-  if (prediction.isRegular) {
+  if (predictionIsOneDay(prediction)) {
     return `Expected ${format(prediction.predictedPeriodStart, DAY_MONTH_FMT)}`;
   }
   const rangeStart = addDays(prediction.predictedPeriodStart, -prediction.confidenceWindow);
