@@ -277,6 +277,9 @@ export const COMBINED_BREAK_RULE_LINE =
 export const NEXT_PACK_MAYBE_LATE_LINE =
   'If your next pack should have started a day or more ago: start it now, use condoms for 7 days; if you had sex without a condom in the last 5 days, emergency contraception is recommended.';
 
+/** Break-day pill shown with the conditional next-pack line (instead of "does not change your protection"). */
+export const BREAK_PILL_NO_HORMONES_STEP = 'This pill has no hormones; what matters is when your next pack starts.';
+
 /** Break-day pill, next pack due now or overdue by less than a day. */
 export const NEXT_PACK_DUE_STEP = 'Your next pack should have started: take its first pill now.';
 
@@ -616,12 +619,7 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
     // (a day or more overdue is 'late-restart' / drospirenone 'missed').
     const dueAt = nextPackDueHours(pillType, packDay);
     const nextPackDue = dueAt != null && Number.isFinite(hoursLate) && hoursLate >= dueAt;
-    const steps = [
-      pillType === 'combined'
-        ? 'Pills in the break week (or the coloured pills without hormones) do not protect you, so missing one does not change your protection.'
-        : 'The last pills in your pack have no hormones, so missing one does not change your protection.',
-      nextPackDue ? NEXT_PACK_DUE_STEP : 'Throw the missed one away and carry on, so your next pack starts on time.',
-    ];
+    const nextStep = nextPackDue ? NEXT_PACK_DUE_STEP : 'Throw the missed one away and carry on, so your next pack starts on time.';
     // The sheet sends a button's fixed hours: "48 h to under 8 days" = 60 h,
     // while the late-restart point on days 22-27 (72-192 h) lies inside that
     // range, so the result cannot tell; add the conditional high-risk line
@@ -629,7 +627,16 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
     // "empfohlen"; "Im Zweifelsfall ... immer empfohlen").
     const mayBeLate = (pillType === 'combined' || pillType === 'pop-drospirenone')
       && Number.isFinite(hoursLate) && hoursLate >= 48;
-    if (mayBeLate) steps.push(NEXT_PACK_MAYBE_LATE_LINE);
+    // With the conditional line it goes first, and the reassurance "does not
+    // change your protection" is not shown next to a flagged EC box.
+    const steps = mayBeLate
+      ? [NEXT_PACK_MAYBE_LATE_LINE, BREAK_PILL_NO_HORMONES_STEP, nextStep]
+      : [
+        pillType === 'combined'
+          ? 'Pills in the break week (or the coloured pills without hormones) do not protect you, so missing one does not change your protection.'
+          : 'The last pills in your pack have no hormones, so missing one does not change your protection.',
+        nextStep,
+      ];
     return {
       ...base,
       level,
@@ -772,24 +779,26 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
 
   if (pillType === 'pop-drospirenone') {
     let steps = [TAKE_NOW, CARRY_ON];
+    let title = 'Pill missed (more than 24 hours late)';
     let consider = false;
     let ecLine = 'If you had sex without a condom since the pill was due, or before you have taken 7 pills in a row again, ask a pharmacist about emergency contraception today.';
     if (packDay != null && packDay > ACTIVE_DAYS['pop-drospirenone']) {
       // Hormone-free day so late that the next pack is a day or more late
       // (app decision, see lateRestartHours): treated as a missed first-week pill.
       steps = ['Your next pack should have started: take its first pill now, then one a day at your usual time.', 'Leave out any pills without hormones you missed.'];
+      title = 'Your next pack is late';
       consider = true;
-      ecLine = 'Your next pack started late, which counts like a missed pill in its first week. If you had sex without a condom in the 4 hormone-free days or since the pill was due, emergency contraception may be needed: talk to a pharmacist today.';
+      ecLine = 'Your next pack started late, which counts like a missed pill in its first week. If you had sex without a condom in the 4 hormone-free days or since the pill was due, emergency contraception is recommended: talk to a pharmacist today.';
     } else if (packDay != null && packDay >= 1 && packDay <= 7) {
       consider = true;
-      ecLine = 'The missed pill was in the first week of the pack. If you had sex without a condom in the 4 hormone-free days before this pack or since the pill was due, emergency contraception may be needed: talk to a pharmacist today.';
+      ecLine = 'The missed pill was in the first week of the pack. If you had sex without a condom in the 4 hormone-free days before this pack or since the pill was due, emergency contraception is recommended: talk to a pharmacist today.';
     } else if (packDay != null && packDay >= 15 && packDay <= 24) {
       steps.push('Skip the 4 pills without hormones and start the next pack straight after the last hormone pill.');
     }
     return {
       ...base,
       level,
-      title: 'Pill missed (more than 24 hours late)',
+      title,
       steps,
       extraProtection: 'Use condoms or avoid sex for the next 7 days.',
       emergency: { consider, text: `${ecLine} ${EC_OPTIONS}` },

@@ -29,7 +29,8 @@ export default function MissedPillGuidance({ open, onOpenChange, pillType, estim
   const hours = LATE_CHOICES.find(c => c.id === choice)?.hours ?? estimatedHours;
   const g = useMemo(() => missedPillGuidance(pillType, hours, packDay), [pillType, hours, packDay]);
   const typeLabel = PILL_TYPES.find(t => t.id === pillType)?.label ?? 'Pill';
-  const protectedNow = g.level === 'late' || g.level === 'not-late' || g.level === 'break';
+  // A flagged emergency-contraception box never sits under the shield icon.
+  const protectedNow = (g.level === 'late' || g.level === 'not-late' || g.level === 'break') && !g.emergency?.consider;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
