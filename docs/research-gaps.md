@@ -1786,6 +1786,9 @@ Hour buttons on the sheet are now Under 3 h / 3-12 / 12-24 / 24-36 / more than
 36 h. Ring (3 h) and patch (24 h) rules already matched IENK. The library's CDC
 item now says Swiss rules are stricter, and the IENK table is a new library item
 (`gp-ienk-differenziertes-vorgehen-bei-fehlerhafte-57a835`, embedded offline) so the chat can cite it.
+*Update 2026-12-21 (guideline audit 2026-12-19): that item was removed; the IENK
+flowchart 8.2026 (`gp-ienk-notfallkontrazeption-hormolle-verhuetung-d8abfa`)
+replaces it, and the combined pill now counts as missed at 24 h late.*
 
 Still open: IENK's May 2026 companion table ("Notfallkontrazeption bei hormoneller
 Verhütung") is not online; a trade article says the missed-pill definition was

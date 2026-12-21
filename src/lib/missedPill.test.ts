@@ -23,9 +23,10 @@ describe('classifyLate: hour limits by pill type (Swiss IENK for the combined pi
     expect(classifyLate('pop-traditional', 3.1)).toBe('missed');
     expect(classifyLate('pop-traditional', 60)).toBe('missed');
   });
-  it('desogestrel: missed at more than 12 h', () => {
+  it('desogestrel: missed at 12 h late or more (IENK 8.2026 p. 4: "< 36 Stunden" since the last pill = low risk)', () => {
     expect(classifyLate('pop-desogestrel', 11)).toBe('late');
-    expect(classifyLate('pop-desogestrel', 12)).toBe('late');
+    expect(classifyLate('pop-desogestrel', 11.9)).toBe('late');
+    expect(classifyLate('pop-desogestrel', 12)).toBe('missed');
     expect(classifyLate('pop-desogestrel', 12.5)).toBe('missed');
   });
   it('drospirenone: missed at more than 24 h', () => {
@@ -68,7 +69,7 @@ describe('missedPillGuidance', () => {
       const g = missedPillGuidance('combined', 30, day);
       expect(g.level).toBe('missed');
       expect(g.emergency?.consider).toBe(false);
-      expect(g.emergency?.text).toMatch(/not needed after one missed pill if the pills in the 7 days before were taken correctly/);
+      expect(g.emergency?.text).toMatch(/not needed after one missed pill if you took your pills correctly in the last 7 days \(or the 7 days before your break\)/);
       expect(g.emergency?.text).toMatch(/would like it anyway, a pharmacist can still give you emergency contraception/);
       expect(g.extraProtection).toBeNull();
       expect(g.steps.join(' ')).not.toMatch(/skip the break/);
@@ -89,7 +90,7 @@ describe('missedPillGuidance', () => {
   it('combined, two+ missed in week 2: low risk with 7 days of condoms, no EC if the pills before were correct (IENK 8.2026)', () => {
     const g = missedPillGuidance('combined', 50, 10);
     expect(g.emergency?.consider).toBe(false);
-    expect(g.emergency?.text).toMatch(/not needed if the pills in the 7 days before were taken correctly/);
+    expect(g.emergency?.text).toMatch(/not needed if you took your pills correctly in the 7 days before the missed ones \(or the 7 days before your break\)/);
     expect(g.extraProtection).toMatch(/7 hormone pills/);
     expect(g.steps.join(' ')).not.toMatch(/skip the break/);
     expect(g.steps.join(' ')).toMatch(/more than 7 pills in a row, start a new pack/);
@@ -142,7 +143,9 @@ describe('hours late helpers', () => {
   });
   it('maps hours to the quick choice and back to the same band', () => {
     for (const c of LATE_CHOICES) expect(choiceForHours(c.hours)).toBe(c.id);
-    expect(choiceForHours(12)).toBe('3-12');
+    expect(choiceForHours(11.9)).toBe('3-12');
+    expect(choiceForHours(12)).toBe('12-24');
+    expect(LATE_CHOICES.find(c => c.id === '3-12')?.label).toBe('3 to under 12 h');
     expect(choiceForHours(13)).toBe('12-24');
     expect(choiceForHours(24)).toBe('24-48');
     expect(choiceForHours(47)).toBe('24-48');
@@ -199,11 +202,16 @@ describe('ring and patch rules (leaflet limits, stricter than FSRH)', () => {
 });
 
 describe('citation audit 2026-12-10', () => {
-  it('the late-pill line matches the hour rule: exactly at the limit is still late ("up to", not "less than")', () => {
-    expect(classifyLate('pop-desogestrel', 12)).toBe('late');
-    const steps = missedPillGuidance('pop-desogestrel', 12).steps.join(' ');
-    expect(steps).toContain('Up to 12 hours late counts as a late pill');
-    expect(steps).not.toMatch(/Less than \d+ hours late/);
+  it('the late-pill line matches the hour rule (desogestrel since 2026-12-21: less than 12 h late, IENK 8.2026)', () => {
+    expect(classifyLate('pop-desogestrel', 11.9)).toBe('late');
+    const steps = missedPillGuidance('pop-desogestrel', 11.9).steps.join(' ');
+    expect(steps).toContain('Less than 12 hours late (less than 36 hours since your last pill) counts as a late pill');
+    const missed = missedPillGuidance('pop-desogestrel', 12);
+    expect(missed.title).toBe('Pill missed (12 hours late or more)');
+    expect(missed.emergency?.text).toMatch(/^If you had sex without a condom in the last 5 days, emergency contraception is recommended/);
+    // Traditional mini-pill keeps FSRH "up to 3 hours" and its own EC wording.
+    expect(missedPillGuidance('pop-traditional', 3).steps.join(' ')).toContain('Up to 3 hours late counts as a late pill');
+    expect(missedPillGuidance('pop-traditional', 3.1).emergency?.text).toMatch(/since the pill was due/);
   });
 });
 
@@ -224,5 +232,34 @@ describe('combined pill: IENK 8.2026 replaces the 12-hour rule (guideline audit 
     expect(missedPillGuidance('pop-traditional', 6).ruleSource).toBeNull();
     expect(missedPillGuidance('combined', 0).ruleSource).toBeNull();
     expect(missedPillGuidance('combined', 30, 25).ruleSource).toBeNull();
+  });
+});
+
+// Independent review 2026-12-21: pack-day boundaries and wording of the combined branch.
+describe('combined pill: week boundaries (IENK 8.2026)', () => {
+  const twoPlus = (day: number | null) => missedPillGuidance('combined', 50, day);
+  it('day 7 is week 1 (EC recommended), day 8 is week 2 (not)', () => {
+    expect(twoPlus(7).emergency?.consider).toBe(true);
+    expect(twoPlus(7).emergency?.text).toMatch(/first week of the pack/);
+    expect(twoPlus(8).emergency?.consider).toBe(false);
+  });
+  it('day 14 has no skipped break, day 15 and 21 do; day 22 is a break pill', () => {
+    expect(twoPlus(14).steps.join(' ')).not.toMatch(/skip the break/);
+    expect(twoPlus(15).steps.join(' ')).toMatch(/skip the break/);
+    expect(twoPlus(21).steps.join(' ')).toMatch(/skip the break/);
+    expect(classifyLate('combined', 50, 21)).toBe('missed-2plus');
+    expect(classifyLate('combined', 50, 22)).toBe('break');
+    expect(twoPlus(22).level).toBe('break');
+  });
+  it('two or more missed: the "in doubt" line and the >7 step (EC recommended) are there, and week 2-3 text does not contradict it', () => {
+    for (const day of [3, 10, 17, null]) {
+      const g = twoPlus(day);
+      expect(g.emergency?.text).toContain('If you are unsure, or you would like it anyway, a pharmacist can still give you emergency contraception.');
+      expect(g.steps.join(' ')).toContain('If you missed more than 7 pills in a row, start a new pack instead and use condoms for 7 days; if you had sex without a condom in the last 5 days, emergency contraception is recommended.');
+    }
+    expect(twoPlus(10).emergency?.text).toMatch(/with no more than 7 pills missed, emergency contraception is not needed/);
+  });
+  it('one missed: "in the last 7 days (or the 7 days before your break)"', () => {
+    expect(missedPillGuidance('combined', 30, 10).emergency?.text).toContain('if you took your pills correctly in the last 7 days (or the 7 days before your break)');
   });
 });

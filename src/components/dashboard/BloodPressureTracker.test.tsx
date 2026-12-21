@@ -37,7 +37,8 @@ describe('BloodPressureTracker: 130-139 / 80-89 band', () => {
     logReading('134', '84');
     expect(screen.getAllByText('Above normal: mention it at your next check-up').length).toBeGreaterThan(0);
     expect(screen.queryByText('Stage 1 hypertension')).toBeNull();
-    expect(screen.getByText(/ACOG Practice Bulletin 222, Gestational hypertension and preeclampsia \(2020, reaffirmed 2026\)/)).toBeInTheDocument();
+    expect(screen.getByText(/ACOG Practice Bulletin 222, Gestational hypertension and preeclampsia \(2020\):/)).toBeInTheDocument();
+    expect(screen.queryByText(/reaffirmed 2026/)).toBeNull();
   });
   it('menopause: keeps the AHA/ACC "Stage 1 hypertension" label', () => {
     render(<MemoryRouter><BloodPressureTracker mode="menopause" /></MemoryRouter>);

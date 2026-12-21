@@ -22,7 +22,8 @@ import { healthTone } from '@/lib/medical-utils';
 //     the label is "Above normal: mention it at your next check-up",
 //     because ACOG has no such category: guideline audit 2026-12-19)
 //   - Stage 2 hypertension: ≥140 or ≥90 (pregnancy: ACOG Practice
-//     Bulletin 222, 2020, reaffirmed 2026, gestational hypertension range)
+//     Bulletin 222, 2020, gestational hypertension range; its reaffirmation date
+//     could not be checked, acog.org is paywalled)
 //   - Severe range (pregnancy): ≥160 or ≥110 → urgent (ACOG PB 222)
 // In pregnancy specifically, sustained ≥140/90 after 20 weeks is
 // gestational hypertension and warrants OB workup; ≥160/110 is
@@ -347,7 +348,7 @@ export default function BloodPressureTracker({ mode }: BloodPressureTrackerProps
 
       <p className="text-[10px] text-muted-foreground mt-3 leading-relaxed">
         {isPregnancy
-          ? <>Reference: ACOG Practice Bulletin 222, Gestational hypertension and preeclampsia (2020, reaffirmed 2026): 140/90 or higher is the high blood pressure range in pregnancy. Home readings supplement, don't replace, clinic measurements. Severe range (≥160/≥110): call your doctor or maternity unit straight away.</>
+          ? <>Reference: ACOG Practice Bulletin 222, Gestational hypertension and preeclampsia (2020): 140/90 or higher is the high blood pressure range in pregnancy. Home readings supplement, don't replace, clinic measurements. Severe range (≥160/≥110): call your doctor or maternity unit straight away.</>
           : <>Reference: AHA/ACC 2025 blood pressure guideline (same categories as 2017). Blood pressure tends to rise after menopause; home readings supplement, don't replace, clinic measurements. ≥180/≥120 is a hypertensive crisis — call your doctor right away.</>}
       </p>
     </Card>

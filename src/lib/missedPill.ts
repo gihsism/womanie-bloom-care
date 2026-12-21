@@ -149,7 +149,10 @@ export function classifyLate(pillType: PillType, hoursLate: number, packDay?: nu
     if (hoursLate < limit) return 'late';
     return hoursLate >= 2 * limit ? 'missed-2plus' : 'missed';
   }
-  // Mini-pills: "more than 3 / 12 / 24 hours late" (FSRH POP).
+  // Desogestrel (IENK 8.2026 p. 4): "< 36 Stunden" since the last pill =
+  // low risk, so 12 h late or more = missed (FSRH POP: "more than 12").
+  if (pillType === 'pop-desogestrel') return hoursLate >= limit ? 'missed' : 'late';
+  // Other mini-pills: "more than 3 / 24 hours late" (FSRH POP).
   return hoursLate > limit ? 'missed' : 'late';
 }
 
@@ -241,7 +244,7 @@ export function hoursLateSince(dueDay: string, usualTime: string, now = new Date
 /** The quick choices on the guidance sheet: label + a representative hour count. */
 export const LATE_CHOICES: { id: string; label: string; hours: number }[] = [
   { id: 'lt3', label: 'Under 3 h', hours: 2 },
-  { id: '3-12', label: '3–12 h', hours: 8 },
+  { id: '3-12', label: '3 to under 12 h', hours: 8 },
   { id: '12-24', label: '12–24 h', hours: 18 },
   { id: '24-48', label: '24–48 h', hours: 36 },
   { id: '48plus', label: '48 h or more', hours: 60 },
@@ -249,7 +252,7 @@ export const LATE_CHOICES: { id: string; label: string; hours: number }[] = [
 
 export function choiceForHours(hours: number): string {
   if (hours < 3) return 'lt3';
-  if (hours <= 12) return '3-12';
+  if (hours < 12) return '3-12';
   if (hours < 24) return '12-24';
   if (hours < 48) return '24-48';
   return '48plus';
@@ -323,7 +326,9 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
         CARRY_ON,
         pillType === 'combined'
           ? 'Less than 24 hours late (less than 48 hours since your last pill) counts as a late pill, not a missed one.'
-          : `Up to ${window} hours late counts as a late pill for this type, not a missed one.`,
+          : pillType === 'pop-desogestrel'
+            ? 'Less than 12 hours late (less than 36 hours since your last pill) counts as a late pill, not a missed one.'
+            : `Up to ${window} hours late counts as a late pill for this type, not a missed one.`,
       ],
       extraProtection: null,
       emergency: null,
@@ -363,8 +368,8 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
         emergency: {
           consider: false,
           text: (packDay == null
-            ? 'If this was the first pill of a new pack and you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. Otherwise, after one missed pill it is not needed if the pills in the 7 days before were taken correctly. '
-            : 'Emergency contraception is not needed after one missed pill if the pills in the 7 days before were taken correctly. Ask a pharmacist today if you also missed pills earlier in this pack or at the end of the last pack. ') + IN_DOUBT + ' ' + EC_OPTIONS,
+            ? 'If this was the first pill of a new pack and you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. Otherwise, after one missed pill it is not needed if you took your pills correctly in the last 7 days (or the 7 days before your break). '
+            : 'Emergency contraception is not needed after one missed pill if you took your pills correctly in the last 7 days (or the 7 days before your break). Ask a pharmacist today if you also missed pills earlier in this pack or at the end of the last pack. ') + IN_DOUBT + ' ' + EC_OPTIONS,
         },
       };
     }
@@ -374,12 +379,12 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
       CARRY_ON,
     ];
     if (week3) steps.push(SKIP_BREAK);
-    steps.push('If you missed more than 7 pills in a row, start a new pack instead, and ask a pharmacist about emergency contraception today.');
+    steps.push('If you missed more than 7 pills in a row, start a new pack instead and use condoms for 7 days; if you had sex without a condom in the last 5 days, emergency contraception is recommended.');
     const ecText = week1
       ? 'The missed pills were in the first week of the pack. If you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today.'
       : packDay == null
-        ? 'If the missed pills were in the first week of the pack and you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. In the second or third week it is not needed if the pills in the 7 days before were taken correctly.'
-        : 'In the second or third week of the pack, emergency contraception is not needed if the pills in the 7 days before were taken correctly. If not, ask a pharmacist today.';
+        ? 'If the missed pills were in the first week of the pack and you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. In the second or third week, with no more than 7 pills missed, it is not needed if you took your pills correctly in the 7 days before the missed ones (or the 7 days before your break).'
+        : 'In the second or third week of the pack, with no more than 7 pills missed, emergency contraception is not needed if you took your pills correctly in the 7 days before the missed ones (or the 7 days before your break). If not, ask a pharmacist today.';
     return {
       ...base,
       level,
@@ -418,7 +423,7 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
   return {
     ...base,
     level,
-    title: `Pill missed (more than ${limit} hours late)`,
+    title: pillType === 'pop-desogestrel' ? `Pill missed (${limit} hours late or more)` : `Pill missed (more than ${limit} hours late)`,
     steps: [
       'Take one pill now, as soon as you remember. If you missed more than one, still take only one.',
       CARRY_ON,
@@ -428,7 +433,10 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
       : 'Use condoms or avoid sex for the next 2 days (48 hours).',
     emergency: {
       consider: true,
-      text: `If you had sex without a condom since the pill was due, or before protection is back, emergency contraception may be needed: talk to a pharmacist today. ${EC_OPTIONS}`,
+      // Desogestrel: IENK 8.2026 p. 4, 36 h or more since the last pill with sex in the last 5 days = high risk, EC recommended.
+      text: pillType === 'pop-desogestrel'
+        ? `If you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. ${EC_OPTIONS}`
+        : `If you had sex without a condom since the pill was due, or before protection is back, emergency contraception may be needed: talk to a pharmacist today. ${EC_OPTIONS}`,
     },
   };
 }
