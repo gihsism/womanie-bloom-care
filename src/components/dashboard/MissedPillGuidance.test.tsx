@@ -15,6 +15,21 @@ describe('MissedPillGuidance sheet', () => {
     expect(screen.getByText('About emergency contraception')).toBeInTheDocument();
     expect(screen.getByText(/ask your pharmacist or doctor/)).toBeInTheDocument();
   });
+  it('re-review 2: a break-day pill with a flagged EC box shows the warning icon, not the shield', () => {
+    const { rerender } = render(
+      <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined" estimatedHours={60} packDay={24} onChangePillType={vi.fn()} />,
+    );
+    const dialog = () => screen.getByTestId('missed-pill-guidance');
+    expect(screen.getByText('This was a break-week pill')).toBeInTheDocument();
+    expect(screen.getByText('Emergency contraception may be needed')).toBeInTheDocument();
+    expect(dialog().querySelector('.lucide-shield-check')).toBeNull();
+    expect(dialog().querySelector('.lucide-triangle-alert, .lucide-alert-triangle')).not.toBeNull();
+    rerender(
+      <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined" estimatedHours={2} packDay={24} onChangePillType={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Under 3 h' }));
+    expect(dialog().querySelector('.lucide-shield-check')).not.toBeNull();
+  });
   it('desogestrel: 8 hours late is still protected', () => {
     render(
       <MissedPillGuidance open onOpenChange={vi.fn()} pillType="pop-desogestrel" estimatedHours={8} packDay={null} onChangePillType={vi.fn()} />,
