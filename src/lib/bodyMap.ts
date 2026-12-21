@@ -3,6 +3,7 @@
 // database so the rules are unit-tested.
 
 import { babyAgeDays } from './babyAge';
+import { localDay } from './localDay';
 import { labNumber, parseLabRange, type LabParseContext } from './labValue';
 
 export interface LabLike {
@@ -201,7 +202,10 @@ export function fmtAgo(min: number): { value: string; unit: string } {
 /** Post-menopause with a period logged in the last 12 months: bleeding
  *  after menopause should be checked, so Home says that instead of the
  *  "12 months in a row marks menopause" countdown. */
-export const POST_MENOPAUSE_BLEED_TEXT = 'Bleeding after menopause is worth checking with your doctor.';
+// QA 2026-12-21: was "worth checking". Bleeding after menopause is a red
+// flag to investigate (NICE NG12 1.5.15: suspected-cancer referral for
+// endometrial cancer from 55 with post-menopausal bleeding).
+export const POST_MENOPAUSE_BLEED_TEXT = 'Bleeding after menopause, even spotting or just once, should be checked by your doctor soon.';
 export function postMenopauseBleed(mode: string, months: number | null): boolean {
   return mode === 'post-menopause' && months != null && months < 12;
 }
@@ -333,6 +337,11 @@ export function hotFlushes(signals: { signal_date: string; notes: string | null 
     if (t >= weekAgo && t <= now.getTime()) { total7 += n; daysLogged7 += 1; }
   }
   return { today, total7, daysLogged7 };
+}
+
+/** Whole months from a stored last-period day ('yyyy-MM-dd') to today, counted on local days. */
+export function lastPeriodMonths(lastStart: string | null | undefined, now: Date): number | null {
+  return monthsSince(localDay(lastStart), now);
 }
 
 /** Whole months between the last period start and today. */

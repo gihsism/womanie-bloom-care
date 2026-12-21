@@ -21,8 +21,11 @@ import { Flower2, Info, MessageCircle } from 'lucide-react';
 //
 // We deliberately limit ourselves to the stages that map cleanly to
 // patient-tracked data. -5/-4 (peak reproductive) are not interesting
-// to surface in menopause mode; +1b / +2 are time-based and we don't
-// know the FMP date precisely.
+// to surface in menopause mode. The postmenopause sub-stages are counted
+// from her last LOGGED period (STRAW+10 durations: +1a 1 year, +1b 1 year,
+// +1c 3-6 years, +2 the rest of life), so the card says "approximation".
+// Bodies follow the STRAW+10 table's "descriptive characteristics" rows
+// (QA 2026-12-21).
 
 type Stage = Straw10Stage;
 
@@ -37,15 +40,23 @@ const STAGE_DESCRIPTION: Record<Stage, { label: string; body: string }> = {
   },
   '-1': {
     label: 'Late menopausal transition (-1)',
-    body: 'At least one cycle gap of 60+ days. Estimated 1–3 years to final period. Symptoms (hot flashes, sleep, mood) often peak here.',
+    body: 'At least one stretch of 60+ days without a period. This stage usually lasts 1–3 years before the final period. Hot flushes become likely here.',
   },
   '+1a': {
     label: 'Early postmenopause (+1a)',
-    body: 'Within 12 months of your last period. FSH stabilises high; vasomotor symptoms typically peak in this window.',
+    body: 'The first year after your last period. Hormone levels are still changing (FSH settles only later); hot flushes and night sweats are most likely in this window.',
   },
   '+1b': {
     label: 'Early postmenopause (+1b)',
-    body: '1–6 years past your last period. Symptoms gradually settle for most women; bone-density and cardiovascular monitoring become priorities.',
+    body: 'The second year after your last period. Hormone levels are still changing, and hot flushes and night sweats are still most likely in this window.',
+  },
+  '+1c': {
+    label: 'Early postmenopause (+1c)',
+    body: 'From 2 to roughly 5–8 years after your last period. Hormone levels settle at their new level. Hot flushes ease for many women; bone and heart health become the priorities.',
+  },
+  '+2': {
+    label: 'Late postmenopause (+2)',
+    body: 'More than about 8 years after your last period. Vaginal dryness and bladder changes become more common; bone and heart health stay the priorities.',
   },
   'too-few': {
     label: 'Stage unclear',

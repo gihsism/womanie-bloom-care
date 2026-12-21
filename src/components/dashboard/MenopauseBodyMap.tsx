@@ -4,7 +4,7 @@ import { format, subDays } from 'date-fns';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
-import { hotFlushes, monthsSince, postMenopauseBleed, POST_MENOPAUSE_BLEED_TEXT } from '@/lib/bodyMap';
+import { hotFlushes, lastPeriodMonths, postMenopauseBleed, POST_MENOPAUSE_BLEED_TEXT } from '@/lib/bodyMap';
 import { DetailsLink } from '@/components/dashboard/HomeBlocks';
 
 // Version 8 "body map" hero for menopause and after: the same sculpted
@@ -20,7 +20,8 @@ const H = 520;
 export default function MenopauseBodyMap({ mode }: { name?: string | null; mode: string }) {
   const { user } = useAuth();
   const [signals, setSignals] = useState<{ signal_date: string; notes: string | null; mood: string | null }[]>([]);
-  const [lastPeriod, setLastPeriod] = useState<Date | null>(null);
+  // The stored day ('yyyy-MM-dd'), counted on local days (QA 2026-12-21).
+  const [lastPeriod, setLastPeriod] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   // A failed load says so, instead of "Log hot flushes ..." as if she had
   // logged nothing.
@@ -40,7 +41,7 @@ export default function MenopauseBodyMap({ mode }: { name?: string | null; mode:
       setLoadFailed(false);
       setSignals((sig.data as typeof signals | null) ?? []);
       const p = (per.data as { period_start_date: string }[] | null)?.[0]?.period_start_date;
-      setLastPeriod(p ? new Date(p) : null);
+      setLastPeriod(p ?? null);
       setLoaded(true);
     };
     load();
@@ -63,7 +64,7 @@ export default function MenopauseBodyMap({ mode }: { name?: string | null; mode:
   }
   const now = new Date();
   const hf = hotFlushes(signals, now);
-  const months = monthsSince(lastPeriod, now);
+  const months = lastPeriodMonths(lastPeriod, now);
   const reached = months != null && months >= 12;
   const scaleY = (m: number) => 30 + (Math.min(12, m) / 12) * 260;
 

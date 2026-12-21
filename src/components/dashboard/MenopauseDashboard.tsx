@@ -6,7 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { format, subDays, parseISO, differenceInDays } from 'date-fns';
+import { format, subDays } from 'date-fns';
+import { hotFlashTrend, lastPeriodTracker } from '@/lib/menopauseTracker';
 import { onHealthDataChange } from '@/lib/data-events';
 import ScreeningTracker from './ScreeningTracker';
 import {
@@ -46,14 +47,6 @@ interface MenopauseDashboardProps {
 interface SignalRow {
   signal_date: string;
   notes: string | null;
-}
-
-function parseHotFlashCount(notes: string | null): number | null {
-  if (!notes) return null;
-  const match = notes.match(/Hot flashes:\s*(\d+)/i);
-  if (!match) return null;
-  const n = parseInt(match[1], 10);
-  return Number.isFinite(n) ? n : null;
 }
 
 const lsKey = (userId: string, scope: string, key: string) => `menopause:${userId}:${scope}:${key}`;
@@ -150,7 +143,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
   const [activeSection, setActiveSection] = useState<string | null>('symptoms');
   const [currentMythIndex, setCurrentMythIndex] = useState(0);
   const [signals, setSignals] = useState<SignalRow[]>([]);
-  const [lastPeriodStart, setLastPeriodStart] = useState<Date | null>(null);
+  const [lastPeriodStart, setLastPeriodStart] = useState<string | null>(null);
   const [periodLoaded, setPeriodLoaded] = useState(false);
   // Her periods / hot flashes could not be read (offline...): say so instead of
   // "Mark your last period to see your stage" (QA 2026-12-10).
@@ -215,7 +208,7 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
         if (error) return;
         const row = Array.isArray(data) ? data[0] : null;
         if (row?.period_start_date) {
-          setLastPeriodStart(new Date(row.period_start_date as string));
+          setLastPeriodStart(row.period_start_date as string);
         } else {
           setLastPeriodStart(null);
         }
@@ -230,31 +223,8 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
     return onHealthDataChange(load);
   }, [userId, reloadKey]);
 
-  const hotFlashStats = useMemo(() => {
-    const last7: { date: string; count: number }[] = [];
-    const last30: { date: string; count: number }[] = [];
-    const today = new Date();
-    signals.forEach((s) => {
-      const count = parseHotFlashCount(s.notes);
-      if (count === null) return;
-      const days = differenceInDays(today, parseISO(s.signal_date));
-      if (days >= 0 && days < 7) last7.push({ date: s.signal_date, count });
-      if (days >= 0 && days < 30) last30.push({ date: s.signal_date, count });
-    });
-    const total7 = last7.reduce((sum, d) => sum + d.count, 0);
-    const total30 = last30.reduce((sum, d) => sum + d.count, 0);
-    const avg7 = last7.length > 0 ? total7 / last7.length : 0;
-    const avg30Prior = last30.length > 0 ? total30 / last30.length : 0;
-    return {
-      daysLogged7: last7.length,
-      daysLogged30: last30.length,
-      total7,
-      avg7,
-      avg30Prior,
-      trend: avg30Prior > 0 ? avg7 - avg30Prior : 0,
-      hasData: last30.length > 0,
-    };
-  }, [signals]);
+  // src/lib/menopauseTracker.ts (QA 2026-12-21): last 7 days vs the 3 weeks before.
+  const hotFlashStats = useMemo(() => hotFlashTrend(signals), [signals]);
 
   const currentSymptoms = isPostMenopause ? postSymptoms : menoSymptoms;
   const currentWellness = isPostMenopause ? postWellness : menoWellness;
@@ -331,35 +301,14 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
           threshold is the clinical line between perimenopause and
           menopause, so we surface progress toward it explicitly. */}
       {!isPostMenopause && !withHero && periodLoaded && lastPeriodStart && (() => {
-        const daysSince = Math.max(
-          0,
-          Math.floor((Date.now() - lastPeriodStart.getTime()) / 86_400_000)
-        );
+        // src/lib/menopauseTracker.ts: local days, the STRAW+10 60-day line.
+        const tracker = lastPeriodTracker(lastPeriodStart);
+        if (!tracker) return null;
+        const { daysSince, stageName, stageDescription } = tracker;
         const monthsSince = daysSince / 30.44;
-        let stageName: string;
-        let stageDescription: string;
-        let stageTone: string;
-        if (daysSince >= 365) {
-          stageName = 'Menopause reached';
-          stageDescription =
-            'Twelve consecutive months without a period — the clinical definition of menopause. You may want to update your life-stage mode to Post-Menopause.';
-          stageTone = 'border-border bg-muted/40';
-        } else if (daysSince >= 180) {
-          stageName = 'Late perimenopause';
-          stageDescription =
-            'Six months or more since your last period — within sight of the 12-month menopause threshold. Hormonal symptoms often peak in this window.';
-          stageTone = 'border-primary/25 bg-primary/5';
-        } else if (daysSince >= 60) {
-          stageName = 'Perimenopause';
-          stageDescription =
-            'Irregular cycles with longer gaps between periods. Symptoms (hot flashes, sleep changes, mood shifts) often start here.';
-          stageTone = 'border-primary/15 bg-primary/[0.03]';
-        } else {
-          stageName = 'Cycling';
-          stageDescription =
-            'Last period was within the last 60 days — still actively cycling, even if irregular. Track variability to see the trend.';
-          stageTone = 'border-border bg-card';
-        }
+        const stageTone = tracker.stage === 'reached' ? 'border-border bg-muted/40'
+          : tracker.stage === 'late' ? 'border-primary/25 bg-primary/5'
+          : 'border-border bg-card';
         const progressPct = Math.min((daysSince / 365) * 100, 100);
         return (
           <Card className={`p-4 border ${stageTone}`}>
@@ -433,9 +382,9 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
               <ThermometerSun className="h-4 w-4 text-primary" aria-hidden="true" />
               Hot flashes — recent trend
             </h4>
-            {hotFlashStats.trend !== 0 && (
-              <Badge variant={hotFlashStats.trend < 0 ? 'default' : 'outline'} className="text-[10px]">
-                {hotFlashStats.trend < 0 ? 'Easing' : 'Up'} <TrendingUp className={`h-3 w-3 ml-1 ${hotFlashStats.trend < 0 ? 'rotate-180' : ''}`} />
+            {hotFlashStats.trend && (
+              <Badge variant={hotFlashStats.trend === 'down' ? 'default' : 'outline'} className="text-[10px]">
+                {hotFlashStats.trend === 'down' ? 'Fewer than the 3 weeks before' : 'More than the 3 weeks before'} <TrendingUp aria-hidden="true" className={`h-3 w-3 ml-1 ${hotFlashStats.trend === 'down' ? 'rotate-180' : ''}`} />
               </Badge>
             )}
           </div>

@@ -6,7 +6,7 @@
 // Records live in the account-synced device key womanie_screenings_{uid}
 // as { [id]: { lastDone: "YYYY-MM-DD" | null } } (lib/account-data.ts).
 
-import { addMonths, differenceInDays, parseISO } from 'date-fns';
+import { addMonths, differenceInCalendarDays, parseISO } from 'date-fns';
 
 export type ScreeningScope = 'post-menopause' | 'menopause' | 'general';
 
@@ -65,7 +65,9 @@ export function screeningStatus(rec: ScreeningRecord | undefined, cadenceMonths:
   const last = parseISO(rec.lastDone);
   if (Number.isNaN(last.getTime())) return { status: 'never', lastDone: null, nextDue: null, daysUntilDue: 0 };
   const next = addMonths(last, cadenceMonths);
-  const days = differenceInDays(next, today);
+  // Calendar days (QA 2026-12-21): differenceInDays counted full 24 h from
+  // the time of day, so the afternoon before the due day said "due in 0 days".
+  const days = differenceInCalendarDays(next, today);
   const status = days < 0 ? 'overdue' : days <= DUE_SOON_DAYS ? 'due-soon' : 'up-to-date';
   return { status, lastDone: last, nextDue: next, daysUntilDue: days };
 }

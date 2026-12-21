@@ -92,7 +92,9 @@ export interface MenopauseInsight {
 
 // ------------------------------------------------------------- medicines
 
-const HORMONE = /\b(hrt|mht|hormone|oestr|estr|estrad|oestrad|evorel|estradot|sandrena|oestrogel|estrogel|lenzetto|femoston|kliogest|kliofem|indivina|activelle|premarin|conjugated|utrogest|progest|dydrogesterone|duphaston|tibolon|livial|mirena|bijuva|duavee|testosteron|testogel|androfeme)/i;
+// QA 2026-12-21: bare "hormone" also caught "Thyroid hormone" (levothyroxine,
+// common at this age), so the HRT questions said "I started Thyroid hormone ...".
+const HORMONE = /\b(hrt|mht|(?<!(?:thyroid|growth)[\s-]?)hormone|oestr|estr|estrad|oestrad|evorel|estradot|sandrena|oestrogel|estrogel|lenzetto|femoston|kliogest|kliofem|indivina|activelle|premarin|conjugated|utrogest|progest|dydrogesterone|duphaston|tibolon|livial|mirena|bijuva|duavee|testosteron|testogel|androfeme)/i;
 const MENOPAUSE_NON_HORMONAL = /\b(fezolinetant|veoza|elinzanetant|lynkuet|clonidin|gabapentin|oxybutynin)/i;
 
 export function medicinePriority(name: string): 0 | 1 | 2 {
