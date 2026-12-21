@@ -311,8 +311,22 @@ describe('ovulationBasedStart (CyclePrediction)', () => {
     expect(r.late).toBe(0);
     expect(r.until).toBe(1);
   });
-  it('dropped after 14 days late (stale)', () => {
-    expect(lateOn(new Date(2027, 0, 24, 9)).p.ovulationBasedStart).toBeNull();
+  it('kept past 14 days late; the lateness rule turns it into "No period logged"', () => {
+    const r = lateOn(new Date(2027, 0, 24, 9));
+    expect(r.p.ovulationBasedStart?.getTime()).toBe(new Date(2027, 0, 9).getTime());
+    expect(periodTiming('2026-12-01', 28, new Date(2027, 0, 24, 9), r.p.ovulationBasedStart)).toMatchObject({ lateBy: 0, stale: true });
+  });
+
+  it('early ovulation (due day 25 vs stored 28): days 39-41 run 14 late -> stale -> stale, never back to "12 late"', () => {
+    // First positive LH 10 Dec (cycle day 10) -> ovulation 11 Dec -> due 25 Dec (cycle day 25).
+    const early = { '2026-12-10': { date: '2026-12-10', symptoms: [], intercourse: [], mood: [], discharge: 'none', notes: 'LH test: positive' } };
+    const at = (d: Date) => {
+      const p = computeCyclePrediction({ periodRecords: recs, daySignals: early }, d);
+      return periodTiming('2026-12-01', 28, d, p.ovulationBasedStart);
+    };
+    expect(at(new Date(2027, 0, 8, 9))).toMatchObject({ daysSince: 38, lateBy: 14, stale: false }); // cycle day 39
+    expect(at(new Date(2027, 0, 9, 9))).toMatchObject({ daysSince: 39, lateBy: 0, stale: true });  // day 40
+    expect(at(new Date(2027, 0, 10, 9))).toMatchObject({ daysSince: 40, lateBy: 0, stale: true }); // day 41
   });
   it('the calendar\'s next period is unchanged (rolls on as before)', () => {
     const r = lateOn(new Date(2027, 0, 11, 9));

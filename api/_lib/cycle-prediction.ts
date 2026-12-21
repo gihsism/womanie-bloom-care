@@ -9,7 +9,7 @@
 // zone in the app; on the server the caller passes `now` as her wall clock
 // (push-schedule.ts wallClock) and reads the results' local fields.
 
-import { parseISO, differenceInDays, differenceInCalendarDays, addDays, format, startOfDay } from 'date-fns';
+import { parseISO, differenceInDays, addDays, format, startOfDay } from 'date-fns';
 import { detectOvulation, learnLuteal, type OvulationEstimate, type LearnedCycle, type ProgesteroneLab } from './ovulation.js';
 
 export interface PeriodRecord {
@@ -75,7 +75,7 @@ export interface CyclePrediction {
   periodFromOvulation: boolean;
   /**
    * The period start this cycle's ovulation (LH / temperature) points to,
-   * kept until 14 days past it: the rule every "late" reads
+   * kept for as long as that ovulation is this cycle's: the rule every "late" reads
    * (lib/periodLate.ts). predictedPeriodStart drops it the day after, so a
    * late count read from that jumped (1 day late → 8 days late, or
    * "1 day late?" → "due in 1 day"). null when no ovulation was found or
@@ -282,8 +282,11 @@ export function computeCyclePrediction({
     if (preciseCurrent && !manualOverrides?.cycleLength) {
       const fromOv = addDays(preciseCurrent.date, lutealLength);
       if (differenceInDays(fromOv, now) >= -1) { predictedPeriodStart = fromOv; periodFromOvulation = true; }
-      // Same 14-day late window as Home (MAX_LATE_DAYS in src/lib/todayItems.ts).
-      if (differenceInCalendarDays(startOfDay(now), fromOv) <= 14) ovulationBasedStart = fromOv;
+      // Kept while this ovulation is the one found in this cycle: the
+      // lateness rule itself turns it into "No period logged" 14 days past.
+      // A 14-day cut here made an early ovulation jump back to the stored
+      // rule (day 39 "14 late" -> day 40 "12 late").
+      ovulationBasedStart = fromOv;
     }
     const predictedPeriodEnd = addDays(predictedPeriodStart, avgPeriodLength - 1);
 
