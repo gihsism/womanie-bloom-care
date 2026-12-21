@@ -132,11 +132,15 @@ export const ACTIVE_DAYS: Record<PillType, number> = {
   'pop-drospirenone': 24,
 };
 
+/** Combined pill: this many hours late = 8 pills or more past their 24 h window = "> 7 Pillen" (IENK 8.2026 p. 3). */
+export const COMBINED_MORE_THAN_7_HOURS = 8 * 24;
+
 export type LateLevel =
   | 'not-late'       // not due yet / on time
   | 'late'           // late but still protected
   | 'missed'         // past the window (combined: one pill)
   | 'missed-2plus'   // combined only: 48 h or more late = two or more pills missed (IENK 8.2026)
+  | 'missed-8plus'   // combined only: 192 h (8 days) or more late = more than 7 pills missed (IENK "> 7 Pillen")
   | 'break';         // the missed pill was a break / hormone-free pill
 
 export function classifyLate(pillType: PillType, hoursLate: number, packDay?: number | null): LateLevel {
@@ -145,8 +149,13 @@ export function classifyLate(pillType: PillType, hoursLate: number, packDay?: nu
   const limit = MISSED_AFTER_HOURS[pillType];
   // Combined (IENK 8.2026): "< 48 Stunden" since the last pill = late, so
   // 24 h late or more = one missed; 48 h late or more = two or more missed.
+  // Real hours (not the sheet's button hours, which stop at 60): 192 h
+  // late or more means more than 7 pills missed, IENK p. 3 "> 7 Pillen ->
+  // Hohes Risiko, Neue Packung beginnen + 7 Tage Barrieremethode" (the
+  // independent review's note of 2026-12-21).
   if (pillType === 'combined') {
     if (hoursLate < limit) return 'late';
+    if (hoursLate >= COMBINED_MORE_THAN_7_HOURS) return 'missed-8plus';
     return hoursLate >= 2 * limit ? 'missed-2plus' : 'missed';
   }
   // Desogestrel (IENK 8.2026 p. 4): "< 36 Stunden" since the last pill =
@@ -213,21 +222,216 @@ export const SOURCES_LINE =
   `Based on: the Swiss pharmacists' guidance (${SWISS_COMBINED_SOURCE}, "Notfallkontrazeption bei hormoneller Verhütung") and Swiss pill leaflets, FSRH (UK) missed-pill guidance for progestogen-only pills, and the CDC U.S. Selected Practice Recommendations for Contraceptive Use (2024). Where the Swiss and UK guidance differ, the app uses the stricter one (for the desogestrel mini-pill, 7 days of condoms instead of 2). Your own pill leaflet may give a shorter time.`;
 
 /**
- * Ring out / patch off (checked 2026-11-28). The package leaflets are
- * stricter than UK guidance, and the leaflet wins: NuvaRing leaflet (DE/CH
- * text) = out for up to 3 hours, rinse and put back; longer = 7 days of
- * condoms, and in week 3 a new ring straight away (or a break per the
- * leaflet). Evra patch leaflet (EU SmPC) = off for under 24 hours, stick it
- * back or apply a new one; 24 hours or more = start a new patch cycle and
- * use condoms for 7 days. FSRH CEU "Recommended actions after incorrect use
- * of combined hormonal contraception" (2020, amended 2021) allows up to
- * 48 hours for both.
+ * Ring and patch (changed 2026-12-21, guideline audit 2026-12-19 open item;
+ * before, the app kept the stricter leaflet limits: ring out under 3 hours,
+ * patch off under 24 hours). The app is Swiss-first and follows the Swiss
+ * IENK flowchart, as it does for the pill: IENK "Notfallkontrazeption bei
+ * hormoneller Verhütung", © IENK / 8.2026, built on CoSRH (formerly FSRH)
+ * CEU "Recommended Actions after Incorrect Use of Combined Hormonal
+ * Contraception" (2020, amended 2021), which allows the same 48 hours. IENK
+ * "kann von den Angaben der Schweizer Fachinformation abweichen", so every
+ * ring / patch result also says the leaflet may be stricter.
+ *
+ * Vaginal ring, pages 5-6 ("Verhütungsring", sex in the last 5 days):
+ *   1. "Ring ausserhalb der Vagina": "Verweildauer Ring ausserhalb Vagina
+ *      < 48 Stunden -> Niedriges Risiko*, Ring einsetzen". "≥ 48 Stunden ->
+ *      Anwendungswoche?": "Woche 1 -> Hohes Risiko, Ring einsetzen + 7 Tage
+ *      Barrieremethode"; "Woche 2 -> Niedriges Risiko*, Ring einsetzen + 7
+ *      Tage Barrieremethode"; "Woche 3 -> Niedriges Risiko*, Ring einsetzen,
+ *      ohne Pause nächste Packung anschliessen + 7 Tage Barrieremethode".
+ *      "* Niedriges Risiko nur bei korrekter Anwendung in den letzten 7
+ *      Tagen bzw. in den 7 Tagen vor der Pause."
+ *   2. "Verlängerung der Tragedauer desselben Vaginalrings": "> 3 aber ≤ 4
+ *      Wochen -> Niedriges Risiko*, Ring entfernen und Pause beginnen ODER
+ *      neuen Ring einsetzen und ohne Pause fortfahren"; "> 4 aber ≤ 5 Wochen
+ *      -> Niedriges Risiko*, Neuen Ring einsetzen und ohne Pause fortfahren
+ *      + 7 Tage Barrieremethode"; "> 5 Wochen -> Hohes Risiko, Neuen Ring
+ *      einsetzen und ohne Pause fortfahren + 7 Tage Barrieremethode". "*
+ *      Niedriges Risiko nur bei korrekter Anwendung in den letzten 7 Tagen."
+ *   3. "Verlängerung der Anwendungspause": "< 24 Stunden (< 8 Tage seit
+ *      Beginn der Pause) -> Niedriges Risiko, Neuen Ring einsetzen"; "≥ 24
+ *      Stunden (≥ 8 Tage seit Beginn der Pause) -> Hohes Risiko, Neuen Ring
+ *      einsetzen + 7 Tage Barrieremethode".
+ * Patch, page 7 ("Verhütungspflaster"): "Dauer Pflaster abgelöst oder
+ *   Wechsel verspätet < 48 Stunden -> Niedriges Risiko*, Neues Pflaster
+ *   aufkleben". "≥ 48 Stunden": "Woche 1 -> Hohes Risiko, Neues Pflaster
+ *   aufkleben + 7 Tage Barrieremethode"; "Woche 2 -> Niedriges Risiko*, Neues
+ *   Pflaster aufkleben + 7 Tage Barrieremethode"; "Woche 3 -> Niedriges
+ *   Risiko*, Neues Pflaster aus nächster Packung aufkleben, ohne Pause
+ *   fortfahren + 7 Tage Barrieremethode". Note: a new patch put on "≥ 24
+ *   Stunden verspätet (≥ 8 vollständige Tage seit Entfernung des letzten
+ *   Pflasters)" after the break = high risk (the ring has the same note).
+ * Every page: "Wird das Schwangerschaftsrisiko als hoch eingestuft, wird
+ *   eine Notfallkontrazeption (NK) empfohlen" and "Im Zweifelsfall und auf
+ *   Wunsch der betroffenen Person wird die Abgabe der NK immer empfohlen."
+ * The leaflets (checked 2026-11-28) are stricter: NuvaRing (DE/CH) out for
+ * up to 3 hours; Evra (EU SmPC) off for under 24 hours.
  */
+export const RING_PATCH_SOURCE = 'IENK, August 2026';
+
+/** The one line for every ring / patch result where the leaflet differs from IENK. */
+export const LEAFLET_STRICTER_LINE = 'Your product leaflet may be stricter; if in doubt ask a pharmacist.';
+
+/** The citation shown with every ring / patch rule and result. */
+export const RING_PATCH_RULE_SOURCE =
+  `Swiss pharmacists' guidance (${RING_PATCH_SOURCE}, "Notfallkontrazeption bei hormoneller Verhütung"), the same 48-hour limit as UK guidance. ${LEAFLET_STRICTER_LINE}`;
+
 export const RING_OUT_RULE =
-  'Ring out: if it was out for less than 3 hours, rinse it in cool or lukewarm water and put it back. If it was out longer, or you are not sure, put it back (or a new one), use condoms for 7 days, follow your ring leaflet and ask a pharmacist today whether you need emergency contraception.';
+  `Ring out: if it was out for less than 48 hours, rinse it in cool or lukewarm water and put it back in. 48 hours or more: put it back in and use condoms for 7 days; in the third week, go straight on to your next ring with no ring-free week; in the first week, if you had sex without a condom in the last 5 days, emergency contraception is recommended. A ring-free week of 8 days or more counts the same as the first week. ${RING_PATCH_RULE_SOURCE}`;
 
 export const PATCH_OFF_RULE =
-  'Patch off: if it came off less than 24 hours ago, stick it back on, or put on a new one if it no longer sticks. If it was off for 24 hours or more, or you are not sure, put on a new patch to start a new cycle, use condoms for 7 days and ask a pharmacist today whether you need emergency contraception.';
+  `Patch off, or changed late: less than 48 hours, put on a new patch now. 48 hours or more: put on a new patch and use condoms for 7 days; in the third week, start the next pack straight away with no patch-free week; in the first week, if you had sex without a condom in the last 5 days, emergency contraception is recommended. A patch-free week of 8 days or more counts the same as the first week. ${RING_PATCH_RULE_SOURCE}`;
+
+export type RingPatchMethod = 'ring' | 'patch';
+/**
+ * 'out': ring out of the vagina / patch came off or was changed late (hours).
+ * 'worn-long': ring only, the same ring left in longer than 3 weeks (days since it went in).
+ * 'late-start': the ring- or patch-free week went on too long (hours after the 7 days).
+ */
+export type RingPatchSituation = 'out' | 'worn-long' | 'late-start';
+/** Week of the 3 weeks with a ring in / patches on, or null when she is not sure. */
+export type RingPatchWeek = 1 | 2 | 3 | null;
+
+/** IENK limits: ring out / patch off "< 48 Stunden"; break "< 24 Stunden" too long; ring worn "> 3 / 4 / 5 Wochen". */
+export const RING_PATCH_OUT_HOURS = 48;
+export const RING_PATCH_BREAK_LATE_HOURS = 24;
+
+/** Cycle day (1-28, usual schedule) -> week 1-3 with the ring in / patches on; null in the free week or when unknown. */
+export function ringPatchWeek(cycleDay: number | null | undefined): RingPatchWeek {
+  if (cycleDay == null || !Number.isFinite(cycleDay) || cycleDay < 1) return null;
+  if (cycleDay <= 7) return 1;
+  if (cycleDay <= 14) return 2;
+  if (cycleDay <= 21) return 3;
+  return null;
+}
+
+export interface RingPatchGuidance {
+  /** 'none' = nothing to do (not late / not too long); 'low' / 'high' = IENK risk; 'check' = week unknown, may be high. */
+  risk: 'none' | 'low' | 'high' | 'check';
+  title: string;
+  steps: string[];
+  extraProtection: string | null;
+  emergency: { consider: boolean; text: string } | null;
+  footer: string;
+  /** IENK citation + the leaflet line, on every result. */
+  ruleSource: string;
+}
+
+const RP_IN_DOUBT = 'If you are unsure, or you would like it anyway, a pharmacist can still give you emergency contraception.';
+const RP_EC_RECOMMENDED = 'If you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today.';
+const RP_CONDOMS_7 = 'Use condoms or avoid sex for the next 7 days.';
+
+/** EC options worded for ring and patch users (same facts as EC_OPTIONS, IENK 8.2026 p. 2). */
+export function ringPatchEcOptions(method: RingPatchMethod): string {
+  const m = method === 'ring' ? 'ring' : 'patch';
+  return `Emergency contraception options: an emergency pill from a pharmacy (no prescription needed in Switzerland; works best the sooner you take it, within 3 to 5 days depending on the type; for someone using a ${m} the pharmacist usually gives the levonorgestrel type, because after the other type you pause your ${m} for 5 days), or a copper IUD fitted by a doctor within 5 days, which is the most effective option.`;
+}
+
+export const RING_PATCH_FOOTER = 'If you are unsure, ask your pharmacist or doctor today.';
+
+export function ringPatchGuidance(method: RingPatchMethod, situation: RingPatchSituation, amount: number, week: RingPatchWeek = null): RingPatchGuidance {
+  const ring = method === 'ring';
+  const it = ring ? 'ring' : 'patch';
+  const opts = ringPatchEcOptions(method);
+  const base = { footer: RING_PATCH_FOOTER, ruleSource: RING_PATCH_RULE_SOURCE };
+  const correct7 = ring
+    ? 'if you used your ring correctly in the last 7 days (or the 7 days before your ring-free week)'
+    : 'if you used your patches correctly in the last 7 days (or the 7 days before your patch-free week)';
+  const correctLast7 = 'if you used your ring correctly in the last 7 days';
+  const low = (text: string) => ({ consider: false, text: `${text} ${RP_IN_DOUBT} ${opts}` });
+  const high = (text: string) => ({ consider: true, text: `${text} ${RP_IN_DOUBT} ${opts}` });
+  const valid = Number.isFinite(amount) && amount > 0;
+
+  // 3. Ring- / patch-free week too long (IENK: "≥ 24 Stunden" late = high risk).
+  if (situation === 'late-start') {
+    if (!valid) return { ...base, risk: 'none', title: 'Not late yet', steps: [ring ? 'Put in a new ring at the end of your 7-day ring-free week.' : 'Put on a new patch at the end of your 7-day patch-free week.'], extraProtection: null, emergency: null };
+    const putNew = ring ? 'Put in a new ring now.' : 'Put on a new patch now.';
+    if (amount < RING_PATCH_BREAK_LATE_HOURS) {
+      return {
+        ...base, risk: 'low',
+        title: ring ? 'Ring-free week less than a day too long' : 'Patch-free week less than a day too long',
+        steps: [putNew, 'Carry on with your usual schedule from this new start.'],
+        extraProtection: null,
+        emergency: low('Emergency contraception is not needed (less than 24 hours late, under 8 days without a ' + it + ').'),
+      };
+    }
+    return {
+      ...base, risk: 'high',
+      title: ring ? 'Ring-free week a day or more too long' : 'Patch-free week a day or more too long',
+      steps: [putNew, 'Carry on with your usual schedule from this new start.'],
+      extraProtection: RP_CONDOMS_7,
+      emergency: high(`Your ${it}-free week lasted 8 days or more. ${RP_EC_RECOMMENDED}`),
+    };
+  }
+
+  // 2. The same ring left in too long (ring only).
+  if (situation === 'worn-long') {
+    const days = amount;
+    if (!ring || !valid || days <= 21) {
+      return { ...base, risk: 'none', title: 'Not too long yet', steps: ['Take the ring out at the end of its 3 weeks, as usual.'], extraProtection: null, emergency: null };
+    }
+    const putNewNoBreak = 'Put in a new ring now and carry on without a ring-free week.';
+    if (days <= 28) {
+      return {
+        ...base, risk: 'low', title: 'Ring in for 3 to 4 weeks',
+        steps: ['Either take the ring out and start your ring-free week now, or put in a new ring now and carry on without a ring-free week.'],
+        extraProtection: null,
+        emergency: low(`Emergency contraception is not needed ${correctLast7}.`),
+      };
+    }
+    if (days <= 35) {
+      return {
+        ...base, risk: 'low', title: 'Ring in for 4 to 5 weeks',
+        steps: [putNewNoBreak],
+        extraProtection: RP_CONDOMS_7,
+        emergency: low(`Emergency contraception is not needed ${correctLast7}.`),
+      };
+    }
+    return {
+      ...base, risk: 'high', title: 'Ring in for more than 5 weeks',
+      steps: [putNewNoBreak],
+      extraProtection: RP_CONDOMS_7,
+      emergency: high(`The same ring was in for more than 5 weeks. ${RP_EC_RECOMMENDED}`),
+    };
+  }
+
+  // 1. Ring out of the vagina / patch off or changed late.
+  const putBack = ring ? 'Rinse the ring in cool or lukewarm water and put it back in now.' : 'Put on a new patch now.';
+  if (!valid) {
+    return { ...base, risk: 'none', title: 'Nothing to do', steps: [ring ? 'Keep the ring in as usual.' : 'Keep the patch on and change it on your usual day.'], extraProtection: null, emergency: null };
+  }
+  if (amount < RING_PATCH_OUT_HOURS) {
+    return {
+      ...base, risk: 'low',
+      title: ring ? 'Ring out for less than 48 hours' : 'Patch off or late for less than 48 hours',
+      steps: [putBack],
+      extraProtection: null,
+      emergency: low(`Emergency contraception is not needed ${correct7}.`),
+    };
+  }
+  const title = ring ? 'Ring out for 48 hours or more' : 'Patch off or late for 48 hours or more';
+  const week3Step = ring
+    ? 'This was in the third week: when this ring is due out, go straight on to your next ring with no ring-free week.'
+    : 'This was in the third week: put on a patch from your next pack now and carry on without a patch-free week.';
+  const steps = [week === 3 && !ring ? week3Step : putBack];
+  if (week === 3 && ring) steps.push(week3Step);
+  if (week == null) steps.push(ring
+    ? 'If this was in the third week, go straight on to your next ring with no ring-free week.'
+    : 'If this was in the third week, use a patch from your next pack and carry on without a patch-free week.');
+  const ecText = week === 1
+    ? `This was in the first week. ${RP_EC_RECOMMENDED}`
+    : week == null
+      ? `If this was in the first week and you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. In the second or third week it is not needed ${correct7}.`
+      : `In the second or third week, emergency contraception is not needed ${correct7}. If not, ask a pharmacist today.`;
+  return {
+    ...base,
+    risk: week === 1 ? 'high' : week == null ? 'check' : 'low',
+    title,
+    steps,
+    extraProtection: RP_CONDOMS_7,
+    emergency: { consider: week === 1 || week == null, text: `${ecText} ${RP_IN_DOUBT} ${opts}` },
+  };
+}
 
 /** Under the effectiveness ranges (NHS / FSRH figures: typical vs perfect use, first year). */
 export const EFFECTIVENESS_NOTE =
@@ -285,7 +489,7 @@ const CARRY_ON = 'Take the next pill at your usual time, even if that means two 
 
 export function missedPillGuidance(pillType: PillType, hoursLate: number, packDay?: number | null): MissedPillGuidance {
   const level = classifyLate(pillType, hoursLate, packDay);
-  const showsSwissRule = pillType === 'combined' && (level === 'late' || level === 'missed' || level === 'missed-2plus');
+  const showsSwissRule = pillType === 'combined' && (level === 'late' || level === 'missed' || level === 'missed-2plus' || level === 'missed-8plus');
   const base = { footer: UNSURE_FOOTER, ruleSource: showsSwissRule ? COMBINED_RULE_LINE : null };
 
   if (level === 'break') {
@@ -341,6 +545,20 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
     const week3 = packDay != null && packDay >= 15 && packDay <= 21;
     const SKIP_BREAK = 'This was in the last week of hormone pills: finish them, then skip the break and start the next pack straight away.';
     const IN_DOUBT = 'If you are unsure, or you would like it anyway, a pharmacist can still give you emergency contraception.';
+    if (level === 'missed-8plus') {
+      // IENK p. 3: "> 7 Pillen -> Hohes Risiko, Neue Packung beginnen + 7 Tage Barrieremethode".
+      return {
+        ...base,
+        level,
+        title: 'More than 7 pills missed',
+        steps: ['Start a new pack now.'],
+        extraProtection: 'Use condoms or avoid sex for the next 7 days.',
+        emergency: {
+          consider: true,
+          text: `More than 7 pills were missed in a row. If you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. ${IN_DOUBT} ${EC_OPTIONS}`,
+        },
+      };
+    }
     if (level === 'missed') {
       // One pill: low risk if the pills in the 7 days before (or before the
       // break) were taken correctly. A pack restarted 24 h or more late after

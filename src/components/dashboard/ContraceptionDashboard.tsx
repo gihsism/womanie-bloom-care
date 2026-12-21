@@ -27,11 +27,12 @@ import { cn } from '@/lib/utils';
 import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
 import { LoadFailed } from '@/components/LoadFailed';
 import { parsePillStatus, yesterdayPillUnanswered, pillPackDay, type PillStatus } from '@/lib/pillLog';
-import { PILL_TYPES, DEFAULT_PILL_TYPE, isPillType, hoursLateSince, sicknessRule, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, type PillType } from '@/lib/missedPill';
+import { PILL_TYPES, DEFAULT_PILL_TYPE, isPillType, hoursLateSince, sicknessRule, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, ringPatchWeek, type PillType, type RingPatchWeek } from '@/lib/missedPill';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import MissedPillGuidance from './MissedPillGuidance';
+import RingPatchGuidance from './RingPatchGuidance';
 import MethodDatesCard from './contraception/MethodDatesCard';
-import { isMethodId } from '@/lib/contraceptionSchedule';
+import { isMethodId, METHOD_DATES_KEY, parseMethodDates, ringPatchState, localDay } from '@/lib/contraceptionSchedule';
 import { scrollBehavior } from '@/lib/motion';
 
 const CONTRACEPTION_METHODS = [
@@ -119,6 +120,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
   const [pillType, setPillType] = useState<PillType>(DEFAULT_PILL_TYPE);
   const [pillTypeSet, setPillTypeSet] = useState(false);
   const [guidance, setGuidance] = useState<{ open: boolean; hours: number; packDay: number | null }>({ open: false, hours: 0, packDay: null });
+  const [ringPatchSheet, setRingPatchSheet] = useState<{ open: boolean; week: RingPatchWeek }>({ open: false, week: null });
 
   const [signals, setSignals] = useState<SignalRow[]>([]);
   const [isLoadingSignals, setIsLoadingSignals] = useState(true);
@@ -158,6 +160,19 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
       hours: hoursLateSince(day, reminderTime),
       packDay: pillPackDay(packStartDate, new Date(y, m - 1, d)),
     });
+  };
+
+  // Ring / patch: pre-fill the week from her saved cycle start (usual
+  // schedule only); she can change it on the sheet.
+  const openRingPatchGuidance = () => {
+    let week: RingPatchWeek = null;
+    if (userId && (selectedMethod === 'ring' || selectedMethod === 'patch')) {
+      try {
+        const dates = parseMethodDates(localStorage.getItem(METHOD_DATES_KEY(userId)))[selectedMethod] ?? {};
+        week = ringPatchWeek(ringPatchState(selectedMethod, dates, localDay(new Date())).cycleDay);
+      } catch { /* no saved dates: she picks the week */ }
+    }
+    setRingPatchSheet({ open: true, week });
   };
 
   useEffect(() => {
@@ -662,7 +677,13 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           {(selectedMethod === 'ring' || selectedMethod === 'patch') && (
             <div className="flex items-start gap-2">
               <span className="text-primary">•</span>
-              <span data-testid="ring-patch-rule">{selectedMethod === 'ring' ? RING_OUT_RULE : PATCH_OFF_RULE}</span>
+              <span>
+                <span data-testid="ring-patch-rule">{selectedMethod === 'ring' ? RING_OUT_RULE : PATCH_OFF_RULE}</span>
+                {' '}
+                <button type="button" className="text-primary underline" onClick={openRingPatchGuidance} data-testid="ring-patch-steps">
+                  {selectedMethod === 'ring' ? 'Steps if your ring was out or late' : 'Steps if your patch came off or was late'}
+                </button>
+              </span>
             </div>
           )}
           <div className="flex items-start gap-2">
@@ -679,6 +700,15 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           </div>
         </div>
       </Card>
+
+      {(selectedMethod === 'ring' || selectedMethod === 'patch') && (
+        <RingPatchGuidance
+          open={ringPatchSheet.open}
+          onOpenChange={(open) => setRingPatchSheet(r => ({ ...r, open }))}
+          method={selectedMethod}
+          week={ringPatchSheet.week}
+        />
+      )}
 
       {selectedMethod === 'pill' && (
         <MissedPillGuidance
