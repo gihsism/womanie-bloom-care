@@ -26,7 +26,7 @@ vi.mock('@/hooks/useStageProfile', () => ({
     weeksPregnant: state.weeks,
   }),
 }));
-vi.mock('@/hooks/useCycleModel', () => ({ useCycleModel: () => ({ loaded: false, periodRecords: [], prediction: {} }) }));
+vi.mock('@/hooks/useCycleModel', () => ({ useCycleModel: () => ({ loaded: true, periodRecords: [], prediction: { periodFromOvulation: false } }) }));
 vi.mock('@/hooks/useTodaySignals', () => ({ useTodaySignals: () => state.signals }));
 // Heroes read the database themselves; a stub is enough here (heroTrim.test covers their content).
 vi.mock('@/components/dashboard/CycleDialHero', () => ({ default: () => <section data-testid="hero" /> }));

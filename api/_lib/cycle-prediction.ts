@@ -385,7 +385,14 @@ export function computeCyclePrediction({
         ? 'One gap between your period starts was left out of the averages'
         : `${excludedCycles} gaps between your period starts were left out of the averages`;
       const notes: string[] = [];
-      if (longGaps > 0) notes.push('A gap over 60 days can be a missed log, but cycles can genuinely stretch this long in your 40s.');
+      // "In your 40s" only when she is: under 40 (or age unknown) a real gap
+      // this long is a reason to see a doctor, not an expected change.
+      const age = healthContext?.age ?? null;
+      if (longGaps > 0) {
+        notes.push(age !== null && age >= 40
+          ? `A gap over 60 days can be a missed log, but cycles can genuinely stretch this long ${age < 50 ? 'in your 40s' : 'as menopause approaches'}.`
+          : 'A gap over 60 days can be a missed log; if it was real, a gap this long is worth mentioning to your doctor.');
+      }
       if (shortGaps > 0) notes.push('Bleeding less than 18 days after a period can be a double entry; if it was real, bleeding between periods is worth mentioning to your doctor.');
       const msg = `${head} (under 18 or over 60 days). ${notes.join(' ')} You can review your periods in Cycle History.`;
       anomalyMessage = anomalyMessage ? `${anomalyMessage} ${msg}` : msg;

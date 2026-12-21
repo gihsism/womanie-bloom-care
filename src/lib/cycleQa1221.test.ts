@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
 import { computeCyclePhase } from './cycle-phase';
 import { periodLateBy, periodTiming, storedCycleLength, periodDaysUntilWithOvulation } from './periodLate';
 import { cycleQuestion } from './chatSuggestions';
+import { buildPersonalContextBlock, allowedCycleLine } from '../../api/_lib/chat-context';
 import { getCurrentCycleDay, getPredictionMessage } from '@/hooks/useCyclePrediction';
 import { computeCyclePrediction, type CyclePrediction, type PeriodRecord } from '../../api/_lib/cycle-prediction';
 
@@ -15,7 +16,7 @@ describe('AI chat cycle phase (computeCyclePhase)', () => {
   it('a period that has not come on its predicted day is late, not "currently menstruating"', () => {
     // Last start 1 Dec, 28-day cycle: due 29 Dec. On 31 Dec (cycle day 31)
     // the % wrap made it cycle day 3 and told the AI she is menstruating.
-    const r = computeCyclePhase([{ period_start_date: '2026-12-01', cycle_length: 28 }], new Date(2026, 11, 31, 12).getTime());
+    const r = computeCyclePhase([{ period_start_date: '2026-12-01', cycle_length: 28 }], new Date(2026, 11, 31, 12).getTime(), { lifeStage: 'menstrual-cycle' });
     expect(r).not.toBeNull();
     expect(r!.phase).toBe('late');
     expect(r!.daysSinceLastPeriod).toBe(30);
@@ -80,8 +81,8 @@ describe('one rule for "late" (periodTiming)', () => {
     const now = new Date(2026, 11, 31, 9); // 2 days past 1 Dec + 28
     expect(periodTiming('2026-12-01', 28, now)?.lateBy).toBe(2);
     expect(periodTiming('2026-12-01', 28, now, new Date(2027, 0, 3))?.lateBy).toBe(0);
-    // ...but once that day has passed too, she is late again (by the stored rule).
-    expect(periodTiming('2026-12-01', 28, now, new Date(2026, 11, 30))?.lateBy).toBe(2);
+    // Once that day has passed, lateness counts from it (re-review item 2).
+    expect(periodTiming('2026-12-01', 28, now, new Date(2026, 11, 30))?.lateBy).toBe(1);
   });
   it('past 14 days late is stale, not late', () => {
     expect(periodTiming('2026-12-01', 28, new Date(2027, 0, 13))).toEqual({ daysSince: 43, lateBy: 0, stale: true });
@@ -90,7 +91,7 @@ describe('one rule for "late" (periodTiming)', () => {
   it('AI chat, calendar and Home read the same stored length', () => {
     expect(storedCycleLength(32)).toBe(32);
     expect(storedCycleLength(null)).toBe(28);
-    const r = computeCyclePhase([{ period_start_date: '2026-12-01', cycle_length: 32 }], new Date(2027, 0, 4, 9).getTime());
+    const r = computeCyclePhase([{ period_start_date: '2026-12-01', cycle_length: 32 }], new Date(2027, 0, 4, 9).getTime(), { lifeStage: 'menstrual-cycle' });
     expect(r?.phase).toBe('late');
     expect(periodLateBy('2026-12-01', storedCycleLength(32), new Date(2027, 0, 4, 9))).toBe(2);
   });
@@ -99,6 +100,7 @@ describe('one rule for "late" (periodTiming)', () => {
     expect(periodDaysUntilWithOvulation(-2, { periodFromOvulation: true, predictedPeriodStart: new Date(2027, 0, 3) }, now)).toBe(3);
     expect(periodDaysUntilWithOvulation(-2, { periodFromOvulation: false, predictedPeriodStart: new Date(2027, 0, 26) }, now)).toBe(-2);
     expect(periodDaysUntilWithOvulation(null, null, now)).toBeNull();
+    expect(periodDaysUntilWithOvulation(-2, { periodFromOvulation: true, predictedPeriodStart: new Date(2026, 11, 30) }, now)).toBe(-1);
   });
   it('the prediction flags a period worked out from this cycle\'s LH surge', () => {
     // 28-day cycles; this cycle (started 1 Dec) had its first positive LH on 25 Dec (late ovulation, 26 Dec).
@@ -193,11 +195,21 @@ describe('prediction window (false certainty)', () => {
 
   // Medical review 2026-12-21 (B2): both can be real, not just a logging slip.
   it('a gap over 60 days is not called a logging mistake: cycles can stretch this long in the 40s', () => {
-    const p = computeCyclePrediction({ periodRecords: starts('2026-01-01', [28, 70, 28, 28]), daySignals: {} }, NOW);
+    const p = computeCyclePrediction({ periodRecords: starts('2026-01-01', [28, 70, 28, 28]), daySignals: {}, healthContext: ctx({ age: 44 }) }, NOW);
     expect(p.anomalyMessage).toMatch(/^One gap between your period starts was left out/);
     expect(p.anomalyMessage).toMatch(/can be a missed log, but cycles can genuinely stretch this long in your 40s/);
     expect(p.anomalyMessage).not.toMatch(/bleeding between periods/);
     expect(p.anomalyMessage).not.toMatch(/logged incorrectly|logged twice/);
+  });
+
+  it('under 40 (or age unknown) a real gap over 60 days is worth mentioning to the doctor, no "40s"', () => {
+    for (const age of [32, null]) {
+      const p = computeCyclePrediction({ periodRecords: starts('2026-01-01', [28, 70, 28, 28]), daySignals: {}, healthContext: ctx({ age }) }, NOW);
+      expect(p.anomalyMessage).toMatch(/A gap over 60 days can be a missed log; if it was real, a gap this long is worth mentioning to your doctor\./);
+      expect(p.anomalyMessage).not.toMatch(/40s/);
+    }
+    const p55 = computeCyclePrediction({ periodRecords: starts('2026-01-01', [28, 70, 28, 28]), daySignals: {}, healthContext: ctx({ age: 55 }) }, NOW);
+    expect(p55.anomalyMessage).toMatch(/stretch this long as menopause approaches/);
   });
 
   it('bleeding under 18 days apart: may be a double entry, otherwise worth mentioning to the doctor', () => {
@@ -216,3 +228,60 @@ describe('prediction window (false certainty)', () => {
 
 // keep the type import used
 export type _P = CyclePrediction;
+
+// Re-review blocker (2026-12-21): "late" / "no period logged" only in the
+// cycle stages, client and server, and nothing after 90 days.
+describe('AI chat late lines by stage', () => {
+  const at = (y: number, m: number, d: number) => new Date(y, m, d, 9).getTime();
+  const p = [{ period_start_date: '2026-12-01', cycle_length: 28 }];
+  it('late (2 days): menstrual-cycle and conception only', () => {
+    for (const st of ['menstrual-cycle', 'conception']) expect(computeCyclePhase(p, at(2026, 11, 31), { lifeStage: st })?.phase).toBe('late');
+    for (const st of ['menopause', 'contraception', 'ivf', 'pre-menstrual', 'post-menopause', null]) {
+      expect(computeCyclePhase(p, at(2026, 11, 31), { lifeStage: st })).toBeNull();
+    }
+  });
+  it('no period logged (43 days): cycle stages only', () => {
+    expect(computeCyclePhase(p, at(2027, 0, 13), { lifeStage: 'menstrual-cycle' })?.phase).toBe('no-recent-period');
+    for (const st of ['menopause', 'contraception', 'ivf', null]) expect(computeCyclePhase(p, at(2027, 0, 13), { lifeStage: st })).toBeNull();
+  });
+  it('nothing at all after 90 days, even in the cycle stages', () => {
+    expect(computeCyclePhase(p, at(2027, 1, 27), { lifeStage: 'menstrual-cycle' })?.phase).toBe('no-recent-period'); // 88 days
+    expect(computeCyclePhase(p, at(2027, 2, 2), { lifeStage: 'menstrual-cycle' })).toBeNull(); // 91 days
+  });
+  it('an on-time phase is still sent in other stages (unchanged)', () => {
+    expect(computeCyclePhase(p, at(2026, 11, 10), { lifeStage: 'contraception' })?.phase).toBe('follicular');
+  });
+  it('a period this cycle\'s ovulation moved later is not "late" for the AI either', () => {
+    const r = computeCyclePhase(p, at(2026, 11, 31), { lifeStage: 'menstrual-cycle', periodFromOvulation: new Date(2027, 0, 3) });
+    expect(r?.phase).not.toBe('late');
+    expect(r?.daysToNextPeriod).toBe(3);
+    const r2 = computeCyclePhase(p, at(2026, 11, 31), { lifeStage: 'menstrual-cycle', periodFromOvulation: new Date(2026, 11, 30) });
+    expect(r2?.phase).toBe('late');
+    expect(r2?.summary).toMatch(/predicted 1 day ago/);
+  });
+});
+
+describe('server gate for late lines (chat-context)', () => {
+  const late = 'Cycle day 31; next period was predicted 2 days ago (~28-day cycle) and has not been logged yet';
+  const stale = 'No period logged for 43 days (stored cycle ~28 days); she may be late or may have stopped logging';
+  const block = (line: string, stage: string | null) => buildPersonalContextBlock({ cyclePhase: line }, stage);
+  it('sends them in the cycle stages (and their old aliases)', () => {
+    for (const st of ['menstrual-cycle', 'conception', 'ttc', 'regular-cycle']) {
+      expect(block(late, st)).toContain(late);
+      expect(block(stale, st)).toContain(stale);
+    }
+  });
+  it('drops them in every other stage and when the stage is unknown', () => {
+    for (const st of ['menopause', 'perimenopause', 'contraception', 'ivf', null]) {
+      expect(block(late, st)).toBe('');
+      expect(block(stale, st)).toBe('');
+    }
+  });
+  it('drops "no period logged" from 90 days', () => {
+    expect(block('No period logged for 90 days (stored cycle ~28 days); x', 'menstrual-cycle')).toBe('');
+    expect(allowedCycleLine('No period logged for 89 days (stored cycle ~28 days)', 'menstrual-cycle')).toBe(true);
+  });
+  it('ordinary phase lines pass as before', () => {
+    expect(block('Cycle day 9 of ~28, follicular phase, next period predicted in ~20 days', 'contraception')).toContain('follicular');
+  });
+});

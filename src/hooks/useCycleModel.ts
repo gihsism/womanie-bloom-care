@@ -14,34 +14,41 @@ import { useCyclePrediction, type DaySignal, type PeriodRecord } from './useCycl
 /** `enabled` false (Home outside the cycle stages): nothing is loaded. */
 export function useCycleModel(enabled = true) {
   const { user } = useAuth();
-  const healthContext = useUserHealthContext();
+  const healthContext = useUserHealthContext(enabled);
   const [periodRecords, setPeriodRecords] = useState<PeriodRecord[]>([]);
   const [daySignals, setDaySignals] = useState<Record<string, DaySignal>>({});
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     if (!user || !enabled) return;
-    const [{ data: periods }, { data: signals }] = await Promise.all([
-      db.from('period_tracking').select('id, period_start_date, period_end_date, cycle_length')
-        .eq('user_id', user.id).order('period_start_date', { ascending: false }),
-      db.from('daily_health_signals').select('signal_date, symptoms, intercourse, mood, discharge, notes')
-        .eq('user_id', user.id).gte('signal_date', format(subDays(new Date(), 400), 'yyyy-MM-dd')),
-    ]);
-    setPeriodRecords(((periods as PeriodRecord[] | null) ?? []).map(p => ({ ...p, period_start_date: String(p.period_start_date).slice(0, 10), period_end_date: p.period_end_date ? String(p.period_end_date).slice(0, 10) : null })));
-    const map: Record<string, DaySignal> = {};
-    for (const s of (signals as Array<{ signal_date: string; symptoms: string[] | null; intercourse: unknown; mood: string[] | null; discharge: string | null; notes: string | null }> | null) ?? []) {
-      const date = String(s.signal_date).slice(0, 10);
-      map[date] = {
-        date,
-        symptoms: s.symptoms || [],
-        intercourse: (s.intercourse as DaySignal['intercourse']) || [],
-        mood: s.mood || [],
-        discharge: s.discharge || 'none',
-        notes: s.notes || '',
-      };
+    try {
+      const [{ data: periods }, { data: signals }] = await Promise.all([
+        db.from('period_tracking').select('id, period_start_date, period_end_date, cycle_length')
+          .eq('user_id', user.id).order('period_start_date', { ascending: false }),
+        db.from('daily_health_signals').select('signal_date, symptoms, intercourse, mood, discharge, notes')
+          .eq('user_id', user.id).gte('signal_date', format(subDays(new Date(), 400), 'yyyy-MM-dd')),
+      ]);
+      setPeriodRecords(((periods as PeriodRecord[] | null) ?? []).map(p => ({ ...p, period_start_date: String(p.period_start_date).slice(0, 10), period_end_date: p.period_end_date ? String(p.period_end_date).slice(0, 10) : null })));
+      const map: Record<string, DaySignal> = {};
+      for (const s of (signals as Array<{ signal_date: string; symptoms: string[] | null; intercourse: unknown; mood: string[] | null; discharge: string | null; notes: string | null }> | null) ?? []) {
+        const date = String(s.signal_date).slice(0, 10);
+        map[date] = {
+          date,
+          symptoms: s.symptoms || [],
+          intercourse: (s.intercourse as DaySignal['intercourse']) || [],
+          mood: s.mood || [],
+          discharge: s.discharge || 'none',
+          notes: s.notes || '',
+        };
+      }
+      setDaySignals(map);
+    } catch (e) {
+      // A failed read falls back to the stored length (callers check
+      // periodRecords); it must not leave Home waiting for `loaded`.
+      console.error('useCycleModel: load failed', e);
+    } finally {
+      setLoaded(true);
     }
-    setDaySignals(map);
-    setLoaded(true);
   }, [user, enabled]);
 
   useEffect(() => { load(); return onHealthDataChange(load); }, [load]);

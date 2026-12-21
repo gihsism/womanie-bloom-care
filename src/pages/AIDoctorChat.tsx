@@ -21,6 +21,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { db } from '@/integrations/db/client';
 import { computeCyclePhase } from '@/lib/cycle-phase';
+import { useCycleModel } from '@/hooks/useCycleModel';
+import { LATE_PERIOD_STAGES } from '@/lib/periodLate';
+import { normalizeLifeStage } from '@/lib/lifeStage';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import { NO_REMOTE_IMAGES, tablesToLists } from '@/lib/safeMarkdown';
@@ -351,6 +354,14 @@ export default function AIDoctorChat() {
   // Recent periods, used only to derive a coarse current-cycle-phase
   // line for the chat context. computeCyclePhase stays silent when the
   // data is stale or implausible, so this is safe to load opportunistically.
+  // Her stage (from the medical context line) gates "late"; the cycle model
+  // (cycle stages only) tells whether this cycle's ovulation moved her
+  // period, so the AI agrees with Home and the calendar (QA 2026-12-21).
+  const rawChatStage = medicalContext?.match(/Life stage: ([\w-]+)/)?.[1] ?? null;
+  const chatStage = rawChatStage ? normalizeLifeStage(rawChatStage) : null;
+  const cycleModel = useCycleModel(LATE_PERIOD_STAGES.includes(chatStage ?? ''));
+  const periodFromOvulation = cycleModel.loaded && cycleModel.prediction.periodFromOvulation ? cycleModel.prediction.predictedPeriodStart : null;
+  const cyclePhaseOpts = { lifeStage: chatStage, periodFromOvulation };
   const [recentPeriods, setRecentPeriods] = useState<{ period_start_date: string; cycle_length: number | null }[]>([]);
   useEffect(() => {
     if (!user) return;
@@ -636,7 +647,7 @@ export default function AIDoctorChat() {
     const stageNow = medicalContext?.match(/Life stage: ([\w-]+)/)?.[1] ?? null;
     const cyclePhase =
       postpartumWeeks === null && stageNow !== 'pregnancy' && stageNow !== 'postpartum'
-        ? (computeCyclePhase(recentPeriods, Date.now())?.summary ?? null)
+        ? (computeCyclePhase(recentPeriods, Date.now(), cyclePhaseOpts)?.summary ?? null)
         : null;
 
     const personalContext = healthContext.loaded
@@ -944,7 +955,7 @@ export default function AIDoctorChat() {
     pregnancyWeek: preg?.week ?? null,
     postpartumWeeks: lifeStage === 'postpartum' && user ? readPostpartumWeeks(user.id) : null,
     ivfPhase: lifeStage === 'ivf' ? starterInfo.ivfPhase : null,
-    cyclePhase: computeCyclePhase(recentPeriods, Date.now())?.phase ?? null,
+    cyclePhase: computeCyclePhase(recentPeriods, Date.now(), cyclePhaseOpts)?.phase ?? null,
     flaggedLabs: starterInfo.flaggedLabs,
   });
 

@@ -64,12 +64,13 @@ export interface PeriodTiming {
 }
 
 /**
- * Where she is against her expected period, in local calendar days: last
- * logged start + stored cycle length (storedCycleLength). `periodFromOvulation`
- * is the next start the prediction worked out from an ovulation found in
- * this cycle's LH / temperature logs (CyclePrediction.periodFromOvulation):
- * while that is today or later she is not late, a late ovulation moved
- * the period (QA 2026-12-21). null for an unreadable start.
+ * Where she is against her expected period, in local calendar days. The
+ * expected start is last logged start + stored cycle length
+ * (storedCycleLength), or, when given, `periodFromOvulation`: the start the
+ * prediction worked out from an ovulation found in this cycle's LH /
+ * temperature logs (CyclePrediction.periodFromOvulation). A late ovulation
+ * moves the period, so lateness then counts from that day, also once it
+ * has passed (QA 2026-12-21). null for an unreadable start.
  */
 export function periodTiming(
   lastStart: string,
@@ -80,10 +81,7 @@ export function periodTiming(
   const start = localDay(lastStart);
   if (!start || !(cycleLength > 0)) return null;
   const daysSince = differenceInCalendarDays(now, start);
-  if (periodFromOvulation && differenceInCalendarDays(periodFromOvulation, now) >= 0) {
-    return { daysSince, lateBy: 0, stale: false };
-  }
-  const due = daysSince - cycleLength;
+  const due = periodFromOvulation ? differenceInCalendarDays(now, periodFromOvulation) : daysSince - cycleLength;
   const stale = due > MAX_LATE_DAYS;
   return { daysSince, lateBy: due > 0 && !stale ? due : 0, stale };
 }
@@ -102,9 +100,9 @@ export function periodLateBy(lastStart: string | null | undefined, cycleLength: 
 /**
  * Home's days-to-period (Today row, this card, PMS row): the stored-length
  * count, unless the prediction moved the period from an ovulation found in
- * this cycle and that day is today or later; then it counts to that day, as
- * the dial and the calendar do (periodTiming), so none says "late" while
- * the others show a period still to come (QA 2026-12-21).
+ * this cycle; then it counts to (or, once passed, from) that day, as the
+ * dial, the calendar and the AI chat do (periodTiming), so none says "late"
+ * while the others show a period still to come (QA 2026-12-21).
  */
 export function periodDaysUntilWithOvulation(
   storedDaysUntil: number | null | undefined,
@@ -112,9 +110,16 @@ export function periodDaysUntilWithOvulation(
   now = new Date(),
 ): number | null {
   if (storedDaysUntil == null) return null;
-  if (prediction?.periodFromOvulation) {
-    const d = differenceInCalendarDays(prediction.predictedPeriodStart, now);
-    if (d >= 0) return d;
-  }
+  if (prediction?.periodFromOvulation) return differenceInCalendarDays(prediction.predictedPeriodStart, now);
   return storedDaysUntil;
 }
+
+/** Stages where "late" / "no period logged" is sent and shown: tracking a cycle or trying to conceive. */
+export const LATE_PERIOD_STAGES: readonly string[] = ['menstrual-cycle', 'conception'];
+
+/**
+ * After this many days without a logged period the AI chat gets no cycle
+ * line at all: FIGO System 1 counts 90 days without bleeding as absent
+ * periods, and past that an old log says nothing about today.
+ */
+export const NO_PERIOD_LINE_MAX_DAYS = 90;

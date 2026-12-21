@@ -33,11 +33,12 @@ describe('CycleDialHero when the period is late', () => {
     expect(screen.queryByText(/Next period in/)).toBeNull();
   });
 
-  it('does not wrap round to day 2 before the prediction has loaded', () => {
+  it('does not wrap round to day 2 before the prediction has loaded, and does not flash "late" yet', () => {
     model.value = { loaded: false, periodRecords: [], prediction: {} };
     show();
     expect(screen.getByRole('heading', { level: 2 }).textContent?.trim()).toBe('Day 30');
-    expect(screen.getByText(/1 day late/)).toBeTruthy();
+    // An ovulation found this cycle may move the period: "late" waits for the prediction (QA 2026-12-21).
+    expect(screen.queryByText(/late/)).toBeNull();
   });
 
   // Live (QA 2026-12-02, 04:00): on the due day itself the hero said
@@ -88,5 +89,16 @@ describe('CycleDialHero when the period is late', () => {
     show();
     expect(screen.queryByText(/late\?/)).toBeNull();
     expect(screen.getByText(/Next period in 3 days/)).toBeTruthy();
+  });
+
+  it('a window wider than ±1 day is shown as a range, not one date', () => {
+    vi.setSystemTime(new Date(2026, 10, 20, 12, 0)); // day 17 of 4 Nov + 28
+    model.value = {
+      loaded: true,
+      periodRecords: [{ period_start_date: '2026-11-04' }],
+      prediction: { predictedPeriodStart: new Date(2026, 11, 2), predictedOvulationDate: new Date(2026, 10, 18), averageCycleLength: 28, averagePeriodLength: 5, periodFromOvulation: false, isRegular: true, confidenceWindow: 3 },
+    };
+    show();
+    expect(screen.getByText('Next period in about 12 days, between 29 Nov-5 Dec.')).toBeTruthy();
   });
 });

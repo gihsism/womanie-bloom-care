@@ -1,4 +1,5 @@
-import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
+import { WEEKDAY_DAY_MONTH_FMT, formatDayRange } from '@/lib/dateFormat';
+import { predictionIsOneDay } from '@/hooks/useCyclePrediction';
 import { differenceInDays, format } from 'date-fns';
 import { cycleDial } from '@/lib/bodyMap';
 import type { useCycleModel } from '@/hooks/useCycleModel';
@@ -75,6 +76,9 @@ export default function CycleDialHero({
     );
   }
   const late = lateBy > 0 || dueToday;
+  // Not "late" until her full prediction has loaded: an ovulation found this
+  // cycle may have moved the period, and "late" must not flash up first.
+  const waiting = late && !loaded;
   const dialLen = late ? cycleLength : len;
   const dialNow = late ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - lateBy - 1) : now;
   const d = cycleDial(late ? lastPeriodStart : start, dialLen, dialNow, usable ? Math.min(p.averagePeriodLength, 8) : 5, late ? undefined : ovuDay);
@@ -87,7 +91,11 @@ export default function CycleDialHero({
 
   const inDays = (n: number) => (n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
   const toFertileEnd = d.fertileEnd - d.day;
-  const sentence = dueToday
+  // A window wider than ±1 day (irregular, labs, age) is a range, as on the calendar.
+  const w = usable && !predictionIsOneDay(p) ? p.confidenceWindow : 0;
+  const sentence = waiting
+    ? ''
+    : dueToday
     ? 'Period likely today. Log it if it started.'
     : late
     ? `Period ${lateBy} day${lateBy === 1 ? '' : 's'} late? Log it if it started.`
@@ -95,6 +103,8 @@ export default function CycleDialHero({
     ? `Your fertile window ends ${inDays(toFertileEnd)}.`
     : ttc && d.daysToFertile != null
       ? `Your fertile window starts ${inDays(d.daysToFertile)}.`
+      : w > 0
+      ? `Next period ${d.daysToPeriod <= 1 ? 'about now' : `in about ${d.daysToPeriod} days`}, between ${formatDayRange(new Date(d.nextPeriod.getFullYear(), d.nextPeriod.getMonth(), d.nextPeriod.getDate() - w), new Date(d.nextPeriod.getFullYear(), d.nextPeriod.getMonth(), d.nextPeriod.getDate() + w))}.`
       : `Next period ${inDays(d.daysToPeriod)}, around ${format(d.nextPeriod, WEEKDAY_DAY_MONTH_FMT)}.`;
 
   return (
@@ -107,7 +117,7 @@ export default function CycleDialHero({
 
       <div className="relative mx-auto mt-2 w-full max-w-[240px]" style={{ aspectRatio: '320 / 285' }}>
         <svg viewBox="0 0 320 285" className="absolute inset-0 h-full w-full" role="img"
-          aria-label={late ? `Cycle day ${L + lateBy + 1}. ${sentence}` : `Cycle day ${d.day} of ${L}. ${phase.name}. Next period in ${d.daysToPeriod} days.`}>
+          aria-label={late ? `Cycle day ${L + lateBy + 1}.${sentence ? ` ${sentence}` : ''}` : `Cycle day ${d.day} of ${L}. ${phase.name}. Next period in ${d.daysToPeriod} days.`}>
           <defs>
             <radialGradient id="cd-glow" cx=".5" cy=".5" r=".55">
               <stop offset="0" stopColor="hsl(var(--primary))" stopOpacity=".13" />
@@ -131,7 +141,7 @@ export default function CycleDialHero({
           <circle cx={today.x} cy={today.y} r="20" fill="none" stroke="hsl(var(--primary))" strokeWidth=".6" opacity=".45" />
           {/* centre: the phase in plain words (the day number is in the heading) */}
           <foreignObject x={CX - 70} y={CY - 30} width="140" height="60">
-            <p className="h-full flex items-center justify-center text-center text-[13px] leading-snug text-muted-foreground">{late ? 'Period expected' : phase.name}</p>
+            <p className="h-full flex items-center justify-center text-center text-[13px] leading-snug text-muted-foreground">{waiting ? '' : late ? 'Period expected' : phase.name}</p>
           </foreignObject>
         </svg>
       </div>

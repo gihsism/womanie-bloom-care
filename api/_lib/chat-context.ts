@@ -24,6 +24,25 @@ type Row = Record<string, unknown>;
  */
 export const STAGES_WITHOUT_CYCLE_PHASE = new Set(['pregnancy', 'postpartum', 'pre-menstrual', 'post-menopause']);
 
+/**
+ * "Late" and "no period logged" cycle lines (src/lib/cycle-phase.ts) only
+ * reach the model in the stages where a monthly period is expected. In
+ * perimenopause / menopause, with contraception (a hormonal IUD can stop
+ * periods) or in IVF a missing period is no news, and an unknown stage
+ * gets none either. A "no period logged" line older than 90 days is
+ * dropped everywhere (QA 2026-12-21, medical review).
+ */
+// Older profiles may still hold an alias (src/lib/lifeStage.ts).
+export const STAGES_WITH_LATE_PERIOD = new Set(['menstrual-cycle', 'conception', 'regular-cycle', 'menstrual', 'cycle', 'trying-to-conceive', 'ttc']);
+const LATE_LINE = /has not been logged yet|^No period logged for/i;
+
+export function allowedCycleLine(line: string, stage: string): boolean {
+  if (!LATE_LINE.test(line)) return true;
+  if (!STAGES_WITH_LATE_PERIOD.has(stage.trim().toLowerCase())) return false;
+  const days = /^No period logged for (\d+) days/i.exec(line);
+  return !(days && Number(days[1]) >= 90);
+}
+
 /** Doctor notes are copied in full up to this many characters each. */
 export const DOCTOR_NOTE_MAX_CHARS = 800;
 
@@ -72,6 +91,7 @@ export function buildPersonalContextBlock(personalContext: unknown, lifeStage: s
   const cyclePhase = typeof pc.cyclePhase === 'string'
     && postpartumWeeks === null
     && !STAGES_WITHOUT_CYCLE_PHASE.has(stage)
+    && allowedCycleLine(pc.cyclePhase, stage)
     ? pc.cyclePhase.slice(0, 200)
     : null;
   if (cyclePhase) lines.push(`Cycle: ${cyclePhase}`);

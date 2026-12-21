@@ -24,13 +24,13 @@ describe('computeCyclePhase', () => {
   });
 
   it('up to 14 days past the expected start she is late', () => {
-    const r = computeCyclePhase([periodStartingDaysAgo(40, 28)], NOW);
+    const r = computeCyclePhase([periodStartingDaysAgo(40, 28)], NOW, { lifeStage: 'menstrual-cycle' });
     expect(r?.phase).toBe('late');
     expect(r?.summary).toMatch(/predicted 12 days ago/);
   });
 
   it('more than 14 days late: "No period logged for N days", no phase from a wrapped prediction', () => {
-    const r = computeCyclePhase([periodStartingDaysAgo(43, 28)], NOW);
+    const r = computeCyclePhase([periodStartingDaysAgo(43, 28)], NOW, { lifeStage: 'menstrual-cycle' });
     expect(r?.phase).toBe('no-recent-period');
     expect(r?.summary).toMatch(/^No period logged for 43 days/);
     expect(r?.summary).not.toMatch(/next period predicted in/);

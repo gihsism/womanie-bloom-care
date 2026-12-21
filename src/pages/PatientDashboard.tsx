@@ -99,9 +99,13 @@ const PatientDashboard = () => {
   // cycle is not "late" anywhere on Home (QA 2026-12-21).
   const cycleStage = mode === 'menstrual-cycle' || mode === 'conception';
   const cycleModel = useCycleModel(cycleStage);
-  const signals = cycleStage && cycleModel.loaded
-    ? { ...rawSignals, periodDaysUntil: periodDaysUntilWithOvulation(rawSignals.periodDaysUntil, cycleModel.prediction) }
-    : rawSignals;
+  // Until it has loaded, no "late" row or card (it could vanish a moment later).
+  const rawPd = rawSignals.periodDaysUntil;
+  const signals = !cycleStage
+    ? rawSignals
+    : cycleModel.loaded
+      ? { ...rawSignals, periodDaysUntil: periodDaysUntilWithOvulation(rawPd, cycleModel.prediction) }
+      : { ...rawSignals, periodDaysUntil: rawPd != null && rawPd < 0 ? null : rawPd };
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const go = useGo(setSheet);
   const logSheetMounted = useOnceTrue(sheet !== null);

@@ -11,7 +11,9 @@
 // from a prediction she has not confirmed: a stale or invented phase sent
 // to a medical assistant is worse than none (QA 2026-12-21).
 
-import { periodTiming, storedCycleLength } from './periodLate';
+import { differenceInCalendarDays } from 'date-fns';
+import { localDay } from './localDay';
+import { LATE_PERIOD_STAGES, NO_PERIOD_LINE_MAX_DAYS, periodTiming, storedCycleLength } from './periodLate';
 
 export interface PeriodInput {
   period_start_date: string;
@@ -61,9 +63,17 @@ const PHASE_NOTE: Record<CyclePhase, string> = {
  *
  * Returns null when no reliable prediction can be made.
  */
+export interface CyclePhaseOptions {
+  /** Her life stage. "Late" and "no period logged" only for 'menstrual-cycle' / 'conception'. */
+  lifeStage?: string | null;
+  /** CyclePrediction.predictedPeriodStart when periodFromOvulation: the period this cycle's ovulation points to. */
+  periodFromOvulation?: Date | null;
+}
+
 export function computeCyclePhase(
   periods: PeriodInput[],
   nowMs: number,
+  { lifeStage = null, periodFromOvulation = null }: CyclePhaseOptions = {},
 ): CyclePhaseResult | null {
   if (!periods || periods.length === 0) return null;
 
@@ -74,7 +84,11 @@ export function computeCyclePhase(
   // The same stored length Home and the cycle calendar read "late" from
   // (storedCycleLength: 15-90 days, else 28), so the three cannot disagree
   // (QA 2026-12-21).
-  const cycleLength = storedCycleLength(sorted[0].cycle_length);
+  // A period this cycle's ovulation moved later is the expected one, as on
+  // Home and the calendar (lib/periodLate.ts).
+  const lastStart = localDay(sorted[0].period_start_date);
+  const fromOvLen = lastStart && periodFromOvulation ? differenceInCalendarDays(periodFromOvulation, lastStart) : null;
+  const cycleLength = fromOvLen != null && fromOvLen >= 15 && fromOvLen <= 90 ? fromOvLen : storedCycleLength(sorted[0].cycle_length);
   // Local calendar days, not ms to UTC midnight (QA 2026-12-21): that put
   // the cycle day one behind after local midnight east of UTC and one
   // ahead in the evening west of it.
@@ -83,6 +97,14 @@ export function computeCyclePhase(
   const daysSinceLastPeriod = timing.daysSince;
   // Future-dated or absurd input → bail.
   if (daysSinceLastPeriod < 0) return null;
+  // "Late" and "no period logged" only where a monthly period is expected
+  // (tracking, trying to conceive). In perimenopause, on a hormonal IUD or
+  // in IVF a missing period is no news and the line would mislead; the
+  // server enforces the same (api/_lib/chat-context.ts). After 90 days
+  // nothing at all (QA 2026-12-21).
+  const pastExpected = timing.stale || daysSinceLastPeriod >= cycleLength;
+  if (pastExpected && !LATE_PERIOD_STAGES.includes(lifeStage ?? '')) return null;
+  if (daysSinceLastPeriod >= NO_PERIOD_LINE_MAX_DAYS) return null;
 
   // More than 14 days past the expected start: say so plainly rather than
   // invent a phase from a wrapped prediction (she may also have stopped logging).
