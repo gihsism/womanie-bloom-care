@@ -8,7 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format, formatDistanceToNowStrict, parseISO } from 'date-fns';
 import { MIN_PERIODS_FOR_REGULAR, straw10Stage, type Straw10Stage } from '@/lib/straw10Stage';
-import { POST_MENOPAUSE_BLEED_TEXT } from '@/lib/bodyMap';
+import { HRT_BLEED_TEXT, POST_MENOPAUSE_BLEED_TEXT, UNDER_40_TEXT } from '@/lib/bodyMap';
+import { useMedicineContext } from '@/hooks/useMedicineContext';
 import { Flower2, Info, MessageCircle } from 'lucide-react';
 
 // STRAW+10 staging estimator for menopausal-mode users.
@@ -66,6 +67,24 @@ const STAGE_DESCRIPTION: Record<Stage, { label: string; body: string }> = {
     label: 'Period in the last 12 months',
     body: POST_MENOPAUSE_BLEED_TEXT,
   },
+  // Medical review 2026-12-21 B2: on the Menopause page a long gap may be a break in logging.
+  'gap-bleed': {
+    label: 'Period after a long gap',
+    body: 'If you really had no period for 12 months before this one, this counts as bleeding after menopause and should be checked by your doctor soon.',
+  },
+  // B1: an expected withdrawal bleed on HRT is not the red flag.
+  'bleed-on-hrt': {
+    label: 'Bleeding on HRT',
+    body: HRT_BLEED_TEXT,
+  },
+  contraception: {
+    label: 'Stage unclear',
+    body: 'Your contraception can change or stop your bleeding, so your logged periods cannot show your stage.',
+  },
+  'see-doctor': {
+    label: 'Worth seeing your doctor',
+    body: UNDER_40_TEXT,
+  },
   unknown: {
     label: 'Stage unclear',
     body: 'Log at least one period (even an estimated date) so we can stage it. Lab results like FSH help refine the estimate.',
@@ -81,6 +100,7 @@ interface PerimenopauseStageCardProps {
 export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardProps) {
   const { user } = useAuth();
   const ctx = useUserHealthContext();
+  const { onHrt, contraception } = useMedicineContext();
   const navigate = useNavigate();
   const [periodRecords, setPeriodRecords] = useState<Array<{
     period_start_date: string;
@@ -104,8 +124,8 @@ export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardP
 
   // Stage classification: src/lib/straw10Stage.ts (tested there).
   const result = useMemo(
-    () => straw10Stage(periodRecords, { menopausalFsh: !!ctx.menopausalFsh, mode }),
-    [periodRecords, ctx.menopausalFsh, mode],
+    () => straw10Stage(periodRecords, { menopausalFsh: !!ctx.menopausalFsh, mode, onHrt, contraception, age: ctx.age }),
+    [periodRecords, ctx.menopausalFsh, mode, onHrt, contraception, ctx.age],
   );
 
   if (mode !== 'menopause' && mode !== 'post-menopause') return null;

@@ -8,6 +8,8 @@ import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { format, subDays } from 'date-fns';
 import { hotFlashTrend, lastPeriodTracker } from '@/lib/menopauseTracker';
+import { useMedicineContext } from '@/hooks/useMedicineContext';
+import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { onHealthDataChange } from '@/lib/data-events';
 import ScreeningTracker from './ScreeningTracker';
 import {
@@ -139,6 +141,9 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
   const navigate = useNavigate();
   const userId = user?.id;
   const scope = isPostMenopause ? 'post' : 'meno';
+  // Contraception and age decide whether 12 months confirm menopause (medical review 2026-12-21).
+  const { contraception } = useMedicineContext();
+  const { age } = useUserHealthContext();
   const [trackedSymptoms, setTrackedSymptoms] = useState<Set<string>>(new Set());
   const [activeSection, setActiveSection] = useState<string | null>('symptoms');
   const [currentMythIndex, setCurrentMythIndex] = useState(0);
@@ -302,12 +307,12 @@ export default function MenopauseDashboard({ isPostMenopause = false, onNavigate
           menopause, so we surface progress toward it explicitly. */}
       {!isPostMenopause && !withHero && periodLoaded && lastPeriodStart && (() => {
         // src/lib/menopauseTracker.ts: local days, the STRAW+10 60-day line.
-        const tracker = lastPeriodTracker(lastPeriodStart);
+        const tracker = lastPeriodTracker(lastPeriodStart, new Date(), { age, contraception });
         if (!tracker) return null;
         const { daysSince, stageName, stageDescription } = tracker;
         const monthsSince = daysSince / 30.44;
         const stageTone = tracker.stage === 'reached' ? 'border-border bg-muted/40'
-          : tracker.stage === 'late' ? 'border-primary/25 bg-primary/5'
+          : tracker.stage === 'late' || tracker.stage === 'unconfirmed' ? 'border-primary/25 bg-primary/5'
           : 'border-border bg-card';
         const progressPct = Math.min((daysSince / 365) * 100, 100);
         return (

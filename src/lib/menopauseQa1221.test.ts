@@ -40,9 +40,10 @@ describe('#2 STRAW+10 -1 = an interval of amenorrhoea of 60+ days, including the
 });
 
 describe('#3 a bleed after 12+ months without a period is bleeding after menopause', () => {
-  it('Menopause page: 13-month gap, then a bleed 20 days ago → recent-bleed, not regular / too few', () => {
+  // Medical review B2: on the Menopause page it is 'gap-bleed' (the gap may be a break in logging).
+  it('Menopause page: 13-month gap, then a bleed 20 days ago → gap-bleed, not regular / too few', () => {
     const r = straw10Stage([day(500), day(472), day(444), day(20)], meno);
-    expect(r.stage).toBe('recent-bleed');
+    expect(r.stage).toBe('gap-bleed');
     expect(r.rationale).toMatch(/after 13 months without one/);
   });
   it('After menopause page: a recent period is the bleed message even when the logs look irregular', () => {

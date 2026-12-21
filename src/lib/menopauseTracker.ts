@@ -15,25 +15,36 @@
 import { differenceInCalendarDays } from 'date-fns';
 import { localDay } from './localDay';
 import { LATE_TRANSITION_GAP_DAYS } from './straw10Stage';
+import { CONTRACEPTION_GAP_TEXT, lastPeriodMonths, menopauseConfirmation } from './bodyMap';
 
 export interface LastPeriodTracker {
   daysSince: number;
-  stage: 'reached' | 'late' | 'cycling';
+  stage: 'reached' | 'unconfirmed' | 'late' | 'cycling';
   stageName: string;
   stageDescription: string;
 }
 
-export function lastPeriodTracker(lastStart: string | null | undefined, now = new Date()): LastPeriodTracker | null {
+export function lastPeriodTracker(
+  lastStart: string | null | undefined,
+  now = new Date(),
+  who: { age?: number | null; contraception?: string | null } = {},
+): LastPeriodTracker | null {
   const start = localDay(lastStart);
   if (!start) return null;
   const daysSince = Math.max(0, differenceInCalendarDays(now, start));
-  if (daysSince >= 365) {
+  // One 12-month rule with Home and the STRAW+10 card: calendar months (review point 4).
+  if ((lastPeriodMonths(lastStart, now) ?? 0) >= 12) {
+    const conf = menopauseConfirmation(who);
+    if (!conf.reached) {
+      return { daysSince, stage: 'unconfirmed', stageName: '12 months without a period', stageDescription: conf.note ?? '' };
+    }
     return {
       daysSince, stage: 'reached', stageName: 'Menopause reached',
-      stageDescription: 'Twelve months without a period is the clinical definition of menopause, if you have had no period since (not just none logged). You may want to update your life-stage mode to After menopause.',
+      stageDescription: `Twelve months without a period is the clinical definition of menopause, if you have had no period since (not just none logged). You may want to update your life-stage mode to After menopause.${conf.note ? ` ${conf.note}` : ''}`,
     };
   }
   if (daysSince >= LATE_TRANSITION_GAP_DAYS) {
+    if (who.contraception) return { daysSince, stage: 'unconfirmed', stageName: 'Stage unclear', stageDescription: CONTRACEPTION_GAP_TEXT };
     return {
       daysSince, stage: 'late', stageName: 'Late perimenopause',
       stageDescription: '60 days or more since your last period: in STRAW+10 terms the late menopausal transition, which usually lasts 1–3 years. Hot flushes, sleep and mood changes are common now.',

@@ -4,7 +4,9 @@ import { format, subDays } from 'date-fns';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
-import { hotFlushes, lastPeriodMonths, postMenopauseBleed, POST_MENOPAUSE_BLEED_TEXT } from '@/lib/bodyMap';
+import { hotFlushes, lastPeriodMonths, menopauseConfirmation, postMenopauseBleed, postMenopauseBleedText } from '@/lib/bodyMap';
+import { useMedicineContext } from '@/hooks/useMedicineContext';
+import { useUserHealthContext } from '@/hooks/useUserHealthContext';
 import { DetailsLink } from '@/components/dashboard/HomeBlocks';
 
 // Version 8 "body map" hero for menopause and after: the same sculpted
@@ -19,6 +21,9 @@ const H = 520;
 
 export default function MenopauseBodyMap({ mode }: { name?: string | null; mode: string }) {
   const { user } = useAuth();
+  // HRT / hormonal contraception and age change the bleeding and 12-month texts (medical review 2026-12-21).
+  const { onHrt, contraception } = useMedicineContext();
+  const { age } = useUserHealthContext();
   const [signals, setSignals] = useState<{ signal_date: string; notes: string | null; mood: string | null }[]>([]);
   // The stored day ('yyyy-MM-dd'), counted on local days (QA 2026-12-21).
   const [lastPeriod, setLastPeriod] = useState<string | null>(null);
@@ -65,15 +70,22 @@ export default function MenopauseBodyMap({ mode }: { name?: string | null; mode:
   const now = new Date();
   const hf = hotFlushes(signals, now);
   const months = lastPeriodMonths(lastPeriod, now);
-  const reached = months != null && months >= 12;
+  const twelve = months != null && months >= 12;
+  const conf = menopauseConfirmation({ age, contraception });
+  const reached = twelve && conf.reached;
+  // 12 months that do not confirm menopause (contraception, under 40): the note instead.
+  const unconfirmed = twelve && !conf.reached;
+  const note = conf.note ? ` ${conf.note}` : '';
+  const bleedText = postMenopauseBleedText(onHrt);
   const scaleY = (m: number) => 30 + (Math.min(12, m) / 12) * 260;
 
   const bleed = postMenopauseBleed(mode, months);
   const monthsText = months == null
     ? 'Log your last period to count the months.'
-    : bleed ? POST_MENOPAUSE_BLEED_TEXT
+    : bleed ? bleedText
+    : unconfirmed ? `${months} months without a period.${note}`
     : reached
-      ? `${months} months without a period: menopause is reached.`
+      ? `${months} months without a period: menopause is reached.${note}`
       : months === 0
         ? 'You had a period this month. 12 months in a row without one marks menopause.'
         : `${months} month${months === 1 ? '' : 's'} without a period; 12 in a row marks menopause.`;
@@ -92,8 +104,9 @@ export default function MenopauseBodyMap({ mode }: { name?: string | null; mode:
       <p className="mt-1 text-[15px]">
         {hf.daysLogged7 ? monthsText
           : months == null ? 'Log hot flushes and your last period to see how this week went.'
-          : bleed ? POST_MENOPAUSE_BLEED_TEXT
-          : '12 months in a row without a period marks menopause.'}
+          : bleed ? bleedText
+          : unconfirmed ? conf.note
+          : `12 months in a row without a period marks menopause.${reached ? note : ''}`}
       </p>
 
       <div className="relative mx-auto mt-3 w-full max-w-[120px]" style={{ aspectRatio: `${W} / ${H}` }}>

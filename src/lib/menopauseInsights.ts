@@ -96,11 +96,33 @@ export interface MenopauseInsight {
 // common at this age), so the HRT questions said "I started Thyroid hormone ...".
 const HORMONE = /\b(hrt|mht|(?<!(?:thyroid|growth)[\s-]?)hormone|oestr|estr|estrad|oestrad|evorel|estradot|sandrena|oestrogel|estrogel|lenzetto|femoston|kliogest|kliofem|indivina|activelle|premarin|conjugated|utrogest|progest|dydrogesterone|duphaston|tibolon|livial|mirena|bijuva|duavee|testosteron|testogel|androfeme)/i;
 const MENOPAUSE_NON_HORMONAL = /\b(fezolinetant|veoza|elinzanetant|lynkuet|clonidin|gabapentin|oxybutynin)/i;
+// Medical review 2026-12-21: hormonal contraception is checked BEFORE the
+// HRT match, so a contraception-only user is not asked HRT questions and is
+// not treated as on HRT (bleed text), and the 12-month rule knows that her
+// method can stop periods (NICE NG23 1.3.1/1.3.2). The coil is kept apart:
+// FSH can still be read on it, not on the pill / injection (NG23 1.3.5).
+const CONTRACEPTIVE_COIL = /\b(mirena|kyleena|jaydess|levosert|benilexa|liletta|skyla|hormon(?:al|e)?[\s-]*(?:coil|iud|ius|spirale)|hormonspirale|lng[\s-]?iu[sd]|ius)\b/i;
+const CONTRACEPTIVE_SYSTEMIC = /\b((?:combined|mini|progestogen[\s-]*only|progestin[\s-]*only|contraceptive|birth[\s-]*control|the)[\s-]*(?:pill|patch|ring|injection|implant)|pop|coc|desogestrel|cerazette|cerelle|slynd|drospirenon\w*|yaz|yasmin|microgynon|rigevidon|marvelon|qlaira|zoely|nexplanon|implanon|depo[\s-]*provera|sayana|nuvaring|evra|antibaby\w*|pille)\b/i;
+
+export type MedicineKind = 'hrt' | 'contraception' | 'menopause-nonhormonal' | 'other';
+export type ContraceptionType = 'coil' | 'systemic';
+
+export function contraceptionType(name: string): ContraceptionType | null {
+  if (CONTRACEPTIVE_COIL.test(name)) return 'coil';
+  if (CONTRACEPTIVE_SYSTEMIC.test(name)) return 'systemic';
+  return null;
+}
+
+export function medicineKind(name: string): MedicineKind {
+  if (contraceptionType(name)) return 'contraception';
+  if (HORMONE.test(name)) return 'hrt';
+  if (MENOPAUSE_NON_HORMONAL.test(name)) return 'menopause-nonhormonal';
+  return 'other';
+}
 
 export function medicinePriority(name: string): 0 | 1 | 2 {
-  if (HORMONE.test(name)) return 0;
-  if (MENOPAUSE_NON_HORMONAL.test(name)) return 1;
-  return 2;
+  const k = medicineKind(name);
+  return k === 'hrt' ? 0 : k === 'menopause-nonhormonal' ? 1 : 2;
 }
 
 export const isHormoneTherapy = (name: string) => medicinePriority(name) === 0;
@@ -116,6 +138,31 @@ export function stopDate(m: MedicationInput): Date | null {
   if (explicit) return explicit;
   if (m.active === false) return parseDay(m.updated_at);
   return null;
+}
+
+/** What her current medicines mean for the bleeding / 12-month texts. */
+export interface MedicineContext {
+  /** Taking systemic or other HRT now (medicinePriority 0). */
+  onHrt: boolean;
+  /** A hormonal method she uses now; a coil wins over a pill (FSH can be read on a coil). */
+  contraception: ContraceptionType | null;
+}
+
+export function medicineContext(meds: MedicationInput[], now = new Date()): MedicineContext {
+  let onHrt = false;
+  let contraception: ContraceptionType | null = null;
+  for (const m of meds) {
+    const name = typeof m.name === 'string' ? m.name.trim() : '';
+    if (!name) continue;
+    const stop = stopDate(m);
+    if (stop && stop.getTime() <= now.getTime()) continue;
+    const start = startDate(m);
+    if (start && start.getTime() > now.getTime()) continue;
+    const c = contraceptionType(name);
+    if (c) { if (contraception !== 'coil') contraception = c; continue; }
+    if (medicinePriority(name) === 0) onHrt = true;
+  }
+  return { onHrt, contraception };
 }
 
 /** Every start / stop that falls inside the window, newest first within each priority. */
