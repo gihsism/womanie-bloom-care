@@ -47,31 +47,38 @@ describe('straw10Stage — no-period-for-12-months rule (no FSH)', () => {
     expect(r.stage).toBe('+1b');
   });
 
-  it('36 months (3 years) since last period → +1b', () => {
+  // QA 2026-12-21: STRAW+10 +1b is the second year only; +1c runs to 5-8 years.
+  it('24 months since last period → +1b (second year)', () => {
+    expect(straw10Stage([periodAt(24)], noFsh).stage).toBe('+1b');
+  });
+
+  it('36 months (3 years) since last period → +1c', () => {
     const r = straw10Stage([periodAt(36)], noFsh);
-    expect(r.stage).toBe('+1b');
+    expect(r.stage).toBe('+1c');
   });
 
-  it('72 months (6 years) since last period → +1b', () => {
+  it('72 months (6 years) since last period → +1c', () => {
     const r = straw10Stage([periodAt(72)], noFsh);
-    expect(r.stage).toBe('+1b');
+    expect(r.stage).toBe('+1c');
   });
 
-  it('73 months (beyond 6 years) since last period → +1b', () => {
-    const r = straw10Stage([periodAt(73)], noFsh);
-    expect(r.stage).toBe('+1b');
+  it('97 months (beyond 8 years) since last period → +2', () => {
+    const r = straw10Stage([periodAt(97)], noFsh);
+    expect(r.stage).toBe('+2');
   });
 });
 
 describe('straw10Stage — FSH-accelerated path', () => {
-  it('FSH elevated, 6 months since last period → +1a', () => {
+  // QA 2026-12-21: STRAW+10 lists FSH > 25 IU/L under -1; the final period
+  // is only known after 12 months, so a period within 12 months is -1.
+  it('FSH elevated, 6 months since last period → -1', () => {
     const r = straw10Stage([periodAt(6)], fsh);
-    expect(r.stage).toBe('+1a');
+    expect(r.stage).toBe('-1');
   });
 
-  it('FSH elevated, 11 months since last period → +1a', () => {
+  it('FSH elevated, 11 months since last period → -1', () => {
     const r = straw10Stage([periodAt(11)], fsh);
-    expect(r.stage).toBe('+1a');
+    expect(r.stage).toBe('-1');
   });
 
   it('FSH elevated, exactly 12 months since last period → +1a (boundary)', () => {
@@ -84,9 +91,9 @@ describe('straw10Stage — FSH-accelerated path', () => {
     expect(r.stage).toBe('+1b');
   });
 
-  it('FSH elevated, 48 months since last period → +1b', () => {
+  it('FSH elevated, 48 months since last period → +1c', () => {
     const r = straw10Stage([periodAt(48)], fsh);
-    expect(r.stage).toBe('+1b');
+    expect(r.stage).toBe('+1c');
   });
 });
 
@@ -110,7 +117,8 @@ describe('straw10Stage — post-menopause mode: recent-bleed', () => {
 
 describe('straw10Stage — cycle-gap analysis (menopause page)', () => {
   it('fewer than 3 logged periods → too-few (menopause mode)', () => {
-    const r = straw10Stage([periodAt(3), periodAt(1)], noFsh);
+    // (A 60+ day gap between two periods is already -1, so these are a month apart.)
+    const r = straw10Stage([periodAt(2), periodAt(1)], noFsh);
     expect(r.stage).toBe('too-few');
     expect(r.rationale).toMatch(String(MIN_PERIODS_FOR_REGULAR));
   });
@@ -129,7 +137,8 @@ describe('straw10Stage — cycle-gap analysis (menopause page)', () => {
 
   it('3 periods with cycle-length SD >= 7 days → -2 (early transition)', () => {
     // Gaps: 20, 40 days (SD = √(((-10)²+(10)²)/2) = √100 = 10 ≥ 7)
-    const anchor = new Date(NOW.getFullYear(), NOW.getMonth() - 2, NOW.getDate());
+    // Last period 10 days ago: 60+ days since the last one is -1 (QA 2026-12-21).
+    const anchor = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 10);
     const records = [
       periodDaysBefore(anchor, 60),  // gap to next: 20d
       periodDaysBefore(anchor, 40),  // gap to next: 40d
@@ -142,7 +151,7 @@ describe('straw10Stage — cycle-gap analysis (menopause page)', () => {
 
   it('3 regular periods (SD < 7 days) on the menopause page → -3b', () => {
     // Gaps: 28, 29 days (SD ≈ 0.5 < 7)
-    const anchor = new Date(NOW.getFullYear(), NOW.getMonth() - 2, NOW.getDate());
+    const anchor = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 10);
     const records = [
       periodDaysBefore(anchor, 57),  // gap: 28d
       periodDaysBefore(anchor, 29),  // gap: 29d

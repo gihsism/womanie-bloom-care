@@ -33,7 +33,7 @@ const TIPS = [
     label: 'Vitamin D',
     amount: '600 IU/day up to 65, 800 IU/day from 66',
     rationale: 'Needed to absorb calcium. Swiss recommendation (BLV); the Endocrine Society (2024) advises against routine vitamin D blood tests and against taking more than the everyday amount without a reason. Your doctor may advise more if a test shows a deficiency.',
-    food: 'Fatty fish, fortified milk, egg yolks; supplement is the most reliable path.',
+    food: 'Fatty fish, fortified milk, egg yolks. Food alone rarely covers it, especially in winter: ask your pharmacist or doctor whether you need a supplement at your age.',
   },
   {
     key: 'protein',
@@ -65,7 +65,7 @@ const SYMPTOM_FOCUS = [
   },
   {
     symptom: 'Sleep',
-    suggestion: 'Magnesium-rich foods evening (almonds, dark chocolate, leafy greens). Avoid heavy meals + alcohol close to bedtime.',
+    suggestion: 'Avoid heavy meals, alcohol and caffeine (coffee, black tea, cola, chocolate) close to bedtime.',
   },
   {
     symptom: 'Weight + body comp',

@@ -8,7 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format, formatDistanceToNowStrict, parseISO } from 'date-fns';
 import { MIN_PERIODS_FOR_REGULAR, straw10Stage, type Straw10Stage } from '@/lib/straw10Stage';
-import { POST_MENOPAUSE_BLEED_TEXT } from '@/lib/bodyMap';
+import { HRT_BLEED_TEXT, ON_HRT_STAGE_TEXT, POST_MENOPAUSE_BLEED_TEXT, UNDER_40_TEXT } from '@/lib/bodyMap';
+import { useMedicineContext } from '@/hooks/useMedicineContext';
 import { Flower2, Info, MessageCircle } from 'lucide-react';
 
 // STRAW+10 staging estimator for menopausal-mode users.
@@ -21,8 +22,11 @@ import { Flower2, Info, MessageCircle } from 'lucide-react';
 //
 // We deliberately limit ourselves to the stages that map cleanly to
 // patient-tracked data. -5/-4 (peak reproductive) are not interesting
-// to surface in menopause mode; +1b / +2 are time-based and we don't
-// know the FMP date precisely.
+// to surface in menopause mode. The postmenopause sub-stages are counted
+// from her last LOGGED period (STRAW+10 durations: +1a 1 year, +1b 1 year,
+// +1c 3-6 years, +2 the rest of life), so the card says "approximation".
+// Bodies follow the STRAW+10 table's "descriptive characteristics" rows
+// (QA 2026-12-21).
 
 type Stage = Straw10Stage;
 
@@ -37,15 +41,23 @@ const STAGE_DESCRIPTION: Record<Stage, { label: string; body: string }> = {
   },
   '-1': {
     label: 'Late menopausal transition (-1)',
-    body: 'At least one cycle gap of 60+ days. Estimated 1–3 years to final period. Symptoms (hot flashes, sleep, mood) often peak here.',
+    body: 'At least one stretch of 60+ days without a period. This stage usually lasts 1–3 years before the final period. Hot flushes become likely here.',
   },
   '+1a': {
     label: 'Early postmenopause (+1a)',
-    body: 'Within 12 months of your last period. FSH stabilises high; vasomotor symptoms typically peak in this window.',
+    body: 'The first year after your last period. Hormone levels are still changing (FSH settles only later); hot flushes and night sweats are most likely in this window.',
   },
   '+1b': {
     label: 'Early postmenopause (+1b)',
-    body: '1–6 years past your last period. Symptoms gradually settle for most women; bone-density and cardiovascular monitoring become priorities.',
+    body: 'The second year after your last period. Hormone levels are still changing, and hot flushes and night sweats are still most likely in this window.',
+  },
+  '+1c': {
+    label: 'Early postmenopause (+1c)',
+    body: 'From 2 to roughly 5–8 years after your last period. Hormone levels settle at their new level. Hot flushes ease for many women; bone and heart health become the priorities.',
+  },
+  '+2': {
+    label: 'Late postmenopause (+2)',
+    body: 'More than about 8 years after your last period. Vaginal dryness and bladder changes become more common; bone and heart health stay the priorities.',
   },
   'too-few': {
     label: 'Stage unclear',
@@ -54,6 +66,29 @@ const STAGE_DESCRIPTION: Record<Stage, { label: string; body: string }> = {
   'recent-bleed': {
     label: 'Period in the last 12 months',
     body: POST_MENOPAUSE_BLEED_TEXT,
+  },
+  // Medical review 2026-12-21 B2: on the Menopause page a long gap may be a break in logging.
+  'gap-bleed': {
+    label: 'Period after a long gap',
+    body: 'If you really had no period for 12 months before this one, this counts as bleeding after menopause and should be checked by your doctor soon.',
+  },
+  // B1: an expected withdrawal bleed on HRT is not the red flag.
+  'bleed-on-hrt': {
+    label: 'Bleeding on HRT',
+    body: HRT_BLEED_TEXT,
+  },
+  contraception: {
+    label: 'Stage unclear',
+    body: 'Your contraception can change or stop your bleeding, so your logged periods cannot show your stage.',
+  },
+  'see-doctor': {
+    label: 'Worth seeing your doctor',
+    body: UNDER_40_TEXT,
+  },
+  // Re-review B3: on HRT the Menopause page cannot read bleeds as cycles.
+  'on-hrt': {
+    label: 'Stage unclear',
+    body: ON_HRT_STAGE_TEXT,
   },
   unknown: {
     label: 'Stage unclear',
@@ -70,6 +105,7 @@ interface PerimenopauseStageCardProps {
 export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardProps) {
   const { user } = useAuth();
   const ctx = useUserHealthContext();
+  const { onHrt, contraception, loaded: medsLoaded } = useMedicineContext();
   const navigate = useNavigate();
   const [periodRecords, setPeriodRecords] = useState<Array<{
     period_start_date: string;
@@ -93,12 +129,12 @@ export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardP
 
   // Stage classification: src/lib/straw10Stage.ts (tested there).
   const result = useMemo(
-    () => straw10Stage(periodRecords, { menopausalFsh: !!ctx.menopausalFsh, mode }),
-    [periodRecords, ctx.menopausalFsh, mode],
+    () => straw10Stage(periodRecords, { menopausalFsh: !!ctx.menopausalFsh, mode, onHrt, contraception, age: ctx.age }),
+    [periodRecords, ctx.menopausalFsh, mode, onHrt, contraception, ctx.age],
   );
 
   if (mode !== 'menopause' && mode !== 'post-menopause') return null;
-  if (!loaded || !ctx.loaded) return null;
+  if (!loaded || !ctx.loaded || !medsLoaded) return null;
 
   const def = STAGE_DESCRIPTION[result.stage];
 
@@ -135,6 +171,12 @@ export default function PerimenopauseStageCard({ mode }: PerimenopauseStageCardP
           )}
         </span>
       </p>
+
+      {!contraception && !onHrt && (
+        <p className="text-[11px] text-muted-foreground mt-2">
+          Using hormonal contraception or a coil? Add it to your medicines so we can read your stage correctly.
+        </p>
+      )}
 
       <p className="text-[10px] text-muted-foreground mt-2 leading-relaxed">
         Reference: STRAW+10 (2012 Workshop on the Stages of Reproductive Aging). Approximation

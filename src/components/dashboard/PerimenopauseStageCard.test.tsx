@@ -50,7 +50,7 @@ describe('straw10Stage: "cycles are still regular" needs the evidence and the ri
   it('After menopause: 12+ months without a period stages as postmenopause', () => {
     // 12 months (365 days) since last period → +1a (first year of postmenopause)
     expect(stage(periods(365), 'post-menopause')).toBe('+1a');
-    // 13+ months (400 days) since last period → +1b (1-6 years of postmenopause)
+    // 13-24 months (400 days) since last period → +1b (the second year, STRAW+10)
     expect(stage(periods(400), 'post-menopause')).toBe('+1b');
     expect(stage([], 'post-menopause')).toBe('unknown');
   });
@@ -69,10 +69,10 @@ describe('PerimenopauseStageCard on the stage pages', () => {
     expect(screen.queryByRole('button', { name: /Ask AI/ })).toBeNull();
   });
 
-  it('After menopause with a recent period: says it is worth checking, never "still regular"', async () => {
+  it('After menopause with a recent period: says it should be checked, never "still regular"', async () => {
     h.rows = periods(63, 35, 7);
     show('post-menopause');
-    expect(await screen.findByText('Bleeding after menopause is worth checking with your doctor.')).toBeInTheDocument();
+    expect(await screen.findByText('Bleeding after menopause, even spotting or just once, should be checked by your doctor soon.')).toBeInTheDocument();
     expect(screen.getByText('Period in the last 12 months')).toBeInTheDocument();
     expect(screen.queryByText(/still regular|regular range/i)).toBeNull();
   });

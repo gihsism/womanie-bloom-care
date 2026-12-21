@@ -92,13 +92,62 @@ export interface MenopauseInsight {
 
 // ------------------------------------------------------------- medicines
 
-const HORMONE = /\b(hrt|mht|hormone|oestr|estr|estrad|oestrad|evorel|estradot|sandrena|oestrogel|estrogel|lenzetto|femoston|kliogest|kliofem|indivina|activelle|premarin|conjugated|utrogest|progest|dydrogesterone|duphaston|tibolon|livial|mirena|bijuva|duavee|testosteron|testogel|androfeme)/i;
+// QA 2026-12-21: bare "hormone" also caught "Thyroid hormone" (levothyroxine,
+// common at this age), so the HRT questions said "I started Thyroid hormone ...".
+// Re-review 2026-12-21: "mirena" moved to the coil match; brands added.
+const HORMONE = /\b(hrt|mht|(?<!(?:thyroid|growth)[\s-]?)hormone|oestr|estr|estrad|oestrad|evorel|estradot|sandrena|oestrogel|estrogel|lenzetto|femoston|kliogest|kliofem|kliovance|indivina|activelle|premarin|conjugated|utrogest|progest|dydrogesterone|duphaston|tibolon|livial|bijuva|duavee|femring|elleste|climen|angeliq|novofem|femseven|progynova|zumenon|testosteron|testogel|androfeme)/i;
 const MENOPAUSE_NON_HORMONAL = /\b(fezolinetant|veoza|elinzanetant|lynkuet|clonidin|gabapentin|oxybutynin)/i;
+// Medical review 2026-12-21: hormonal contraception is matched apart from
+// HRT, so a contraception-only user is not asked HRT questions and is not
+// treated as on HRT (bleed text), and the 12-month rule knows her method can
+// stop periods (NICE NG23 1.3.1/1.3.2). Three kinds, because FSH cannot be
+// read on combined contraception or high-dose progestogen (NG23 1.3.5) but
+// can on a coil, the mini-pill or an implant. Progestogen tablets /
+// injections (norethisterone, medroxyprogesterone) count as high-dose: they
+// can stop periods (NG23 1.3.2), also when they are the progestogen of HRT.
+const CONTRACEPTIVE_COIL = /\b(mirena|kyleena|jaydess|levosert|benilexa|liletta|skyla|hormon(?:al|e)?[\s-]*(?:coil|iud|ius|spirale)|hormonspirale|lng[\s-]?iu[sd]|ius)\b/i;
+const CONTRACEPTIVE_POP = /\b((?:mini|progestogen[\s-]*only|progestin[\s-]*only|contraceptive)[\s-]*(?:pill|implant)|(?:mini|progestogen[\s-]*only)[\s-]*pill|pop|desogestrel|cerazette|cerelle|slynd|nexplanon|implanon)\b/i;
+const CONTRACEPTIVE_COMBINED_OR_HIGH = /\b((?:combined|contraceptive|birth[\s-]*control|the)[\s-]*(?:pill|patch|ring|injection)|coc|drospirenon\w*|yaz|yasmin\w*|microgynon|rigevidon|marvelon|qlaira|zoely|depo[\s-]*provera|sayana\w*|nuvaring|evra|antibaby\w*|pille|norethisteron\w*|medroxyprogesteron\w*|provera|primolut\w*|visanne|dienogest\w*)\b/i;
+// Local or non-oestrogen treatments: a bleed on them is not an expected
+// withdrawal bleed, so they are not "on HRT" for the bleed text (re-review B1).
+const LOCAL_ONLY = /\b(estriol|oestriol|vaginal\w*|vagina|pessar\w*|cream|creme|ovules?|vagifem|ovestin|gynoflor|imvaggis|blissel|intrarosa|prasterone|estring|vagirux)\b/i;
+const TESTOSTERONE = /\b(testosteron\w*|testogel|androfeme|tostran)\b/gi;
+
+export type MedicineKind = 'hrt' | 'contraception' | 'menopause-nonhormonal' | 'other';
+export type ContraceptionType = 'coil' | 'progestogen-only' | 'combined-or-high-dose';
+
+export function contraceptionType(name: string): ContraceptionType | null {
+  if (CONTRACEPTIVE_COMBINED_OR_HIGH.test(name)) return 'combined-or-high-dose';
+  if (CONTRACEPTIVE_POP.test(name)) return 'progestogen-only';
+  if (CONTRACEPTIVE_COIL.test(name)) return 'coil';
+  return null;
+}
+
+/** The name with any contraception words taken out ("Oestrogel with Mirena" → "Oestrogel with"). */
+const withoutContraception = (name: string) =>
+  [CONTRACEPTIVE_COMBINED_OR_HIGH, CONTRACEPTIVE_POP, CONTRACEPTIVE_COIL]
+    .reduce((n, re) => n.replace(new RegExp(re.source, 'gi'), ' '), name);
+
+const namesHrt = (name: string) => HORMONE.test(withoutContraception(name));
+
+export function medicineKind(name: string): MedicineKind {
+  if (namesHrt(name)) return 'hrt';
+  if (contraceptionType(name)) return 'contraception';
+  if (MENOPAUSE_NON_HORMONAL.test(name)) return 'menopause-nonhormonal';
+  return 'other';
+}
+
+/** HRT that gives a withdrawal bleed: not local / vaginal only, not testosterone alone. */
+export function isSystemicHrt(name: string): boolean {
+  // Femring is a vaginal ring that releases systemic oestrogen (follow-up after the PASS).
+  if (/\bfemring\b/i.test(name)) return true;
+  if (!namesHrt(name) || LOCAL_ONLY.test(name)) return false;
+  return HORMONE.test(withoutContraception(name).replace(TESTOSTERONE, ' '));
+}
 
 export function medicinePriority(name: string): 0 | 1 | 2 {
-  if (HORMONE.test(name)) return 0;
-  if (MENOPAUSE_NON_HORMONAL.test(name)) return 1;
-  return 2;
+  const k = medicineKind(name);
+  return k === 'hrt' ? 0 : k === 'menopause-nonhormonal' ? 1 : 2;
 }
 
 export const isHormoneTherapy = (name: string) => medicinePriority(name) === 0;
@@ -114,6 +163,34 @@ export function stopDate(m: MedicationInput): Date | null {
   if (explicit) return explicit;
   if (m.active === false) return parseDay(m.updated_at);
   return null;
+}
+
+/** What her current medicines mean for the bleeding / 12-month texts. */
+export interface MedicineContext {
+  /** Taking systemic HRT now (isSystemicHrt: not vaginal oestrogen alone, not testosterone alone). */
+  onHrt: boolean;
+  /** A hormonal method she uses now; combined / high-dose wins (FSH cannot be read on it). */
+  contraception: ContraceptionType | null;
+}
+
+const RANK: Record<ContraceptionType, number> = { coil: 0, 'progestogen-only': 1, 'combined-or-high-dose': 2 };
+
+export function medicineContext(meds: MedicationInput[], now = new Date()): MedicineContext {
+  let onHrt = false;
+  let contraception: ContraceptionType | null = null;
+  for (const m of meds) {
+    const name = typeof m.name === 'string' ? m.name.trim() : '';
+    if (!name) continue;
+    const stop = stopDate(m);
+    if (stop && stop.getTime() <= now.getTime()) continue;
+    const start = startDate(m);
+    if (start && start.getTime() > now.getTime()) continue;
+    // One entry can name both ("Oestrogel with Mirena"): check both.
+    if (isSystemicHrt(name)) onHrt = true;
+    const c = contraceptionType(name);
+    if (c && RANK[c] > (contraception ? RANK[contraception] : -1)) contraception = c;
+  }
+  return { onHrt, contraception };
 }
 
 /** Every start / stop that falls inside the window, newest first within each priority. */
