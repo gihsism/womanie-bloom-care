@@ -14,6 +14,7 @@ import {
   Flower2,
   ThermometerSun,
 } from 'lucide-react';
+import { trimesterLabel } from '@/lib/pregnancyWeeks';
 import { addDays, differenceInCalendarDays, differenceInDays, startOfDay, subDays, format } from 'date-fns';
 import { DetailsLink } from '@/components/dashboard/HomeBlocks';
 
@@ -47,11 +48,6 @@ const IVF_PHASE_LABELS: Record<string, string> = {
   beta: 'Beta HCG Test',
 };
 
-const TRIMESTER_FOR_WEEK = (week: number): string => {
-  if (week < 13) return 'First trimester';
-  if (week < 27) return 'Second trimester';
-  return 'Third trimester';
-};
 
 const ModeHeroStat = ({
   selectedMode,
@@ -268,7 +264,7 @@ const ModeHeroStat = ({
           headline:
             week === 0
               ? 'Pregnancy starting'
-              : `Week ${week}${daysIntoWeek ? ` + ${daysIntoWeek}d` : ''} · ${TRIMESTER_FOR_WEEK(week)}`,
+              : `Week ${week}${daysIntoWeek ? ` + ${daysIntoWeek}d` : ''} · ${trimesterLabel(week)}`,
           detail:
             daysToDue > 0
               ? `${Math.ceil(daysToDue / 7)} weeks to your due date`

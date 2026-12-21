@@ -2,6 +2,8 @@
 
 import { currentFlagged, isOutsideRange } from './labFlags';
 import { normalizeLifeStage } from './lifeStage';
+import { localDay } from './localDay';
+import { differenceInCalendarDays } from 'date-fns';
 
 export interface LabRow {
   id: string;
@@ -42,9 +44,11 @@ export function flaggedResults<T extends LabRow>(rows: T[]): T[] {
 // Pregnancy week from the due date (40 weeks = 280 days), clamped 0-42.
 export function pregnancyWeek(dueDate: string | null, now: number): { week: number; daysToDue: number } | null {
   if (!dueDate) return null;
-  const due = Date.parse(dueDate);
-  if (!Number.isFinite(due)) return null;
-  const daysToDue = Math.round((due - now) / 86_400_000);
+  // Her calendar day, not UTC midnight: Date.parse('2027-01-15') is 01:00
+  // in Zurich, and rounding ms / 24 h moved the week at about 13:00 (QA 2026-12-21).
+  const due = localDay(dueDate);
+  if (!due) return null;
+  const daysToDue = differenceInCalendarDays(due, now);
   const week = Math.max(0, Math.min(42, Math.floor((280 - daysToDue) / 7)));
   return { week, daysToDue };
 }

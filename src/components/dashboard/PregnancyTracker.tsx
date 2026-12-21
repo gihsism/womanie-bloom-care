@@ -56,6 +56,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { getWeekData } from './pregnancyWeekData';
+import { trimesterForWeek, dueDateFromWeek } from '@/lib/pregnancyWeeks';
 
 
 // Format helpers shared by display sites. Length switches from mm to cm
@@ -199,9 +200,9 @@ const WEEK_PERSPECTIVES: Record<number, WeekPerspectives> = {
     employer: 'Still too early to disclose for most people. If symptoms are interfering with work, you can request flexibility without specifying why — "I\'m dealing with a health issue" is enough.',
   },
   12: {
-    baby: 'End of the first trimester. The baby has all major organs in place and is starting to look proportional. Risk of miscarriage drops significantly past this point.',
+    baby: 'Around the end of the first trimester, which ends at 13 weeks 6 days (the second begins at 14+0). The baby has all major organs in place and is starting to look proportional. Risk of miscarriage drops significantly past this point.',
     mother: 'Energy often returns. Many people start sharing the news now. The first-trimester combined screen (NT scan + bloodwork) is done around weeks 11 to 14 (in Switzerland at the weeks 12 to 14 scan).',
-    partner: 'First-trimester ending — many couples share the news now. Help draft the announcement timing and the people involved. The anatomy scan is coming around week 20; mark your calendar.',
+    partner: 'Around the end of the first trimester (it ends at 13+6) — many couples share the news now. Help draft the announcement timing and the people involved. The anatomy scan is coming around week 20; mark your calendar.',
     employer: 'This is the typical disclosure window. Once told, your employer cannot legally discriminate against you for pregnancy in most jurisdictions. Consider talking to HR about leave options, work-from-home, and accommodations.',
   },
   16: {
@@ -325,6 +326,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editDueDateInput, setEditDueDateInput] = useState('');
   const [editWeekInput, setEditWeekInput] = useState('');
+  const [editWeekError, setEditWeekError] = useState<string | null>(null);
   const [editMethod, setEditMethod] = useState<'due_date' | 'week'>('due_date');
 
   const pregnancyInfo = useMemo(() => {
@@ -336,7 +338,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
     const weeksPregnant = Math.floor(totalDays / 7);
     const daysExtra = totalDays % 7;
     const daysUntilDue = differenceInCalendarDays(dueDate, today);
-    const trimester = weeksPregnant < 13 ? 1 : weeksPregnant < 27 ? 2 : 3;
+    const trimester = trimesterForWeek(weeksPregnant);
     const trimesterLabel = trimester === 1 ? 'First' : trimester === 2 ? 'Second' : 'Third';
     const trimesterKey = trimester === 1 ? 'first' : trimester === 2 ? 'second' : 'third';
     const progressPercent = Math.min(100, Math.round((totalDays / 280) * 100));
@@ -546,6 +548,7 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
             onClick={() => {
               setEditDueDateInput(format(dueDate, 'yyyy-MM-dd'));
               setEditWeekInput(String(weeksPregnant));
+              setEditWeekError(null);
               setEditMethod('due_date');
               setEditDialogOpen(true);
             }}
@@ -601,9 +604,14 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
                   min="1"
                   max="42"
                   value={editWeekInput}
-                  onChange={(e) => setEditWeekInput(e.target.value)}
+                  onChange={(e) => { setEditWeekInput(e.target.value); setEditWeekError(null); }}
                   placeholder="e.g. 20"
+                  aria-invalid={editWeekError ? true : undefined}
+                  aria-describedby={editWeekError ? 'edit-week-error' : undefined}
                 />
+                {editWeekError && (
+                  <p id="edit-week-error" role="alert" className="text-xs text-destructive">{editWeekError}</p>
+                )}
                 <p className="text-xs text-muted-foreground">
                   Due date will be calculated automatically.
                 </p>
@@ -633,9 +641,12 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
                 if (editMethod === 'due_date' && editDueDateInput) {
                   onSetDueDate(parseISO(editDueDateInput));
                 } else if (editMethod === 'week' && editWeekInput) {
-                  const week = Math.max(1, Math.min(42, Number(editWeekInput)));
-                  const newDueDate = addDays(new Date(), (40 - week) * 7);
-                  onSetDueDate(newDueDate);
+                  const res = dueDateFromWeek(Number(editWeekInput), new Date(), dueDate);
+                  if ('error' in res) {
+                    setEditWeekError(res.error);
+                    return;
+                  }
+                  if (res.changed) onSetDueDate(res.due);
                 }
                 setEditDialogOpen(false);
               }}
@@ -962,8 +973,8 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
 function getMilestones(currentWeek: number) {
   const allMilestones = [
     { week: 8, title: 'First Prenatal Visit', description: 'Blood tests, medical history, and first ultrasound' },
-    { week: 12, title: 'End of First Trimester', description: 'Risk of miscarriage drops significantly' },
     { week: 13, title: 'Nuchal Translucency Scan', description: 'Screening for chromosomal conditions' },
+    { week: 14, title: 'Second Trimester Begins', description: 'The first trimester ends at 13 weeks 6 days (ACOG); risk of miscarriage is much lower by now' },
     { week: 16, title: 'First Kicks', description: 'You may start feeling baby move (quickening)' },
     { week: 20, title: 'Anatomy Scan', description: 'Detailed ultrasound to check baby\'s development' },
     { week: 24, title: 'Viability Milestone', description: 'Baby could survive outside the womb with medical help' },

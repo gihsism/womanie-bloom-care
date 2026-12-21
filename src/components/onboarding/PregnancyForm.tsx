@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { isBeforeToday } from '@/lib/pregnancyWeeks';
 import { useOnboarding } from '@/contexts/OnboardingContext';
 
 // Only the dates: they set profiles.pregnancy_due_date (weeks, scans,
@@ -116,7 +117,7 @@ const PregnancyForm = () => {
                       mode="single"
                       selected={dueDate}
                       onSelect={(d) => { setDueDate(d); setOpenPicker(null); }}
-                      disabled={(date) => date < new Date()}
+                      disabled={(date) => isBeforeToday(date)}
                       initialFocus
                       className="pointer-events-auto"
                     />
