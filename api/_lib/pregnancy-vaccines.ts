@@ -31,6 +31,8 @@
 // received / "not now" marks live in womanie_preg_vaccinations_{uid}
 // (synced to the account, see lib/account-data.ts).
 
+import { differenceInCalendarDays } from 'date-fns';
+
 export interface Vaccine {
   key: string;
   label: string;
@@ -109,20 +111,16 @@ export const PREG_VACCINES_KEY = (userId: string) => `womanie_preg_vaccinations_
 
 /** Gestational week from the due date (null outside 0–320 days). */
 export function gestationalWeek(dueDate: Date | null, now = new Date()): number | null {
-  if (!dueDate) return null;
-  const start = new Date(dueDate);
-  start.setDate(start.getDate() - 280);
-  const days = Math.floor((now.getTime() - start.getTime()) / 86_400_000);
-  if (days < 0 || days > 320) return null;
-  return Math.floor(days / 7);
+  const days = gestationalDay(dueDate, now);
+  return days == null ? null : Math.floor(days / 7);
 }
 
 /** Gestational day from the due date (36+0 = 252; null outside 0–320 days). */
 export function gestationalDay(dueDate: Date | null | undefined, now = new Date()): number | null {
   if (!dueDate || Number.isNaN(dueDate.getTime())) return null;
-  const start = new Date(dueDate);
-  start.setDate(start.getDate() - 280);
-  const days = Math.floor((now.getTime() - start.getTime()) / 86_400_000);
+  // Calendar days (280 - days to the due date), not milliseconds / 24 h:
+  // across one DST change the day turned over at 01:00 or 23:00 (QA 2026-12-21).
+  const days = 280 - differenceInCalendarDays(dueDate, now);
   return days < 0 || days > 320 ? null : days;
 }
 

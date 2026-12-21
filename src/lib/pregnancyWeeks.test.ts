@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { format } from 'date-fns';
-import { trimesterForWeek, trimesterLabel, dueDateFromWeek } from './pregnancyWeeks';
+import { trimesterForWeek, trimesterLabel, dueDateFromWeek, isBeforeToday, WEEK_RANGE_ERROR } from './pregnancyWeeks';
 import { weeksPregnantFrom } from '@/hooks/useStageProfile';
 
 // QA 2026-12-21 (pregnancy tracker). Trimesters follow ACOG FAQ156 "How
@@ -32,25 +32,44 @@ describe('trimesterForWeek (ACOG FAQ156)', () => {
 // days earlier without her asking.
 describe('dueDateFromWeek', () => {
   const today = new Date(2026, 11, 21, 15, 30);
-  it('the prefilled, unchanged week keeps the due date she had', () => {
-    const due = new Date(2027, 4, 5);
-    const week = weeksPregnantFrom(due, today.getTime())!;
-    expect(format(dueDateFromWeek(week, today, due)!, 'yyyy-MM-dd')).toBe('2027-05-05');
-  });
-  it('20+5 saved as week 20 unchanged stays 20+5', () => {
-    // 20+5 on 21 Dec 2026 -> LMP 28 Jul 2026 -> due 4 May 2027
+  const ymd = (r: ReturnType<typeof dueDateFromWeek>) => ('due' in r ? format(r.due, 'yyyy-MM-dd') : r.error);
+  it('20+5 saved as week 20 unchanged stays 20+5 and is not a change', () => {
+    // 20+5 on 21 Dec 2026 -> due 4 May 2027
     const due = new Date(2027, 4, 4);
     expect(weeksPregnantFrom(due, today.getTime())).toBe(20);
-    expect(format(dueDateFromWeek(20, today, due)!, 'yyyy-MM-dd')).toBe('2027-05-04');
+    const r = dueDateFromWeek(20, today, due);
+    expect(ymd(r)).toBe('2027-05-04');
+    expect('changed' in r && r.changed).toBe(false);
   });
   it('a new week starts that week today (N+0)', () => {
     const due = new Date(2027, 4, 4);
-    expect(format(dueDateFromWeek(22, today, due)!, 'yyyy-MM-dd')).toBe('2027-04-26');
-    expect(format(dueDateFromWeek(22, today, null)!, 'yyyy-MM-dd')).toBe('2027-04-26');
+    const r = dueDateFromWeek(22, today, due);
+    expect(ymd(r)).toBe('2027-04-26');
+    expect('changed' in r && r.changed).toBe(true);
+    expect(ymd(dueDateFromWeek(22, today, null))).toBe('2027-04-26');
   });
-  it('clamps to 1-42 and refuses a non-number', () => {
-    expect(format(dueDateFromWeek(50, today, null)!, 'yyyy-MM-dd')).toBe('2026-12-07');
-    expect(dueDateFromWeek(Number('abc'), today, null)).toBeNull();
+  it('an unchanged prefilled 0 or 43 keeps the due date (compared before any limit)', () => {
+    const early = new Date(2027, 8, 25); // 0+x on 21 Dec 2026
+    expect(weeksPregnantFrom(early, today.getTime())).toBe(0);
+    expect(ymd(dueDateFromWeek(0, today, early))).toBe('2027-09-25');
+    const late = new Date(2026, 10, 28); // 43+2 on 21 Dec 2026
+    expect(weeksPregnantFrom(late, today.getTime())).toBe(43);
+    expect(ymd(dueDateFromWeek(43, today, late))).toBe('2026-11-28');
+  });
+  it('outside 1-42 or not a number is refused with a message, nothing computed', () => {
+    for (const w of [0, 43, 50, -3, Number('abc')]) {
+      expect(dueDateFromWeek(w, today, new Date(2027, 4, 4))).toEqual({ error: WEEK_RANGE_ERROR });
+    }
+    expect(dueDateFromWeek(50, today, null)).toEqual({ error: WEEK_RANGE_ERROR });
+  });
+});
+
+describe('isBeforeToday (onboarding due-date picker)', () => {
+  const now = new Date(2026, 11, 21, 15, 30);
+  it('today can be picked as the due date; yesterday cannot', () => {
+    expect(isBeforeToday(new Date(2026, 11, 21), now)).toBe(false);
+    expect(isBeforeToday(new Date(2026, 11, 22), now)).toBe(false);
+    expect(isBeforeToday(new Date(2026, 11, 20), now)).toBe(true);
   });
 });
 
@@ -61,7 +80,7 @@ describe('dueDateFromWeek', () => {
 describe('weeksPregnantFrom across a DST change (Zurich)', () => {
   const tz = process.env.TZ;
   beforeAll(() => { process.env.TZ = 'Europe/Zurich'; });
-  afterAll(() => { process.env.TZ = tz; });
+  afterAll(() => { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; });
 
   it('turns to week 1 at local midnight, 7 days after the LMP', () => {
     const due = new Date(2027, 0, 15); // LMP 10 Apr 2026 (CEST), due in CET

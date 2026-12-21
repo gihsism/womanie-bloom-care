@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { differenceInCalendarDays, format } from 'date-fns';
+import { format } from 'date-fns';
+import { localDay } from '@/lib/localDay';
+import { weeksPregnantFrom } from '@/lib/pregnancyWeeks';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
 import { normalizeLifeStage } from '@/lib/lifeStage';
 import { onHealthDataChange } from '@/lib/data-events';
+
+// Moved to lib (QA 2026-12-21) so non-hook code can use them; re-exported here.
+export { localDay, weeksPregnantFrom };
 
 // The profile + period facts that Home and the stage page (/dashboard/stage)
 // both need, and the handlers the stage trackers call to save them. Moved
@@ -28,13 +33,6 @@ export interface PeriodData {
 }
 
 /**
- * A stored calendar date ('YYYY-MM-DD', or an ISO timestamp at UTC midnight)
- * as LOCAL midnight of that same day. new Date('2027-01-24') is UTC midnight,
- * which west of UTC (New York) is still the 23rd: the due date, last period
- * and IVF start then sat a day early (one day further along, a period shown
- * "late" a day too soon).
- */
-/**
  * The cycle length stored on her last period row. A row without one (or
  * with an unreadable value) made Home crash ("Invalid time value") and the
  * hero loop over an empty step: fall back to 28, as the stage page does.
@@ -44,13 +42,6 @@ export function storedCycleLength(raw: unknown): number {
   return raw != null && raw !== '' && Number.isFinite(n) && n >= 15 && n <= 90 ? Math.round(n) : 28;
 }
 
-export function localDay(raw: string | Date | null | undefined): Date | null {
-  if (raw == null || raw === '') return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw instanceof Date ? raw.toISOString() : String(raw));
-  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const d = new Date(raw);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
 
 /**
  * period_tracking.cycle_length as a usable number of days. The column can be
@@ -64,16 +55,6 @@ export function usableCycleLength(raw: unknown): number {
   return raw != null && Number.isFinite(n) && n >= 15 && n <= 60 ? Math.round(n) : 28;
 }
 
-/**
- * Completed weeks of pregnancy: (280 - (due date - today)) / 7 in calendar
- * days (ACOG reVITALize). It subtracted milliseconds, so with one DST change
- * between the last period and the due date the week turned over an hour
- * off midnight (QA 2026-12-21).
- */
-export function weeksPregnantFrom(dueDate: Date | null, now = Date.now()): number | null {
-  if (!dueDate) return null;
-  return Math.max(0, Math.floor((280 - differenceInCalendarDays(dueDate, now)) / 7));
-}
 
 export function useStageProfile() {
   const { user } = useAuth();

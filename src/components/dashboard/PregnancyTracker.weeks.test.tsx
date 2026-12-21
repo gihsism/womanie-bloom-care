@@ -1,3 +1,4 @@
+import type React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { addDays, format } from 'date-fns';
@@ -9,7 +10,8 @@ vi.mock('./KickCounter', () => ({ default: () => null }));
 vi.mock('./ContractionTimer', () => ({ default: () => null }));
 vi.mock('./HospitalBagChecklist', () => ({ default: () => null }));
 vi.mock('./BirthPlanCard', () => ({ default: () => null }));
-vi.mock('./GuidesSection', () => ({ default: () => null }));
+// Guides rendered open, so the week text and milestones are in the page.
+vi.mock('./GuidesSection', () => ({ default: ({ children }: { children?: React.ReactNode }) => <>{children}</> }));
 vi.mock('./BabyImage3DOverlay', () => ({ default: () => null }));
 
 import PregnancyTracker from './PregnancyTracker';
@@ -47,5 +49,40 @@ describe('PregnancyTracker Edit > Set by week', () => {
     fireEvent.change(screen.getByLabelText('Current Week of Pregnancy (1-42)'), { target: { value: '22' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(format(onSet.mock.calls[0][0], 'yyyy-MM-dd')).toBe(format(dueAt(22, 0), 'yyyy-MM-dd'));
+  });
+  it('a week outside 1-42 is refused with a visible message; the dialog stays open, nothing saved', () => {
+    const onSet = vi.fn();
+    render(<PregnancyTracker dueDate={dueAt(20, 5)} onSetDueDate={onSet} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set by Week' }));
+    const input = screen.getByLabelText('Current Week of Pregnancy (1-42)');
+    fireEvent.change(input, { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(onSet).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a week from 1 to 42.');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+  it('an unchanged prefilled week 43 (past the due date) does not move the due date', () => {
+    const onSet = vi.fn();
+    render(<PregnancyTracker dueDate={dueAt(43, 2)} onSetDueDate={onSet} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set by Week' }));
+    expect(screen.getByLabelText('Current Week of Pregnancy (1-42)')).toHaveValue(43);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(onSet).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('PregnancyTracker first-trimester wording at weeks 12-15', () => {
+  it('week 14 no longer says "End of the first trimester"; the second-trimester milestone is at 14', () => {
+    render(<PregnancyTracker dueDate={dueAt(14, 1)} onSetDueDate={() => {}} />);
+    const text = document.body.textContent ?? '';
+    expect(text).not.toContain('End of the first trimester.');
+    expect(text).not.toContain('End of First Trimester');
+    expect(text).toContain('ends at 13 weeks 6 days');
+    expect(text).not.toMatch(/First-trimester ending/i);
+    expect(text).toMatch(/Second Trimester Begins/);
   });
 });
