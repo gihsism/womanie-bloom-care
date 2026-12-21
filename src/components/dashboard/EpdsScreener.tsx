@@ -194,7 +194,11 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
     const r = interpretation(total, flaggedItem10);
     toast({
       title: r.label,
-      description: r.band === 'low' ? 'Saved. Check in again in a couple of weeks.' : 'Saved. Please review the result and consider reaching out.',
+      // Item 10: the toast is the one thing a screen reader announces, so it
+      // carries the help numbers, not only "consider reaching out".
+      description: flaggedItem10
+        ? 'Saved. Please talk to your doctor or midwife today, or call Die Dargebotene Hand on 143, day and night. In an emergency, call 144.'
+        : r.band === 'low' ? 'Saved. Check in again in a couple of weeks.' : 'Saved. Please review the result and consider reaching out.',
       variant: r.band === 'likely' ? 'destructive' : 'default',
     });
   };

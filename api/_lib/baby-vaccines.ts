@@ -31,8 +31,9 @@ const DAYS_AFTER = 21;
 /** A vaccination logged from two weeks before the age counts as done. */
 const LOGGED_FROM_DAYS_BEFORE = 14;
 
-const DAY = 86_400_000;
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+// Calendar-day number of a local date: a 23- or 25-hour day at a clock
+// change still counts as one day (24-hour steps moved the window edges).
+const dayNo = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
 
 function parseLocalDate(s: string | null): Date | null {
   const m = s ? /^(\d{4})-(\d{2})-(\d{2})/.exec(s) : null;
@@ -55,16 +56,16 @@ export interface BabyVaccineReminder {
 
 /** Babies at a common vaccination age with nothing logged around it. */
 export function babyVaccineReminders(babies: BabyForVaccines[], now = new Date()): BabyVaccineReminder[] {
-  const today = startOfDay(now).getTime();
+  const today = dayNo(now);
   const out: BabyVaccineReminder[] = [];
   for (const b of babies) {
     const birth = parseLocalDate(b.birth_date);
     if (!birth) continue;
     for (const months of BABY_VACCINE_AGES_MONTHS) {
-      const at = addMonthsLocal(birth, months).getTime();
-      if (today < at - DAYS_BEFORE * DAY || today > at + DAYS_AFTER * DAY) continue;
-      const last = b.lastVaccineAt ? startOfDay(b.lastVaccineAt).getTime() : null;
-      if (last != null && last >= at - LOGGED_FROM_DAYS_BEFORE * DAY) continue;
+      const at = dayNo(addMonthsLocal(birth, months));
+      if (today < at - DAYS_BEFORE || today > at + DAYS_AFTER) continue;
+      const last = b.lastVaccineAt ? dayNo(b.lastVaccineAt) : null;
+      if (last != null && last >= at - LOGGED_FROM_DAYS_BEFORE) continue;
       out.push({ name: b.name?.trim() || 'Baby', age: ageLabel(months) });
       break;
     }

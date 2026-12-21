@@ -2,7 +2,7 @@
 // 12 weeks after birth (bleeding, pain, wound/stitches, pelvic floor,
 // sleep, mood). Red-flag guidance follows the NHS "your body after the
 // birth" and "postnatal check" pages: heavy bleeding, fever, a painful
-// swollen leg, chest pain or breathlessness, a sudden severe headache,
+// swollen leg, chest pain or breathlessness, a severe or persistent headache (NICE NG194 1.2.4),
 // and thoughts of self-harm mean "call your doctor or 144 now". The
 // bleeding and fever thresholds (a pad soaked in an hour, clots the size of
 // an egg or bigger, 38 °C) follow the AWHONN POST-BIRTH warning signs
@@ -118,7 +118,7 @@ export const RED_FLAGS: RedFlag[] = [
   { id: 'fever', label: 'Fever of 38 °C or more, or shivering and feeling very unwell' },
   { id: 'leg', label: 'A painful, swollen, red or warm leg (often the calf)' },
   { id: 'chest', label: 'Chest pain, or sudden difficulty breathing' },
-  { id: 'headache', label: 'A sudden severe headache, blurred vision or swelling of face and hands' },
+  { id: 'headache', label: 'A severe or persistent headache, blurred vision or swelling of face and hands' },
   { id: 'self-harm', label: 'Thoughts of harming yourself or your baby' },
 ];
 

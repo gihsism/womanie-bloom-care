@@ -1,5 +1,5 @@
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
-import { POSTNATAL_LABEL, moodCheckWindowOver } from './postnatalCheck';
+import { POSTNATAL_LABEL, moodCheckEveryDays, moodCheckWindowOver } from './postnatalCheck';
 import { formatPracticeTime, practiceDaysBetween, wallParts } from './practiceTime';
 import { viewerOutsidePracticeTz } from './timeSlots';
 import { swissSuffix } from './booking';
@@ -380,8 +380,12 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     const last = s.lastMoodCheck;
     if (last === null) {
       items.push({ id: 'mood-check', label: 'Take the 2-minute mood check', target: `${STAGE_PAGE}#mood-check` });
-    } else if (daysBetween(last, now) >= MOOD_CHECK_EVERY_DAYS) {
-      items.push({ id: 'mood-check', label: 'Mood check due (every 2 weeks)', target: `${STAGE_PAGE}#mood-check` });
+    } else {
+      // After the birth: monthly from week 13, as the stage page's mood card.
+      const every = mode === 'postpartum' ? moodCheckEveryDays(s.postpartumWeeks) : MOOD_CHECK_EVERY_DAYS;
+      if (daysBetween(last, now) >= every) {
+        items.push({ id: 'mood-check', label: every === 30 ? 'Mood check due (monthly)' : 'Mood check due (every 2 weeks)', target: `${STAGE_PAGE}#mood-check` });
+      }
     }
   }
   // Gentle weekly mood prompt for the stages without the EPDS check: a

@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
 import { attentionBanner } from '@/lib/medical-utils';
 import { differenceInDays, format, parseISO } from 'date-fns';
+import { LOCHIA_LAST_DAY, lochiaAlerts, lochiaStripDays, type LochiaLevel } from '@/lib/lochiaPattern';
 
 // Visualizes the lochia entries DailyLogging captures, mapped to the
 // expected postpartum trajectory (bright red → pink/brown → yellow
@@ -28,7 +29,6 @@ interface DailyLochia {
   lochia: LochiaLevel;
 }
 
-type LochiaLevel = 'none' | 'spotting' | 'light-red' | 'heavy-red' | 'pink-brown' | 'yellow-clear';
 
 const COLOR: Record<LochiaLevel, string> = {
   none: 'bg-muted/40',
@@ -46,15 +46,6 @@ const LABEL: Record<LochiaLevel, string> = {
   'heavy-red': 'Heavy red',
   'pink-brown': 'Pink / brown',
   'yellow-clear': 'Yellow / clear',
-};
-
-const SEVERITY: Record<LochiaLevel, number> = {
-  none: 0,
-  'yellow-clear': 1,
-  'pink-brown': 2,
-  spotting: 2,
-  'light-red': 3,
-  'heavy-red': 4,
 };
 
 function parseLochia(notes: string | null): LochiaLevel | null {
@@ -105,45 +96,25 @@ export default function PostpartumLochiaCard({ birthDate }: Props) {
   );
 
   // Hide after week 8 (no more useful tracking).
-  if (daysPostpartum > 56) return null;
+  if (daysPostpartum > LOCHIA_LAST_DAY) return null;
 
   // Need at least one logged entry to render.
   if (loaded && entries.length === 0) return null;
 
-  // Detect re-bleeding: in the last 7 days, did a heavy-red follow ≥3
-  // days of yellow/pink/spotting? Flag if so.
-  const reBleed = (() => {
-    if (entries.length < 4) return false;
-    const recent = entries.slice(-10);
-    let yellowStreak = 0;
-    for (const e of recent) {
-      if (SEVERITY[e.lochia] <= 2) yellowStreak++;
-      else if (SEVERITY[e.lochia] >= 3 && yellowStreak >= 3) {
-        return true;
-      } else {
-        yellowStreak = 0;
-      }
-    }
-    return false;
-  })();
+  // Both read the calendar days just before today (lib/lochiaPattern).
+  const { reBleed, persistentRed } = lochiaAlerts(
+    entries.map(e => ({ date: e.date, level: e.lochia })), new Date(), birthDate,
+  );
 
-  // Detect persistent bright red past week 2.
-  const persistentRed = (() => {
-    if (daysPostpartum < 14) return false;
-    const recent = entries.slice(-7);
-    const redCount = recent.filter(e => SEVERITY[e.lochia] >= 3).length;
-    return recent.length >= 3 && redCount >= recent.length - 1;
-  })();
-
-  // Build the strip: one cell per day since birth (capped at 42).
-  const days = Math.min(42, daysPostpartum + 1);
+  // The strip: one cell per day from the birth (day 0) to today.
+  const days = lochiaStripDays(daysPostpartum);
   const cells: Array<{ day: number; date: Date; lochia: LochiaLevel | null }> = [];
   for (let i = 0; i < days; i++) {
     const d = new Date(birthDate);
     d.setDate(d.getDate() + i);
     const dStr = format(d, 'yyyy-MM-dd');
     const entry = entries.find(e => format(e.date, 'yyyy-MM-dd') === dStr);
-    cells.push({ day: i + 1, date: d, lochia: entry?.lochia ?? null });
+    cells.push({ day: i, date: d, lochia: entry?.lochia ?? null });
   }
 
   return (
