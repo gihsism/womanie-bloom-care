@@ -15,12 +15,16 @@ import { evidenceSpec } from '@/lib/evidenceTopics';
 import { healthTone } from '@/lib/medical-utils';
 
 // Blood pressure log + preeclampsia / hypertension screen for
-// pregnancy mode. ACOG 2020:
+// pregnancy mode. Bands (AHA/ACC 2025 outside pregnancy):
 //   - Normal: <120/<80
 //   - Elevated: 120–129/<80
-//   - Stage 1 hypertension: 130–139 or 80–89
-//   - Stage 2 hypertension: ≥140 or ≥90
-//   - Severe range (pregnancy): ≥160 or ≥110 → urgent
+//   - Stage 1 hypertension: 130–139 or 80–89 (AHA/ACC only; in pregnancy
+//     the label is "Above normal: mention it at your next check-up",
+//     because ACOG has no such category: guideline audit 2026-12-19)
+//   - Stage 2 hypertension: ≥140 or ≥90 (pregnancy: ACOG Practice
+//     Bulletin 222, 2020, gestational hypertension range; its reaffirmation date
+//     could not be checked, acog.org is paywalled)
+//   - Severe range (pregnancy): ≥160 or ≥110 → urgent (ACOG PB 222)
 // In pregnancy specifically, sustained ≥140/90 after 20 weeks is
 // gestational hypertension and warrants OB workup; ≥160/110 is
 // urgent.
@@ -73,7 +77,7 @@ function classify(sys: number, dia: number, isPregnancy: boolean):
   if (sys >= 130 || dia >= 80) {
     return {
       band: 'stage1',
-      label: 'Stage 1 hypertension',
+      label: isPregnancy ? 'Above normal: mention it at your next check-up' : 'Stage 1 hypertension',
       color: healthTone.watch.badge,
       urgent: false,
     };
@@ -344,7 +348,7 @@ export default function BloodPressureTracker({ mode }: BloodPressureTrackerProps
 
       <p className="text-[10px] text-muted-foreground mt-3 leading-relaxed">
         {isPregnancy
-          ? <>Reference: ACOG 2020 hypertension in pregnancy guidance. Home readings supplement, don't replace, clinic measurements. Severe range (≥160/≥110): call your doctor or maternity unit straight away.</>
+          ? <>Reference: ACOG Practice Bulletin 222, Gestational hypertension and preeclampsia (2020): 140/90 or higher is the high blood pressure range in pregnancy. Home readings supplement, don't replace, clinic measurements. Severe range (≥160/≥110): call your doctor or maternity unit straight away.</>
           : <>Reference: AHA/ACC 2025 blood pressure guideline (same categories as 2017). Blood pressure tends to rise after menopause; home readings supplement, don't replace, clinic measurements. ≥180/≥120 is a hypertensive crisis — call your doctor right away.</>}
       </p>
     </Card>

@@ -498,3 +498,14 @@ describe('round 25: after birth, baby and PCOS claims', () => {
     }
   });
 });
+
+// Guideline audit 2026-12-19 (changed 2026-12-21): RCOG Green-top Guideline
+// 69 (2024) recommends vitamin B6 for morning sickness only combined with
+// doxylamine; on its own the evidence is "not consistent".
+describe('vitamin B6 for morning sickness follows RCOG Green-top Guideline 69 (2024)', () => {
+  it('no "alone or combined"; combination named, B6 alone not presented as effective', () => {
+    const s = read(`${D}PregnancyNutrition.tsx`);
+    expect(s).not.toMatch(/alone or combined with an anti-sickness medicine/);
+    expect(s).toContain('Combined with an anti-sickness medicine (doxylamine) it can ease mild to moderate morning sickness; on its own the evidence is not consistent (RCOG Green-top Guideline 69, 2024).');
+  });
+});

@@ -2,8 +2,9 @@
 //
 // Sources (the hour limits and steps below follow these, the stricter one
 // where they differ; the leaflet in her own pack wins if it says something
-// different). FSRH is listed first for history; the combined-pill hours
-// now follow the Swiss rule further down:
+// different). FSRH is listed first for history; the combined-pill steps
+// follow the Swiss IENK flowchart of August 2026 further down (which is
+// built on the same CoSRH / FSRH guidance):
 //   - FSRH Clinical Guideline: Combined Hormonal Contraception (Jan 2019,
 //     amended Oct 2023), "Missed pill rules" — late = less than 24 h late,
 //     one pill missed = 24–48 h late, two or more missed = 48 h or more;
@@ -48,28 +49,51 @@
 //   - Research library: CDC U.S. Selected Practice Recommendations for
 //     Contraceptive Use 2024 (pmid 39106301; same 24 h / 48 h split, 7
 //     days of condoms, skip the hormone-free days after week-3 misses, EC
-//     after week-1 misses). WHO Selected Practice Recommendations (3rd ed.
-//     2016) use the same thresholds. Checked against all of the above on
-//     2026-11-27.
-//   - Swiss practice is STRICTER for the combined pill (corrected
-//     2026-12-02; the earlier note here said the hour limits were the
-//     same): IENK / pharmaSuisse "Differenziertes Vorgehen bei fehlerhafter
-//     Anwendung einer hormonellen Verhütung" (Jan 2021, updated Oct 2021,
-//     sexuelle-gesundheit.ch), which Swiss pharmacists use, and Swiss /
-//     German combined-pill leaflets: up to 12 h late does not reduce
-//     protection; more than 12 h late = missed. One pill missed in week 1
-//     -> EC if sex in the last 5 days + 7 days of condoms; one missed in
-//     week 2 (pills before taken correctly) -> nothing more; one missed in
-//     week 3 -> no EC, run straight into the next pack (or a break of up
-//     to 7 days counting the missed day); 2 or more missed in the last 7
-//     days, in ANY week -> EC + 7 days of condoms (week 3: no break).
-//     Desogestrel: 12 h as FSRH, but 7 days of condoms (IENK and the Swiss
-//     leaflet; FSRH 48 h). The app follows the stricter rule each time.
-//     IENK recommendations May 2026: levonorgestrel is the first-choice
-//     emergency pill for someone on hormonal contraception; after
-//     ulipristal the pill must be paused for 5 days (with condoms).
-//     The May 2026 companion table could not be found online; the 2021
-//     table is the latest full version checked.
+//     after week-1 misses). Checked against all of the above on
+//     2026-11-27. WHO Selected Practice Recommendations (4th ed., 3 Nov
+//     2025, section "Management of missed COCs", read 2026-12-21) count
+//     pills, not hours: for 30-35 ug ethinylestradiol pills, 1 or 2 active
+//     pills missed (or a pack started 1-2 days late) = take one now, "No
+//     additional contraceptive protection is needed"; 3 or more = condoms
+//     "until she has taken active (hormonal) pills for 7 days in a row",
+//     week 3 -> skip the inactive pills, week 1 + unprotected sex ->
+//     "consider using emergency contraception"; pills with up to 20 ug:
+//     2 or more missed already follow the 3-or-more steps. The app uses
+//     the stricter IENK / CoSRH line (2 or more missed = 7 days of
+//     condoms). The earlier note here said WHO used the same thresholds;
+//     it does not.
+//   - Swiss practice (guideline audit 2026-12-19, changed 2026-12-21):
+//     IENK "Notfallkontrazeption bei hormoneller Verhütung. Einschätzung
+//     des Schwangerschaftsrisikos bei fehlerhafter Anwendung einer
+//     hormonellen Verhütungsmethode", © IENK / 8.2026 (ienk.ch), which
+//     replaces the IENK / pharmaSuisse table of 2021 (that table had the
+//     12-hour rule; the app used it until 2026-12-21). It "stützt sich auf
+//     evidenzbasierte Empfehlungen des College of Sexual and Reproductive
+//     Healthcare (CoSRH, ehemals FSRH)". Combined 21/7 pill, page 3:
+//     "Zeit seit letzter Einnahme < 48 Stunden -> Niedriges Risiko,
+//     Vergessene Tablette einnehmen" (i.e. less than 24 h late). 48 h or
+//     more since the last pill: "1 Pille -> Niedriges Risiko*, Vergessene
+//     Tablette einnehmen"; "2 bis 7 Pillen": week 1 "Hohes Risiko, Letzte
+//     vergessene Tablette einnehmen + 7 Tage Barrieremethode"; week 2
+//     "Niedriges Risiko*, Letzte vergessene Tablette einnehmen + 7 Tage
+//     Barrieremethode"; week 3 "Niedriges Risiko*, Letzte vergessene
+//     Tablette einnehmen, ohne Pause nächste Packung anschliessen + 7 Tage
+//     Barrieremethode"; "> 7 Pillen -> Hohes Risiko, Neue Packung beginnen
+//     + 7 Tage Barrieremethode". "* Niedriges Risiko nur bei korrekter
+//     Einnahme in den letzten 7 Tagen bzw. in den 7 Tagen vor der Pause."
+//     Notes: the break lasts at most 7 days; a pack restarted 24 h or more
+//     late after the break counts as high risk. "Wird das
+//     Schwangerschaftsrisiko als hoch eingestuft, wird eine
+//     Notfallkontrazeption (NK) empfohlen", and "Im Zweifelsfall und auf
+//     Wunsch der betroffenen Person wird die Abgabe der NK immer
+//     empfohlen." Desogestrel, page 4: "< 36 Stunden" since the last pill
+//     = low risk; 36 h or more = high risk, "Letzte vergessene Tablette
+//     einnehmen + 7 Tage Barrieremethode" (so still 12 h late, and 7 days
+//     of condoms where FSRH says 48 h). Page 2: levonorgestrel first
+//     choice for anyone on hormonal contraception; after ulipristal pause
+//     the method for 5 days, then 7 more days of condoms; copper IUD
+//     within 5 days is the most effective EC. IENK recommendations May
+//     2026 (IENK-Empfehlungen-2026.pdf) say the same about the EC choice.
 //     In Switzerland the emergency pill is sold in pharmacies without a
 //     prescription after a short talk with the pharmacist; a copper IUD
 //     fitted by a doctor within 5 days is the most effective EC.
@@ -92,9 +116,9 @@ export function isPillType(v: unknown): v is PillType {
   return typeof v === 'string' && PILL_TYPES.some(t => t.id === v);
 }
 
-/** Hours late after which the pill counts as missed (combined: Swiss IENK / leaflets 12 h; FSRH allows 24 h). */
+/** Hours late after which the pill counts as missed (combined: 24 h, IENK 8.2026 "< 48 Stunden" since the last pill, same as FSRH). */
 export const MISSED_AFTER_HOURS: Record<PillType, number> = {
-  combined: 12,
+  combined: 24,
   'pop-traditional': 3,
   'pop-desogestrel': 12,
   'pop-drospirenone': 24,
@@ -112,18 +136,24 @@ export type LateLevel =
   | 'not-late'       // not due yet / on time
   | 'late'           // late but still protected
   | 'missed'         // past the window (combined: one pill)
-  | 'missed-2plus'   // combined only: 36 h or more = the next pill is also more than 12 h late
+  | 'missed-2plus'   // combined only: 48 h or more late = two or more pills missed (IENK 8.2026)
   | 'break';         // the missed pill was a break / hormone-free pill
 
 export function classifyLate(pillType: PillType, hoursLate: number, packDay?: number | null): LateLevel {
   if (packDay != null && packDay > ACTIVE_DAYS[pillType]) return 'break';
   if (!Number.isFinite(hoursLate) || hoursLate <= 0) return 'not-late';
   const limit = MISSED_AFTER_HOURS[pillType];
-  // "more than 3 / 12 / 24 hours late" (FSRH POP; IENK: "mit >12 Std. Verspätung").
-  const missed = hoursLate > limit;
-  if (!missed) return 'late';
-  if (pillType === 'combined' && hoursLate > 24 + limit) return 'missed-2plus';
-  return 'missed';
+  // Combined (IENK 8.2026): "< 48 Stunden" since the last pill = late, so
+  // 24 h late or more = one missed; 48 h late or more = two or more missed.
+  if (pillType === 'combined') {
+    if (hoursLate < limit) return 'late';
+    return hoursLate >= 2 * limit ? 'missed-2plus' : 'missed';
+  }
+  // Desogestrel (IENK 8.2026 p. 4): "< 36 Stunden" since the last pill =
+  // low risk, so 12 h late or more = missed (FSRH POP: "more than 12").
+  if (pillType === 'pop-desogestrel') return hoursLate >= limit ? 'missed' : 'late';
+  // Other mini-pills: "more than 3 / 24 hours late" (FSRH POP).
+  return hoursLate > limit ? 'missed' : 'late';
 }
 
 /**
@@ -168,20 +198,19 @@ export function sicknessRule(pillType: PillType): string {
 }
 
 /**
- * The visible label for the Swiss 12-hour rule for the combined pill
- * (founder decision 2026-12-11: keep the rule, name its source). The IENK
- * May 2026 companion table could not be found online, so this stays the
- * latest table checked.
+ * The visible label for the Swiss rule for the combined pill (guideline
+ * audit 2026-12-19, changed 2026-12-21: the 2021 table's 12-hour rule was
+ * replaced by the IENK flowchart of August 2026, see the header).
  */
-export const SWISS_COMBINED_SOURCE = 'pharmaSuisse/IENK table, 2021';
+export const SWISS_COMBINED_SOURCE = 'IENK, August 2026';
 
-/** Shown on every combined-pill late / missed result: the 12-hour rule and its source. */
+/** Shown on every combined-pill late / missed result: the hour rule and its source. */
 export const COMBINED_RULE_LINE =
-  `Combined pill: up to 12 hours late is a late pill, more than 12 hours is a missed one (Swiss rule, ${SWISS_COMBINED_SOURCE}; UK guidance allows 24 hours).`;
+  `Combined pill: less than 24 hours late (less than 48 hours since your last pill) is a late pill; 24 hours late or more is a missed one (Swiss pharmacists' guidance, ${SWISS_COMBINED_SOURCE}, the same as UK guidance). Some pill leaflets give a shorter time: if yours does, ask your pharmacist.`;
 
 /** The sources line under the guidance (plain names, no links needed on paper). */
 export const SOURCES_LINE =
-  `Based on: the Swiss pharmacists' guidance (${SWISS_COMBINED_SOURCE}) and Swiss pill leaflets, FSRH (UK) missed-pill guidance for progestogen-only pills, and the CDC U.S. Selected Practice Recommendations for Contraceptive Use (2024). Where they differ, the app uses the stricter rule (for the combined pill, 12 hours instead of the UK's 24).`;
+  `Based on: the Swiss pharmacists' guidance (${SWISS_COMBINED_SOURCE}, "Notfallkontrazeption bei hormoneller Verhütung") and Swiss pill leaflets, FSRH (UK) missed-pill guidance for progestogen-only pills, and the CDC U.S. Selected Practice Recommendations for Contraceptive Use (2024). Where the Swiss and UK guidance differ, the app uses the stricter one (for the desogestrel mini-pill, 7 days of condoms instead of 2). Your own pill leaflet may give a shorter time.`;
 
 /**
  * Ring out / patch off (checked 2026-11-28). The package leaflets are
@@ -215,18 +244,18 @@ export function hoursLateSince(dueDay: string, usualTime: string, now = new Date
 /** The quick choices on the guidance sheet: label + a representative hour count. */
 export const LATE_CHOICES: { id: string; label: string; hours: number }[] = [
   { id: 'lt3', label: 'Under 3 h', hours: 2 },
-  { id: '3-12', label: '3–12 h', hours: 8 },
+  { id: '3-12', label: '3 to under 12 h', hours: 8 },
   { id: '12-24', label: '12–24 h', hours: 18 },
-  { id: '24-36', label: '24–36 h', hours: 30 },
-  { id: '36plus', label: 'More than 36 h', hours: 48 },
+  { id: '24-48', label: '24–48 h', hours: 36 },
+  { id: '48plus', label: '48 h or more', hours: 60 },
 ];
 
 export function choiceForHours(hours: number): string {
   if (hours < 3) return 'lt3';
-  if (hours <= 12) return '3-12';
+  if (hours < 12) return '3-12';
   if (hours < 24) return '12-24';
-  if (hours <= 36) return '24-36';
-  return '36plus';
+  if (hours < 48) return '24-48';
+  return '48plus';
 }
 
 export interface MissedPillGuidance {
@@ -295,7 +324,11 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
       steps: [
         TAKE_NOW,
         CARRY_ON,
-        `Up to ${window} hours late counts as a late pill for this type, not a missed one.`,
+        pillType === 'combined'
+          ? 'Less than 24 hours late (less than 48 hours since your last pill) counts as a late pill, not a missed one.'
+          : pillType === 'pop-desogestrel'
+            ? 'Less than 12 hours late (less than 36 hours since your last pill) counts as a late pill, not a missed one.'
+            : `Up to ${window} hours late counts as a late pill for this type, not a missed one.`,
       ],
       extraProtection: null,
       emergency: null,
@@ -303,15 +336,17 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
   }
 
   if (pillType === 'combined') {
-    // Swiss IENK / pharmaSuisse 2021 table (see the header): stricter than FSRH.
+    // IENK flowchart 8.2026, page 3 (see the header), built on CoSRH / FSRH.
     const week1 = packDay != null && packDay >= 1 && packDay <= 7;
     const week3 = packDay != null && packDay >= 15 && packDay <= 21;
     const SKIP_BREAK = 'This was in the last week of hormone pills: finish them, then skip the break and start the next pack straight away.';
+    const IN_DOUBT = 'If you are unsure, or you would like it anyway, a pharmacist can still give you emergency contraception.';
     if (level === 'missed') {
-      const steps = [TAKE_NOW, CARRY_ON];
-      if (week3) steps.push(SKIP_BREAK);
-      else if (!week1) steps.push('Finish the pack as usual and take your normal break.');
-      if (week1) {
+      // One pill: low risk if the pills in the 7 days before (or before the
+      // break) were taken correctly. A pack restarted 24 h or more late after
+      // the break (pack day 1) counts as high risk.
+      const steps = [TAKE_NOW, CARRY_ON, 'Finish the pack as usual.'];
+      if (packDay === 1) {
         return {
           ...base,
           level,
@@ -320,7 +355,7 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
           extraProtection: 'Use condoms or avoid sex for the next 7 days.',
           emergency: {
             consider: true,
-            text: 'The missed pill was in the first week of the pack. If you had sex without a condom in the last 5 days, emergency contraception is needed: talk to a pharmacist today. ' + EC_OPTIONS,
+            text: 'This was the first pill of a new pack, so your break was a day or more too long. If you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. ' + EC_OPTIONS,
           },
         };
       }
@@ -329,21 +364,27 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
         level,
         title: 'One pill missed',
         steps,
-        extraProtection: packDay == null ? 'If the missed pill was in the first week of the pack, use condoms or avoid sex for the next 7 days.' : null,
+        extraProtection: packDay == null ? 'If this was the first pill of a new pack (a break of more than 7 days), use condoms or avoid sex for the next 7 days.' : null,
         emergency: {
           consider: false,
           text: (packDay == null
-            ? 'If the missed pill was in the first week of the pack and you had sex without a condom in the last 5 days, emergency contraception is needed: talk to a pharmacist today. Later in the pack, if the pills before were taken correctly, it is not needed. '
-            : 'Emergency contraception is not needed after one missed pill here if the pills in the 7 days before were taken correctly. Ask a pharmacist if you also missed pills earlier in this pack or at the end of the last pack. ') + EC_OPTIONS,
+            ? 'If this was the first pill of a new pack and you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. Otherwise, after one missed pill it is not needed if you took your pills correctly in the last 7 days (or the 7 days before your break). '
+            : 'Emergency contraception is not needed after one missed pill if you took your pills correctly in the last 7 days (or the 7 days before your break). Ask a pharmacist today if you also missed pills earlier in this pack or at the end of the last pack. ') + IN_DOUBT + ' ' + EC_OPTIONS,
         },
       };
     }
-    // Two or more missed (the next pill is also more than 12 h late).
+    // Two to seven missed (48 h late or more).
     const steps = [
       'Take the most recent missed pill now. Leave any earlier missed pills in the pack.',
       CARRY_ON,
     ];
     if (week3) steps.push(SKIP_BREAK);
+    steps.push('If you missed more than 7 pills in a row, start a new pack instead and use condoms for 7 days; if you had sex without a condom in the last 5 days, emergency contraception is recommended.');
+    const ecText = week1
+      ? 'The missed pills were in the first week of the pack. If you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today.'
+      : packDay == null
+        ? 'If the missed pills were in the first week of the pack and you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. In the second or third week, with no more than 7 pills missed, it is not needed if you took your pills correctly in the 7 days before the missed ones (or the 7 days before your break).'
+        : 'In the second or third week of the pack, with no more than 7 pills missed, emergency contraception is not needed if you took your pills correctly in the 7 days before the missed ones (or the 7 days before your break). If not, ask a pharmacist today.';
     return {
       ...base,
       level,
@@ -351,8 +392,8 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
       steps,
       extraProtection: 'Use condoms or avoid sex until you have taken 7 hormone pills in a row.',
       emergency: {
-        consider: true,
-        text: `With two or more pills missed, emergency contraception is needed if you had sex without a condom in the last 5 days (Swiss pharmacists' guidance; UK guidance is less strict in the second week): talk to a pharmacist today. ${EC_OPTIONS}`,
+        consider: packDay == null || week1,
+        text: `${ecText} ${IN_DOUBT} ${EC_OPTIONS}`,
       },
     };
   }
@@ -382,7 +423,7 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
   return {
     ...base,
     level,
-    title: `Pill missed (more than ${limit} hours late)`,
+    title: pillType === 'pop-desogestrel' ? `Pill missed (${limit} hours late or more)` : `Pill missed (more than ${limit} hours late)`,
     steps: [
       'Take one pill now, as soon as you remember. If you missed more than one, still take only one.',
       CARRY_ON,
@@ -392,7 +433,10 @@ export function missedPillGuidance(pillType: PillType, hoursLate: number, packDa
       : 'Use condoms or avoid sex for the next 2 days (48 hours).',
     emergency: {
       consider: true,
-      text: `If you had sex without a condom since the pill was due, or before protection is back, emergency contraception may be needed: talk to a pharmacist today. ${EC_OPTIONS}`,
+      // Desogestrel: IENK 8.2026 p. 4, 36 h or more since the last pill with sex in the last 5 days = high risk, EC recommended.
+      text: pillType === 'pop-desogestrel'
+        ? `If you had sex without a condom in the last 5 days, emergency contraception is recommended: talk to a pharmacist today. ${EC_OPTIONS}`
+        : `If you had sex without a condom since the pill was due, or before protection is back, emergency contraception may be needed: talk to a pharmacist today. ${EC_OPTIONS}`,
     },
   };
 }

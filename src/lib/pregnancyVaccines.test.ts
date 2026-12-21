@@ -6,10 +6,10 @@ import { lastMoodCheckFrom } from '@/hooks/useTodaySignals';
 describe('pregnancy vaccines due now', () => {
   it('lists vaccines in their window that are not marked received or "not now"', () => {
     // Swiss plan 2026: pertussis ideally from week 13 (ACOG from week 27).
-    expect(vaccinesDueNow({}, 12).map(v => v.key)).toEqual(['flu', 'covid']);
-    expect(vaccinesDueNow({}, 20).map(v => v.key)).toEqual(['tdap', 'flu', 'covid']);
-    expect(vaccinesDueNow({}, 33).map(v => v.key)).toEqual(['tdap', 'flu', 'rsv', 'covid']);
-    expect(vaccinesDueNow({ tdap: { receivedDate: '2026-11-01' }, flu: { declined: true } }, 33).map(v => v.key)).toEqual(['rsv', 'covid']);
+    expect(vaccinesDueNow({}, 12).map(v => v.key)).toEqual(['flu']);
+    expect(vaccinesDueNow({}, 20).map(v => v.key)).toEqual(['tdap', 'flu']);
+    expect(vaccinesDueNow({}, 33).map(v => v.key)).toEqual(['tdap', 'flu', 'rsv']);
+    expect(vaccinesDueNow({ tdap: { receivedDate: '2026-11-01' }, flu: { declined: true } }, 33).map(v => v.key)).toEqual(['rsv']);
     expect(vaccinesDueNow({}, null)).toEqual([]);
   });
 
@@ -26,9 +26,9 @@ describe('pregnancy vaccines due now', () => {
   it('maternal RSV only for a due date between October and March (Swiss plan 2026)', () => {
     // nowAtWeek33: fixed reference so the test is time-independent (week * 7 < windowEndDay 252).
     // Jan 10 2027 due → conception Apr 5 2026 → week 33 = Apr 5 + 231 = Nov 22 2026.
-    expect(vaccinesDueNow({}, 33, new Date(2027, 0, 10), new Date(2026, 10, 22)).map(v => v.key)).toEqual(['tdap', 'flu', 'rsv', 'covid']);
+    expect(vaccinesDueNow({}, 33, new Date(2027, 0, 10), new Date(2026, 10, 22)).map(v => v.key)).toEqual(['tdap', 'flu', 'rsv']);
     // Jul 10 2027 due → conception Oct 3 2026 → week 33 = Oct 3 + 231 = May 22 2027.
-    expect(vaccinesDueNow({}, 33, new Date(2027, 6, 10), new Date(2027, 4, 22)).map(v => v.key)).toEqual(['tdap', 'flu', 'covid']);
+    expect(vaccinesDueNow({}, 33, new Date(2027, 6, 10), new Date(2027, 4, 22)).map(v => v.key)).toEqual(['tdap', 'flu']);
     expect(rsvFitsDueDate(new Date(2027, 9, 1))).toBe(true);
     expect(rsvFitsDueDate(new Date(2027, 2, 31))).toBe(true);
     expect(rsvFitsDueDate(new Date(2027, 3, 1))).toBe(false);

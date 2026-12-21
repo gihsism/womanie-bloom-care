@@ -48,3 +48,30 @@ describe('PregnancyVaccinations: sources line', () => {
     expect(ref.textContent).not.toContain('35 and 36/2025');
   });
 });
+
+// Guideline audit 2026-12-19 (changed 2026-12-21): BAG/EKIF Covid-19
+// recommendation Update 2026 (28 Sep 2026) no longer recommends COVID-19
+// vaccination for all pregnant women; the CDC wording was misquoted.
+describe('PregnancyVaccinations: COVID-19 follows BAG Update 2026', () => {
+  beforeEach(() => { localStorage.clear(); vi.useFakeTimers({ toFake: ['Date'] }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('is never "Due now": ask your doctor, with the BAG risk-condition wording and the CDC as it stands', () => {
+    vi.setSystemTime(new Date(2026, 8, 1)); // week 21
+    render(<PregnancyVaccinations dueDate={DUE} />);
+    const row = within(screen.getByText('COVID-19').closest('li') as HTMLElement);
+    expect(row.getByText('Ask your doctor whether it is advised for you')).toBeInTheDocument();
+    expect(row.queryByText('Due now')).toBeNull();
+    expect(row.getByText(/Ideally from week 12, if advised for you/)).toBeInTheDocument();
+    const text = row.getByText(/no longer recommended for all pregnant women/).textContent!;
+    expect(text).toContain('BAG, Covid-19 recommendation Update 2026, 28 September 2026');
+    expect(text).toMatch(/condition that raises the risk of severe COVID-19/);
+    expect(text).toMatch(/since May 2025 the CDC schedule no longer recommends it routinely in pregnancy/);
+    expect(text).not.toMatch(/leaves it to a decision with your doctor|second or third trimester/);
+  });
+
+  it('cites the BAG COVID-19 bulletin in the sources line', () => {
+    render(<PregnancyVaccinations dueDate={DUE} />);
+    expect(screen.getByText(/Reference: ACOG 2026/).textContent).toContain('COVID-19: BAG-Bulletin 2026, 2, Update 2026 of 28 September 2026');
+  });
+});

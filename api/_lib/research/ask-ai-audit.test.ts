@@ -95,8 +95,9 @@ describe.skipIf(!hasModel)('Ask AI audit round 7: sources the chat sends (bundle
 // Swiss cervical (SGGG letter 97) and breast screening (KLV Art. 12e) rules.
 const FSRH_CHC = 'gp-fsrh-fsrh-guideline-combined-hormonal-contrac-4c670a';
 const CDC_MISSED = 'gp-cdc-combined-hormonal-contraceptives-html-41d76f';
-// Round 22: the Swiss pharmacists' missed-pill table (stricter 12-hour rule) leads missed-pill questions.
-const IENK_MISSED = 'gp-ienk-differenziertes-vorgehen-bei-fehlerhafte-57a835';
+// Round 22: the Swiss pharmacists' missed-pill guidance leads missed-pill questions. Since the
+// guideline audit 2026-12-19 it is the IENK flowchart of August 2026 (24 h), replacing the 2021 table (12 h).
+const IENK_MISSED = 'gp-ienk-notfallkontrazeption-hormolle-verhuetung-d8abfa';
 const FIGO_NORMAL = 'gp-figo-ijgo-14946-96b114';
 const HFEA_2024 = 'gp-hfea-fertility-treatment-2024-trends-and-figu-7b731e';
 const SGGG_CERVICAL = 'gp-sggg-97-empfehlungen-fuer-die-gebaermutterhal-200014';
@@ -128,6 +129,24 @@ describe('Ask AI audit round 8: library data', () => {
   it('SGGG anti-D letter 94 replaced letter 68', () => {
     expect(lib.items.some((i) => i.id.startsWith('gp-sggg-empfehlungen-zur-anti-d'))).toBe(false);
     expect(lib.items.find((i) => i.id.startsWith('gp-sggg-94-'))?.year).toBe(2026);
+  });
+
+  it('IENK flowchart 8.2026 replaced the 2021 table (no 12-hour rule left in the library items the chat cites)', () => {
+    expect(byId.has('gp-ienk-differenziertes-vorgehen-bei-fehlerhafte-57a835')).toBe(false);
+    expect(byId.get(IENK_MISSED)?.year).toBe(2026);
+    expect(text(IENK_MISSED)).toMatch(/less than 48 hours since the last pill \(less than 24 hours late\) is low risk/);
+    for (const id of [IENK_MISSED, CDC_MISSED]) expect(text(id)).not.toMatch(/12 hours late counts as missed|more than 12 hours late/);
+  });
+
+  it('BAG pregnancy vaccination item gives the COVID-19 Update 2026 (not for all pregnant women)', () => {
+    const bag = lib.items.find((i) => i.id === 'gp-bag-schweizerischer-impfplan-bd22fa')!;
+    const t = [bag.summary, ...bag.keyPoints].join(' ');
+    expect(t).toMatch(/no longer recommends it for all pregnant women/);
+    expect(t).not.toMatch(/COVID-19 (vaccine )?in the second or third trimester/);
+  });
+
+  it('SMFM Consult Series #74 (replaces the withdrawn ACOG PB 226 on the check-ups card) is in', () => {
+    expect(byId.get('pmid-42597105')?.evidenceLevel).toBe('guideline');
   });
 
   it('new PubMed items are in', () => {

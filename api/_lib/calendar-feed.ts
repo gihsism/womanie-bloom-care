@@ -236,8 +236,9 @@ export function buildFeedEvents(input: FeedInput): FeedEvent[] {
         const dayNow = gestationalDay(due, nowWall);
         const conception = addDays(due, -280);
         for (const v of PREGNANCY_VACCINES) {
-          // Any-time vaccinations (flu, COVID-19) have no date to put in a calendar.
-          if (v.windowStartWeek <= 0) continue;
+          // Any-time vaccinations (flu) have no date to put in a calendar;
+          // COVID-19 is only as indicated (BAG 2026), never a date for everyone.
+          if (v.windowStartWeek <= 0 || v.cadence === 'as-indicated') continue;
           const st = state && typeof state === 'object' ? state[v.key] : undefined;
           if (st?.receivedDate || st?.declined) continue;
           if (v.key === 'rsv' && !rsvFitsDueDate(due)) continue;

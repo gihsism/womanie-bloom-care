@@ -8,10 +8,11 @@ describe('MissedPillGuidance sheet', () => {
       <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined" estimatedHours={30} packDay={10} onChangePillType={vi.fn()} />,
     );
     expect(screen.getByText('One pill missed')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '24–36 h' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'More than 36 h' }));
+    expect(screen.getByRole('button', { name: '24–48 h' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '48 h or more' }));
     expect(screen.getByText('Two or more pills missed')).toBeInTheDocument();
-    expect(screen.getByText('Emergency contraception may be needed')).toBeInTheDocument();
+    // Week 2 (pack day 10): low risk under IENK 8.2026, so no alarm heading.
+    expect(screen.getByText('About emergency contraception')).toBeInTheDocument();
     expect(screen.getByText(/ask your pharmacist or doctor/)).toBeInTheDocument();
   });
   it('desogestrel: 8 hours late is still protected', () => {
@@ -24,7 +25,7 @@ describe('MissedPillGuidance sheet', () => {
     render(
       <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined" estimatedHours={2} packDay={null} onChangePillType={vi.fn()} />,
     );
-    expect(screen.getByTestId('missed-pill-sources').textContent).toMatch(/IENK .*FSRH .*CDC U\.S\. Selected Practice Recommendations/);
+    expect(screen.getByTestId('missed-pill-sources').textContent).toMatch(/IENK.*FSRH .*CDC U\.S\. Selected Practice Recommendations/);
     expect(screen.getByTestId('missed-pill-sickness').textContent).toMatch(/^Vomiting within 3 hours of a pill, or severe diarrhoea for more than 24 hours/);
   });
   it('mini-pill: the vomiting window follows FSRH POP 2022 Table 2 for the chosen type', () => {
@@ -37,12 +38,12 @@ describe('MissedPillGuidance sheet', () => {
     );
     expect(screen.getByTestId('missed-pill-sickness').textContent).toMatch(/within 3–4 hours of a pill.*more than 12 hours after your usual time/);
   });
-  it('combined pill: the Swiss 12-hour rule is shown with its source (pharmaSuisse/IENK table, 2021); not on a mini-pill', () => {
+  it('combined pill: the IENK 8.2026 rule (less than 24 h late = late) is shown with its source; not on a mini-pill', () => {
     const { rerender } = render(
       <MissedPillGuidance open onOpenChange={vi.fn()} pillType="combined" estimatedHours={8} packDay={null} onChangePillType={vi.fn()} />,
     );
-    expect(screen.getByTestId('missed-pill-rule-source').textContent).toMatch(/12 hours.*pharmaSuisse\/IENK table, 2021/);
-    expect(screen.getByTestId('missed-pill-sources').textContent).toContain('pharmaSuisse/IENK table, 2021');
+    expect(screen.getByTestId('missed-pill-rule-source').textContent).toMatch(/less than 24 hours late.*IENK, August 2026/);
+    expect(screen.getByTestId('missed-pill-sources').textContent).toContain('IENK, August 2026');
     rerender(
       <MissedPillGuidance open onOpenChange={vi.fn()} pillType="pop-desogestrel" estimatedHours={8} packDay={null} onChangePillType={vi.fn()} />,
     );

@@ -897,6 +897,26 @@ PUBLISHERS.push({
 });
 
 /**
+ * Guideline audit 2026-12-19 (2026-12-21): the IENK flowchart of August
+ * 2026 on ienk.ch (© IENK alone; it replaces the IENK / pharmaSuisse table
+ * of 2021). Hand-written summary with a link.
+ */
+PUBLISHERS.push({
+  publisher: 'IENK',
+  hosts: ['www.ienk.ch', 'ienk.ch'],
+  ingest: 'summary-only',
+  licence: {
+    name: '© IENK (Interdisziplinäre Expertengruppe Notfallkontrazeption)',
+    url: null,
+    termsUrl: 'https://www.ienk.ch/',
+    notes: SWISS_SUMMARY_ONLY,
+  },
+  evidenceLevel: 'guideline',
+  publicationType: 'Swiss expert-group guidance for pharmacists (IENK)',
+  attribution: 'Source: IENK (Swiss interdisciplinary expert group on emergency contraception), ienk.ch.',
+});
+
+/**
  * Round 24 (2026-12-02): the Swiss physical activity guidelines (hepa.ch,
  * the Swiss health-enhancing physical activity network at the Federal
  * Office of Sport BASPO, with the BAG). Hand-written summary with a link.

@@ -162,7 +162,7 @@ async function efetch(pmids) {
 // Society documents PubMed does not tag as guidelines (NAMS position
 // statements, some ACOG committee opinions, ASRM committee opinions, the
 // CDC's US MEC) are still guidelines for the reader.
-const GUIDELINE_TITLE = /\b(committee opinion|practice bulletin|clinical practice guideline|position statement|obstetric care consensus|medical eligibility criteria)\b/i;
+const GUIDELINE_TITLE = /\b(committee opinion|practice bulletin|consult series|clinical practice guideline|position statement|obstetric care consensus|medical eligibility criteria)\b/i;
 
 function evidenceLevel(rec) {
   const t = rec.pubTypes.map((x) => x.toLowerCase());

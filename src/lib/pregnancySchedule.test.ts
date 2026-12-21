@@ -28,7 +28,10 @@ describe('PREGNANCY_SCHEDULE sources', () => {
     expect(text(item('first-trimester-scan').source.id)).toContain('11 to 13+6');
     expect(text(item('mid-pregnancy-scan').source.id)).toMatch(/around (week )?20/);
     expect(text(item('glucose-test').source.id)).toContain('24 weeks');
-    expect(text(item('chromosome-screening').source.id)).toMatch(/each pregnancy/);
+    // SMFM Consult Series #74 (2025) replaced the withdrawn ACOG PB 226 (guideline audit 2026-12-19):
+    // "Offered in every pregnancy" = routinely available to all pregnant patients; "your choice" = right to decline.
+    expect(text(item('chromosome-screening').source.id)).toMatch(/routinely available to all pregnant patients/);
+    expect(text(item('chromosome-screening').source.id)).toMatch(/right to have or decline/);
   });
 
   it('Swiss notes cite an official Swiss source (BAG or SGGG) and match it', () => {

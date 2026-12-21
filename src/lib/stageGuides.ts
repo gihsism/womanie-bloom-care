@@ -19,7 +19,8 @@ export interface Guide {
 
 export const GUIDES: Guide[] = [
   {
-    // Swiss practice: IENK / pharmaSuisse (sexuelle-gesundheit.ch), as in
+    // Swiss practice: IENK "Notfallkontrazeption bei hormoneller Verhütung"
+    // (8.2026) and IENK recommendations (May 2026), ienk.ch, as in
     // lib/missedPill.ts; timings: levonorgestrel up to 72 h, ulipristal up
     // to 120 h, copper IUD up to 5 days (FSRH Emergency Contraception
     // guideline 2017, amended April 2026; timings unchanged; Swiss leaflets).
@@ -51,7 +52,7 @@ export const GUIDES: Guide[] = [
         ],
       },
     ],
-    source: 'Swiss pharmacists\' guidance (IENK / pharmaSuisse, sexuelle-gesundheit.ch) and the FSRH emergency contraception guideline.',
+    source: 'Swiss pharmacists\' guidance (IENK, August 2026, ienk.ch) and the FSRH emergency contraception guideline.',
   },
   {
     // NICE NG23 Menopause (last updated 15 Apr 2026; recs used here unchanged); The Menopause Society 2023
