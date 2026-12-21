@@ -1,7 +1,6 @@
 import { DAY_MONTH_FMT, formatDayRange } from '@/lib/dateFormat';
 import { useMemo } from 'react';
 import { parseISO, differenceInCalendarDays, addDays, format, isSameDay } from 'date-fns';
-import { MAX_LATE_DAYS } from '@/lib/todayItems';
 import type { UserHealthContext } from './useUserHealthContext';
 import {
   computeCyclePrediction,
@@ -102,14 +101,12 @@ export function useSymptomPatterns(
  * Cycle day today (1 = first day of the last logged period), in local
  * calendar days. Past the predicted start it keeps counting (day 31 of a
  * 28-day cycle: her period is late), as Home's dial does; the % wrap said
- * "3rd day of cycle" there (QA 2026-12-21). Only once the log is clearly
- * stale (more than MAX_LATE_DAYS late, like Home) does it wrap round.
+ * "3rd day of cycle" there. A start in the future gives 0 (QA 2026-12-21).
+ * More than 14 days late the calendar says "No period logged for N days".
  */
-export function getCurrentCycleDay(lastPeriodStart: Date, cycleLength: number): number {
+export function getCurrentCycleDay(lastPeriodStart: Date): number {
   const diffDays = differenceInCalendarDays(new Date(), lastPeriodStart);
-  if (diffDays >= 0 && diffDays <= cycleLength + MAX_LATE_DAYS) return diffDays + 1;
-  const day = (diffDays % cycleLength) + 1;
-  return day > 0 ? day : day + cycleLength;
+  return diffDays < 0 ? 0 : diffDays + 1;
 }
 
 export function isInFertileWindow(date: Date, start: Date, end: Date): boolean {

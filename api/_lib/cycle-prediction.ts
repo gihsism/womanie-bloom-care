@@ -71,6 +71,8 @@ export interface CyclePrediction {
   currentOvulation: OvulationEstimate | null;
   // Past cycles where an ovulation day was found.
   learnedCycles: LearnedCycle[];
+  /** predictedPeriodStart was worked out from this cycle's ovulation (not rolled on by the average). */
+  periodFromOvulation: boolean;
 }
 
 export interface OnboardingEstimates {
@@ -266,9 +268,10 @@ export function computeCyclePrediction({
     }
     // Ovulation seen this cycle → the period follows one luteal phase later.
     // That beats any average of cycle lengths (unless she set it by hand).
+    let periodFromOvulation = false;
     if (preciseCurrent && !manualOverrides?.cycleLength) {
       const fromOv = addDays(preciseCurrent.date, lutealLength);
-      if (differenceInDays(fromOv, now) >= -1) predictedPeriodStart = fromOv;
+      if (differenceInDays(fromOv, now) >= -1) { predictedPeriodStart = fromOv; periodFromOvulation = true; }
     }
     const predictedPeriodEnd = addDays(predictedPeriodStart, avgPeriodLength - 1);
 
@@ -300,7 +303,8 @@ export function computeCyclePrediction({
     // of 35 with the same cycles gets) while the perimenopause note below
     // promises "a wider window than for younger users" (QA 2026-12-21).
     // Cycles vary more in the menopausal transition (STRAW+10, Harlow et
-    // al., Menopause 2012;19:387-395): one extra day either side at 40+.
+    // al., Menopause 2012;19:387-395). The one extra day either side at 40+
+    // is our own conservative product choice, not a STRAW figure.
     const baseWindow = standardDeviation < 3 ? 1 : Math.min(Math.ceil(standardDeviation), 7);
     // Widen the window when we have signal that the prediction is less
     // reliable than the variance alone implies.
@@ -372,9 +376,18 @@ export function computeCyclePrediction({
     }
 
     if (excludedCycles > 0) {
-      const msg = excludedCycles === 1
-        ? 'One of your cycles was left out (under 18 or over 60 days between period starts): a start may be missing or logged twice. You can review it in Cycle History.'
-        : `${excludedCycles} of your cycles were left out (under 18 or over 60 days between period starts): a start may be missing or logged twice. You can review them in Cycle History.`;
+      // Either can be real, not a logging slip (medical review 2026-12-21):
+      // 60+ day gaps are a sign of the late menopausal transition (STRAW+10),
+      // and bleeding under 18 days apart can be bleeding between periods.
+      const longGaps = rawCycleLengths.filter(l => l > MAX_VALID_CYCLE).length;
+      const shortGaps = rawCycleLengths.filter(l => l < MIN_VALID_CYCLE).length;
+      const head = excludedCycles === 1
+        ? 'One gap between your period starts was left out of the averages'
+        : `${excludedCycles} gaps between your period starts were left out of the averages`;
+      const notes: string[] = [];
+      if (longGaps > 0) notes.push('A gap over 60 days can be a missed log, but cycles can genuinely stretch this long in your 40s.');
+      if (shortGaps > 0) notes.push('Bleeding less than 18 days after a period can be a double entry; if it was real, bleeding between periods is worth mentioning to your doctor.');
+      const msg = `${head} (under 18 or over 60 days). ${notes.join(' ')} You can review your periods in Cycle History.`;
       anomalyMessage = anomalyMessage ? `${anomalyMessage} ${msg}` : msg;
       currentCycleAnomaly = true;
     }
@@ -416,7 +429,7 @@ export function computeCyclePrediction({
     }
     if (ageAdjusted && cyclesLogged >= 3) {
       riskFactors.push(
-        `Perimenopausal range (age ${healthContext?.age}): more cycle variance is normal — the prediction allows a wider window than for younger users.`
+        `${(healthContext?.age ?? 40) < 50 ? 'In your 40s' : 'From your 40s on'} cycles often vary more, so the prediction allows a wider window than for younger users.`
       );
     }
 
@@ -430,5 +443,6 @@ export function computeCyclePrediction({
       currentCycleAnomaly, anomalyMessage, excludedCycles,
       riskFactors, ageAdjusted,
       lutealLength, lutealSource: luteal.source, currentOvulation, learnedCycles: luteal.cycles,
+      periodFromOvulation,
     };
 }

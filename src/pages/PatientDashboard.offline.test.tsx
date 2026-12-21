@@ -29,6 +29,7 @@ vi.mock('@/hooks/useStageProfile', () => ({
     weeksPregnant: null,
   }),
 }));
+vi.mock('@/hooks/useCycleModel', () => ({ useCycleModel: () => ({ loaded: false, periodRecords: [], prediction: {} }) }));
 vi.mock('@/hooks/useTodaySignals', () => ({ useTodaySignals: () => ({}) }));
 vi.mock('@/components/dashboard/ModeHeroStat', () => ({ default: () => <section>Log your last period to start tracking</section> }));
 vi.mock('@/components/dashboard/LogSheet', () => ({ default: () => null }));

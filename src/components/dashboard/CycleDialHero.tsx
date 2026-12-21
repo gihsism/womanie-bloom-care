@@ -1,10 +1,9 @@
 import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
 import { differenceInDays, format } from 'date-fns';
 import { cycleDial } from '@/lib/bodyMap';
-import { useCycleModel } from '@/hooks/useCycleModel';
+import type { useCycleModel } from '@/hooks/useCycleModel';
 import { DetailsLink } from '@/components/dashboard/HomeBlocks';
-import { periodDaysUntil } from '@/hooks/useTodaySignals';
-import { MAX_LATE_DAYS } from '@/lib/todayItems';
+import { periodTiming } from '@/lib/periodLate';
 
 // Version 8 hero for period tracking and trying to conceive: the cycle
 // as a dial. The ring is one cycle, starting at the top; a thick ink
@@ -36,12 +35,13 @@ const PHASE_TEXT: Record<string, { name: string; note: string }> = {
 };
 
 export default function CycleDialHero({
-  lastPeriodStart, cycleLength, mode,
-}: { lastPeriodStart: Date; cycleLength: number; name?: string | null; mode: string }) {
+  lastPeriodStart, cycleLength, mode, model,
+}: { lastPeriodStart: Date; cycleLength: number; name?: string | null; mode: string; model: ReturnType<typeof useCycleModel> }) {
   const now = new Date();
   // Full personal prediction (her logged periods, LH / temperature /
-  // discharge signs, labs). Falls back to the stored length until loaded.
-  const { prediction: p, loaded, periodRecords } = useCycleModel();
+  // discharge signs, labs), loaded once by Home (it also decides the Today
+  // row's "late"). Falls back to the stored length until loaded.
+  const { prediction: p, loaded, periodRecords } = model;
   const usable = loaded && periodRecords.length > 0;
   const start = usable ? new Date(`${periodRecords[0].period_start_date}T00:00:00`) : lastPeriodStart;
   const predictedLen = usable ? differenceInDays(p.predictedPeriodStart, start) : 0;
@@ -51,11 +51,29 @@ export default function CycleDialHero({
   // row): the prediction has already rolled on to the NEXT cycle ("Day 30
   // of 56, next period in 27 days") and the stored length would wrap round
   // to day 2. Instead the dial stops on its last day and says she is late.
-  const pd = periodDaysUntil({ lastPeriodStart, cycleLength }, now);
-  const lateBy = pd != null && pd < 0 && pd >= -MAX_LATE_DAYS ? -pd : 0;
+  // One rule with the calendar and the AI chat (lib/periodLate.ts); an
+  // ovulation found this cycle that moved the period later is not "late".
+  const lastIso = format(lastPeriodStart, 'yyyy-MM-dd');
+  const timing = periodTiming(lastIso, cycleLength, now, usable && p.periodFromOvulation ? p.predictedPeriodStart : null);
+  const lateBy = timing?.lateBy ?? 0;
   // Due today (Home's "Period likely today" row): same stop-on-the-last-day
   // dial, otherwise it wrapped to "Day 1 of 28 · next period in 28 days".
-  const dueToday = pd === 0;
+  const dueToday = !!timing && !timing.stale && lateBy === 0 && timing.daysSince === cycleLength
+    && !(usable && p.periodFromOvulation);
+  // More than 14 days late: no dial built from a wrapped prediction (it
+  // showed a next period and a fertile window she has no basis for), just
+  // the plain fact (QA 2026-12-21; same line as the calendar and the AI chat).
+  if (timing?.stale) {
+    const n = timing.daysSince;
+    return (
+      <section className="mb-6" aria-label="Your cycle at a glance">
+        <p className="label-mono">{format(now, WEEKDAY_DAY_MONTH_FMT)}</p>
+        <h2 className="font-display text-[38px] leading-[1.02] font-normal mt-1">No period logged for {n} days</h2>
+        <p className="mt-1 text-[15px]">If you have had a period since, log it so your predictions can start again.</p>
+        <DetailsLink to="/dashboard/stage#cycle-calendar" />
+      </section>
+    );
+  }
   const late = lateBy > 0 || dueToday;
   const dialLen = late ? cycleLength : len;
   const dialNow = late ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - lateBy - 1) : now;

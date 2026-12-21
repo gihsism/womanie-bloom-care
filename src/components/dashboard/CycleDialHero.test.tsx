@@ -14,7 +14,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 import CycleDialHero from './CycleDialHero';
 
 const show = () => render(
-  <MemoryRouter><CycleDialHero lastPeriodStart={new Date(2026, 10, 4)} cycleLength={28} mode="menstrual-cycle" /></MemoryRouter>,
+  <MemoryRouter><CycleDialHero lastPeriodStart={new Date(2026, 10, 4)} cycleLength={28} mode="menstrual-cycle" model={model.value as never} /></MemoryRouter>,
 );
 
 describe('CycleDialHero when the period is late', () => {
@@ -63,5 +63,30 @@ describe('CycleDialHero when the period is late', () => {
     show();
     expect(screen.getByRole('heading', { level: 2 }).textContent).toMatch(/Day 23\s*of 28/);
     expect(screen.getByText(/Next period in 6 days/)).toBeTruthy();
+  });
+
+  // QA 2026-12-21: more than 14 days late, no dial from a wrapped prediction.
+  it('more than 14 days late says "No period logged for N days" and shows no next period or fertile window', () => {
+    vi.setSystemTime(new Date(2026, 11, 20, 12, 0)); // 46 days after 4 Nov
+    model.value = {
+      loaded: true,
+      periodRecords: [{ period_start_date: '2026-11-04' }],
+      prediction: { predictedPeriodStart: new Date(2026, 11, 30), predictedOvulationDate: new Date(2026, 11, 16), averageCycleLength: 28, averagePeriodLength: 5, periodFromOvulation: false },
+    };
+    show();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('No period logged for 46 days');
+    expect(screen.queryByText(/Next period|fertile window|late\?/i)).toBeNull();
+  });
+
+  it('not "late" when this cycle\'s ovulation moved the period later', () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 20, 0)); // 1 day past 4 Nov + 28
+    model.value = {
+      loaded: true,
+      periodRecords: [{ period_start_date: '2026-11-04' }],
+      prediction: { predictedPeriodStart: new Date(2026, 11, 6), predictedOvulationDate: new Date(2026, 10, 22), averageCycleLength: 28, averagePeriodLength: 5, periodFromOvulation: true },
+    };
+    show();
+    expect(screen.queryByText(/late\?/)).toBeNull();
+    expect(screen.getByText(/Next period in 3 days/)).toBeTruthy();
   });
 });

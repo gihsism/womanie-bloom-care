@@ -8,6 +8,8 @@ import { TodayList, PrimaryButton, MoreForStage, useGo, type SheetKind } from '@
 import PeriodLateCard from '@/components/dashboard/PeriodLateCard';
 import { useStageProfile } from '@/hooks/useStageProfile';
 import { useTodaySignals } from '@/hooks/useTodaySignals';
+import { useCycleModel } from '@/hooks/useCycleModel';
+import { periodDaysUntilWithOvulation } from '@/lib/periodLate';
 import { rankedTodayItems, primaryActionFor, secondaryActionFor, moreFor } from '@/lib/todayItems';
 import { stageLabel } from '@/lib/stageLabels';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -91,7 +93,15 @@ const PatientDashboard = () => {
   usePageTitle('Home');
   const p = useStageProfile();
   const { selectedMode: mode, profile, periodData, pregnancyDueDate, ivfStartDate, ivfPhase, weeksPregnant } = p;
-  const signals = useTodaySignals(periodData, profile?.full_name, { mode, pregnancyDueDate, ivfPhase });
+  const rawSignals = useTodaySignals(periodData, profile?.full_name, { mode, pregnancyDueDate, ivfPhase });
+  // The full cycle prediction, loaded once here for the dial and for the
+  // Today row / late card: a period moved later by an ovulation found this
+  // cycle is not "late" anywhere on Home (QA 2026-12-21).
+  const cycleStage = mode === 'menstrual-cycle' || mode === 'conception';
+  const cycleModel = useCycleModel(cycleStage);
+  const signals = cycleStage && cycleModel.loaded
+    ? { ...rawSignals, periodDaysUntil: periodDaysUntilWithOvulation(rawSignals.periodDaysUntil, cycleModel.prediction) }
+    : rawSignals;
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const go = useGo(setSheet);
   const logSheetMounted = useOnceTrue(sheet !== null);
@@ -127,7 +137,7 @@ const PatientDashboard = () => {
     : (mode === 'menstrual-cycle' || mode === 'conception') && !periodData && p.periodFailed
       ? <CycleLoadFailedHero />
     : (mode === 'menstrual-cycle' || mode === 'conception') && periodData
-      ? <CycleDialHero lastPeriodStart={periodData.lastPeriodStart} cycleLength={periodData.cycleLength} name={name} mode={mode} />
+      ? <CycleDialHero lastPeriodStart={periodData.lastPeriodStart} cycleLength={periodData.cycleLength} name={name} mode={mode} model={cycleModel} />
     : mode === 'contraception' ? <PillRingHero name={name} />
     : mode === 'menopause' || mode === 'post-menopause' ? <MenopauseBodyMap name={name} mode={mode} />
     : mode === 'ivf' ? <IVFTimelineHero startDate={ivfStartDate} phase={ivfPhase} name={name} />

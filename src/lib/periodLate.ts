@@ -43,16 +43,78 @@ export function periodLateHelp(mode: string | null | undefined, periodDaysUntil:
 export const periodLateHiddenKey = (userId: string) => `womanie_period_late_hidden_${userId}`;
 
 /**
- * Days her period is late: past last logged start + average cycle, in local
- * calendar days, 0 when not late or once the log is clearly stale (beyond
- * MAX_LATE_DAYS, the same cut-off as Home's row and dial). The cycle
- * calendar's late note read the prediction, which has already rolled on to
- * the next cycle by then, so it never showed and the card said "26 days
- * until next period" instead (QA 2026-12-21).
+ * The cycle length stored on her last period row. A row without one (or
+ * with an unreadable value) made Home crash ("Invalid time value") and the
+ * hero loop over an empty step: fall back to 28, as the stage page does.
+ * The one length every "late" reads: Home (dial, Today row, this card),
+ * the cycle calendar and the AI chat (QA 2026-12-21).
  */
-export function periodLateBy(lastStart: string | Date | null | undefined, cycleLength: number, now = new Date()): number {
-  const start = localDay(lastStart ?? null);
-  if (!start || !(cycleLength > 0)) return 0;
-  const late = differenceInCalendarDays(now, start) - cycleLength;
-  return late > 0 && late <= MAX_LATE_DAYS ? late : 0;
+export function storedCycleLength(raw: unknown): number {
+  const n = Number(raw);
+  return raw != null && raw !== '' && Number.isFinite(n) && n >= 15 && n <= 90 ? Math.round(n) : 28;
+}
+
+export interface PeriodTiming {
+  /** Calendar days since her last logged start (0 = it started today). */
+  daysSince: number;
+  /** Days past the expected start, 1..MAX_LATE_DAYS; 0 when not late (or stale). */
+  lateBy: number;
+  /** More than MAX_LATE_DAYS late: "No period logged for N days", no predictions. */
+  stale: boolean;
+}
+
+/**
+ * Where she is against her expected period, in local calendar days: last
+ * logged start + stored cycle length (storedCycleLength). `periodFromOvulation`
+ * is the next start the prediction worked out from an ovulation found in
+ * this cycle's LH / temperature logs (CyclePrediction.periodFromOvulation):
+ * while that is today or later she is not late, a late ovulation moved
+ * the period (QA 2026-12-21). null for an unreadable start.
+ */
+export function periodTiming(
+  lastStart: string,
+  cycleLength: number,
+  now = new Date(),
+  periodFromOvulation: Date | null = null,
+): PeriodTiming | null {
+  const start = localDay(lastStart);
+  if (!start || !(cycleLength > 0)) return null;
+  const daysSince = differenceInCalendarDays(now, start);
+  if (periodFromOvulation && differenceInCalendarDays(periodFromOvulation, now) >= 0) {
+    return { daysSince, lateBy: 0, stale: false };
+  }
+  const due = daysSince - cycleLength;
+  const stale = due > MAX_LATE_DAYS;
+  return { daysSince, lateBy: due > 0 && !stale ? due : 0, stale };
+}
+
+/**
+ * Days her period is late (see periodTiming), 0 when not late or once the
+ * log is clearly stale (beyond MAX_LATE_DAYS, as Home's row and dial). The
+ * cycle calendar's late note read the prediction, which has already rolled
+ * on to the next cycle by then, so it never showed (QA 2026-12-21).
+ */
+export function periodLateBy(lastStart: string | null | undefined, cycleLength: number, now = new Date(), periodFromOvulation: Date | null = null): number {
+  if (!lastStart) return 0;
+  return periodTiming(lastStart, cycleLength, now, periodFromOvulation)?.lateBy ?? 0;
+}
+
+/**
+ * Home's days-to-period (Today row, this card, PMS row): the stored-length
+ * count, unless the prediction moved the period from an ovulation found in
+ * this cycle and that day is today or later; then it counts to that day, as
+ * the dial and the calendar do (periodTiming), so none says "late" while
+ * the others show a period still to come (QA 2026-12-21).
+ */
+export function periodDaysUntilWithOvulation(
+  storedDaysUntil: number | null | undefined,
+  prediction: { periodFromOvulation: boolean; predictedPeriodStart: Date } | null,
+  now = new Date(),
+): number | null {
+  if (storedDaysUntil == null) return null;
+  if (prediction?.periodFromOvulation) {
+    const d = differenceInCalendarDays(prediction.predictedPeriodStart, now);
+    if (d >= 0) return d;
+  }
+  return storedDaysUntil;
 }

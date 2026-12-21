@@ -159,7 +159,7 @@ describe("useCyclePrediction — lab-driven caveats", () => {
       healthContext: hc({ age: 45 }),
     });
     expect(p.ageAdjusted).toBe(true);
-    expect(p.riskFactors.some((r) => /Perimenopausal range \(age 45\)/.test(r))).toBe(true);
+    expect(p.riskFactors.some((r) => /^In your 40s cycles often vary more/.test(r))).toBe(true);
   });
 });
 

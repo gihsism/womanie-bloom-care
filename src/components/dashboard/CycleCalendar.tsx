@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import TodayStatusCard from './calendar/TodayStatusCard';
+import { saveCycleLength, cycleSettingsSaveOutcome, type CycleLengthDb } from '@/lib/cycleSettings';
 import CalendarGrid from './calendar/CalendarGrid';
 import CalendarLegend from './calendar/CalendarLegend';
 import DailyLogSheet from './calendar/DailyLogSheet';
@@ -439,7 +440,7 @@ const CycleCalendar = ({
     ? parseISO(periodRecords[0].period_start_date)
     : initialPeriodStart || new Date(2025, 9, 1);
 
-  const currentCycleDay = hasAnyData ? getCurrentCycleDay(lastPeriodStart, cycleLength) : 0;
+  const currentCycleDay = hasAnyData ? getCurrentCycleDay(lastPeriodStart) : 0;
 
   const handleDateSelect = (date: Date) => {
     setSelectedDate(date);
@@ -447,28 +448,16 @@ const CycleCalendar = ({
   };
 
   const handleSaveCycleSettings = async () => {
-    if (periodRecords.length > 0) {
-      try {
-        if (user) {
-          // The client returns { error } rather than throwing: it was never
-          // read, so a failed save still said "Settings saved" (QA 2026-12-21).
-          const { error } = await db
-            .from('period_tracking')
-            .update({ cycle_length: tempCycleLength })
-            .eq('user_id', user.id)
-            .eq('period_start_date', periodRecords[0].period_start_date);
-          if (error) throw error;
-        }
-      } catch (error) {
-        console.error('Error updating cycle length:', error);
-        toast({ title: 'Could not save', description: 'Your cycle length was not saved. Check your connection and try again.', variant: 'destructive' });
-        return;
-      }
-    }
+    // A failed write keeps the dialog open and says so (lib/cycleSettings.ts).
+    const saved = periodRecords.length > 0 && user
+      ? await saveCycleLength(db as unknown as CycleLengthDb, user.id, periodRecords[0].period_start_date, tempCycleLength)
+      : true;
+    const outcome = cycleSettingsSaveOutcome(saved, tempCycleLength, tempPeriodLength);
+    toast(outcome.toast);
+    if (!outcome.apply) return;
     setManualCycleLength(tempCycleLength);
     setManualPeriodLength(tempPeriodLength);
     setIsSettingsOpen(false);
-    toast({ title: 'Settings saved', description: `Cycle: ${tempCycleLength} days, Period: ${tempPeriodLength} days` });
   };
 
   const showCycleInfo = !['pregnancy', 'menopause', 'post-menopause'].includes(selectedMode);

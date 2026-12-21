@@ -148,6 +148,7 @@ export function cycleQuestion(phase: CyclePhase, lifeStage: string | null): stri
     case 'ovulation': return lifeStage === 'conception' ? 'Is now a good time to try to conceive?' : 'What are the signs that I am ovulating?';
     case 'luteal': return 'Why do I feel bloated before my period?';
     case 'late-luteal': return 'What helps with PMS symptoms?';
+    case 'late': return 'My period is late — what could cause it?';
     default: return null;
   }
 }

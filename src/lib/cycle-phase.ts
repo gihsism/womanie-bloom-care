@@ -5,15 +5,13 @@
 // ground the AI doctor's answers ("why am I so bloated this week?") in
 // the actual phase rather than asking the user to repeat herself.
 //
-// Deliberately conservative: returns null whenever the prediction would
-// be unreliable (no data, implausible cycle length, or the most recent
-// period is so old that we'd have to roll the prediction forward past a
-// full extra cycle — i.e. the user simply stopped logging). Sending a
-// stale or invented phase to a medical assistant is worse than sending
-// nothing.
+// Deliberately conservative: null without data or with a future start;
+// past the expected start it says she is late (up to 14 days, as Home),
+// beyond that only "no period logged for N days". Never a phase rolled on
+// from a prediction she has not confirmed: a stale or invented phase sent
+// to a medical assistant is worse than none (QA 2026-12-21).
 
-import { differenceInCalendarDays } from 'date-fns';
-import { localDay } from './localDay';
+import { periodTiming, storedCycleLength } from './periodLate';
 
 export interface PeriodInput {
   period_start_date: string;
@@ -25,7 +23,11 @@ export type CyclePhase =
   | 'follicular'
   | 'ovulation'
   | 'luteal'
-  | 'late-luteal';
+  | 'late-luteal'
+  // Past the expected start, up to MAX_LATE_DAYS (14) days, as Home.
+  | 'late'
+  // More than 14 days late: no period logged for a while; no prediction.
+  | 'no-recent-period';
 
 export interface CyclePhaseResult {
   phase: CyclePhase;
@@ -38,8 +40,6 @@ export interface CyclePhaseResult {
   summary: string;
 }
 
-const MIN_VALID_CYCLE = 18;
-const MAX_VALID_CYCLE = 60;
 const PMS_WINDOW_LEN = 5;
 const MENSTRUAL_LEN = 5;
 
@@ -49,6 +49,8 @@ const PHASE_NOTE: Record<CyclePhase, string> = {
   ovulation: 'ovulation window',
   luteal: 'luteal phase',
   'late-luteal': 'late-luteal / PMS window',
+  late: 'period late',
+  'no-recent-period': 'no recent period logged',
 };
 
 
@@ -68,30 +70,39 @@ export function computeCyclePhase(
   const sorted = [...periods].sort(
     (a, b) => Date.parse(b.period_start_date) - Date.parse(a.period_start_date),
   );
-  // Her local calendar day, not UTC midnight (QA 2026-12-21): the ms
-  // difference to UTC midnight put the cycle day one behind after local
-  // midnight east of UTC and one ahead in the evening west of it.
-  const lastStart = localDay(sorted[0].period_start_date);
-  if (!lastStart) return null;
 
-  const cycleLength = sorted[0].cycle_length ?? 28;
-  if (cycleLength < MIN_VALID_CYCLE || cycleLength > MAX_VALID_CYCLE) return null;
-
-  const daysSinceLastPeriod = differenceInCalendarDays(new Date(nowMs), lastStart);
+  // The same stored length Home and the cycle calendar read "late" from
+  // (storedCycleLength: 15-90 days, else 28), so the three cannot disagree
+  // (QA 2026-12-21).
+  const cycleLength = storedCycleLength(sorted[0].cycle_length);
+  // Local calendar days, not ms to UTC midnight (QA 2026-12-21): that put
+  // the cycle day one behind after local midnight east of UTC and one
+  // ahead in the evening west of it.
+  const timing = periodTiming(sorted[0].period_start_date, cycleLength, new Date(nowMs));
+  if (!timing) return null;
+  const daysSinceLastPeriod = timing.daysSince;
   // Future-dated or absurd input → bail.
   if (daysSinceLastPeriod < 0) return null;
-  // If the user stopped logging more than a full cycle + grace ago, any
-  // prediction would be fabricated. Stay silent.
-  if (daysSinceLastPeriod > cycleLength + 7) return null;
 
+  // More than 14 days past the expected start: say so plainly rather than
+  // invent a phase from a wrapped prediction (she may also have stopped logging).
+  if (timing.stale) {
+    return {
+      phase: 'no-recent-period',
+      daysToNextPeriod: 0,
+      daysSinceLastPeriod,
+      cycleLength,
+      summary: `No period logged for ${daysSinceLastPeriod} days (stored cycle ~${cycleLength} days); she may be late or may have stopped logging`,
+    };
+  }
   // Past the predicted day with no new period logged: she is late, not on
   // day 1-7 of a new cycle. The % wrap told the AI "Currently menstruating"
-  // for the whole grace week (QA 2026-12-21).
+  // (QA 2026-12-21).
   if (daysSinceLastPeriod >= cycleLength) {
     const lateBy = daysSinceLastPeriod - cycleLength;
     const when = lateBy === 0 ? 'today' : `${lateBy} day${lateBy === 1 ? '' : 's'} ago`;
     return {
-      phase: 'late-luteal',
+      phase: lateBy === 0 ? 'late-luteal' : 'late',
       daysToNextPeriod: 0,
       daysSinceLastPeriod,
       cycleLength,

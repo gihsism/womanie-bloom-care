@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { addDays, differenceInCalendarDays, format, parseISO, startOfDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { CyclePrediction, SymptomPattern, PeriodRecord, predictionIsOneDay } from '@/hooks/useCyclePrediction';
-import { periodLateBy as lateDays } from '@/lib/periodLate';
+import { periodTiming, storedCycleLength } from '@/lib/periodLate';
 import { useNotificationPrefs } from '@/hooks/useNotificationPrefs';
 
 interface TodayStatusCardProps {
@@ -34,13 +34,24 @@ const TodayStatusCard = ({
   const latestRecord = [...periodRecords].sort(
     (a, b) => parseISO(b.period_start_date).getTime() - parseISO(a.period_start_date).getTime()
   )[0];
-  // Late = past last start + average cycle (calendar days, as Home). The
+  // Late = past last start + stored cycle length (calendar days), the same
+  // rule and length as Home and the AI chat (lib/periodLate.ts). The
   // prediction has already rolled on to the next cycle by then, so reading
-  // it the late note never showed (QA 2026-12-21). The note itself waits
-  // for the confidence window: variance routinely shifts the day by 1-2.
-  const periodLateBy = latestRecord ? lateDays(latestRecord.period_start_date, prediction.averageCycleLength, today) : 0;
-  const daysToNextPeriod = periodLateBy > 0 ? 0 : Math.max(0, differenceInCalendarDays(prediction.predictedPeriodStart, today));
-  const isInFertileWindow = periodLateBy === 0 && today >= prediction.fertileWindowStart && today <= prediction.fertileWindowEnd;
+  // it the late note never showed (QA 2026-12-21). A period the prediction
+  // moved later from an ovulation found this cycle is not late. The note
+  // itself waits for the confidence window: variance shifts the day by 1-2.
+  const storedLength = latestRecord ? storedCycleLength(latestRecord.cycle_length) : 0;
+  const timing = latestRecord
+    ? periodTiming(latestRecord.period_start_date, storedLength, today, prediction.periodFromOvulation ? prediction.predictedPeriodStart : null)
+    : null;
+  const periodLateBy = timing?.lateBy ?? 0;
+  // More than 14 days late: "No period logged for N days", no predictions.
+  const noPeriodFor = timing?.stale ? timing.daysSince : 0;
+  const offCycle = periodLateBy > 0 || noPeriodFor > 0;
+  const expectedStart = latestRecord ? addDays(parseISO(latestRecord.period_start_date), storedLength) : null;
+  const daysToNextPeriod = offCycle ? 0 : Math.max(0, differenceInCalendarDays(prediction.predictedPeriodStart, today));
+  const isInFertileWindow = !offCycle && today >= prediction.fertileWindowStart && today <= prediction.fertileWindowEnd;
+  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
   // Whether the user is "on her period" right now should reflect the
   // most recent period record's actual end date — not just whether
@@ -91,6 +102,9 @@ const TodayStatusCard = ({
     if (isOnPeriod) {
       return { main: cycleDay, sub: 'day of period' };
     }
+    if (noPeriodFor > 0) {
+      return { main: noPeriodFor, sub: 'days since your last logged period' };
+    }
     if (periodLateBy > 0) {
       return { main: periodLateBy, sub: periodLateBy === 1 ? 'day since your period was expected' : 'days since your period was expected' };
     }
@@ -99,9 +113,9 @@ const TodayStatusCard = ({
       if (daysToOvulation === 0) {
         return { main: 'Ovulation', sub: 'High chance of pregnancy' };
       }
-      return { main: Math.max(0, daysToOvulation), sub: 'days until ovulation' };
+      return { main: Math.max(0, daysToOvulation), sub: daysToOvulation === 1 ? 'day until ovulation' : 'days until ovulation' };
     }
-    return { main: daysToNextPeriod, sub: 'days until next period' };
+    return { main: daysToNextPeriod, sub: daysToNextPeriod === 1 ? 'day until next period' : 'days until next period' };
   };
 
   const getTrendIcon = () => {
@@ -137,6 +151,13 @@ const TodayStatusCard = ({
         label: 'Menstrual phase',
         description: 'Your body is shedding the uterine lining. Lower energy and cramps are normal — rest is welcome.',
         tone: 'text-red-700 dark:text-red-300',
+      };
+    }
+    if (noPeriodFor > 0) {
+      return {
+        label: 'No recent period logged',
+        description: `No period logged for ${days(noPeriodFor)}. If you have had one, log it on the calendar so predictions can start again.`,
+        tone: 'text-amber-700 dark:text-amber-300',
       };
     }
     if (periodLateBy > 0) {
@@ -229,11 +250,17 @@ const TodayStatusCard = ({
 
         {/* Next period prediction */}
         <div className="text-center text-sm text-muted-foreground">
+          {noPeriodFor > 0 ? (
+            <span>No period logged for {days(noPeriodFor)}</span>
+          ) : periodLateBy > 0 && expectedStart ? (
+            <><span className="font-medium text-foreground">Next period: </span>expected {format(expectedStart, DAY_MONTH_FMT)}</>
+          ) : (<>
           <span className="font-medium text-foreground">Next period: </span>
           {predictionIsOneDay(prediction)
             ? format(prediction.predictedPeriodStart, DAY_MONTH_FMT)
             : formatDayRange(addDays(prediction.predictedPeriodStart, -prediction.confidenceWindow), addDays(prediction.predictedPeriodStart, prediction.confidenceWindow))
           }
+          </>)}
         </div>
       </div>}
 
@@ -291,16 +318,24 @@ const TodayStatusCard = ({
               Fertility window
             </div>
             <div className="text-sm text-muted-foreground mt-0.5">
-              {isInFertileWindow ? 'Medium to high chance of pregnancy' : 'Low chance of pregnancy'}
+              {/* Late: no chance line ("Low chance of pregnancy" above "Period
+                  expected 3 days ago" was false reassurance; medical review 2026-12-21). */}
+              {offCycle
+                ? 'A late period has many causes; if pregnancy is possible, a test can tell.'
+                : isInFertileWindow ? 'Medium to high chance of pregnancy' : 'Low chance of pregnancy'}
             </div>
             <div className="text-sm text-muted-foreground mt-1">
-              {periodLateBy > 0
-                ? `Period expected ${periodLateBy} ${periodLateBy === 1 ? 'day' : 'days'} ago`
-                : `${daysToNextPeriod} ${daysToNextPeriod === 1 ? 'day' : 'days'} until next period`}
+              {noPeriodFor > 0
+                ? `No period logged for ${days(noPeriodFor)}`
+                : periodLateBy > 0
+                ? `Period expected ${days(periodLateBy)} ago`
+                : `${days(daysToNextPeriod)} until next period`}
             </div>
-            <div className="text-sm text-muted-foreground">
-              {ordinal(cycleDay)} day of cycle
-            </div>
+            {noPeriodFor === 0 && cycleDay > 0 && (
+              <div className="text-sm text-muted-foreground">
+                {ordinal(cycleDay)} day of cycle
+              </div>
+            )}
           </div>
         </div>
       </div>}
