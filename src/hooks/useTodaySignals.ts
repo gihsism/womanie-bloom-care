@@ -23,6 +23,7 @@ import { hasAnyDate, ivfTodayDates, localDateTime, parseIvfPlan, recentWarningSi
 import { assessCheckin, parseCheckins, RECOVERY_CHECKINS_KEY } from '@/lib/postpartumRecovery';
 import { deviceTz } from '@/components/dashboard/ivf/ivfFormat';
 import { isVisitAhead } from '@/lib/visitAhead';
+import { questionsToBringCount } from '@/lib/visitQuestions';
 import { currentFertileWindow, ttcTodayTasks } from '@/lib/ttc';
 import { SCREENINGS_KEY, parseScreeningRecords, screeningsDueForHome } from '@/lib/screenings';
 import type { SignalLike } from '@/lib/ovulation';
@@ -30,7 +31,8 @@ import type { SignalLike } from '@/lib/ovulation';
 type FlagRow = { id: string; title: string; status: string | null; data_type: string | null; date_recorded: string | null };
 
 // Reads the few facts Home's "Today" list ranks (lib/todayItems.ts):
-// visits (today / within a week), recent doctor notes, results outside
+// visits (today / within a week, with the number of her own "Questions to
+// bring" for each, table visit_questions), recent doctor notes, results outside
 // the range (latest reading per test), getting-started progress, the next predicted period, and the
 // stage tasks: medicines due (medications + today's med_dose ticks), a
 // medicine whose course or pack ends within 3 days,
@@ -54,7 +56,8 @@ type FlagRow = { id: string; title: string; status: string | null; data_type: st
 
 const NOTE_WINDOW_MS = 14 * 86_400_000;
 
-interface Appt { scheduled_at: string; status: string | null; duration: number | null }
+interface Appt { id?: string | number; scheduled_at: string; status: string | null; duration: number | null }
+type QuestionRow = { appointment_id: string; questions: unknown };
 
 // Same per-device "Hide" the old Getting started card offered.
 function setupHidden(userId: string): boolean {
@@ -116,17 +119,71 @@ export function periodDaysUntil(period: PeriodData | null, now = new Date()): nu
  * minute tick, so a visit that ended drops off and tomorrow's visit turns
  * into today's after midnight while Home stays open.
  */
-export function visitRowsAt(appts: readonly Appt[], now: number): { appointmentToday: Date | null; nextVisit: Date | null } {
+export function visitRowsAt(appts: readonly Appt[], now: number): {
+  appointmentToday: Date | null; nextVisit: Date | null;
+  /** The two visits' ids (for their "Questions to bring"); null when there is none or it has no id. */
+  appointmentTodayId: string | null; nextVisitId: string | null;
+} {
   const active = appts.filter(a => (a.status ?? '').toLowerCase() !== 'cancelled');
   const byTime = (a: Appt, b: Appt) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
   const nowDate = new Date(now);
   // The Swiss day, as on Visits (abroad the phone's day can differ).
   const sameDay = (a: Appt) => practiceDaysBetween(nowDate, new Date(a.scheduled_at)) === 0;
   const today = active.filter(a => sameDay(a) && isVisitAhead(a, now)).sort(byTime)[0];
-  const next = active.filter(a => !sameDay(a) && Date.parse(a.scheduled_at) > now).sort(byTime)[0];
+  const next = active.filter(a => !sameDay(a) && isVisitAhead(a, now)).sort(byTime)[0];
   return {
     appointmentToday: today ? new Date(today.scheduled_at) : null,
     nextVisit: next ? new Date(next.scheduled_at) : null,
+    appointmentTodayId: today?.id != null ? String(today.id) : null,
+    nextVisitId: next?.id != null ? String(next.id) : null,
+  };
+}
+
+/**
+ * The visit part of Home's load, from the two responses: every visit
+ * (cancelled ones too: their unasked questions come back), the visits
+ * still on (not cancelled) for the rows, and her question lists, [] when
+ * the read failed (the rows then show no count).
+ */
+export function visitStateFrom(
+  apptResp: unknown,
+  questionsRes: { data?: unknown; error?: unknown } | null | undefined,
+): { allVisits: Appt[]; activeVisits: Appt[]; questionRows: QuestionRow[] } {
+  const raw = (apptResp as { appointments?: unknown } | null | undefined)?.appointments;
+  const allVisits = Array.isArray(raw) ? (raw as Appt[]) : [];
+  return {
+    allVisits,
+    activeVisits: allVisits.filter(a => (a.status ?? '').toLowerCase() !== 'cancelled'),
+    questionRows: !questionsRes?.error && Array.isArray(questionsRes?.data) ? (questionsRes.data as QuestionRow[]) : [],
+  };
+}
+
+/** The Questions-to-bring card's device ticks for an unsaved list (VisitPrepCard); {} when unreadable. */
+export function readPrepChecked(userId: string): Record<string, boolean> {
+  try {
+    const v = JSON.parse(localStorage.getItem(`womanie_visit_prep_checked_${userId}`) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Her own questions waiting for Home's two visit rows
+ * (lib/visitQuestions.ts). `allVisits` includes cancelled and past ones:
+ * their unasked questions come back for the next visit, as on Visits.
+ */
+export function visitQuestionCounts(
+  rows: readonly QuestionRow[],
+  allVisits: readonly Appt[],
+  ids: { appointmentTodayId: string | null; nextVisitId: string | null },
+  now: number,
+  checked: Readonly<Record<string, boolean>> = {},
+): { appointmentTodayQuestions: number; nextVisitQuestions: number } {
+  const visits = allVisits.filter((v): v is Appt & { id: string | number } => v.id != null);
+  return {
+    appointmentTodayQuestions: questionsToBringCount(rows, visits, ids.appointmentTodayId, now, checked),
+    nextVisitQuestions: questionsToBringCount(rows, visits, ids.nextVisitId, now, checked),
   };
 }
 
@@ -144,6 +201,10 @@ export function useTodaySignals(
   const [visitTimes, setVisitTimes] = useState<Date[] | null>(null);
   // Her visits that are not cancelled (Home's "Visit today" / "Visit on ..." rows).
   const [visits, setVisits] = useState<Appt[]>([]);
+  // Every visit (cancelled and past too) and her "Questions to bring" lists,
+  // for the question count on the visit rows.
+  const [allVisits, setAllVisits] = useState<Appt[]>([]);
+  const [questionRows, setQuestionRows] = useState<QuestionRow[]>([]);
   // Goes up once a minute: the visit rows are re-read against the clock.
   const [minute, setMinute] = useState(0);
   const [birthDate, setBirthDate] = useState<Date | null>(null);
@@ -162,20 +223,25 @@ export function useTodaySignals(
   const recoveryKey = uid ? RECOVERY_CHECKINS_KEY(uid) : null;
   const screeningsKey = uid ? SCREENINGS_KEY(uid) : null;
   // Keys of the cervical screening and breast-awareness cards (lib/homeScreeningRows.ts).
-  const accountVersion = useAccountDataVersion([screeningsKey, uid ? `womanie_cervical_${uid}` : null, uid ? `womanie_breast_awareness_${uid}` : null, uid ? `womanie_basic_info_${uid}` : null, vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey]);
+  const accountVersion = useAccountDataVersion([screeningsKey, uid ? `womanie_cervical_${uid}` : null, uid ? `womanie_breast_awareness_${uid}` : null, uid ? `womanie_basic_info_${uid}` : null, vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey, uid ? `womanie_visit_prep_checked_${uid}` : null]);
 
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const [apptResp, notesResp, critRes, docsRes, signalsRes] = await Promise.all([
+      const [apptResp, notesResp, critRes, docsRes, signalsRes, questionsRes] = await Promise.all([
         fetch('/api/me/appointments').then(r => (r.ok ? r.json() : { appointments: [] })).catch(() => ({ appointments: [] })),
         fetch('/api/me/doctor-notes').then(r => (r.ok ? r.json() : { notes: [] })).catch(() => ({ notes: [] })),
         db.from('current_extracted_data').select('id, title, status, data_type, date_recorded').eq('user_id', user.id),
         db.from('health_documents').select('id').eq('user_id', user.id).limit(1),
         db.from('daily_health_signals').select('id').eq('user_id', user.id).limit(1),
+        // Best-effort: a failed read (or no table yet) leaves the rows without a count.
+        Promise.resolve(db.from('visit_questions').select('appointment_id, questions').eq('user_id', user.id))
+          .catch(() => ({ data: null, error: true })),
       ]);
       const now = Date.now();
-      const appts = ((apptResp?.appointments ?? []) as Appt[]).filter(a => (a.status ?? '').toLowerCase() !== 'cancelled');
+      const { allVisits: everyVisit, activeVisits: appts, questionRows: qRows } = visitStateFrom(apptResp, questionsRes);
+      setAllVisits(everyVisit);
+      setQuestionRows(qRows);
       // Today / next visit are worked out at render time (visitRowsAt), so
       // they follow the clock while Home stays open.
       setVisits(appts);
@@ -400,6 +466,13 @@ export function useTodaySignals(
   }, []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const visitRows = useMemo(() => visitRowsAt(visits, Date.now()), [visits, minute]);
+  // visitRows is new every minute tick, so the counts follow the clock too.
+  const visitQuestions = useMemo(
+    () => visitQuestionCounts(questionRows, allVisits, visitRows, Date.now(), uid ? readPrepChecked(uid) : {}),
+    // accountVersion: the card's ticks are an account-synced device key, re-read on sync (as the memos below).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [questionRows, allVisits, visitRows, uid, accountVersion],
+  );
 
   // Pregnancy vaccinations and the EPDS mood check live in account-synced
   // device keys; re-read whenever the sync refreshes them.
@@ -520,6 +593,7 @@ export function useTodaySignals(
     // "Period notes in the app" the period due / late rows.
     appointmentToday: prefs.appointmentReminders ? visitRows.appointmentToday : null,
     nextVisit: prefs.appointmentReminders ? visitRows.nextVisit : null,
+    ...visitQuestions,
     periodReminders: prefs.cycleReminders,
     periodDaysUntil: periodDaysUntil(period),
   };

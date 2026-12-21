@@ -2,6 +2,8 @@
 // migration 012). The patient owns the row; the doctor of that visit
 // reads it read-only in the patient chart. Pure helpers, unit-tested.
 
+import { nextVisitAhead } from './visitAhead';
+
 export interface VisitQuestion {
   id: string;
   text: string;
@@ -107,4 +109,45 @@ export function unaskedFromEarlierVisits(
     }
   }
   return out;
+}
+
+/**
+ * How many of her own questions are waiting for this visit, the number
+ * Home's "Visit today / tomorrow" row shows. The same list Visits shows
+ * under "Questions to bring", her suggestions left out (those are only
+ * ideas until she saves them):
+ *   - the visit has a saved list: its questions not ticked as asked;
+ *   - no saved list yet and it is her next visit: the questions she wrote
+ *     before booking ("unscheduled") and those not asked at an earlier
+ *     visit, as the card puts them on top of the list, no duplicates;
+ *     Like the card, ticks for that unsaved list live on her device
+ *     (`checked`, by the card's id: `q.id` for her own, `earlier:<id>` for
+ *     a carried one) and the list holds at most MAX_QUESTIONS;
+ *   - otherwise 0 (a later visit, unscheduled questions go to the next one).
+ */
+export function questionsToBringCount(
+  rows: ReadonlyArray<{ appointment_id: string; questions: unknown }>,
+  visits: ReadonlyArray<{ id: string | number; scheduled_at: string; status?: string | null; duration?: number | null }>,
+  visitId: string | number | null | undefined,
+  now: number = Date.now(),
+  checked: Readonly<Record<string, boolean>> = {},
+): number {
+  if (visitId === null || visitId === undefined || visitId === '') return 0;
+  const id = String(visitId);
+  const saved = rows.find(r => String(r.appointment_id) === id);
+  if (saved) return parseQuestions(saved.questions).filter(q => !q.asked).length;
+  const next = nextVisitAhead(visits, now);
+  if (!next || String(next.id) !== id) return 0;
+  const unscheduled = parseQuestions(rows.find(r => String(r.appointment_id) === UNSCHEDULED_VISIT_ID)?.questions)
+    .filter(q => !q.asked);
+  // The card's order and de-duplication: her own first, then the carried ones, first id kept.
+  const seen = new Set<string>();
+  const own: VisitQuestion[] = [];
+  for (const q of [...unscheduled, ...unaskedFromEarlierVisits(rows, visits, id, now)]) {
+    const key = q.text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    own.push(q);
+  }
+  return own.slice(0, MAX_QUESTIONS).filter(q => !checked[q.id]).length;
 }

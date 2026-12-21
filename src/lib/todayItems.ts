@@ -61,6 +61,13 @@ export interface TodaySignals {
   /** Start of the next upcoming visit (after today, in Swiss time). */
   nextVisit?: Date | null;
   /**
+   * Her own questions waiting for that visit (lib/visitQuestions.ts
+   * questionsToBringCount): the visit rows add ": N questions to bring".
+   * Omitted / 0 = the row reads as before.
+   */
+  appointmentTodayQuestions?: number;
+  nextVisitQuestions?: number;
+  /**
    * The phone's clock differs from Swiss time: visit rows get
    * " (Swiss time)". Omitted = read from this device (as on Visits).
    */
@@ -174,6 +181,21 @@ function visitWhen(now: Date, d: Date, outside: boolean): string {
   return `${day} at ${formatPracticeTime(d)}${swissSuffix(outside)}`;
 }
 
+/**
+ * "Visit today at 14:30", with ": 3 questions to bring" when she has
+ * questions waiting for it; shortened to ": 3 questions" and then left
+ * off rather than cut, so the row stays one line (60 characters).
+ */
+export function visitLabel(when: string, questions = 0): string {
+  const base = `Visit ${when}`;
+  if (!(questions > 0)) return base;
+  const n = `${questions} question${questions === 1 ? '' : 's'}`;
+  for (const label of [`${base}: ${n} to bring`, `${base}: ${n}`]) {
+    if (label.length <= 60) return label;
+  }
+  return base;
+}
+
 const CYCLE_STAGES: readonly string[] = ['menstrual-cycle', 'conception'];
 
 /**
@@ -230,7 +252,7 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
 
   // 1. A visit today
   if (s.appointmentToday) {
-    items.push({ id: 'visit-today', label: `Visit ${visitWhen(now, s.appointmentToday, visitOutside)}`, target: VISITS });
+    items.push({ id: 'visit-today', label: visitLabel(visitWhen(now, s.appointmentToday, visitOutside), s.appointmentTodayQuestions), target: VISITS });
   }
   // 2. A new note from the doctor
   if ((s.newDoctorNotes ?? 0) > 0) {
@@ -331,7 +353,7 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
   if (s.nextVisit) {
     const n = practiceDaysBetween(now, s.nextVisit);
     if (n >= 1 && n <= 7) {
-      items.push({ id: 'visit-soon', label: `Visit ${visitWhen(now, s.nextVisit, visitOutside)}`, target: VISITS });
+      items.push({ id: 'visit-soon', label: visitLabel(visitWhen(now, s.nextVisit, visitOutside), s.nextVisitQuestions), target: VISITS });
     }
   }
   // A screening she logged before is due again (menopause stages only, where the card lives).
