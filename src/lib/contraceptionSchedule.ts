@@ -133,6 +133,18 @@ export interface CycleState {
   next: { kind: ChangeKind | 'change'; label: string; date: string; daysUntil: number } | null;
 }
 
+/** Cycle day (1-28, usual schedule) on a given date, or null before the start / on her own schedule. */
+export function cycleDayOn(d: MethodDates, date: string): number | null {
+  if (d.schedule === 'own' || !d.cycleStart || !isDateStr(date)) return null;
+  const since = daysBetween(d.cycleStart, date);
+  return since < 0 ? null : (since % 28) + 1;
+}
+
+/** The saved ring / patch dates for the missed-ring / patch sheet (empty when none or unreadable). */
+export function savedRingPatchDates(raw: unknown, method: 'ring' | 'patch'): MethodDates {
+  return parseMethodDates(raw)[method] ?? {};
+}
+
 /** Where she is in the ring / patch cycle and the next change. */
 export function ringPatchState(method: 'ring' | 'patch', d: MethodDates, today: string): CycleState {
   if (d.schedule === 'own') {

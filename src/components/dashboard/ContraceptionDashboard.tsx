@@ -27,12 +27,12 @@ import { cn } from '@/lib/utils';
 import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
 import { LoadFailed } from '@/components/LoadFailed';
 import { parsePillStatus, yesterdayPillUnanswered, pillPackDay, type PillStatus } from '@/lib/pillLog';
-import { PILL_TYPES, DEFAULT_PILL_TYPE, isPillType, hoursLateSince, sicknessRule, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, ringPatchWeek, type PillType, type RingPatchWeek } from '@/lib/missedPill';
+import { PILL_TYPES, DEFAULT_PILL_TYPE, isPillType, hoursLateSince, sicknessRule, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, type PillType } from '@/lib/missedPill';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import MissedPillGuidance from './MissedPillGuidance';
 import RingPatchGuidance from './RingPatchGuidance';
 import MethodDatesCard from './contraception/MethodDatesCard';
-import { isMethodId, METHOD_DATES_KEY, parseMethodDates, ringPatchState, localDay } from '@/lib/contraceptionSchedule';
+import { isMethodId, METHOD_DATES_KEY, savedRingPatchDates, type MethodDates } from '@/lib/contraceptionSchedule';
 import { scrollBehavior } from '@/lib/motion';
 
 const CONTRACEPTION_METHODS = [
@@ -120,7 +120,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
   const [pillType, setPillType] = useState<PillType>(DEFAULT_PILL_TYPE);
   const [pillTypeSet, setPillTypeSet] = useState(false);
   const [guidance, setGuidance] = useState<{ open: boolean; hours: number; packDay: number | null }>({ open: false, hours: 0, packDay: null });
-  const [ringPatchSheet, setRingPatchSheet] = useState<{ open: boolean; week: RingPatchWeek }>({ open: false, week: null });
+  const [ringPatchSheet, setRingPatchSheet] = useState<{ open: boolean; dates: MethodDates }>({ open: false, dates: {} });
 
   const [signals, setSignals] = useState<SignalRow[]>([]);
   const [isLoadingSignals, setIsLoadingSignals] = useState(true);
@@ -162,17 +162,15 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
     });
   };
 
-  // Ring / patch: pre-fill the week from her saved cycle start (usual
-  // schedule only); she can change it on the sheet.
+  // Ring / patch: hand the sheet her saved dates. The sheet never takes the
+  // week from today (review 2026-12-21): it works it out from the date the
+  // mistake happened, or stays on "Not sure".
   const openRingPatchGuidance = () => {
-    let week: RingPatchWeek = null;
+    let dates: MethodDates = {};
     if (userId && (selectedMethod === 'ring' || selectedMethod === 'patch')) {
-      try {
-        const dates = parseMethodDates(localStorage.getItem(METHOD_DATES_KEY(userId)))[selectedMethod] ?? {};
-        week = ringPatchWeek(ringPatchState(selectedMethod, dates, localDay(new Date())).cycleDay);
-      } catch { /* no saved dates: she picks the week */ }
+      try { dates = savedRingPatchDates(localStorage.getItem(METHOD_DATES_KEY(userId)), selectedMethod); } catch { /* no saved dates */ }
     }
-    setRingPatchSheet({ open: true, week });
+    setRingPatchSheet({ open: true, dates });
   };
 
   useEffect(() => {
@@ -706,7 +704,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           open={ringPatchSheet.open}
           onOpenChange={(open) => setRingPatchSheet(r => ({ ...r, open }))}
           method={selectedMethod}
-          week={ringPatchSheet.week}
+          dates={ringPatchSheet.dates}
         />
       )}
 
