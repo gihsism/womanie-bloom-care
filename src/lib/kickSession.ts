@@ -1,13 +1,18 @@
 // Kick-count session logic (pure, unit-tested).
 //
 // Guidance:
-// - NHS ("Your baby's movements") and RCOG (Green-top Guideline 57,
-//   "Reduced fetal movements"; Tommy's/RCOG patient info): there is no set
-//   number of movements that is "normal"; get to know your baby's own
-//   pattern from about 24 weeks. If movements slow down, stop, or change,
-//   contact your midwife or maternity unit STRAIGHT AWAY, day or night.
-//   Do not wait until the next day, do not use a home Doppler, and do not
-//   rely on counting to reassure yourself.
+// - NHS "Your baby's movements" (nhs.uk, reviewed 8 July 2024, read
+//   2026-12-21): "There's no set number of movements you should feel each
+//   day"; "get to know your baby's usual pattern of movements"; call the
+//   midwife or maternity unit "immediately" if the baby is moving less than
+//   usual, you cannot feel the baby moving any more, or there is "a change
+//   to your baby's usual pattern of movements"; "Do not wait until the
+//   next day"; "Do not use a home doppler". It also says "You do not need
+//   to count the number of kicks", hence the app never relies on counting
+//   to reassure. RCOG Green-top Guideline 57 is no longer cited for this
+//   (guideline audit 2026-12-19): the 2nd edition (BJOG 2026, PMID
+//   42046127) is paywalled and has no abstract, so its wording could not be
+//   checked; the 2011 edition it replaces is out of date.
 // - ACOG: one common method is the time taken to feel 10 movements;
 //   10 within 2 hours is the usual reference.
 // So the app records "count to 10 and the time it took" to help her see

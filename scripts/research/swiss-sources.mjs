@@ -91,11 +91,13 @@ export const SWISS_SOURCES = [
     url: 'https://www.bag.admin.ch/de/schweizerischer-impfplan',
     title: 'Swiss vaccination schedule 2026: vaccinations before and during pregnancy',
     year: 2026,
+    fetchedAt: '2026-12-21T12:00:00.000Z',
     summary:
-      'The Swiss vaccination schedule (BAG and the Federal Commission for Vaccination) recommends checking and completing vaccinations before every pregnancy, especially measles-mumps-rubella, chickenpox and hepatitis B. In every pregnancy it recommends a flu vaccine (any trimester), a pertussis (whooping cough) vaccine from week 13, ideally by the end of week 26, with a catch-up possible until 14 days before the due date, whatever the time since the last dose, and a COVID-19 vaccine in the second or third trimester. An RSV vaccine (Abrysvo) is recommended once, not in every pregnancy, between weeks 32+0 and 36+0 when the due date falls between early October and the end of March, as one of two options to protect the baby; the other is an antibody injection for the newborn. Every pregnant woman should be tested for hepatitis B in every pregnancy, with few exceptions.',
+      'The Swiss vaccination schedule (BAG and the Federal Commission for Vaccination) recommends checking and completing vaccinations before every pregnancy, especially measles-mumps-rubella, chickenpox and hepatitis B. In every pregnancy it recommends a flu vaccine (any trimester), a pertussis (whooping cough) vaccine from week 13, ideally by the end of week 26, with a catch-up possible until 14 days before the due date, whatever the time since the last dose. COVID-19 follows the separate BAG recommendation Update 2026 (28 September 2026, BAG-Bulletin 2026, 2), which no longer recommends it for all pregnant women: it is recommended, ideally from the second trimester (week 12), for pregnant women with a condition that raises the risk of severe COVID-19 (chronic heart, lung, kidney or liver disease, diabetes, obesity, neurological conditions or a weakened immune system); without such a condition only if a doctor finds it medically indicated after an individual benefit-risk assessment. An RSV vaccine (Abrysvo) is recommended once, not in every pregnancy, between weeks 32+0 and 36+0 when the due date falls between early October and the end of March, as one of two options to protect the baby; the other is an antibody injection for the newborn. Every pregnant woman should be tested for hepatitis B in every pregnancy, with few exceptions.',
     keyPoints: [
       'Before every pregnancy: check and complete MMR, chickenpox and hepatitis B vaccination.',
-      'In every pregnancy: flu vaccine in any trimester; pertussis (dTpa) from week 13, ideally in weeks 13 to 26, catch-up until 14 days before the due date (the US advises weeks 27 to 36, so Swiss timing is earlier); COVID-19 in the second or third trimester.',
+      'In every pregnancy: flu vaccine in any trimester; pertussis (dTpa) from week 13, ideally in weeks 13 to 26, catch-up until 14 days before the due date (the US advises weeks 27 to 36, so Swiss timing is earlier).',
+      'COVID-19 (BAG Update 2026, 28 September 2026): no longer recommended for all pregnant women; recommended ideally from week 12 with a risk condition (WHO definition), otherwise only after an individual benefit-risk assessment with the doctor.',
       'RSV: one dose of Abrysvo between weeks 32+0 and 36+0 if the due date is between early October and end of March; once only, not in every pregnancy; the alternative is an antibody injection for the baby.',
       'Live vaccines such as MMR and chickenpox are not given in pregnancy; women who are not immune get them soon after the birth.',
       'Hepatitis B test (HBsAg) in every pregnancy, unless immunity is reliably documented.',
@@ -460,25 +462,28 @@ export const SWISS_SOURCES = [
 // normal cycle length, IVF success by age). Same rules: hand-written
 // summaries in our own words with a link; no tag "switzerland", so they
 // get no Swiss lift.
+// Guideline audit 2026-12-19 (changed 2026-12-21): the IENK flowchart of
+// August 2026 replaces the IENK / pharmaSuisse table of 2021 (which had the
+// 12-hour rule for the combined pill); see REMOVED below.
 SWISS_SOURCES.push({
-  url: 'https://sexuelle-gesundheit.ch/assets/docs/Differenziertes-Vorgehen-bei-fehlerhafter-hormonellen-Verhutung-Okt.2021.pdf',
-  title: 'Missed pill, ring or patch: when Swiss pharmacists give emergency contraception (IENK / pharmaSuisse table, 2021)',
-  year: 2021,
-  fetchedAt: '2026-12-02T12:00:00.000Z',
+  url: 'https://www.ienk.ch/wp-content/uploads/2026/08/Notfallkontrazeption-hormolle-Verhuetung-8-2026.pdf',
+  title: 'Missed pill, ring or patch: when Swiss pharmacists give emergency contraception (IENK flowchart, August 2026)',
+  year: 2026,
+  fetchedAt: '2026-12-21T12:00:00.000Z',
   summary:
-    'The Swiss expert group on emergency contraception (IENK) and the pharmacists\' association pharmaSuisse set out what to do after a mistake with hormonal contraception and sex in the last 5 days; Swiss pharmacies follow it. For a combined pill (21 pills then a 7-day break), a pill taken up to 12 hours late does not reduce protection; more than 12 hours late counts as missed. One pill missed in the first week: emergency contraception is needed, plus condoms for 7 days. One pill missed in the second week, with the pills before taken correctly: nothing more is needed. One pill missed in the third week, with the pills before taken correctly: no emergency contraception; either run straight into the next pack or take a break of up to 7 days counting the missed day. Two or more pills missed in the last 7 days, in any week: emergency contraception is needed, plus 7 days of condoms (in the third week, no break). For the desogestrel mini-pill the limit is also 12 hours; a missed pill later than the first week needs 7 days of condoms. A ring out of the vagina for less than 3 hours does not reduce protection. Levonorgestrel is the first choice for women using hormonal contraception (within 72 hours); after ulipristal (up to 120 hours) the pill, ring or patch is paused for 5 days, with condoms until the end of the new pack. Pills with placebo tablets and newer pills (for example with estradiol) follow their own leaflet. The IENK updated its emergency-contraception recommendations in May 2026.',
+    'The Swiss expert group on emergency contraception (IENK) sets out how pharmacists judge the risk of pregnancy after a mistake with hormonal contraception and sex in the last 5 days; it is built on the UK CoSRH (formerly FSRH) guidance and can differ from Swiss leaflets. When the risk is high, emergency contraception is recommended, and when in doubt, or if the woman wants it, it is always given. For a combined pill (21 pills then a 7-day break), less than 48 hours since the last pill (less than 24 hours late) is low risk: take the forgotten pill. At 48 hours or more since the last pill, one pill missed is still low risk: take it. Two to seven pills missed: in the first week the risk is high (emergency contraception recommended); in the second and third weeks it is low; in every week take the last forgotten pill and use condoms for 7 days, and in the third week go straight on to the next pack without a break. More than seven pills missed is high risk: start a new pack and use condoms for 7 days. Low risk applies only if the pills in the 7 days before (or before the break) were taken correctly. The break lasts at most 7 days; starting the next pack 24 hours or more late is high risk. For the desogestrel mini-pill, less than 36 hours since the last pill (12 hours late) is low risk; later is high risk: take the last forgotten pill and use condoms for 7 days. A ring out of the vagina, or a patch off or changed late, for less than 48 hours is low risk; longer is high risk in the first week and low risk in the second and third weeks, with 7 days of condoms. Levonorgestrel is the first choice for women using hormonal contraception; after ulipristal the method is paused for 5 days, then condoms for 7 more days. A copper IUD within 5 days is the most effective option. A pregnancy test is advised 2 to 3 weeks after emergency contraception.',
   keyPoints: [
-    'Combined pill: up to 12 hours late does not reduce protection; more than 12 hours late counts as missed.',
-    'One pill missed in week 1: emergency contraception if there was sex in the last 5 days, plus 7 days of condoms.',
-    'One pill missed in week 2 or 3 with the pills before taken correctly: no emergency contraception; in week 3, run into the next pack or take a short break.',
-    'Two or more pills missed in the last 7 days, in any week: emergency contraception plus 7 days of condoms.',
-    'Desogestrel mini-pill: missed after 12 hours; later than the first week, 7 days of condoms.',
-    'For pill users, levonorgestrel is the first-choice emergency pill; after ulipristal the hormonal method is paused for 5 days.',
+    'Combined pill: less than 48 hours since the last pill (less than 24 hours late) is low risk; take the forgotten pill.',
+    'One pill missed (48 hours or more since the last pill): still low risk if the pills in the 7 days before were taken correctly.',
+    'Two to seven pills missed: high risk in week 1 (emergency contraception recommended); low risk in weeks 2 and 3; always 7 days of condoms, and in week 3 no break.',
+    'Starting a new pack 24 hours or more late after the break, or more than seven pills missed, is high risk.',
+    'Desogestrel mini-pill: missed after 12 hours late (36 hours since the last pill); 7 days of condoms.',
+    'For pill, ring or patch users, levonorgestrel is the first-choice emergency pill; after ulipristal the method is paused for 5 days.',
   ],
   lifeStages: ['contraception'],
   topics: ['combined-pill', 'emergency-contraception'],
   tags: ['switzerland', 'missed pill', 'combined pill', 'emergency contraception', 'mini-pill', 'ring'],
-  keywords: ['switzerland', 'swiss', 'missed pill', 'forgot pill', 'forgot my pill', 'forgotten pill', 'late pill', 'pill late', '12 hours', 'emergency contraception', 'morning after pill', 'pille danach', 'pharmacy', 'pharmacist', 'desogestrel', 'mini-pill', 'condoms', 'ring'],
+  keywords: ['switzerland', 'swiss', 'missed pill', 'forgot pill', 'forgot my pill', 'forgotten pill', 'late pill', 'pill late', '24 hours', '48 hours', 'emergency contraception', 'morning after pill', 'pille danach', 'pharmacy', 'pharmacist', 'desogestrel', 'mini-pill', 'condoms', 'ring'],
 });
 
 SWISS_SOURCES.push({
@@ -579,7 +584,7 @@ export const OTHER_SOURCES = [
     title: 'What to do after late or missed combined pills, a late patch or a late ring (CDC US Selected Practice Recommendations, 2024)',
     year: 2024,
     summary:
-      'The US CDC practice recommendations (2024) say what to do when combined pills are taken late or missed. A pill counts as late when less than 24 hours have passed since it was due, and missed after 24 hours or more. If one pill is late or missed (less than 48 hours): take it as soon as possible and carry on as usual, even if that means two pills in one day; no extra protection is needed. If two or more pills in a row are missed (48 hours or more): take the most recent missed pill now, carry on as usual, and use condoms or avoid sex until seven hormone pills in a row have been taken. If the missed pills were in the last week of hormone pills, finish them and start the next pack straight away without the break. If pills were missed in the first week and there was sex without a condom in the previous 5 days, emergency contraception should be considered. Patch and ring follow the same 48-hour rule. The UK FSRH uses the same 24-hour and 48-hour limits. Swiss guidance is stricter: Swiss pharmacists (IENK / pharmaSuisse) and Swiss pill leaflets count a combined pill as missed when it is more than 12 hours late; her own pack leaflet applies, and a pharmacist can help.',
+      'The US CDC practice recommendations (2024) say what to do when combined pills are taken late or missed. A pill counts as late when less than 24 hours have passed since it was due, and missed after 24 hours or more. If one pill is late or missed (less than 48 hours): take it as soon as possible and carry on as usual, even if that means two pills in one day; no extra protection is needed. If two or more pills in a row are missed (48 hours or more): take the most recent missed pill now, carry on as usual, and use condoms or avoid sex until seven hormone pills in a row have been taken. If the missed pills were in the last week of hormone pills, finish them and start the next pack straight away without the break. If pills were missed in the first week and there was sex without a condom in the previous 5 days, emergency contraception should be considered. Patch and ring follow the same 48-hour rule. The UK FSRH uses the same 24-hour and 48-hour limits, and so does the Swiss pharmacists\' guidance (IENK, August 2026); some pill leaflets give a shorter time, so her own pack leaflet applies, and a pharmacist can help.',
     keyPoints: [
       'Late = less than 24 hours after the pill was due; missed = 24 hours or more.',
       'One pill late or missed (under 48 hours): take it now, even two in one day, and carry on; no extra protection needed.',
@@ -840,7 +845,8 @@ if (process.argv.includes('--check')) {
   process.exit(0);
 }
 // Round 8: letter 68 (anti-D) was replaced by letter 94 (new URL, new id).
-const REMOVED = new Set(['gp-sggg-empfehlungen-zur-anti-d-immunglobulin-ga-d77009']);
+// 2026-12-21: the IENK / pharmaSuisse table of 2021 was replaced by the IENK flowchart of August 2026.
+const REMOVED = new Set(['gp-sggg-empfehlungen-zur-anti-d-immunglobulin-ga-d77009', 'gp-ienk-differenziertes-vorgehen-bei-fehlerhafte-57a835']);
 const ids = new Set(items.map((i) => i.id));
 lib.items = [...lib.items.filter((i) => !ids.has(i.id) && !REMOVED.has(i.id)), ...items];
 writeFileSync(libFile, JSON.stringify(lib, null, 1) + '\n');

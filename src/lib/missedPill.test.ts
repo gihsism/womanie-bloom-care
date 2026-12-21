@@ -9,13 +9,14 @@ import {
 } from './missedPill';
 
 describe('classifyLate: hour limits by pill type (Swiss IENK for the combined pill, FSRH for mini-pills)', () => {
-  it('combined: up to 12 h is late, over 12 h one missed, over 36 h two or more (IENK 2021, Swiss leaflets)', () => {
+  it('combined: less than 24 h late is late, 24 h one missed, 48 h two or more (IENK 8.2026: "< 48 Stunden" since the last pill)', () => {
     expect(classifyLate('combined', 0)).toBe('not-late');
     expect(classifyLate('combined', 12)).toBe('late');
-    expect(classifyLate('combined', 12.5)).toBe('missed');
-    expect(classifyLate('combined', 23.9)).toBe('missed');
-    expect(classifyLate('combined', 36)).toBe('missed');
-    expect(classifyLate('combined', 36.5)).toBe('missed-2plus');
+    expect(classifyLate('combined', 12.5)).toBe('late');
+    expect(classifyLate('combined', 23.9)).toBe('late');
+    expect(classifyLate('combined', 24)).toBe('missed');
+    expect(classifyLate('combined', 47.9)).toBe('missed');
+    expect(classifyLate('combined', 48)).toBe('missed-2plus');
   });
   it('traditional mini-pill: missed at more than 3 h', () => {
     expect(classifyLate('pop-traditional', 3)).toBe('late');
@@ -54,16 +55,30 @@ describe('missedPillGuidance', () => {
     expect(g.extraProtection).toBeNull();
     expect(g.emergency?.consider).toBe(false);
   });
-  it('combined, one missed in week 1: EC if sex in the last 5 days and 7 days of condoms (IENK)', () => {
-    const g = missedPillGuidance('combined', 18, 3);
-    expect(g.emergency?.consider).toBe(true);
-    expect(g.emergency?.text).toMatch(/last 5 days, emergency contraception is needed/);
-    expect(g.extraProtection).toMatch(/7 days/);
+  it('combined, 18 h late is still a late pill (IENK 8.2026), in any week', () => {
+    for (const day of [3, 10, 17]) {
+      const g = missedPillGuidance('combined', 18, day);
+      expect(g.level).toBe('late');
+      expect(g.emergency).toBeNull();
+      expect(g.steps.join(' ')).toContain('Less than 24 hours late (less than 48 hours since your last pill) counts as a late pill');
+    }
   });
-  it('combined, one missed in week 3: no EC, skip the break (IENK method A)', () => {
-    const g = missedPillGuidance('combined', 18, 17);
-    expect(g.emergency?.consider).toBe(false);
-    expect(g.steps.join(' ')).toMatch(/skip the break/);
+  it('combined, one missed in week 1 or 3: low risk, no EC, no condoms, no skipped break (IENK 8.2026 "1 Pille: Niedriges Risiko")', () => {
+    for (const day of [3, 17]) {
+      const g = missedPillGuidance('combined', 30, day);
+      expect(g.level).toBe('missed');
+      expect(g.emergency?.consider).toBe(false);
+      expect(g.emergency?.text).toMatch(/not needed after one missed pill if the pills in the 7 days before were taken correctly/);
+      expect(g.emergency?.text).toMatch(/would like it anyway, a pharmacist can still give you emergency contraception/);
+      expect(g.extraProtection).toBeNull();
+      expect(g.steps.join(' ')).not.toMatch(/skip the break/);
+    }
+  });
+  it('combined, first pill of a pack 24 h+ late (break too long): EC recommended + 7 days of condoms (IENK 8.2026 note)', () => {
+    const g = missedPillGuidance('combined', 30, 1);
+    expect(g.emergency?.consider).toBe(true);
+    expect(g.emergency?.text).toMatch(/first pill of a new pack.*emergency contraception is recommended/);
+    expect(g.extraProtection).toMatch(/7 days/);
   });
   it('combined, two+ missed in week 1: 7 days condoms and consider EC', () => {
     const g = missedPillGuidance('combined', 50, 3);
@@ -71,15 +86,23 @@ describe('missedPillGuidance', () => {
     expect(g.emergency?.consider).toBe(true);
     expect(g.emergency?.text).toContain(EC_OPTIONS);
   });
-  it('combined, two+ missed in week 2: EC needed too in Swiss guidance (stricter than FSRH)', () => {
+  it('combined, two+ missed in week 2: low risk with 7 days of condoms, no EC if the pills before were correct (IENK 8.2026)', () => {
     const g = missedPillGuidance('combined', 50, 10);
-    expect(g.emergency?.consider).toBe(true);
+    expect(g.emergency?.consider).toBe(false);
+    expect(g.emergency?.text).toMatch(/not needed if the pills in the 7 days before were taken correctly/);
+    expect(g.extraProtection).toMatch(/7 hormone pills/);
     expect(g.steps.join(' ')).not.toMatch(/skip the break/);
+    expect(g.steps.join(' ')).toMatch(/more than 7 pills in a row, start a new pack/);
   });
-  it('combined, one missed, pack day unknown: names the week-1 risk', () => {
-    const g = missedPillGuidance('combined', 18, null);
-    expect(g.emergency?.text).toMatch(/first week of the pack .* emergency contraception is needed/);
-    expect(g.extraProtection).toMatch(/first week/);
+  it('combined, one missed, pack day unknown: names the late-restart risk', () => {
+    const g = missedPillGuidance('combined', 30, null);
+    expect(g.emergency?.text).toMatch(/first pill of a new pack .* emergency contraception is recommended/);
+    expect(g.extraProtection).toMatch(/first pill of a new pack/);
+  });
+  it('combined, two+ missed, pack day unknown: names the week-1 risk', () => {
+    const g = missedPillGuidance('combined', 50, null);
+    expect(g.emergency?.consider).toBe(true);
+    expect(g.emergency?.text).toMatch(/first week of the pack .* emergency contraception is recommended/);
   });
   it('drospirenone missed in week 1: EC question is about the 4 hormone-free days (FSRH POP 2022)', () => {
     const g = missedPillGuidance('pop-drospirenone', 30, 3);
@@ -121,8 +144,9 @@ describe('hours late helpers', () => {
     for (const c of LATE_CHOICES) expect(choiceForHours(c.hours)).toBe(c.id);
     expect(choiceForHours(12)).toBe('3-12');
     expect(choiceForHours(13)).toBe('12-24');
-    expect(choiceForHours(36)).toBe('24-36');
-    expect(choiceForHours(48)).toBe('36plus');
+    expect(choiceForHours(24)).toBe('24-48');
+    expect(choiceForHours(47)).toBe('24-48');
+    expect(choiceForHours(48)).toBe('48plus');
   });
   it('validates stored pill types', () => {
     expect(isPillType('combined')).toBe(true);
@@ -183,14 +207,18 @@ describe('citation audit 2026-12-10', () => {
   });
 });
 
-describe('Swiss 12-hour rule for the combined pill: kept, source labelled', () => {
-  it('names the source as "pharmaSuisse/IENK table, 2021" on every combined late or missed result and in the sources line', () => {
-    expect(SWISS_COMBINED_SOURCE).toBe('pharmaSuisse/IENK table, 2021');
-    expect(SOURCES_LINE).toContain('pharmaSuisse/IENK table, 2021');
-    for (const h of [6, 18, 48]) {
-      expect(missedPillGuidance('combined', h, 10).ruleSource).toContain('pharmaSuisse/IENK table, 2021');
+describe('combined pill: IENK 8.2026 replaces the 12-hour rule (guideline audit 2026-12-19), source labelled', () => {
+  it('names the source as "IENK, August 2026" on every combined late or missed result and in the sources line', () => {
+    expect(SWISS_COMBINED_SOURCE).toBe('IENK, August 2026');
+    expect(SOURCES_LINE).toContain('IENK, August 2026');
+    expect(SOURCES_LINE).not.toMatch(/pharmaSuisse|2021|12 hours/);
+    for (const h of [6, 30, 60]) {
+      const src = missedPillGuidance('combined', h, 10).ruleSource;
+      expect(src).toContain('IENK, August 2026');
+      expect(src).toMatch(/less than 24 hours late \(less than 48 hours since your last pill\)/);
+      expect(src).not.toMatch(/12 hours/);
     }
-    expect(MISSED_AFTER_HOURS.combined).toBe(12);
+    expect(MISSED_AFTER_HOURS.combined).toBe(24);
   });
   it('no Swiss-rule label on mini-pills, break pills or a pill that is not late', () => {
     expect(missedPillGuidance('pop-traditional', 6).ruleSource).toBeNull();

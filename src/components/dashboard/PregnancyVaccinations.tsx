@@ -12,7 +12,8 @@ import { PREGNANCY_VACCINES as VACCINES, PREG_VACCINES_KEY, gestationalDay, rsvF
 
 // Pregnancy vaccination checklist — Tdap (Swiss plan ideally 13–26w,
 // catch-up until 2 weeks before the due date, i.e. through week 37; ACOG 27–36w), flu (any trimester, seasonal), RSV / Abrysvo
-// (32–36w, only for a due date October to March), COVID-19. Following the
+// (32–36w, only for a due date October to March), COVID-19 (only as
+// indicated since BAG Update 2026, so never "Due now"). Following the
 // Swiss vaccination plan 2026 (BAG) and the ACOG 2026 Maternal
 // Immunization Schedule. We can't dispense or schedule shots; what we can do is
 // surface the window per shot, prompt at the right gestational
@@ -78,7 +79,7 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
   };
 
   // Status per vaccine: received / declined / due-now / upcoming / past-due.
-  type StatusKey = 'received' | 'declined' | 'due_now' | 'upcoming' | 'past_due' | 'not_yet' | 'not_advised';
+  type StatusKey = 'received' | 'declined' | 'due_now' | 'upcoming' | 'past_due' | 'not_yet' | 'not_advised' | 'ask';
   const getStatus = (v: Vaccine): { key: StatusKey; label: string; color: string } => {
     if (state[v.key]?.receivedDate) {
       return {
@@ -101,6 +102,13 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
       return {
         key: 'not_advised',
         label: 'Not advised for an April–September due date: antibody for baby in October',
+        color: 'bg-muted text-muted-foreground',
+      };
+    }
+    if (v.cadence === 'as-indicated') {
+      return {
+        key: 'ask',
+        label: 'Ask your doctor whether it is advised for you',
         color: 'bg-muted text-muted-foreground',
       };
     }
@@ -138,10 +146,11 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
       due_now: 0,
       upcoming: 1,
       past_due: 2,
-      not_yet: 3,
-      not_advised: 4,
-      received: 5,
-      declined: 6,
+      ask: 3,
+      not_yet: 4,
+      not_advised: 5,
+      received: 6,
+      declined: 7,
     };
     return order[getStatus(a).key] - order[getStatus(b).key];
   });
@@ -206,7 +215,7 @@ export default function PregnancyVaccinations({ dueDate }: PregnancyVaccinations
         <span>
           Reference: ACOG 2026 maternal immunization schedule and CDC guidance for pregnancy; Swiss timing from the{' '}
           <a href="https://www.bag.admin.ch/de/schweizerischer-impfplan" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">BAG Swiss vaccination schedule</a>{' '}
-          (Swiss vaccination plan 2026; RSV: BAG-Bulletin 2026, 1, Update 2026 of 29 September 2026). Status is saved
+          (Swiss vaccination plan 2026; RSV: BAG-Bulletin 2026, 1, Update 2026 of 29 September 2026; COVID-19: BAG-Bulletin 2026, 2, Update 2026 of 28 September 2026). Status is saved
           to your account — share with your doctor or midwife at the next visit. Schedules update annually.
         </span>
       </p>

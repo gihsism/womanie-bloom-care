@@ -20,9 +20,9 @@ import { formatSpan } from '@/lib/contractions';
 // Kick counter for late pregnancy (week 28+): count to 10 movements and
 // see how long it took, with her own history to learn her baby's pattern.
 // Guidance (details in src/lib/kickSession.ts): NHS "Your baby's
-// movements" and RCOG Green-top Guideline 57 say there is no "normal"
-// number; if movements slow down, stop or change, contact the maternity
-// unit straight away, day or night. Never "wait and see", and the app
+// movements" says there is no set number of movements and to get to know
+// your baby's usual pattern; if movements slow down, stop or change,
+// contact the maternity unit straight away, day or night. Never "wait and see", and the app
 // never reassures her that her baby is fine.
 //
 // Finished sessions are saved to the account (life_events, kind
@@ -193,7 +193,7 @@ const KickCounter = () => {
         </Badge>
       </div>
 
-      {/* Always visible, per NHS/RCOG: reduced movements = call now. */}
+      {/* Always visible, per NHS: reduced movements = call now. */}
       <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-2.5">
         <Phone className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-primary" />
         <p className="text-xs text-foreground/85">

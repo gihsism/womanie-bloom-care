@@ -45,7 +45,12 @@ const T1_TIPS: NutrientTip[] = [
     key: 'b6',
     label: 'Vitamin B6',
     amount: 'Ask your doctor or pharmacist about the dose',
-    rationale: 'Can ease mild morning sickness, alone or combined with an anti-sickness medicine (RCOG 2024 guideline). Ask before you take it.',
+    // RCOG Green-top Guideline 69 (2024): "A delayed-release combination of
+    // doxylamine and pyridoxine (vitamin B6) is the only licensed treatment of
+    // NVP in the UK so can be used first-line for mild-moderate NVP requiring
+    // treatment"; "a lack of consistent evidence that pyridoxine is an
+    // effective therapy for NVP" on its own (guideline audit 2026-12-19).
+    rationale: 'Combined with an anti-sickness medicine (doxylamine) it can ease mild to moderate morning sickness; on its own the evidence is not consistent (RCOG Green-top Guideline 69, 2024). Ask before you take it.',
     food: 'Bananas, chicken, fortified cereals, baked potato; talk to your provider before supplementing high-dose.',
   },
   {

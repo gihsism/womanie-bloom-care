@@ -341,7 +341,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
           {f.data?.milk ? ` (${f.data.milk === 'formula' ? 'formula' : 'breast milk'})` : ''}
         </>
       )} />
-      {/* 8-12 feeds a day: AAP breastfeeding policy statement (2022) and NHS. */}
+      {/* 8-12 feeds a day: CDC "How Much and How Often to Breastfeed" (16 Apr 2026): "about 8 to 12 times in 24 hours"; NHS gives the same range. The AAP 2022 policy statement was cited before but its full text could not be read (guideline audit 2026-12-19). */}
       <p className="text-xs text-muted-foreground">Newborns typically feed 8–12 times in 24 hours. Ask your midwife or the free parent advice service (Mütter- und Väterberatung) if you’re unsure.</p>
     </div>
   );

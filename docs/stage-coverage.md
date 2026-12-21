@@ -15,7 +15,7 @@ Legend: **Yes** = answered with her own data or a clear, sourced answer; **Partl
 | **Trying to conceive** | When am I fertile and when should we have sex? | Yes | Ovulation tests card, fertile window, calendar |
 | | How long does it normally take, and when should we see a doctor? | Yes | "Trying since" card (12 months / 6 months from 35) |
 | | What should I do before getting pregnant (folic acid, vaccines, medicines)? | Yes | "Getting ready for pregnancy" checklist (BLV, BAG), round 5 |
-| **Contraception** | I missed a pill: what now? | Yes | Missed-pill steps (Swiss pharmacists' 12-hour rule), emergency contraception note |
+| **Contraception** | I missed a pill: what now? | Yes | Missed-pill steps (Swiss pharmacists' IENK flowchart 8.2026: combined pill missed at 24 h late), emergency contraception note |
 | | Which method suits me / how do they compare? | Yes (round 7) | Stage page: "Contraception methods compared" (typical-use effectiveness as the NHS states it, how often to think about it, hormones, STI protection) |
 | | Where do I get emergency contraception and how soon? | Yes (round 7) | Stage page (contraception and period tracking): "Emergency contraception" (Swiss pharmacy without prescription after a talk, 3-day and 5-day pills, copper coil within 5 days, test after 3 weeks, sexual health centres; IENK / pharmaSuisse, FSRH) |
 | **IVF** | What happens at each step, and what is next? | Yes | IVF timeline with clinic dates, trigger-shot timer |
@@ -47,7 +47,7 @@ Legend: **Yes** = answered with her own data or a clear, sourced answer; **Partl
 - NHS: Periods, Contraception, Trying to get pregnant, IVF, Menopause topic pages: https://www.nhs.uk/
 - SGGG patient information leaflets: https://www.sggg.ch/
 - BAG: Swiss vaccination plan, maternity: https://www.bag.admin.ch/
-- IENK / pharmaSuisse guidance for Swiss pharmacists (sexuelle-gesundheit.ch) and FSRH Emergency Contraception guideline (2017, amended 2023)
+- IENK guidance for Swiss pharmacists: "Notfallkontrazeption bei hormoneller Verhütung" (8.2026) and IENK recommendations (May 2026), https://www.ienk.ch; FSRH Emergency Contraception guideline (2017, amended April 2026)
 - NHS Contraception guide, "How effective is contraception at preventing pregnancy?": https://www.nhs.uk/contraception/
 - NICE NG23 Menopause (2024) and NG210 Pelvic floor dysfunction (2021); The Menopause Society 2023 Nonhormone Therapy Position Statement
 - NHS "Starting periods"; ACOG Committee Opinion 651 (Menstruation in girls and adolescents)

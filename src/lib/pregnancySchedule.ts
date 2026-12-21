@@ -93,10 +93,14 @@ export const PREGNANCY_SCHEDULE: ScheduleItem[] = [
     startWeek: null,
     endWeek: null,
     note: 'Your choice whether to have it. Which test and when: ask your midwife or doctor.',
+    // ACOG Practice Bulletin 226 (2020) was withdrawn (guideline audit
+    // 2026-12-19); SMFM Consult Series #74 (Nov 2025) replaces it here:
+    // cfDNA screening "be made routinely available to all obstetrical
+    // patients"; "every patient has the right to pursue or decline".
     source: {
-      id: 'pmid-32804883',
-      label: 'ACOG Practice Bulletin 226, 2020',
-      url: 'https://pubmed.ncbi.nlm.nih.gov/32804883/',
+      id: 'pmid-42597105',
+      label: 'SMFM Consult Series #74, November 2025',
+      url: 'https://pubmed.ncbi.nlm.nih.gov/42597105/',
     },
     swiss: {
       note: 'In Switzerland, basic insurance covers the first-trimester test (risk of trisomy 21, 18 and 13), and a NIPT blood test from week 12 if that risk is 1 in 1000 or higher.',

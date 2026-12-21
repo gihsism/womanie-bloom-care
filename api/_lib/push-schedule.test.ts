@@ -261,12 +261,13 @@ describe('Today-list reminders now sent to the phone (2026-11-28)', () => {
   });
 
   it('pregnancy vaccinations due now (account-synced marks), one push per set of due vaccinations', () => {
-    // Due 2027-02-04 -> week 30 on 26 Nov 2026: Tdap, flu and COVID are in their window; flu is marked received.
+    // Due 2027-02-04 -> week 30 on 26 Nov 2026: Tdap and flu are in their window; flu is marked received.
+    // COVID-19 is never pushed: BAG Update 2026 (28 Sep 2026) recommends it only with a risk condition or after a talk with the doctor.
     const preg = data({ lifeStage: 'pregnancy', pregnancyDueDate: '2027-02-04', pregVaccines: JSON.stringify({ flu: { receivedDate: '2026-10-01' } }) });
     const r = planUserReminders(preg, [sub()], DAY_AT);
-    expect(keys(r)).toEqual(['pregvax:2027-02-04:covid,tdap']);
+    expect(keys(r)).toEqual(['pregvax:2027-02-04:tdap']);
     expect(r[0].type).toBe('checkups');
-    expect(r[0].payload.body).toBe('2 vaccinations are recommended around this week. Tap to see which.');
+    expect(r[0].payload.body).toBe('A vaccination is recommended around this week. Tap to see which one.');
     expect(r[0].payload.url).toBe('/dashboard/stage#vaccinations');
     // "Not now" and received marks hide them; the switch turns them off; other stages get none.
     expect(planUserReminders({ ...preg, pregVaccines: { tdap: { declined: true }, covid: { receivedDate: '2026-11-01' }, flu: { declined: true } } }, [sub()], DAY_AT)).toEqual([]);
