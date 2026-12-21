@@ -6,6 +6,8 @@ import {
   SWISS_COMBINED_SOURCE, SOURCES_LINE,
   classifyLate, missedPillGuidance, hoursLateSince, choiceForHours, LATE_CHOICES,
   isPillType, MISSED_AFTER_HOURS, EC_OPTIONS, UNSURE_FOOTER, PILL_TYPES, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE,
+  LEAFLET_STRICTER_LINE, RING_PATCH_RULE_SOURCE, ringPatchGuidance, ringPatchWeek, COMBINED_MORE_THAN_7_HOURS,
+  FIRST_PATCH_WARNING, EC_IN_DOUBT, ringPatchEcOptions,
 } from './missedPill';
 
 describe('classifyLate: hour limits by pill type (Swiss IENK for the combined pill, FSRH for mini-pills)', () => {
@@ -70,7 +72,7 @@ describe('missedPillGuidance', () => {
       expect(g.level).toBe('missed');
       expect(g.emergency?.consider).toBe(false);
       expect(g.emergency?.text).toMatch(/not needed after one missed pill if you took your pills correctly in the last 7 days \(or the 7 days before your break\)/);
-      expect(g.emergency?.text).toMatch(/would like it anyway, a pharmacist can still give you emergency contraception/);
+      expect(g.emergency?.text).toContain('If you are unsure, or you would like it, emergency contraception is still recommended: ask a pharmacist.');
       expect(g.extraProtection).toBeNull();
       expect(g.steps.join(' ')).not.toMatch(/skip the break/);
     }
@@ -186,15 +188,29 @@ describe('vomiting and diarrhoea (FSRH CHC 2019 7.2.4; FSRH POP 2022 9.1, 9.2, T
   });
 });
 
-describe('ring and patch rules (leaflet limits, stricter than FSRH)', () => {
-  it('ring: 3 hours, then 7 days of condoms', () => {
-    expect(RING_OUT_RULE).toMatch(/less than 3 hours/);
-    expect(RING_OUT_RULE).toMatch(/condoms for 7 days/);
-    expect(RING_OUT_RULE).toMatch(/pharmacist/);
+describe('ring and patch summary lines (IENK 8.2026, changed 2026-12-21 from the leaflet limits)', () => {
+  it('ring: 48 hours, not the leaflet 3 hours; week 1 EC, week 3 no ring-free week; IENK cited with the leaflet line', () => {
+    expect(RING_OUT_RULE).toMatch(/out for less than 48 hours, rinse it/);
+    expect(RING_OUT_RULE).not.toMatch(/3 hours/);
+    expect(RING_OUT_RULE).toMatch(/new ring put in 24 hours or more late after the ring-free week \(8 days or more without a ring\) is high risk/);
+    expect(RING_OUT_RULE).toMatch(/48 hours or more: put it back in and use condoms for 7 days/);
+    expect(RING_OUT_RULE).toMatch(/in the first week, if you had sex without a condom in the last 5 days, emergency contraception is recommended/);
+    expect(RING_OUT_RULE).toMatch(/third week, go straight on to your next ring with no ring-free week/);
+    expect(RING_OUT_RULE).toContain('IENK, August 2026');
+    expect(RING_OUT_RULE).toContain(LEAFLET_STRICTER_LINE);
   });
-  it('patch: 24 hours, then a new cycle and 7 days of condoms', () => {
-    expect(PATCH_OFF_RULE).toMatch(/less than 24 hours/);
-    expect(PATCH_OFF_RULE).toMatch(/new cycle, use condoms for 7 days/);
+  it('patch: 48 hours, not the leaflet 24 hours; IENK cited with the leaflet line', () => {
+    expect(PATCH_OFF_RULE).toMatch(/less than 48 hours, put on a new patch now/);
+    expect(PATCH_OFF_RULE).not.toMatch(/less than 24 hours|off for 24 hours or more/);
+    // Review blocker 2: the first patch after the break, 24 h late, is high risk.
+    expect(PATCH_OFF_RULE).toMatch(/first patch after your patch-free week put on 24 hours or more late \(8 days or more without a patch\) is high risk even under 48 hours/);
+    expect(PATCH_OFF_RULE).toMatch(/48 hours or more: put on a new patch and use condoms for 7 days/);
+    expect(PATCH_OFF_RULE).toContain('IENK, August 2026');
+    expect(PATCH_OFF_RULE).toContain(LEAFLET_STRICTER_LINE);
+  });
+  it('the leaflet line is the exact founder sentence', () => {
+    expect(LEAFLET_STRICTER_LINE).toBe('Your product leaflet may be stricter; if in doubt ask a pharmacist.');
+    expect(RING_PATCH_RULE_SOURCE).toContain('Notfallkontrazeption bei hormoneller Verhütung');
   });
   it('effectiveness note explains typical vs perfect use', () => {
     expect(EFFECTIVENESS_NOTE).toMatch(/lower number is typical use[\s\S]*higher number is perfect use/);
@@ -254,12 +270,208 @@ describe('combined pill: week boundaries (IENK 8.2026)', () => {
   it('two or more missed: the "in doubt" line and the >7 step (EC recommended) are there, and week 2-3 text does not contradict it', () => {
     for (const day of [3, 10, 17, null]) {
       const g = twoPlus(day);
-      expect(g.emergency?.text).toContain('If you are unsure, or you would like it anyway, a pharmacist can still give you emergency contraception.');
+      expect(g.emergency?.text).toContain('If you are unsure, or you would like it, emergency contraception is still recommended: ask a pharmacist.');
       expect(g.steps.join(' ')).toContain('If you missed more than 7 pills in a row, start a new pack instead and use condoms for 7 days; if you had sex without a condom in the last 5 days, emergency contraception is recommended.');
     }
     expect(twoPlus(10).emergency?.text).toMatch(/with no more than 7 pills missed, emergency contraception is not needed/);
   });
   it('one missed: "in the last 7 days (or the 7 days before your break)"', () => {
     expect(missedPillGuidance('combined', 30, 10).emergency?.text).toContain('if you took your pills correctly in the last 7 days (or the 7 days before your break)');
+  });
+});
+
+// Ring and patch logic, IENK 8.2026 pp. 5-7 (2026-12-21). Every boundary below
+// failed before the change (the app had no ring / patch logic, only the
+// leaflet's 3 h / 24 h text).
+describe('ring out / patch off: the 48-hour boundary (IENK "< 48 Stunden")', () => {
+  for (const m of ['ring', 'patch'] as const) {
+    it(`${m}: 47.9 h is low risk with no condoms; exactly 48 h needs 7 days of condoms`, () => {
+      const under = ringPatchGuidance(m, 'out', 47.9, 1, false);
+      expect(under.risk).toBe('low');
+      expect(under.extraProtection).toBeNull();
+      expect(under.emergency?.consider).toBe(false);
+      const at = ringPatchGuidance(m, 'out', 48, 1);
+      expect(at.risk).toBe('high');
+      expect(at.extraProtection).toBe('Use condoms or avoid sex for the next 7 days.');
+      expect(at.emergency?.consider).toBe(true);
+      expect(at.emergency?.text).toMatch(/If you had sex without a condom in the last 5 days, emergency contraception is recommended/);
+    });
+    it(`${m}: the leaflet limits (3 h ring, 24 h patch) are no longer the cut-off`, () => {
+      expect(ringPatchGuidance(m, 'out', m === 'ring' ? 4 : 30, 2, false).extraProtection).toBeNull();
+      expect(ringPatchGuidance(m, 'out', m === 'ring' ? 4 : 30, 2, false).risk).toBe('low');
+    });
+    it(`${m}: 48 h or more, week 2 and 3 low risk with condoms, week 1 high`, () => {
+      expect(ringPatchGuidance(m, 'out', 60, 1).risk).toBe('high');
+      expect(ringPatchGuidance(m, 'out', 60, 2).risk).toBe('low');
+      expect(ringPatchGuidance(m, 'out', 60, 2).extraProtection).toMatch(/7 days/);
+      expect(ringPatchGuidance(m, 'out', 60, 2).emergency?.consider).toBe(false);
+      expect(ringPatchGuidance(m, 'out', 60, 3).risk).toBe('low');
+      expect(ringPatchGuidance(m, 'out', 60, 3).steps.join(' ')).toMatch(m === 'ring' ? /no ring-free week/ : /next pack.*without a patch-free week/);
+      expect(ringPatchGuidance(m, 'out', 60, 2).steps.join(' ')).not.toMatch(/free week/);
+    });
+    it(`${m}: week not known -> both branches shown, EC flagged`, () => {
+      const g = ringPatchGuidance(m, 'out', 60, null);
+      expect(g.risk).toBe('check');
+      expect(g.emergency?.consider).toBe(true);
+      expect(g.emergency?.text).toMatch(/If this was in the first week/);
+      expect(g.steps.join(' ')).toMatch(/If this was in the third week/);
+    });
+    it(`${m}: every result cites IENK and carries the leaflet line, and the in-doubt line`, () => {
+      for (const [s, a] of [['out', 10], ['out', 60], ['late-start', 10], ['late-start', 30]] as const) {
+        const g = ringPatchGuidance(m, s, a, 2, false);
+        expect(g.ruleSource).toContain('IENK, August 2026');
+        expect(g.ruleSource).toContain(LEAFLET_STRICTER_LINE);
+        expect(g.emergency?.text).toContain('If you are unsure, or you would like it, emergency contraception is still recommended: ask a pharmacist.');
+        expect(g.emergency?.text).toContain(`for someone using a ${m}`);
+      }
+    });
+  }
+});
+
+describe('ring / patch: week boundaries from the cycle day', () => {
+  it('days 1-7 week 1, 8-14 week 2, 15-21 week 3, 22-28 free week (null)', () => {
+    expect(ringPatchWeek(0)).toBeNull();
+    expect(ringPatchWeek(1)).toBe(1);
+    expect(ringPatchWeek(7)).toBe(1);
+    expect(ringPatchWeek(8)).toBe(2);
+    expect(ringPatchWeek(14)).toBe(2);
+    expect(ringPatchWeek(15)).toBe(3);
+    expect(ringPatchWeek(21)).toBe(3);
+    expect(ringPatchWeek(22)).toBeNull();
+    expect(ringPatchWeek(null)).toBeNull();
+  });
+  it('day 7 -> high risk at 48 h, day 8 -> low; day 14 no skipped break, day 15 skipped', () => {
+    const at = (day: number) => ringPatchGuidance('ring', 'out', 48, ringPatchWeek(day));
+    expect(at(7).risk).toBe('high');
+    expect(at(8).risk).toBe('low');
+    expect(at(14).steps.join(' ')).not.toMatch(/no ring-free week/);
+    expect(at(15).steps.join(' ')).toMatch(/no ring-free week/);
+  });
+});
+
+describe('ring- / patch-free week too long (IENK: "≥ 24 Stunden", ≥ 8 days)', () => {
+  for (const m of ['ring', 'patch'] as const) {
+    it(`${m}: 23.9 h late low risk, no condoms; exactly 24 h high risk, 7 days of condoms, EC recommended`, () => {
+      const under = ringPatchGuidance(m, 'late-start', 23.9);
+      expect(under.risk).toBe('low');
+      expect(under.extraProtection).toBeNull();
+      expect(under.emergency?.consider).toBe(false);
+      const at = ringPatchGuidance(m, 'late-start', 24);
+      expect(at.risk).toBe('high');
+      expect(at.extraProtection).toMatch(/7 days/);
+      expect(at.emergency?.text).toMatch(/8 days or more.*emergency contraception is recommended/);
+    });
+    it(`${m}: not late -> nothing to do`, () => {
+      expect(ringPatchGuidance(m, 'late-start', 0).risk).toBe('none');
+      expect(ringPatchGuidance(m, 'out', 0).risk).toBe('none');
+    });
+  }
+});
+
+describe('same ring left in too long (IENK situation 2: > 3, > 4, > 5 weeks)', () => {
+  const g = (days: number) => ringPatchGuidance('ring', 'worn-long', days);
+  it('21 days is not too long; just over is 3-4 weeks (either option, no condoms)', () => {
+    expect(g(21).risk).toBe('none');
+    expect(g(21.5).risk).toBe('low');
+    expect(g(21.5).extraProtection).toBeNull();
+    expect(g(21.5).steps[0]).toMatch(/Either take the ring out and start your ring-free week now, or put in a new ring/);
+  });
+  it('28 days still 3-4 weeks; just over 28 = new ring, no break, 7 days of condoms, low risk', () => {
+    expect(g(28).extraProtection).toBeNull();
+    expect(g(28.5).risk).toBe('low');
+    expect(g(28.5).extraProtection).toMatch(/7 days/);
+    expect(g(28.5).steps[0]).toBe('Put in a new ring now and carry on without a ring-free week.');
+  });
+  it('35 days still low; just over 35 = high risk, EC recommended', () => {
+    expect(g(35).risk).toBe('low');
+    expect(g(35.5).risk).toBe('high');
+    expect(g(35.5).emergency?.consider).toBe(true);
+    expect(g(35.5).emergency?.text).toMatch(/more than 5 weeks.*emergency contraception is recommended/);
+  });
+});
+
+describe('combined pill: real hours of 192 or more = more than 7 pills missed (review note 2026-12-21)', () => {
+  it('191.9 h is two or more; 192 h is high risk directly', () => {
+    expect(COMBINED_MORE_THAN_7_HOURS).toBe(192);
+    expect(classifyLate('combined', 191.9, 10)).toBe('missed-2plus');
+    expect(classifyLate('combined', 192, 10)).toBe('missed-8plus');
+    const g = missedPillGuidance('combined', 192, 10);
+    expect(g.title).toBe('More than 7 pills missed');
+    expect(g.steps).toEqual(['Start a new pack now.']);
+    expect(g.extraProtection).toBe('Use condoms or avoid sex for the next 7 days.');
+    expect(g.emergency?.consider).toBe(true);
+    expect(g.emergency?.text).toMatch(/emergency contraception is recommended/);
+    expect(g.ruleSource).not.toBeNull();
+  });
+  it('week 2 at 191.9 h stays low risk (no EC flag); mini-pills are not affected', () => {
+    expect(missedPillGuidance('combined', 191.9, 10).emergency?.consider).toBe(false);
+    expect(classifyLate('pop-desogestrel', 200)).toBe('missed');
+  });
+  it('the sheet can reach it: "8 days or more" (review non-blocking 4); 48 h up to under 8 days stays two or more', () => {
+    const eight = LATE_CHOICES.find(c => c.id === '8days');
+    expect(eight?.label).toBe('8 days or more');
+    expect(classifyLate('combined', eight!.hours, 10)).toBe('missed-8plus');
+    expect(LATE_CHOICES.find(c => c.id === '48plus')?.label).toBe('48 h to under 8 days');
+    expect(choiceForHours(191.9)).toBe('48plus');
+    expect(choiceForHours(192)).toBe('8days');
+  });
+});
+
+// Independent review 2026-12-21 (PASS WITH FIXES): blocker 2 and the wording fixes.
+describe('patch: first patch after the patch-free week (IENK p. 7: "≥ 24 Stunden verspätet" = high risk)', () => {
+  it('yes + 24 h late -> high risk (late-start branch); yes + 23.9 h -> low', () => {
+    const at = ringPatchGuidance('patch', 'out', 24, null, true);
+    expect(at.risk).toBe('high');
+    expect(at.title).toBe('Patch-free week a day or more too long');
+    expect(at.extraProtection).toMatch(/7 days/);
+    expect(ringPatchGuidance('patch', 'out', 23.9, null, true).risk).toBe('low');
+  });
+  it('not asked (null) + under 48 h -> not low: the warning step, EC flagged', () => {
+    const g = ringPatchGuidance('patch', 'out', 30, 2);
+    expect(g.risk).toBe('check');
+    expect(g.steps).toContain(FIRST_PATCH_WARNING);
+    expect(g.emergency?.consider).toBe(true);
+    expect(g.emergency?.text).toMatch(/If this was the first patch after your patch-free week, 24 hours late or more/);
+  });
+  it('no -> low risk, no warning; the ring never gets the patch warning', () => {
+    const g = ringPatchGuidance('patch', 'out', 30, 2, false);
+    expect(g.risk).toBe('low');
+    expect(g.steps).not.toContain(FIRST_PATCH_WARNING);
+    expect(ringPatchGuidance('ring', 'out', 30, 2, true).risk).toBe('low');
+    expect(ringPatchGuidance('ring', 'out', 30, 2).steps).not.toContain(FIRST_PATCH_WARNING);
+  });
+});
+
+describe('review wording fixes (non-blocking 1, 2, 3, 5, 6)', () => {
+  it('UK claim only for a ring out / patch off', () => {
+    expect(RING_PATCH_RULE_SOURCE).toContain('for a ring out or a patch off, the same 48-hour limit as UK guidance');
+  });
+  it('EC options: the method can weaken ulipristal (not the other way round); after 72 h ulipristal is the only one approved', () => {
+    for (const t of [EC_OPTIONS, ringPatchEcOptions('ring'), ringPatchEcOptions('patch')]) {
+      expect(t).toMatch(/can make the other type, ulipristal, work less well/);
+      expect(t).toMatch(/more than 72 hours ago, ulipristal is the only emergency pill approved/);
+    }
+  });
+  it('the in-doubt line says EC is still recommended (pill and ring)', () => {
+    expect(EC_IN_DOUBT).toBe('If you are unsure, or you would like it, emergency contraception is still recommended: ask a pharmacist.');
+    expect(missedPillGuidance('combined', 30, 10).emergency?.text).toContain(EC_IN_DOUBT);
+    expect(ringPatchGuidance('ring', 'out', 60, 2).emergency?.text).toContain(EC_IN_DOUBT);
+  });
+  it('weeks 2-3: "in the 7 days before it came out (or before your ring-free week)"', () => {
+    expect(ringPatchGuidance('ring', 'out', 60, 2).emergency?.text).toContain('if you used your ring correctly in the 7 days before it came out (or before your ring-free week)');
+    expect(ringPatchGuidance('patch', 'out', 60, 3).emergency?.text).toContain('if you used your patches correctly in the 7 days before it came off or the change was due (or before your patch-free week)');
+  });
+  it('ring-in-too-long titles say "more than 3, up to 4" / "more than 4, up to 5"', () => {
+    expect(ringPatchGuidance('ring', 'worn-long', 25).title).toBe('Ring in for more than 3, up to 4 weeks');
+    expect(ringPatchGuidance('ring', 'worn-long', 32).title).toBe('Ring in for more than 4, up to 5 weeks');
+  });
+});
+
+describe('combined pill: 192 h or more on a break day is more than 7 missed (second review, optional)', () => {
+  it('pack day 25 at 192 h -> missed-8plus; at 191.9 h still a break pill; mini-pills unchanged', () => {
+    expect(classifyLate('combined', 192, 25)).toBe('missed-8plus');
+    expect(missedPillGuidance('combined', 200, 25).title).toBe('More than 7 pills missed');
+    expect(classifyLate('combined', 191.9, 25)).toBe('break');
+    expect(classifyLate('pop-drospirenone', 200, 26)).toBe('break');
   });
 });

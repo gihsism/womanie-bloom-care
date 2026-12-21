@@ -215,6 +215,11 @@ describe('contraception screen', () => {
     expect(s).toContain('PATCH_OFF_RULE');
     expect(s).toContain('EFFECTIVENESS_NOTE');
   });
+  it('ring / patch sheet: gets her saved dates, never a week pre-filled from today (review 2026-12-21, blocker 1)', () => {
+    expect(s).toMatch(/<RingPatchGuidance[\s\S]*?dates=\{ringPatchSheet\.dates\}/);
+    expect(s).toMatch(/savedRingPatchDates\(localStorage\.getItem\(METHOD_DATES_KEY\(userId\)\), selectedMethod\)/);
+    expect(s).not.toMatch(/ringPatchWeek|ringPatchState|week=\{/);
+  });
 });
 
 describe('IVF screens', () => {

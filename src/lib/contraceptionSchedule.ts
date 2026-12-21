@@ -133,6 +133,30 @@ export interface CycleState {
   next: { kind: ChangeKind | 'change'; label: string; date: string; daysUntil: number } | null;
 }
 
+/**
+ * Cycle day (1-28) on a given date, only within the 28 days that start on
+ * her saved cycle start; null before it, 28 days or more after it, or on her
+ * own schedule. It never assumes that later cycles were exactly 28 days: one
+ * longer free week would shift a real week-1 day into week 2 (second
+ * medical review 2026-12-21, blocker).
+ */
+export function cycleDayOn(d: MethodDates, date: string): number | null {
+  if (d.schedule === 'own' || !d.cycleStart || !isDateStr(date)) return null;
+  const since = daysBetween(d.cycleStart, date);
+  return since < 0 || since >= 28 ? null : since + 1;
+}
+
+/** true when the saved cycle start is 28 days or more before the date (so the week cannot be worked out). */
+export function cycleStartTooOld(d: MethodDates, date: string): boolean {
+  if (d.schedule === 'own' || !d.cycleStart || !isDateStr(date)) return false;
+  return daysBetween(d.cycleStart, date) >= 28;
+}
+
+/** The saved ring / patch dates for the missed-ring / patch sheet (empty when none or unreadable). */
+export function savedRingPatchDates(raw: unknown, method: 'ring' | 'patch'): MethodDates {
+  return parseMethodDates(raw)[method] ?? {};
+}
+
 /** Where she is in the ring / patch cycle and the next change. */
 export function ringPatchState(method: 'ring' | 'patch', d: MethodDates, today: string): CycleState {
   if (d.schedule === 'own') {

@@ -30,8 +30,9 @@ import { parsePillStatus, yesterdayPillUnanswered, pillPackDay, type PillStatus 
 import { PILL_TYPES, DEFAULT_PILL_TYPE, isPillType, hoursLateSince, sicknessRule, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, type PillType } from '@/lib/missedPill';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import MissedPillGuidance from './MissedPillGuidance';
+import RingPatchGuidance from './RingPatchGuidance';
 import MethodDatesCard from './contraception/MethodDatesCard';
-import { isMethodId } from '@/lib/contraceptionSchedule';
+import { isMethodId, METHOD_DATES_KEY, savedRingPatchDates, type MethodDates } from '@/lib/contraceptionSchedule';
 import { scrollBehavior } from '@/lib/motion';
 
 const CONTRACEPTION_METHODS = [
@@ -119,6 +120,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
   const [pillType, setPillType] = useState<PillType>(DEFAULT_PILL_TYPE);
   const [pillTypeSet, setPillTypeSet] = useState(false);
   const [guidance, setGuidance] = useState<{ open: boolean; hours: number; packDay: number | null }>({ open: false, hours: 0, packDay: null });
+  const [ringPatchSheet, setRingPatchSheet] = useState<{ open: boolean; dates: MethodDates }>({ open: false, dates: {} });
 
   const [signals, setSignals] = useState<SignalRow[]>([]);
   const [isLoadingSignals, setIsLoadingSignals] = useState(true);
@@ -158,6 +160,17 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
       hours: hoursLateSince(day, reminderTime),
       packDay: pillPackDay(packStartDate, new Date(y, m - 1, d)),
     });
+  };
+
+  // Ring / patch: hand the sheet her saved dates. The sheet never takes the
+  // week from today (review 2026-12-21): it works it out from the date the
+  // mistake happened, or stays on "Not sure".
+  const openRingPatchGuidance = () => {
+    let dates: MethodDates = {};
+    if (userId && (selectedMethod === 'ring' || selectedMethod === 'patch')) {
+      try { dates = savedRingPatchDates(localStorage.getItem(METHOD_DATES_KEY(userId)), selectedMethod); } catch { /* no saved dates */ }
+    }
+    setRingPatchSheet({ open: true, dates });
   };
 
   useEffect(() => {
@@ -662,7 +675,13 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           {(selectedMethod === 'ring' || selectedMethod === 'patch') && (
             <div className="flex items-start gap-2">
               <span className="text-primary">•</span>
-              <span data-testid="ring-patch-rule">{selectedMethod === 'ring' ? RING_OUT_RULE : PATCH_OFF_RULE}</span>
+              <span>
+                <span data-testid="ring-patch-rule">{selectedMethod === 'ring' ? RING_OUT_RULE : PATCH_OFF_RULE}</span>
+                {' '}
+                <button type="button" className="text-primary underline" onClick={openRingPatchGuidance} data-testid="ring-patch-steps">
+                  {selectedMethod === 'ring' ? 'Steps if your ring was out or late' : 'Steps if your patch came off or was late'}
+                </button>
+              </span>
             </div>
           )}
           <div className="flex items-start gap-2">
@@ -679,6 +698,15 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           </div>
         </div>
       </Card>
+
+      {(selectedMethod === 'ring' || selectedMethod === 'patch') && (
+        <RingPatchGuidance
+          open={ringPatchSheet.open}
+          onOpenChange={(open) => setRingPatchSheet(r => ({ ...r, open }))}
+          method={selectedMethod}
+          dates={ringPatchSheet.dates}
+        />
+      )}
 
       {selectedMethod === 'pill' && (
         <MissedPillGuidance

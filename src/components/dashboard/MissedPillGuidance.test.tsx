@@ -9,7 +9,7 @@ describe('MissedPillGuidance sheet', () => {
     );
     expect(screen.getByText('One pill missed')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '24–48 h' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: '48 h or more' }));
+    fireEvent.click(screen.getByRole('button', { name: '48 h to under 8 days' }));
     expect(screen.getByText('Two or more pills missed')).toBeInTheDocument();
     // Week 2 (pack day 10): low risk under IENK 8.2026, so no alarm heading.
     expect(screen.getByText('About emergency contraception')).toBeInTheDocument();
