@@ -11,7 +11,8 @@ import { extractIndicators, type HealthSignal } from '../_lib/ovulation-indicato
 // No LLM involved. Ovulation day is computed from the patient's cycle
 // length and last period start using the classic luteal-phase rule
 // (ovulation ≈ cycle_length − 14), clamped to sensible bounds.
-// Fertile window is ovulation − 4 to ovulation + 1. Confidence and
+// Fertile window is ovulation − 5 to ovulation + 1, the rule the calendar,
+// Home and the calendar feed use (lib/ttc.ts; it was − 4 here, QA 2026-12-21). Confidence and
 // narrative lean on how many daily health signals the patient has
 // logged and which reproductive signals (cervical mucus, basal
 // temperature, LH tests, ovulation pain) are present.
@@ -97,7 +98,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   const luteal = clampLuteal(cycleLength);
   const ovulationOffset = Math.max(1, cycleLength - luteal);
   const ovulationDate = addDaysIso(lastPeriodStart, ovulationOffset);
-  const fertileWindowStart = addDaysIso(ovulationDate, -4);
+  const fertileWindowStart = addDaysIso(ovulationDate, -5);
   const fertileWindowEnd = addDaysIso(ovulationDate, 1);
 
   const indicators = extractIndicators(signals);

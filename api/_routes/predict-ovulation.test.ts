@@ -101,7 +101,8 @@ describe('predict-ovulation security invariants', () => {
     expect(res._status).toBe(200);
     const { prediction } = res._body as { prediction: Record<string, unknown> };
     expect(prediction.predictedOvulationDate).toBe('2026-11-15');
-    expect(prediction.fertileWindowStart).toBe('2026-11-11');
+    // Same window as the calendar and Home (ovulation - 5 to + 1), QA 2026-12-21.
+    expect(prediction.fertileWindowStart).toBe('2026-11-10');
     expect(prediction.fertileWindowEnd).toBe('2026-11-16');
     expect(['low', 'medium', 'high']).toContain(prediction.confidence);
   });

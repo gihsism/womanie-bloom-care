@@ -1,4 +1,6 @@
+import { differenceInCalendarDays } from 'date-fns';
 import { MAX_LATE_DAYS } from './todayItems';
+import { localDay } from './localDay';
 
 // Home's "Period late?" helper card: shown when the period is several days
 // past the predicted date (period tracking and trying to conceive). Pure,
@@ -39,3 +41,18 @@ export function periodLateHelp(mode: string | null | undefined, periodDaysUntil:
 
 /** Device key: the period start she hid the card for (it comes back next cycle). */
 export const periodLateHiddenKey = (userId: string) => `womanie_period_late_hidden_${userId}`;
+
+/**
+ * Days her period is late: past last logged start + average cycle, in local
+ * calendar days, 0 when not late or once the log is clearly stale (beyond
+ * MAX_LATE_DAYS, the same cut-off as Home's row and dial). The cycle
+ * calendar's late note read the prediction, which has already rolled on to
+ * the next cycle by then, so it never showed and the card said "26 days
+ * until next period" instead (QA 2026-12-21).
+ */
+export function periodLateBy(lastStart: string | Date | null | undefined, cycleLength: number, now = new Date()): number {
+  const start = localDay(lastStart ?? null);
+  if (!start || !(cycleLength > 0)) return 0;
+  const late = differenceInCalendarDays(now, start) - cycleLength;
+  return late > 0 && late <= MAX_LATE_DAYS ? late : 0;
+}

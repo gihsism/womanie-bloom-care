@@ -295,10 +295,17 @@ export function computeCyclePrediction({
       ageAdjusted = true;
     }
     const isRegular = standardDeviation < regularityThreshold;
-    const baseWindow = isRegular ? 1 : Math.min(Math.ceil(standardDeviation), 7);
+    // The window comes from her spread at every age. It used isRegular, so
+    // at 40+ an SD of 3-5 days got ±1 day (narrower than the ±4-5 a woman
+    // of 35 with the same cycles gets) while the perimenopause note below
+    // promises "a wider window than for younger users" (QA 2026-12-21).
+    // Cycles vary more in the menopausal transition (STRAW+10, Harlow et
+    // al., Menopause 2012;19:387-395): one extra day either side at 40+.
+    const baseWindow = standardDeviation < 3 ? 1 : Math.min(Math.ceil(standardDeviation), 7);
     // Widen the window when we have signal that the prediction is less
     // reliable than the variance alone implies.
     let confidenceWindow = baseWindow;
+    if (ageAdjusted) confidenceWindow = Math.min(confidenceWindow + 1, 7);
     if (healthContext?.tshOutOfRange) confidenceWindow = Math.min(confidenceWindow + 1, 7);
     if (healthContext?.highFsh) confidenceWindow = Math.min(confidenceWindow + 1, 7);
     if (healthContext?.pcosLhFshPattern) confidenceWindow = Math.min(confidenceWindow + 2, 10);
@@ -365,7 +372,9 @@ export function computeCyclePrediction({
     }
 
     if (excludedCycles > 0) {
-      const msg = 'One of your cycles was excluded — it may have been logged incorrectly. You can review it in Cycle History.';
+      const msg = excludedCycles === 1
+        ? 'One of your cycles was left out (under 18 or over 60 days between period starts): a start may be missing or logged twice. You can review it in Cycle History.'
+        : `${excludedCycles} of your cycles were left out (under 18 or over 60 days between period starts): a start may be missing or logged twice. You can review them in Cycle History.`;
       anomalyMessage = anomalyMessage ? `${anomalyMessage} ${msg}` : msg;
       currentCycleAnomaly = true;
     }

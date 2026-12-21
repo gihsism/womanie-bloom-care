@@ -447,21 +447,26 @@ const CycleCalendar = ({
   };
 
   const handleSaveCycleSettings = async () => {
-    setManualCycleLength(tempCycleLength);
-    setManualPeriodLength(tempPeriodLength);
     if (periodRecords.length > 0) {
       try {
         if (user) {
-          await db
+          // The client returns { error } rather than throwing: it was never
+          // read, so a failed save still said "Settings saved" (QA 2026-12-21).
+          const { error } = await db
             .from('period_tracking')
             .update({ cycle_length: tempCycleLength })
             .eq('user_id', user.id)
             .eq('period_start_date', periodRecords[0].period_start_date);
+          if (error) throw error;
         }
       } catch (error) {
         console.error('Error updating cycle length:', error);
+        toast({ title: 'Could not save', description: 'Your cycle length was not saved. Check your connection and try again.', variant: 'destructive' });
+        return;
       }
     }
+    setManualCycleLength(tempCycleLength);
+    setManualPeriodLength(tempPeriodLength);
     setIsSettingsOpen(false);
     toast({ title: 'Settings saved', description: `Cycle: ${tempCycleLength} days, Period: ${tempPeriodLength} days` });
   };
@@ -554,7 +559,9 @@ const CycleCalendar = ({
                   <DialogHeader>
                     <DialogTitle>Cycle Settings</DialogTitle>
                     <DialogDescription>
-                      {`Predicted cycle length: ${prediction.averageCycleLength} days (${prediction.isRegular ? 'regular' : 'irregular'})`}
+                      {/* Regular / irregular only from 3+ counted cycles, as the Today card:
+                          with 0-1 cycles the spread is 0 and it said "regular" (QA 2026-12-21). */}
+                      {`Predicted cycle length: ${prediction.averageCycleLength} days (${prediction.cyclesCounted >= 3 ? (prediction.isRegular ? 'regular' : 'irregular') : 'too few cycles logged to say if regular'})`}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">

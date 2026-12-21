@@ -50,10 +50,10 @@ describe("getCurrentCycleDay", () => {
     expect(getCurrentCycleDay(new Date(2026, 0, 1), 28)).toBe(15);
   });
 
-  it("wraps back to day 1 at the start of the next cycle", () => {
+  it("keeps counting on the predicted day: no new period is logged yet (QA 2026-12-21)", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 0, 29, 12, 0, 0, 0)); // 28 days later
-    expect(getCurrentCycleDay(new Date(2026, 0, 1), 28)).toBe(1);
+    expect(getCurrentCycleDay(new Date(2026, 0, 1), 28)).toBe(29);
   });
 });
 
@@ -86,8 +86,12 @@ describe("getPredictionMessage", () => {
       ...overrides,
     }) as CyclePrediction;
 
-  it("gives a single expected date when regular", () => {
-    expect(getPredictionMessage(base({ isRegular: true }))).toBe("Expected 20 Jan");
+  it("gives a single expected date when regular (±1 day)", () => {
+    expect(getPredictionMessage(base({ isRegular: true, confidenceWindow: 1 }))).toBe("Expected 20 Jan");
+  });
+
+  it("gives a range when regular but the window was widened (labs, age)", () => {
+    expect(getPredictionMessage(base({ isRegular: true, confidenceWindow: 2 }))).toBe("Expected 18-22 Jan");
   });
 
   it("gives a date range spanning the confidence window when irregular", () => {

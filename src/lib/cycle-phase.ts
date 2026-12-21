@@ -12,6 +12,9 @@
 // stale or invented phase to a medical assistant is worse than sending
 // nothing.
 
+import { differenceInCalendarDays } from 'date-fns';
+import { localDay } from './localDay';
+
 export interface PeriodInput {
   period_start_date: string;
   cycle_length: number | null;
@@ -48,7 +51,6 @@ const PHASE_NOTE: Record<CyclePhase, string> = {
   'late-luteal': 'late-luteal / PMS window',
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Compute the current cycle phase from a list of recent periods.
@@ -66,21 +68,39 @@ export function computeCyclePhase(
   const sorted = [...periods].sort(
     (a, b) => Date.parse(b.period_start_date) - Date.parse(a.period_start_date),
   );
-  const lastStartMs = Date.parse(sorted[0].period_start_date);
-  if (Number.isNaN(lastStartMs)) return null;
+  // Her local calendar day, not UTC midnight (QA 2026-12-21): the ms
+  // difference to UTC midnight put the cycle day one behind after local
+  // midnight east of UTC and one ahead in the evening west of it.
+  const lastStart = localDay(sorted[0].period_start_date);
+  if (!lastStart) return null;
 
   const cycleLength = sorted[0].cycle_length ?? 28;
   if (cycleLength < MIN_VALID_CYCLE || cycleLength > MAX_VALID_CYCLE) return null;
 
-  const daysSinceLastPeriod = Math.floor((nowMs - lastStartMs) / DAY_MS);
+  const daysSinceLastPeriod = differenceInCalendarDays(new Date(nowMs), lastStart);
   // Future-dated or absurd input → bail.
   if (daysSinceLastPeriod < 0) return null;
   // If the user stopped logging more than a full cycle + grace ago, any
   // prediction would be fabricated. Stay silent.
   if (daysSinceLastPeriod > cycleLength + 7) return null;
 
+  // Past the predicted day with no new period logged: she is late, not on
+  // day 1-7 of a new cycle. The % wrap told the AI "Currently menstruating"
+  // for the whole grace week (QA 2026-12-21).
+  if (daysSinceLastPeriod >= cycleLength) {
+    const lateBy = daysSinceLastPeriod - cycleLength;
+    const when = lateBy === 0 ? 'today' : `${lateBy} day${lateBy === 1 ? '' : 's'} ago`;
+    return {
+      phase: 'late-luteal',
+      daysToNextPeriod: 0,
+      daysSinceLastPeriod,
+      cycleLength,
+      summary: `Cycle day ${daysSinceLastPeriod + 1}; next period was predicted ${when} (~${cycleLength}-day cycle) and has not been logged yet`,
+    };
+  }
+
   // Days into the current cycle, and days until the next predicted start.
-  const cycleDay = daysSinceLastPeriod % cycleLength;
+  const cycleDay = daysSinceLastPeriod;
   const daysToNextPeriod = cycleLength - cycleDay;
 
   const ovulationDay = cycleLength - 14; // luteal phase is ~14 days
