@@ -76,7 +76,8 @@ export async function runSendDue(query: Query, send: Sender, now: Date): Promise
     (query(
       `SELECT user_id, key, value FROM user_app_data
         WHERE user_id = ANY($1) AND key IN ('preg_vaccinations', 'postpartum:milestones',
-          'contraception:method', 'contraception:reminderTime', 'contraception:packStartDate')`,
+          'contraception:method', 'contraception:reminderTime', 'contraception:packStartDate',
+          'contraception:pillType')`,
       [userIds],
     ) as Promise<Array<{ user_id: string; key: string; value: unknown }>>).catch(() => null),
     (query('SELECT id::text AS id, user_id, name, birth_date FROM babies WHERE user_id = ANY($1)', [userIds]) as Promise<Array<BabyRow & { user_id: string }>>).catch(() => null),
@@ -132,6 +133,7 @@ export async function runSendDue(query: Query, send: Sender, now: Date): Promise
       contraceptionMethod: appData ? by(appData, uid).find(r => r.key === 'contraception:method')?.value ?? null : undefined,
       pillReminderTime: appData ? by(appData, uid).find(r => r.key === 'contraception:reminderTime')?.value ?? null : undefined,
       pillPackStart: appData ? by(appData, uid).find(r => r.key === 'contraception:packStartDate')?.value ?? null : undefined,
+      pillType: appData ? by(appData, uid).find(r => r.key === 'contraception:pillType')?.value ?? null : undefined,
       pillSignals: pillSignals ? by(pillSignals, uid).map(r => ({ signal_date: r.signal_date, notes: r.notes })) : undefined,
     };
     const planned = planUserReminders(data, by(subs, uid), now);

@@ -261,6 +261,12 @@ describe('calendar feed: dates come from the app\'s own rules', () => {
     expect(breaks[0]).toEqual(['20261211', '20261218']);
     const mini = buildFeedEvents(input({ ...base, appData: { ...base.appData, 'contraception:pillType': 'pop-desogestrel' } }));
     expect(mini.filter(e => e.uid.includes('pill-break'))).toEqual([]);
+    // Combined 24/4 (2026-12-21): pill-free days from day 25, 4 days.
+    const p244 = buildFeedEvents(input({ ...base, appData: { ...base.appData, 'contraception:pillType': 'combined-24-4' } }));
+    const b244 = p244.filter(e => e.uid.includes('pill-break'));
+    expect([ymd(b244[0].allDay!.start), ymd(b244[0].allDay!.end)]).toEqual(['20261214', '20261218']);
+    expect(b244[0].description).toMatch(/^Pack day 25: the 4 pill-free/);
+    expect(ev.find(e => e.uid.includes('pill-break'))!.description).toMatch(/^Pack day 22: the 7 pill-free/);
     // A ring user gets no pill events.
     expect(buildFeedEvents(input({ ...base, appData: { ...base.appData, 'contraception:method': 'ring' } }))).toEqual([]);
   });

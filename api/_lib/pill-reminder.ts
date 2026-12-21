@@ -5,6 +5,8 @@
 //   user_app_data 'contraception:method'        -> "pill" (the card saves it)
 //   user_app_data 'contraception:reminderTime'  -> "HH:MM" (default 21:00)
 //   user_app_data 'contraception:packStartDate' -> "YYYY-MM-DD" (pill-free week)
+//   user_app_data 'contraception:pillType'      -> which days are pill-free
+//                                                  (added 2026-12-21, 24/4 packs)
 //   daily_health_signals.notes "Pill: on-time|late|missed" -> ticked that day
 // The parsers below mirror src/lib/pillLog.ts (parity test in
 // pill-reminder.test.ts).
@@ -38,6 +40,23 @@ export function pillPackDay(packStartDate: string | null, now: Date): number | n
 }
 
 /**
+ * Last pack day with a hormone pill, by saved pill type (mirrors
+ * src/lib/pillLog.ts lastHormonePillDay / src/lib/missedPill.ts ACTIVE_DAYS;
+ * parity test in pill-reminder.test.ts). Unknown or not saved -> 21, the
+ * app's default (combined 21/7), so existing accounts are unchanged.
+ */
+const HORMONE_DAYS: Record<string, number> = {
+  combined: 21,
+  'combined-24-4': 24,
+  'pop-traditional': 28,
+  'pop-desogestrel': 28,
+  'pop-drospirenone': 24,
+};
+export function lastHormonePillDay(pillType: unknown): number {
+  return typeof pillType === 'string' && Object.prototype.hasOwnProperty.call(HORMONE_DAYS, pillType) ? HORMONE_DAYS[pillType] : 21;
+}
+
+/**
  * A text item from user_app_data: the Neon driver hands JSONB back parsed,
  * so it is usually already "pill" / "21:00"; an older row may hold the JSON
  * text ('"pill"'). Anything that is not a string reads as not saved.
@@ -63,6 +82,8 @@ export interface PillInput {
   method: unknown;
   reminderTime: unknown;
   packStartDate: unknown;
+  /** Saved pill type (appText of 'contraception:pillType'); missing = combined 21/7. */
+  pillType?: unknown;
   /** Her daily_health_signals rows of the last week or so. */
   signals: Array<{ signal_date: string | Date; notes: string | null }>;
   /** Her wall clock (wallClock(now, tz)): local fields = her local time. */
@@ -80,7 +101,7 @@ export function pillPushDue(p: PillInput): { time: string; today: string } | nul
     if (!ticks.some(r => day(r.signal_date) >= weekAgo)) return null;
   } else if (p.method !== 'pill') return null;
   const packDay = pillPackDay(typeof p.packStartDate === 'string' ? p.packStartDate : null, p.nowWall);
-  if (packDay != null && packDay > 21) return null; // pill-free week
+  if (packDay != null && packDay > lastHormonePillDay(p.pillType)) return null; // pill-free days
   if (ticks.some(r => day(r.signal_date) === today)) return null;
   const time = validTime(p.reminderTime) ? p.reminderTime : PILL_DEFAULT_TIME;
   const minutes = p.nowWall.getHours() * 60 + p.nowWall.getMinutes();

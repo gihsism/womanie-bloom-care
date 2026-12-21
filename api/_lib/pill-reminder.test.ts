@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as app from '../../src/lib/pillLog';
-import { appText, parsePillStatus, pillPackDay, pillPushDue, type PillInput } from './pill-reminder';
+import { appText, lastHormonePillDay, parsePillStatus, pillPackDay, pillPushDue, type PillInput } from './pill-reminder';
 import { planUserReminders, type SubscriptionRow, type UserData } from './push-schedule';
 
 const sub = (over: Partial<SubscriptionRow> = {}): SubscriptionRow => ({
@@ -78,6 +78,20 @@ describe('pill-time phone reminder', () => {
   it('skips the pill-free week (pack days 22-28) like Home', () => {
     expect(keys(data({ pillPackStart: '2026-11-05' }))).toEqual([]); // day 22
     expect(keys(data({ pillPackStart: '2026-11-06' }))).toEqual(['pill:2026-11-26']); // day 21
+  });
+
+  it('24/4 packs (2026-12-21): days 22-24 are hormone pills and get the reminder; day 25 does not', () => {
+    expect(keys(data({ pillPackStart: '2026-11-05', pillType: 'combined-24-4' }))).toEqual(['pill:2026-11-26']); // day 22
+    expect(keys(data({ pillPackStart: '2026-11-03', pillType: '"combined-24-4"' }))).toEqual(['pill:2026-11-26']); // day 24, JSON text
+    expect(keys(data({ pillPackStart: '2026-11-02', pillType: 'combined-24-4' }))).toEqual([]); // day 25
+    expect(keys(data({ pillPackStart: '2026-11-05', pillType: 'combined' }))).toEqual([]); // 21/7 day 22
+    expect(keys(data({ pillPackStart: '2026-11-05', pillType: null }))).toEqual([]); // nothing saved = 21/7
+  });
+
+  it('hormone-pill days match the app (src/lib/pillLog.ts lastHormonePillDay)', () => {
+    for (const t of ['combined', 'combined-24-4', 'pop-traditional', 'pop-desogestrel', 'pop-drospirenone', 'x', null, undefined, 5]) {
+      expect(lastHormonePillDay(t)).toBe(app.lastHormonePillDay(t));
+    }
   });
 
   it('only in the contraception stage, and only for the pill', () => {

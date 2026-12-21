@@ -160,6 +160,15 @@ describe('todayItems', () => {
       expect(ids('contraception', { pill: pill({ packDay: 23 }) })).toEqual([]);
       expect(ids('menstrual-cycle', { pill: pill() })).toEqual([]);
     });
+    it('24/4 packs (2026-12-21): days 22-24 hold hormones, so the row shows; days 25-28 do not; no break = day 1 asks about day 28', () => {
+      expect(ids('contraception', { pill: pill({ packDay: 22, lastHormoneDay: 24 }) })).toEqual(['pill-missed']);
+      expect(ids('contraception', { pill: pill({ packDay: 24, lastHormoneDay: 24 }) })).toEqual(['pill-missed']);
+      expect(ids('contraception', { pill: pill({ packDay: 25, lastHormoneDay: 24 }) })).toEqual([]);
+      expect(ids('contraception', { pill: pill({ packDay: 22, lastHormoneDay: 21 }) })).toEqual([]);
+      const yesterday = pill({ reminderTime: '21:00', takenYesterday: false, packDay: 1 });
+      expect(ids('contraception', { pill: { ...yesterday, lastHormoneDay: 24 } })).toEqual([]);
+      expect(ids('contraception', { pill: { ...yesterday, lastHormoneDay: 28 } })).toEqual(['pill-missed']);
+    });
 
     it('vaccination due: pregnancy only, links to the vaccination card', () => {
       const [one] = todayItems('pregnancy', { now: NOW, vaccinesDue: ['Tdap'] });

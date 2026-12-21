@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 import { pushAccountData, useAccountDataLoadFailed, useAccountDataVersion } from '@/lib/account-data';
 import { LoadFailed } from '@/components/LoadFailed';
 import { parsePillStatus, yesterdayPillUnanswered, pillPackDay, type PillStatus } from '@/lib/pillLog';
-import { PILL_TYPES, DEFAULT_PILL_TYPE, isPillType, hoursLateSince, sicknessRule, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, type PillType } from '@/lib/missedPill';
+import { PILL_TYPES, DEFAULT_PILL_TYPE, ACTIVE_DAYS, isPillType, hoursLateSince, sicknessRule, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE, type PillType } from '@/lib/missedPill';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import MissedPillGuidance from './MissedPillGuidance';
 import RingPatchGuidance from './RingPatchGuidance';
@@ -267,7 +267,9 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
 
   // Home asks "Yesterday's pill not ticked. Missed it?"; answer it here.
   const yesterday = format(subDays(new Date(), 1), 'yyyy-MM-dd');
-  const yesterdayUnanswered = useMemo(() => !signalsFailed && yesterdayPillUnanswered(signals, packDay), [signals, packDay, signalsFailed]);
+  // Hormone-pill days of her pack (21/7: 21; 24/4: 24; mini-pills taken every day: 28).
+  const activeDays = ACTIVE_DAYS[pillType];
+  const yesterdayUnanswered = useMemo(() => !signalsFailed && yesterdayPillUnanswered(signals, packDay, new Date(), activeDays), [signals, packDay, signalsFailed, activeDays]);
 
   const handleTakePill = async (status: PillStatus = 'on-time', day: string = today) => {
     if (!userId) return;
@@ -491,7 +493,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
                   <Progress value={(packDay / 28) * 100} className="h-2" aria-label="Pack day" />
                   <div className="flex items-center justify-between mt-1">
                     <p className="text-[10px] text-muted-foreground">
-                      {packDay <= 21 ? `${21 - packDay + 1} active left` : `${28 - packDay + 1} placebo left`}
+                      {packDay <= activeDays ? `${activeDays - packDay + 1} active left` : `${28 - packDay + 1} placebo left`}
                     </p>
                     {packDay === 1 || packDay === 28 ? (
                       <button
@@ -601,7 +603,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
             <div className="flex-1">
               <p className="text-sm font-medium">Refill Reminder</p>
               <p className="text-xs text-muted-foreground">
-                {packDay <= 21 ? `${21 - packDay + 7} days until refill needed` : 'Time to get your refill'}
+                {packDay <= activeDays ? `${28 - packDay} days until refill needed` : 'Time to get your refill'}
               </p>
             </div>
             <Button variant="outline" size="sm" className="text-xs h-7">

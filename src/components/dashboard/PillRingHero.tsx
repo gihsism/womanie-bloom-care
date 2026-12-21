@@ -5,6 +5,7 @@ import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
 import { pillRing, pillFromNotes } from '@/lib/bodyMap';
+import { lastHormonePillDay } from '@/lib/pillLog';
 import { DetailsLink } from '@/components/dashboard/HomeBlocks';
 import {
   METHOD_DATES_KEY, METHOD_LABELS, contraceptionRows, isMethodId, localDay, parseMethodDates, ringPatchState, shortDay,
@@ -93,7 +94,7 @@ export default function PillRingHero(_props: { name?: string | null }) {
   }
   const reminder = readLS(user.id, 'reminderTime') ?? '21:00';
   const isPill = method === 'pill';
-  const ring = pillRing(byDate, packStart, now);
+  const ring = pillRing(byDate, packStart, now, lastHormonePillDay(readLS(user.id, 'pillType')));
   const takenToday = ring.todayMark === 'taken' || ring.todayMark === 'late';
 
   return (

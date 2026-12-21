@@ -12,7 +12,7 @@ import type { LifeStage } from '@/components/dashboard/DashboardHeader';
 import { dueReminders } from '@/lib/medicine';
 import { cycleDayOf, takenOnCycleDay } from '@/lib/medicineCycle';
 import { supplyReminders, type SupplyMed } from '@/lib/medicineSupply';
-import { parsePillStatus, pillPackDay } from '@/lib/pillLog';
+import { parsePillStatus, pillPackDay, lastHormonePillDay } from '@/lib/pillLog';
 import { PREG_VACCINES_KEY, gestationalWeek, vaccinesDueNow, type VaccineState } from '@/lib/pregnancyVaccines';
 import { useAccountDataVersion } from '@/lib/account-data';
 import { babyVaccineReminders, type BabyForVaccines } from '@/lib/babyVaccines';
@@ -343,6 +343,7 @@ export function useTodaySignals(
           takenToday: today != null,
           takenYesterday: ticksRegularly ? yesterday != null : null,
           packDay: pillPackDay(readJSON<string>(`contraception:${uid}:packStartDate`), now),
+          lastHormoneDay: lastHormonePillDay(readJSON<unknown>(`contraception:${uid}:pillType`)),
         };
       }
       setTasks(t => ({ ...t, pill, contraceptionDue, methodMissing }));

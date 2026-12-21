@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { AlertTriangle, ShieldCheck, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
-  LATE_CHOICES, PILL_TYPES, SOURCES_LINE, choiceForHours, missedPillGuidance, sicknessRule, type PillType,
+  lateChoices, PILL_TYPES, SOURCES_LINE, choiceForHours, missedPillGuidance, sicknessRule, type PillType,
 } from '@/lib/missedPill';
 
 // The "what to do now" sheet after a late or missed pill. Rules and
@@ -23,10 +23,11 @@ interface Props {
 }
 
 export default function MissedPillGuidance({ open, onOpenChange, pillType, estimatedHours, packDay, onChangePillType }: Props) {
-  const [choice, setChoice] = useState(() => choiceForHours(estimatedHours));
-  useEffect(() => { if (open) setChoice(choiceForHours(estimatedHours)); }, [open, estimatedHours]);
+  const [choice, setChoice] = useState(() => choiceForHours(estimatedHours, pillType));
+  useEffect(() => { if (open) setChoice(choiceForHours(estimatedHours, pillType)); }, [open, estimatedHours, pillType]);
+  const choices = lateChoices(pillType);
 
-  const hours = LATE_CHOICES.find(c => c.id === choice)?.hours ?? estimatedHours;
+  const hours = choices.find(c => c.id === choice)?.hours ?? estimatedHours;
   const g = useMemo(() => missedPillGuidance(pillType, hours, packDay), [pillType, hours, packDay]);
   const typeLabel = PILL_TYPES.find(t => t.id === pillType)?.label ?? 'Pill';
   // A flagged emergency-contraception box never sits under the shield icon.
@@ -51,7 +52,7 @@ export default function MissedPillGuidance({ open, onOpenChange, pillType, estim
         <fieldset className="space-y-1.5">
           <legend className="text-xs font-medium mb-1">How late is the pill now?</legend>
           <div className="flex flex-wrap gap-1.5">
-            {LATE_CHOICES.map(c => (
+            {choices.map(c => (
               <button
                 key={c.id}
                 type="button"
