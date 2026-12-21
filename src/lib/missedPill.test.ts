@@ -7,7 +7,8 @@ import {
   classifyLate, missedPillGuidance, hoursLateSince, choiceForHours, LATE_CHOICES,
   isPillType, MISSED_AFTER_HOURS, EC_OPTIONS, UNSURE_FOOTER, PILL_TYPES, RING_OUT_RULE, PATCH_OFF_RULE, EFFECTIVENESS_NOTE,
   LEAFLET_STRICTER_LINE, RING_PATCH_RULE_SOURCE, ringPatchGuidance, ringPatchWeek, COMBINED_MORE_THAN_7_HOURS,
-  FIRST_PATCH_WARNING, EC_IN_DOUBT, ringPatchEcOptions, combinedLateRestartHours, nextPackDaysLate,
+  FIRST_PATCH_WARNING, EC_IN_DOUBT, ringPatchEcOptions, combinedLateRestartHours, nextPackDaysLate, lateRestartHours, nextPackDueHours,
+  NEXT_PACK_MAYBE_LATE_LINE, NEXT_PACK_DUE_STEP, COMBINED_BREAK_RULE_LINE, COMBINED_RULE_LINE,
 } from './missedPill';
 
 describe('classifyLate: hour limits by pill type (Swiss IENK for the combined pill, FSRH for mini-pills)', () => {
@@ -475,7 +476,6 @@ describe('combined pill: 192 h or more on a break day is a late restart, not "mo
     expect(g.title).toBe('Your next pack is late');
     expect(g.emergency?.text).not.toMatch(/More than 7 pills were missed in a row/);
     expect(g.emergency?.text).toMatch(/^Your next pack is 4 days late/);
-    expect(classifyLate('pop-drospirenone', 200, 26)).toBe('break');
   });
   it('hormone-pill days at 192 h are still more than 7 missed', () => {
     expect(classifyLate('combined', 192, 21)).toBe('missed-8plus');
@@ -502,7 +502,12 @@ describe('combined pill: break-day pill so late that the next pack restarts 24 h
     it(`pack day ${day}: ${h - 0.1} h is still a break pill, ${h} h is a late restart (high risk)`, () => {
       expect(classifyLate('combined', h - 0.1, day)).toBe('break');
       expect(missedPillGuidance('combined', h - 0.1, day).title).toBe('This was a break-week pill');
-      expect(missedPillGuidance('combined', h - 0.1, day).emergency).toBeNull();
+      // Just under: still the break result; from 48 h (the "48 h to under 8
+      // days" range) it carries the conditional next-pack line (blocker 1).
+      const under = missedPillGuidance('combined', h - 0.1, day);
+      if (h - 0.1 < 48) expect(under.emergency).toBeNull();
+      else expect(under.steps).toContain(NEXT_PACK_MAYBE_LATE_LINE);
+      expect(under.steps[1]).toBe(NEXT_PACK_DUE_STEP); // next pack due, under a day overdue (non-blocking 1)
       expect(classifyLate('combined', h, day)).toBe('late-restart');
       const g = missedPillGuidance('combined', h, day);
       expect(g.level).toBe('late-restart');
@@ -527,13 +532,78 @@ describe('combined pill: break-day pill so late that the next pack restarts 24 h
     expect(nextPackDaysLate(72, 28)).toBe(2);
     expect(nextPackDaysLate(216, 22)).toBe(2);
   });
-  it('the sheet buttons reach it: "48 h to under 8 days" (60 h) on day 28 is a late restart, on day 27 still a break pill', () => {
+  it('the sheet buttons reach it: "48 h to under 8 days" (60 h) on day 28 is a late restart', () => {
     const h = LATE_CHOICES.find(c => c.id === '48plus')!.hours;
     expect(classifyLate('combined', h, 28)).toBe('late-restart');
-    expect(classifyLate('combined', h, 27)).toBe('break');
   });
-  it('mini-pills and unknown pack day are not affected', () => {
-    expect(classifyLate('pop-drospirenone', 100, 28)).toBe('break');
+  for (const day of [22, 23, 24, 25, 26, 27]) {
+    it(`blocker 1: "48 h to under 8 days" (60 h) on break day ${day} adds the conditional next-pack line and flags EC`, () => {
+      const h = LATE_CHOICES.find(c => c.id === '48plus')!.hours;
+      const g = missedPillGuidance('combined', h, day);
+      expect(g.level).toBe('break');
+      expect(g.steps).toContain(NEXT_PACK_MAYBE_LATE_LINE);
+      expect(NEXT_PACK_MAYBE_LATE_LINE).toBe('If your next pack should have started a day or more ago: start it now, use condoms for 7 days; if you had sex without a condom in the last 5 days, emergency contraception is recommended.');
+      expect(g.emergency?.consider).toBe(true);
+      expect(g.emergency?.text).toContain(EC_IN_DOUBT);
+    });
+  }
+  it('blocker 1: no conditional line under 48 h on a break day ("24-48 h" button, 36 h)', () => {
+    const g = missedPillGuidance('combined', 36, 24);
+    expect(g.steps).not.toContain(NEXT_PACK_MAYBE_LATE_LINE);
+    expect(g.emergency).toBeNull();
+  });
+  it('non-blocking 1: next pack due now or under a day overdue -> "Your next pack should have started" step', () => {
+    for (const [day, due] of [[22, 168], [25, 96], [28, 24]] as [number, number][]) {
+      expect(nextPackDueHours('combined', day)).toBe(due);
+      expect(missedPillGuidance('combined', due - 0.1, day).steps).not.toContain(NEXT_PACK_DUE_STEP);
+      expect(missedPillGuidance('combined', due - 0.1, day).steps).toContain('Throw the missed one away and carry on, so your next pack starts on time.');
+      const g = missedPillGuidance('combined', due, day);
+      expect(g.level).toBe('break');
+      expect(g.steps[1]).toBe(NEXT_PACK_DUE_STEP);
+      expect(NEXT_PACK_DUE_STEP).toBe('Your next pack should have started: take its first pill now.');
+    }
+  });
+  it('non-blocking 3: "Your next pack is late" shows the 7-day-break line, not the 24-hours-late rule', () => {
+    const g = missedPillGuidance('combined', 120, 25);
+    expect(g.ruleSource).toBe(COMBINED_BREAK_RULE_LINE);
+    expect(g.ruleSource).not.toBe(COMBINED_RULE_LINE);
+    expect(COMBINED_BREAK_RULE_LINE).toMatch(/break lasts at most 7 days; starting the next pack 24 hours late or more \(9 days or more since your last hormone pill\) is high risk/);
+    expect(missedPillGuidance('combined', 30, 10).ruleSource).toBe(COMBINED_RULE_LINE);
+  });
+  it('non-blocking 5: late restart tells her to leave out the missed break pills', () => {
+    expect(missedPillGuidance('combined', 48, 28).steps).toEqual([
+      'Start your next pack now: take its first pill today, then one a day at your usual time.',
+      'Leave out any break pills you missed.',
+    ]);
+  });
+  it('unknown pack day and pills without a break are not affected', () => {
     expect(classifyLate('combined', 100, null)).toBe('missed-2plus');
+    expect(classifyLate('pop-desogestrel', 100, 28)).toBe('missed');
+    expect(lateRestartHours('pop-desogestrel', 28)).toBeNull();
+    expect(lateRestartHours('pop-traditional', 28)).toBeNull();
+  });
+});
+
+describe('drospirenone 24/4: hormone-free day so late the next pack is a day or more late (non-blocking 2, app decision, IENK silent)', () => {
+  const thresholds: [number, number][] = [[25, 120], [26, 96], [27, 72], [28, 48]];
+  for (const [day, h] of thresholds) {
+    it(`pack day ${day}: ${h - 0.1} h break, ${h} h missed (first-week result)`, () => {
+      expect(lateRestartHours('pop-drospirenone', day)).toBe(h);
+      expect(classifyLate('pop-drospirenone', h - 0.1, day)).toBe('break');
+      expect(classifyLate('pop-drospirenone', h, day)).toBe('missed');
+      const g = missedPillGuidance('pop-drospirenone', h, day);
+      expect(g.title).toBe('Pill missed (more than 24 hours late)');
+      expect(g.steps[0]).toBe('Your next pack should have started: take its first pill now, then one a day at your usual time.');
+      expect(g.steps).toContain('Leave out any pills without hormones you missed.');
+      expect(g.extraProtection).toBe('Use condoms or avoid sex for the next 7 days.');
+      expect(g.emergency?.consider).toBe(true);
+      expect(g.emergency?.text).toMatch(/^Your next pack started late/);
+    });
+  }
+  it('day 24 (last hormone pill) keeps the 24 h rule; 60 h button on day 25 adds the conditional line', () => {
+    expect(lateRestartHours('pop-drospirenone', 24)).toBeNull();
+    expect(classifyLate('pop-drospirenone', 25, 24)).toBe('missed');
+    expect(missedPillGuidance('pop-drospirenone', 60, 25).steps).toContain(NEXT_PACK_MAYBE_LATE_LINE);
+    expect(classifyLate('pop-drospirenone', 200, 26)).toBe('missed');
   });
 });
