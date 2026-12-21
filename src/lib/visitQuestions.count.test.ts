@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { questionsToBringCount, UNSCHEDULED_VISIT_ID } from './visitQuestions';
+import { questionsToBringCount, UNSCHEDULED_VISIT_ID, MAX_QUESTIONS } from './visitQuestions';
 
 // Home's visit rows say how many of her own questions wait for the visit:
 // the same list Visits shows under "Questions to bring", suggestions left out.
@@ -51,5 +51,29 @@ describe('questionsToBringCount', () => {
     expect(questionsToBringCount([], visits, null, NOW)).toBe(0);
     expect(questionsToBringCount([], visits, '7', NOW)).toBe(0);
     expect(questionsToBringCount([{ appointment_id: '7', questions: 'not json' }], visits, '7', NOW)).toBe(0);
+  });
+});
+
+describe('questionsToBringCount: device ticks and the card limit (unsaved list)', () => {
+  it('leaves out questions ticked on the device, by the card id (own: q.id, carried: earlier:<id>)', () => {
+    const rows = [
+      row(UNSCHEDULED_VISIT_ID, [q('Should we discuss HRT?', false, 'own:1'), q('Smear due?', false, 'own:2')]),
+      row('3', [q('Is my ferritin ok?', false, 'f1')]),
+    ];
+    expect(questionsToBringCount(rows, visits, '7', NOW)).toBe(3);
+    expect(questionsToBringCount(rows, visits, '7', NOW, { 'own:1': true, 'earlier:f1': true })).toBe(1);
+    expect(questionsToBringCount(rows, visits, '7', NOW, { f1: true, 'own:2': false })).toBe(3);
+  });
+
+  it('device ticks do not touch a saved list (its own ticks count)', () => {
+    const rows = [row('7', [q('A', false, 'own:1')])];
+    expect(questionsToBringCount(rows, visits, '7', NOW, { 'own:1': true })).toBe(1);
+  });
+
+  it('counts at most MAX_QUESTIONS, as the card shows', () => {
+    const many = Array.from({ length: 20 }, (_, i) => q(`Mine ${i}`, false, `own:${i}`));
+    const carried = Array.from({ length: 5 }, (_, i) => q(`Old ${i}`, false, `o${i}`));
+    const rows = [row(UNSCHEDULED_VISIT_ID, many), row('3', carried)];
+    expect(questionsToBringCount(rows, visits, '7', NOW)).toBe(MAX_QUESTIONS);
   });
 });

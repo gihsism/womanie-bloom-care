@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { visitRowsAt, visitQuestionCounts } from './useTodaySignals';
+import { visitRowsAt, visitQuestionCounts, visitStateFrom, readPrepChecked } from './useTodaySignals';
 
 // Home's visit rows are read against the clock (the hook re-reads them
 // every minute), not frozen at the time Home loaded.
@@ -59,5 +60,42 @@ describe('visit rows: ids and questions to bring', () => {
     ];
     const ids = visitRowsAt(all.filter(v => v.status !== 'cancelled'), now);
     expect(visitQuestionCounts(qRows, all, ids, now)).toEqual({ appointmentTodayQuestions: 1, nextVisitQuestions: 1 });
+  });
+});
+
+describe('visitStateFrom / readPrepChecked / next visit', () => {
+  it('keeps cancelled visits in the full list, out of the active one', () => {
+    const resp = { appointments: [{ id: 1, scheduled_at: 'x', status: 'cancelled', duration: 30 }, { id: 2, scheduled_at: 'y', status: 'scheduled', duration: 30 }] };
+    const st = visitStateFrom(resp, { data: [{ appointment_id: '2', questions: [] }], error: null });
+    expect(st.allVisits.map(v => v.id)).toEqual([1, 2]);
+    expect(st.activeVisits.map(v => v.id)).toEqual([2]);
+    expect(st.questionRows).toHaveLength(1);
+  });
+
+  it('a failed questions read gives no rows (no count); junk responses give empty lists', () => {
+    expect(visitStateFrom({ appointments: [] }, { data: [{ appointment_id: '2', questions: [] }], error: { message: 'no table' } }).questionRows).toEqual([]);
+    expect(visitStateFrom(null, null)).toEqual({ allVisits: [], activeVisits: [], questionRows: [] });
+    expect(visitStateFrom({ appointments: 'nope' }, { data: 'nope' }).allVisits).toEqual([]);
+  });
+
+  it('readPrepChecked reads the card ticks and survives junk', () => {
+    localStorage.setItem('womanie_visit_prep_checked_u1', JSON.stringify({ 'own:1': true }));
+    expect(readPrepChecked('u1')).toEqual({ 'own:1': true });
+    localStorage.setItem('womanie_visit_prep_checked_u1', 'not json');
+    expect(readPrepChecked('u1')).toEqual({});
+    localStorage.setItem('womanie_visit_prep_checked_u1', '[1]');
+    expect(readPrepChecked('u1')).toEqual({});
+    expect(readPrepChecked('nobody')).toEqual({});
+    localStorage.removeItem('womanie_visit_prep_checked_u1');
+  });
+
+  it('a completed or no-show visit on a later day is not the next visit', () => {
+    const now = at(30, 9).getTime();
+    const list = [
+      { id: 5, ...visit(at(31, 10), { status: 'completed' }) },
+      { id: 6, ...visit(at(32, 10), { status: 'no_show' }) },
+      { id: 7, ...visit(at(33, 10)) },
+    ];
+    expect(visitRowsAt(list, now).nextVisitId).toBe('7');
   });
 });

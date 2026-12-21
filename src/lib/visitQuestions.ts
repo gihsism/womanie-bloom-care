@@ -120,6 +120,9 @@ export function unaskedFromEarlierVisits(
  *   - no saved list yet and it is her next visit: the questions she wrote
  *     before booking ("unscheduled") and those not asked at an earlier
  *     visit, as the card puts them on top of the list, no duplicates;
+ *     Like the card, ticks for that unsaved list live on her device
+ *     (`checked`, by the card's id: `q.id` for her own, `earlier:<id>` for
+ *     a carried one) and the list holds at most MAX_QUESTIONS;
  *   - otherwise 0 (a later visit, unscheduled questions go to the next one).
  */
 export function questionsToBringCount(
@@ -127,6 +130,7 @@ export function questionsToBringCount(
   visits: ReadonlyArray<{ id: string | number; scheduled_at: string; status?: string | null; duration?: number | null }>,
   visitId: string | number | null | undefined,
   now: number = Date.now(),
+  checked: Readonly<Record<string, boolean>> = {},
 ): number {
   if (visitId === null || visitId === undefined || visitId === '') return 0;
   const id = String(visitId);
@@ -136,7 +140,14 @@ export function questionsToBringCount(
   if (!next || String(next.id) !== id) return 0;
   const unscheduled = parseQuestions(rows.find(r => String(r.appointment_id) === UNSCHEDULED_VISIT_ID)?.questions)
     .filter(q => !q.asked);
+  // The card's order and de-duplication: her own first, then the carried ones, first id kept.
   const seen = new Set<string>();
-  for (const q of [...unscheduled, ...unaskedFromEarlierVisits(rows, visits, id, now)]) seen.add(q.text.toLowerCase());
-  return seen.size;
+  const own: VisitQuestion[] = [];
+  for (const q of [...unscheduled, ...unaskedFromEarlierVisits(rows, visits, id, now)]) {
+    const key = q.text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    own.push(q);
+  }
+  return own.slice(0, MAX_QUESTIONS).filter(q => !checked[q.id]).length;
 }

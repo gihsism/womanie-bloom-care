@@ -130,13 +130,42 @@ export function visitRowsAt(appts: readonly Appt[], now: number): {
   // The Swiss day, as on Visits (abroad the phone's day can differ).
   const sameDay = (a: Appt) => practiceDaysBetween(nowDate, new Date(a.scheduled_at)) === 0;
   const today = active.filter(a => sameDay(a) && isVisitAhead(a, now)).sort(byTime)[0];
-  const next = active.filter(a => !sameDay(a) && Date.parse(a.scheduled_at) > now).sort(byTime)[0];
+  const next = active.filter(a => !sameDay(a) && isVisitAhead(a, now)).sort(byTime)[0];
   return {
     appointmentToday: today ? new Date(today.scheduled_at) : null,
     nextVisit: next ? new Date(next.scheduled_at) : null,
     appointmentTodayId: today?.id != null ? String(today.id) : null,
     nextVisitId: next?.id != null ? String(next.id) : null,
   };
+}
+
+/**
+ * The visit part of Home's load, from the two responses: every visit
+ * (cancelled ones too: their unasked questions come back), the visits
+ * still on (not cancelled) for the rows, and her question lists, [] when
+ * the read failed (the rows then show no count).
+ */
+export function visitStateFrom(
+  apptResp: unknown,
+  questionsRes: { data?: unknown; error?: unknown } | null | undefined,
+): { allVisits: Appt[]; activeVisits: Appt[]; questionRows: QuestionRow[] } {
+  const raw = (apptResp as { appointments?: unknown } | null | undefined)?.appointments;
+  const allVisits = Array.isArray(raw) ? (raw as Appt[]) : [];
+  return {
+    allVisits,
+    activeVisits: allVisits.filter(a => (a.status ?? '').toLowerCase() !== 'cancelled'),
+    questionRows: !questionsRes?.error && Array.isArray(questionsRes?.data) ? (questionsRes.data as QuestionRow[]) : [],
+  };
+}
+
+/** The Questions-to-bring card's device ticks for an unsaved list (VisitPrepCard); {} when unreadable. */
+export function readPrepChecked(userId: string): Record<string, boolean> {
+  try {
+    const v = JSON.parse(localStorage.getItem(`womanie_visit_prep_checked_${userId}`) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -149,11 +178,12 @@ export function visitQuestionCounts(
   allVisits: readonly Appt[],
   ids: { appointmentTodayId: string | null; nextVisitId: string | null },
   now: number,
+  checked: Readonly<Record<string, boolean>> = {},
 ): { appointmentTodayQuestions: number; nextVisitQuestions: number } {
   const visits = allVisits.filter((v): v is Appt & { id: string | number } => v.id != null);
   return {
-    appointmentTodayQuestions: questionsToBringCount(rows, visits, ids.appointmentTodayId, now),
-    nextVisitQuestions: questionsToBringCount(rows, visits, ids.nextVisitId, now),
+    appointmentTodayQuestions: questionsToBringCount(rows, visits, ids.appointmentTodayId, now, checked),
+    nextVisitQuestions: questionsToBringCount(rows, visits, ids.nextVisitId, now, checked),
   };
 }
 
@@ -193,7 +223,7 @@ export function useTodaySignals(
   const recoveryKey = uid ? RECOVERY_CHECKINS_KEY(uid) : null;
   const screeningsKey = uid ? SCREENINGS_KEY(uid) : null;
   // Keys of the cervical screening and breast-awareness cards (lib/homeScreeningRows.ts).
-  const accountVersion = useAccountDataVersion([screeningsKey, uid ? `womanie_cervical_${uid}` : null, uid ? `womanie_breast_awareness_${uid}` : null, uid ? `womanie_basic_info_${uid}` : null, vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey]);
+  const accountVersion = useAccountDataVersion([screeningsKey, uid ? `womanie_cervical_${uid}` : null, uid ? `womanie_breast_awareness_${uid}` : null, uid ? `womanie_basic_info_${uid}` : null, vaxKey, epdsKey, uid ? `contraception:${uid}:method` : null, uid ? METHOD_DATES_KEY(uid) : null, uid ? `postpartum:${uid}:milestones` : null, recoveryKey, uid ? `womanie_visit_prep_checked_${uid}` : null]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -209,10 +239,9 @@ export function useTodaySignals(
           .catch(() => ({ data: null, error: true })),
       ]);
       const now = Date.now();
-      const everyVisit = Array.isArray(apptResp?.appointments) ? (apptResp.appointments as Appt[]) : [];
-      const appts = everyVisit.filter(a => (a.status ?? '').toLowerCase() !== 'cancelled');
+      const { allVisits: everyVisit, activeVisits: appts, questionRows: qRows } = visitStateFrom(apptResp, questionsRes);
       setAllVisits(everyVisit);
-      setQuestionRows(!questionsRes?.error && Array.isArray(questionsRes?.data) ? (questionsRes.data as QuestionRow[]) : []);
+      setQuestionRows(qRows);
       // Today / next visit are worked out at render time (visitRowsAt), so
       // they follow the clock while Home stays open.
       setVisits(appts);
@@ -437,8 +466,13 @@ export function useTodaySignals(
   }, []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const visitRows = useMemo(() => visitRowsAt(visits, Date.now()), [visits, minute]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const visitQuestions = useMemo(() => visitQuestionCounts(questionRows, allVisits, visitRows, Date.now()), [questionRows, allVisits, visitRows, minute]);
+  // visitRows is new every minute tick, so the counts follow the clock too.
+  const visitQuestions = useMemo(
+    () => visitQuestionCounts(questionRows, allVisits, visitRows, Date.now(), uid ? readPrepChecked(uid) : {}),
+    // accountVersion: the card's ticks are an account-synced device key, re-read on sync (as the memos below).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [questionRows, allVisits, visitRows, uid, accountVersion],
+  );
 
   // Pregnancy vaccinations and the EPDS mood check live in account-synced
   // device keys; re-read whenever the sync refreshes them.
