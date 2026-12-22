@@ -50,7 +50,7 @@ interface Props {
   plan: IvfPlan;
   tz: string;
   serverOk: boolean;
-  onSave: (p: IvfPlan) => Promise<IvfSaveState>;
+  onSave: (p: IvfPlan, opts?: { clearedTriggerAt?: string | null }) => Promise<IvfSaveState>;
 }
 
 export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) {
@@ -126,7 +126,10 @@ export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) 
   };
 
   const clear = async () => {
-    if ((await onSave({ ...plan, triggerAt: null, triggerTz: null })) === 'conflict') { toast(TRIGGER_CHANGED_ELSEWHERE); return; }
+    // The time she is clearing goes along: the account clears it only while
+    // it is still the stored one, even if this device could not read the
+    // account first (review 2026-12-22).
+    if ((await onSave({ ...plan, triggerAt: null, triggerTz: null }, { clearedTriggerAt: plan.triggerAt })) === 'conflict') { toast(TRIGGER_CHANGED_ELSEWHERE); return; }
     setDate(''); setTime(''); setEditing(true);
   };
 

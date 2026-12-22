@@ -94,12 +94,47 @@ describe('IVF plan: the trigger time', () => {
   it('without a base, a stored trigger time is kept; with none stored, hers is taken', () => {
     expect(mergeIvfPlan(undefined, ivf({ triggerAt: T3 }), ivf({ triggerAt: T2 }))).toMatchObject({ triggerKept: true, plan: { triggerAt: T2 } });
     expect(mergeIvfPlan(undefined, ivf({ triggerAt: T3 }), ivf({ triggerAt: null, triggerTz: null }))).toMatchObject({ triggerKept: false, plan: { triggerAt: T3 } });
-    expect(mergeIvfPlan(undefined, ivf({ triggerAt: null, triggerTz: null }), ivf({ triggerAt: T2 }))).toMatchObject({ triggerKept: false, plan: { triggerAt: T2 } });
+    // Not seen here and not cleared on purpose: the stored time stays, and she is told.
+    expect(mergeIvfPlan(undefined, ivf({ triggerAt: null, triggerTz: null }), ivf({ triggerAt: T2 }))).toMatchObject({ triggerKept: true, plan: { triggerAt: T2 } });
   });
 
   it('without a base, an empty date in hers never clears a date saved elsewhere', () => {
     const r = mergeIvfPlan(undefined, ivf({ stimStart: null, transfer: '2026-12-27' }), ivf({ retrieval: '2026-12-22' }));
     expect(r.plan).toMatchObject({ stimStart: '2026-12-10', retrieval: '2026-12-22', transfer: '2026-12-27' });
+  });
+
+  // Review 2026-12-22 B1: a clear from a device whose account read failed
+  // (no base) was refused silently, and the reminder still fired.
+  it('a clear of the time she saw applies even without a base, while that time is still stored', async () => {
+    const m = memStore();
+    m.put('ivf_plans', ivf({ triggerAt: T2 }));
+    const r = await savePlan(m.store, 'u1', { table: 'ivf_plans', value: ivf({ triggerAt: null, triggerTz: null }), clearedTriggerAt: T2 }, noPause);
+    expect(r).toMatchObject({ ok: true, triggerKept: false, plan: { triggerAt: null } });
+    expect(m.get('ivf_plans')).toMatchObject({ trigger_at: null, trigger_timezone: null });
+  });
+
+  it('a clear of a time that was moved elsewhere since keeps the newer time and says so', async () => {
+    const m = memStore();
+    m.put('ivf_plans', ivf({ triggerAt: T3 }));
+    for (const base of [undefined, ivf({ triggerAt: T2 })]) {
+      const r = await savePlan(m.store, 'u1', { table: 'ivf_plans', base, value: ivf({ triggerAt: null, triggerTz: null }), clearedTriggerAt: T2 }, noPause);
+      expect(r).toMatchObject({ ok: true, triggerKept: true, plan: { triggerAt: T3 } });
+      expect(m.get('ivf_plans')!.trigger_at).toBe(T3);
+    }
+  });
+
+  it('an old row with a time but no zone: her move is applied, not taken for a change elsewhere', async () => {
+    const m = memStore();
+    m.put('ivf_plans', { v: 1, triggerAt: T1 });
+    // The app read that row with the default zone filled in (parseIvfPlan).
+    const r = await savePlan(m.store, 'u1', { table: 'ivf_plans', base: ivf({ stimStart: null }), value: ivf({ stimStart: null, triggerAt: T2 }) }, noPause);
+    expect(r).toMatchObject({ ok: true, triggerKept: false });
+    expect(m.get('ivf_plans')).toMatchObject({ trigger_at: T2, trigger_timezone: ZH });
+  });
+
+  it("'' reads as not filled in: never clears a stored date or time without a base", () => {
+    const r = mergeIvfPlan(undefined, ivf({ stimStart: '', triggerAt: '', triggerTz: '' }), ivf({ triggerAt: T2 }));
+    expect(r.plan).toMatchObject({ stimStart: '2026-12-10', triggerAt: T2 });
   });
 
   it('the same instant written differently is not a conflict', () => {
@@ -168,6 +203,13 @@ describe('birth plan', () => {
     expect(m.get('birth_plans')!.plan).toEqual(bp({ pain: ['water', 'gas'], environment: ['dim'] }, { pain: 'Warm water, then see', feeding: 'Skin to skin' }));
   });
 
+  it("without a base, an empty note ('') or null never clears a note saved elsewhere", async () => {
+    const m = memStore();
+    m.put('birth_plans', bp({ pain: ['water'] }, { pain: 'Ask about TENS' }));
+    await savePlan(m.store, 'u1', { table: 'birth_plans', value: { v: 1, choices: {}, notes: { pain: '', feeding: null } }, shared: false }, noPause);
+    expect(m.get('birth_plans')!.plan).toEqual(bp({ pain: ['water'] }, { pain: 'Ask about TENS' }));
+  });
+
   it('a stale tab never re-shares a plan she unshared elsewhere; unsharing always applies', async () => {
     const m = memStore();
     m.put('birth_plans', bp({}), false);
@@ -200,6 +242,9 @@ describe('request and SQL', () => {
     expect(parsePlanRequest({ table: 'ivf_plans', value: {}, base: 'x' })).toBeNull();
     expect(parsePlanRequest({ table: 'birth_plans', value: {}, base: null, shared: true, baseShared: 'yes' })).toEqual({ table: 'birth_plans', value: {}, base: undefined, shared: true, baseShared: undefined });
     expect(parsePlanRequest({ table: 'ivf_plans', value: { x: 'y'.repeat(140_000) } })).toBeNull();
+    expect(parsePlanRequest({ table: 'ivf_plans', value: {}, clearedTriggerAt: T2 })).toMatchObject({ clearedTriggerAt: T2 });
+    expect(parsePlanRequest({ table: 'ivf_plans', value: {}, clearedTriggerAt: 'soon' })).not.toHaveProperty('clearedTriggerAt');
+    expect(parsePlanRequest({ table: 'birth_plans', value: {}, clearedTriggerAt: T2 })).not.toHaveProperty('clearedTriggerAt');
   });
 
   it('scopes every statement to the session user and writes trigger_at from the plan with the version check', async () => {

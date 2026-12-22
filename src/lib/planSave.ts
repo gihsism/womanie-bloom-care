@@ -17,6 +17,8 @@ export async function savePlanMerged(
   base: unknown,
   value: unknown,
   shared?: { base?: boolean; value: boolean },
+  /** IVF: the trigger time she cleared (applied only while it is still the stored one). */
+  clearedTriggerAt?: string | null,
 ): Promise<PlanSave> {
   let r: Response;
   try {
@@ -26,6 +28,7 @@ export async function savePlanMerged(
       body: JSON.stringify({
         table, base: base ?? null, value,
         ...(shared ? { shared: shared.value, baseShared: shared.base } : {}),
+        ...(clearedTriggerAt ? { clearedTriggerAt } : {}),
       }),
     });
   } catch {

@@ -1,7 +1,7 @@
 import { formatTime, TIME_FMT } from '@/lib/timeFormat';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { stopMedicineConfirm } from '@/lib/confirmCopy';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -102,6 +102,11 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
   const [packStartedOn, setPackStartedOn] = useState('');
   // Which days of the cycle (cycle stages only).
   const [cycleWhen, setCycleWhen] = useState<CycleWhen>('every');
+  // The cycle-day choice as the edit form opened it. If she leaves it as it
+  // was, the cycle columns are not sent: "second half" is recomputed from
+  // the current cycle length, which may have changed (or loaded) since, and
+  // must not move a stored start day she never touched (review 2026-12-22).
+  const openedCycle = useRef<string | null>(null);
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [lastPeriod, setLastPeriod] = useState<{ start: string; cycleLength: number | null } | null>(null);
@@ -208,6 +213,10 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     else if (sch.from === 1 && sch.to === 5) setCycleWhen('period');
     else if (sch.to === null && sch.from === secondHalfFrom) setCycleWhen('second-half');
     else { setCycleWhen('custom'); setCustomFrom(String(sch.from)); setCustomTo(sch.to ? String(sch.to) : ''); }
+    openedCycle.current = !sch ? JSON.stringify(['every', '', ''])
+      : sch.from === 1 && sch.to === 5 ? JSON.stringify(['period', '', ''])
+        : sch.to === null && sch.from === secondHalfFrom ? JSON.stringify(['second-half', '', ''])
+          : JSON.stringify(['custom', String(sch.from), sch.to ? String(sch.to) : '']);
     setAdding(true);
     setError(null);
   };
@@ -244,7 +253,10 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     }
     const cycAll = cycleFields();
     const cyc: Record<string, unknown> = {};
-    for (const k of CYCLE_KEYS) if (!same(cycAll[k], m[k] ?? null)) cyc[k] = cycAll[k];
+    const cycleChoice = JSON.stringify(cycleWhen === 'custom' ? ['custom', customFrom, customTo] : [cycleWhen, '', '']);
+    if (cycleChoice !== openedCycle.current) {
+      for (const k of CYCLE_KEYS) if (!same(cycAll[k], m[k] ?? null)) cyc[k] = cycAll[k];
+    }
     const withSupply = Object.keys(supply).length > 0;
     const withCycle = Object.keys(cyc).length > 0;
     if (!Object.keys(changes).length && !withSupply && !withCycle) { closeForm(); setError(null); return; }

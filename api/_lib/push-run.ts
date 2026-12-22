@@ -13,7 +13,11 @@ import type { SendResult } from './push-send.js';
 export type Query = (text: string, params?: unknown[]) => Promise<unknown[]>;
 export type Sender = (sub: SubscriptionRow, payload: PushPayload) => Promise<SendResult>;
 
-export interface RunSummary { users: number; planned: number; sent: number; skippedAlreadySent: number; removedDevices: number; failed: number }
+export interface RunSummary {
+  users: number; planned: number; sent: number; skippedAlreadySent: number; removedDevices: number; failed: number;
+  /** IVF trigger reminders not sent because the trigger time changed after it was read this run. */
+  skippedChanged: number;
+}
 
 const triggerIso = (v: string | Date | null | undefined): string | null => {
   if (!v) return null;
@@ -24,7 +28,7 @@ const triggerIso = (v: string | Date | null | undefined): string | null => {
 const by = <T extends { user_id?: string | null }>(rows: T[], uid: string) => rows.filter(r => r.user_id === uid);
 
 export async function runSendDue(query: Query, send: Sender, now: Date): Promise<RunSummary> {
-  const summary: RunSummary = { users: 0, planned: 0, sent: 0, skippedAlreadySent: 0, removedDevices: 0, failed: 0 };
+  const summary: RunSummary = { users: 0, planned: 0, sent: 0, skippedAlreadySent: 0, removedDevices: 0, failed: 0, skippedChanged: 0 };
   const subs = await query(
     'SELECT id, user_id, endpoint, p256dh, auth, timezone, prefs, updated_at FROM push_subscriptions',
   ) as SubscriptionRow[];
@@ -140,6 +144,15 @@ export async function runSendDue(query: Query, send: Sender, now: Date): Promise
     summary.planned += planned.length;
 
     for (const r of planned) {
+      // IVF trigger shot: the time is read again right before sending. If she
+      // moved or cleared it since the batch read (another device, a merge on
+      // /api/me/plan), this reminder is for a time that no longer stands; the
+      // next run plans from the new time (QA 2026-12-22 review).
+      if (r.type === 'ivf_trigger') {
+        const fresh = await (query('SELECT trigger_at FROM ivf_plans WHERE user_id = $1', [uid]) as Promise<Array<{ trigger_at: string | Date | null }>>)
+          .catch(() => null);
+        if (!fresh || triggerIso(fresh[0]?.trigger_at) !== data.ivfTriggerAt) { summary.skippedChanged++; continue; }
+      }
       const claimed = await query(
         'INSERT INTO push_sent_log (user_id, key) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING key',
         [uid, r.key],

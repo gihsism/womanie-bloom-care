@@ -62,6 +62,13 @@ export interface PlanSaveRequest {
   /** The plan as this device last saw it in her account; undefined = unknown. */
   base?: Obj;
   value: Obj;
+  /**
+   * IVF only: the trigger time she saw when she tapped "clear". The clear
+   * is applied only while that is still the stored time, with or without
+   * a base (review 2026-12-22: a clear from a device whose account read
+   * failed was refused silently and the reminder still fired).
+   */
+  clearedTriggerAt?: string;
   /** Birth plan only. */
   shared?: boolean;
   baseShared?: boolean;
@@ -78,8 +85,17 @@ export function storedPlan(raw: unknown): Obj {
 }
 
 const TRIGGER_KEYS = ['triggerAt', 'triggerTz'] as const;
-const triggerOf = (p: Obj | undefined) =>
-  p ? { at: typeof p.triggerAt === 'string' ? p.triggerAt : null, tz: typeof p.triggerTz === 'string' ? p.triggerTz : null } : undefined;
+/**
+ * The trigger unit of a plan. An empty or broken time reads as none, and a
+ * time without a valid zone reads in the default zone, the way the app
+ * reads it (parseIvfPlan), so an old row with a time but no zone is not
+ * mistaken for a change made elsewhere.
+ */
+function triggerOf(p: Obj | undefined) {
+  if (!p) return undefined;
+  const at = typeof p.triggerAt === 'string' && p.triggerAt.trim() && !Number.isNaN(Date.parse(p.triggerAt)) ? p.triggerAt : null;
+  return { at, tz: at ? (isValidTimeZone(p.triggerTz) ? p.triggerTz : DEFAULT_IVF_TZ) : null };
+}
 const sameInstant = (a: string | null, b: string | null) =>
   a === b || (a !== null && b !== null && !Number.isNaN(Date.parse(a)) && Date.parse(a) === Date.parse(b));
 const sameTrigger = (a: { at: string | null; tz: string | null }, b: { at: string | null; tz: string | null }) =>
@@ -97,7 +113,10 @@ function withoutTrigger(p: Obj | undefined): Obj | undefined {
  * filled in here", never "delete": a date saved elsewhere stays.
  */
 function withoutNulls(p: Obj): Obj {
-  return Object.fromEntries(Object.entries(p).filter(([, v]) => v !== null));
+  // Nested too: an empty birth-plan note ({ notes: { pain: '' } }) is not a delete either.
+  return Object.fromEntries(Object.entries(p)
+    .filter(([, v]) => v !== null && v !== '')
+    .map(([k, v]) => [k, isObj(v) ? withoutNulls(v) : v]));
 }
 
 export function isValidTimeZone(tz: unknown): tz is string {
@@ -114,7 +133,7 @@ export function triggerColumns(plan: Obj): { trigger_at: string | null; trigger_
 }
 
 /** Merges an IVF plan. The trigger time is one unit and a stale side never moves a stored one. */
-export function mergeIvfPlan(base: Obj | undefined, mine: Obj, theirs: Obj): { plan: Obj; triggerKept: boolean } {
+export function mergeIvfPlan(base: Obj | undefined, mine: Obj, theirs: Obj, clearedTriggerAt?: string): { plan: Obj; triggerKept: boolean } {
   const rest = merge3(withoutTrigger(base), withoutTrigger(base ? mine : withoutNulls(mine)), withoutTrigger(theirs)) as Obj;
   const b = triggerOf(base);
   const m = triggerOf(mine)!;
@@ -122,11 +141,16 @@ export function mergeIvfPlan(base: Obj | undefined, mine: Obj, theirs: Obj): { p
   let trigger = m;
   let triggerKept = false;
   if (sameTrigger(m, t)) trigger = t;
+  else if (m.at === null && clearedTriggerAt) {
+    // She cleared the time she saw: applied while that is still the stored
+    // time; a time set or moved elsewhere since stays, and she is told.
+    if (sameInstant(clearedTriggerAt, t.at)) trigger = m;
+    else { trigger = t; triggerKept = true; }
+  }
   else if (b && sameTrigger(m, b)) trigger = t; // She did not touch it here.
   else if (b && sameTrigger(t, b)) trigger = m; // Nobody else touched it.
   else if (t.at === null && !b) trigger = m; // Nothing stored yet, and nothing known to have been cleared.
-  else if (m.at === null && !b) trigger = t; // She never saw one here: not a clear, the stored time stays.
-  else { trigger = t; triggerKept = true; } // Both changed it, or unknown base: the stored time stays.
+  else { trigger = t; triggerKept = true; } // Both changed it, or unknown base: the stored time stays, and she is told.
   const plan: Obj = { ...rest };
   if (trigger.at !== null) { plan.triggerAt = trigger.at; plan.triggerTz = trigger.tz; }
   else { plan.triggerAt = null; plan.triggerTz = null; }
@@ -164,7 +188,7 @@ export async function savePlan(
     const theirs = storedPlan(row.plan);
     let plan: Obj;
     let triggerKept = false;
-    if (ivf) ({ plan, triggerKept } = mergeIvfPlan(req.base, req.value, theirs));
+    if (ivf) ({ plan, triggerKept } = mergeIvfPlan(req.base, req.value, theirs, req.clearedTriggerAt));
     else plan = merge3(req.base, req.base ? req.value : withoutNulls(req.value), theirs) as Obj;
     const storedShared = row.shared === true;
     const shared = ivf ? undefined : mergeShared(req.baseShared, req.shared, storedShared);
@@ -189,6 +213,8 @@ export function parsePlanRequest(body: unknown): PlanSaveRequest | null {
   const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined);
   const out: PlanSaveRequest = { table: table as PlanTable, value: body.value, base: isObj(body.base) ? body.base : undefined };
   if (table === 'birth_plans') { out.shared = bool(body.shared); out.baseShared = bool(body.baseShared); }
+  if (table === 'ivf_plans' && typeof body.clearedTriggerAt === 'string' && body.clearedTriggerAt.length <= 40
+    && !Number.isNaN(Date.parse(body.clearedTriggerAt))) out.clearedTriggerAt = body.clearedTriggerAt;
   return out;
 }
 

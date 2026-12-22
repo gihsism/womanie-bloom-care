@@ -80,6 +80,17 @@ Files: `api/_lib/plan-merge.ts`, `api/_routes/me/plan.ts`, `router.ts`, `src/lib
 
 `MedicineLog.tsx` sends only the columns that differ from the row the form opened with (name, dose, times, start date, supply and cycle columns). An unchanged form writes nothing. History (`med_change`) is unchanged.
 
+## Review round 2 (independent review of ee86e95c: PASS WITH FIXES, 1 blocker, all fixed)
+
+- **B1, a clear from a device without a base was refused silently.** If the account read had failed, or she tapped before it finished, the card showed empty fields while the reminder still fired for a cancelled cycle. The trigger card now sends the time she cleared (`clearedTriggerAt`). The server clears it only while that is still the stored time. Otherwise it keeps the newer time and she gets "changed on another device". A no-base save that leaves the time out without clearing it also keeps the stored time, and now says so (`triggerKept`) instead of staying silent.
+- **F1, two quick saves from one tab** (20:00, then 21:00): `useIvfPlan` runs saves one at a time. The second is sent against the plan the first left in her account, so it is no longer taken for a change made elsewhere.
+- **F2, a trigger moved between the reminder run's read and the send:** `push-run.ts` reads `trigger_at` for that user again right before sending, and skips the reminder if it changed or was cleared (`skippedChanged`).
+- **F3, old rows with a time but no zone:** a missing or invalid zone reads as Europe/Zurich, the way the app reads it, before the trigger times are compared.
+- **F4:** `''` counts as not filled in, both for the trigger time and for the no-base rule.
+- **F5, medicine "second half" start day:** it is recomputed from the cycle length, which can load after the form opens. The cycle columns are sent only if she changed the cycle-day choice. The reviewer's cleared-fields test is in: a dose, pack size or course end she clears is still sent as empty.
+
+**Still open: old app versions.** A phone or tab still running the previous bundle can write whole rows to `ivf_plans`, `birth_plans` and `medications` through `/api/db`, last write wins. That includes re-sharing a birth plan she unshared and moving a trigger time. Plan: after a grace period (once the new bundle has been out long enough for old tabs to reload), make `/api/db` refuse whole-row upserts on `ivf_plans` and `birth_plans`, and full-row medicine updates.
+
 ---
 
 ## Review round (independent review of 88c36b80: FAIL with 3 blockers, all fixed)

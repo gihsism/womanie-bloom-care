@@ -36,6 +36,7 @@ export function useIvfPlan() {
   // The plan as last seen in her account (null = no row seen, or not read yet).
   const baseRef = useRef<IvfPlan | null>(null);
   const saveSeq = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -57,25 +58,39 @@ export function useIvfPlan() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => onHealthDataChange(() => { void load(); }), [load]);
 
-  const save = useCallback(async (next: IvfPlan): Promise<IvfSaveState> => {
+  const save = useCallback(async (next: IvfPlan, opts?: { clearedTriggerAt?: string | null }): Promise<IvfSaveState> => {
     const clean = parseIvfPlan(next);
     setPlan(clean);
     if (!userId) return 'device';
     try { localStorage.setItem(IVF_PLAN_LOCAL_KEY(userId), JSON.stringify(clean)); } catch { /* private mode */ }
     setSaveState('saving');
     const seq = ++saveSeq.current;
-    const r = await savePlanMerged('ivf_plans', baseRef.current, clean);
+    // One save at a time from this tab: a second save (20:00, then 21:00
+    // right after) waits for the first and is sent against the plan the
+    // first one left in her account, so it is not taken for a change made
+    // elsewhere (review 2026-12-22).
+    const previous = queue.current;
+    let release!: () => void;
+    queue.current = new Promise<void>(r => { release = r; });
+    await previous;
+    let r: Awaited<ReturnType<typeof savePlanMerged>>;
+    try {
+      r = await savePlanMerged('ivf_plans', baseRef.current, clean, undefined, opts?.clearedTriggerAt);
+    } finally {
+      release();
+    }
     let state: IvfSaveState;
     if (!r.ok) {
       state = 'device';
       setServerOk(false);
     } else {
       state = r.triggerKept ? 'conflict' : 'saved';
-      // Only the latest save's answer is shown and becomes the base; an
-      // earlier answer arriving late would show an older merge.
+      // Saves run one at a time, so every answer is the account's latest
+      // plan and becomes the base for the next save. Only the latest save's
+      // answer is shown: an earlier one would hide her newer edit.
+      const stored = parseIvfPlan(r.plan);
+      baseRef.current = stored;
       if (seq === saveSeq.current) {
-        const stored = parseIvfPlan(r.plan);
-        baseRef.current = stored;
         setPlan(stored);
         try { localStorage.setItem(IVF_PLAN_LOCAL_KEY(userId), JSON.stringify(stored)); } catch { /* private mode */ }
       }

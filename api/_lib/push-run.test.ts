@@ -3,7 +3,7 @@ import { runSendDue, type Query, type Sender } from './push-run';
 import type { SubscriptionRow } from './push-schedule';
 
 // In-memory stand-in for the tables the run reads; answers by SQL shape.
-function fakeDb(opts: { subs: SubscriptionRow[]; meds?: unknown[]; doses?: unknown[]; periods?: unknown[]; profiles?: unknown[]; appts?: unknown[]; triggers?: unknown[] | 'missing'; appData?: unknown[]; babies?: unknown[]; babyVax?: unknown[]; births?: unknown[]; visits?: unknown[]; pillSignals?: unknown[] | 'missing'; missingCheckupTables?: boolean }) {
+function fakeDb(opts: { subs: SubscriptionRow[]; meds?: unknown[]; doses?: unknown[]; periods?: unknown[]; profiles?: unknown[]; appts?: unknown[]; triggers?: unknown[] | 'missing'; appData?: unknown[]; babies?: unknown[]; babyVax?: unknown[]; births?: unknown[]; visits?: unknown[]; pillSignals?: unknown[] | 'missing'; missingCheckupTables?: boolean; freshTriggers?: unknown[] }) {
   const sentLog = new Set<string>();
   let subs = [...opts.subs];
   const deletedSubs: string[] = [];
@@ -29,6 +29,10 @@ function fakeDb(opts: { subs: SubscriptionRow[]; meds?: unknown[]; doses?: unkno
     if (text.includes('FROM period_tracking')) return mine(opts.periods);
     if (text.includes('FROM profiles')) return mine(opts.profiles);
     if (text.includes('FROM appointments')) return mine(opts.appts);
+    if (text.startsWith('SELECT trigger_at FROM ivf_plans WHERE user_id = $1')) {
+      const rows = (opts.freshTriggers ?? (opts.triggers === 'missing' ? [] : opts.triggers) ?? []) as Array<{ user_id: string }>;
+      return rows.filter(r => r.user_id === params[0]);
+    }
     if (text.includes('FROM ivf_plans')) {
       if (opts.triggers === 'missing') throw new Error('relation "ivf_plans" does not exist');
       return mine(opts.triggers);
@@ -169,6 +173,19 @@ describe('runSendDue', () => {
     await runSendDue(db.query, send, at);
     await runSendDue(db.query, send, new Date(at.getTime() + 60_000));
     expect(sent).toEqual(['A:ivf-trigger']); // B never opted in
+  });
+
+  // Review 2026-12-22: the trigger time is read again right before sending.
+  it('does not send the IVF trigger reminder for a time moved or cleared after the batch read', async () => {
+    const T = '2026-11-20T20:30:00.000Z';
+    const at = new Date(Date.parse(T) - 8 * 60_000);
+    const send = vi.fn<Sender>(async () => 'sent');
+    for (const fresh of [[{ user_id: 'A', trigger_at: '2026-11-20T22:00:00.000Z' }], [{ user_id: 'A', trigger_at: null }], []]) {
+      const db = fakeDb({ subs: [sub('A', { prefs: { ivf_trigger: true } })], triggers: [{ user_id: 'A', trigger_at: T }], freshTriggers: fresh });
+      const r = await runSendDue(db.query, send, at);
+      expect(r.skippedChanged).toBe(1);
+    }
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('keeps running every other reminder before migration 022 is applied', async () => {

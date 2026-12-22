@@ -82,4 +82,36 @@ describe('useIvfPlan save', () => {
     expect(result.current.plan.transfer).toBe('2026-12-27');
     expect(JSON.parse(localStorage.getItem('womanie_ivf_plan_u1')!).transfer).toBe('2026-12-27');
   });
+
+  // Review 2026-12-22: two quick saves from one tab (20:00, then 21:00).
+  it('a second quick save waits for the first and is sent against what the first left in the account', async () => {
+    const at20 = '2026-12-21T19:00:00.000Z', at21 = '2026-12-21T20:00:00.000Z';
+    let releaseFirst!: () => void;
+    const gate = new Promise<void>(r => { releaseFirst = r; });
+    reply = b => ({ status: 200, body: { plan: b.value, merged: false, created: false, triggerKept: false } });
+    const f = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    const real = f.getMockImplementation()!;
+    f.mockImplementationOnce(async (u: string, i?: RequestInit) => { await gate; return real(u, i); });
+    const { result } = renderHook(() => useIvfPlan());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    let first!: Promise<string>, second!: Promise<string>;
+    act(() => { first = result.current.save({ ...result.current.plan, triggerAt: at20 }); });
+    act(() => { second = result.current.save({ ...result.current.plan, triggerAt: at21 }); });
+    await act(async () => { await Promise.resolve(); });
+    expect(sent).toHaveLength(0); // the first is still in flight; the second has not left
+    await act(async () => { releaseFirst(); await first; await second; });
+    expect(sent).toHaveLength(2);
+    expect((sent[1].base as { triggerAt: string }).triggerAt).toBe(at20);
+    expect((sent[1].value as { triggerAt: string }).triggerAt).toBe(at21);
+    expect(await second).toBe('saved');
+    expect(result.current.plan.triggerAt).toBe(at21);
+  });
+
+  it('the trigger card sends the time she cleared', async () => {
+    reply = b => ({ status: 200, body: { plan: b.value, merged: false, created: false, triggerKept: false } });
+    const { result } = renderHook(() => useIvfPlan());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(async () => { await result.current.save({ ...result.current.plan, triggerAt: null, triggerTz: null }, { clearedTriggerAt: T1 }); });
+    expect(sent[0]).toMatchObject({ clearedTriggerAt: T1, value: { triggerAt: null } });
+  });
 });

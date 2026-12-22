@@ -140,6 +140,24 @@ describe('MedicineLog edit', () => {
     expect(h.updates[0].filters).toEqual([['id', 'med-1'], ['user_id', 'u1']]);
   });
 
+  // Review 2026-12-22: a field she clears on purpose must still be sent.
+  it('a dose, pack size or course end cleared on purpose is sent as empty', async () => {
+    h.rows = [{ ...IRON, ends_on: '2026-12-31', pack_size: 30, pack_started_on: '2026-11-06', cycle_day_from: null, cycle_day_to: null }];
+    render(<MedicineLog stage="pregnancy" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Iron' }));
+    fireEvent.change(screen.getByLabelText('Dose (optional)'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/^Doses in pack/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/^Last day of the course/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.updates).toHaveLength(1));
+    const v = h.updates[0].values;
+    expect(v.dose).toBeNull();
+    expect(v.pack_size).toBeNull();
+    expect(v.ends_on).toBeNull();
+    expect(v).not.toHaveProperty('name');
+    expect(v).not.toHaveProperty('reminder_times');
+  });
+
   it('saving the form unchanged writes nothing', async () => {
     h.rows = [IRON];
     render(<MedicineLog stage="pregnancy" />);
