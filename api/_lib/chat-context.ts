@@ -32,13 +32,45 @@ export const STAGES_WITHOUT_CYCLE_PHASE = new Set(['pregnancy', 'postpartum', 'p
  * gets none either. A "no period logged" line older than 90 days is
  * dropped everywhere (QA 2026-12-21, medical review).
  */
-// Older profiles may still hold an alias (src/lib/lifeStage.ts).
-export const STAGES_WITH_LATE_PERIOD = new Set(['menstrual-cycle', 'conception', 'regular-cycle', 'menstrual', 'cycle', 'trying-to-conceive', 'ttc']);
+// Aliases are mapped first (chatLifeStage).
+export const STAGES_WITH_LATE_PERIOD = new Set(['menstrual-cycle', 'conception']);
 const LATE_LINE = /has not been logged yet|^No period logged for/i;
+
+/**
+ * profiles.life_stage as the app's stage key (same map as
+ * src/lib/lifeStage.ts knownLifeStage; chat-safety-prompt.test.ts keeps
+ * the two equal), or '' when it is not a stage we know. Older rows hold
+ * aliases ("premenstrual", "pregnant", "postmenopause"): passed raw, the
+ * young-user rule (it reads "Life stage: pre-menstrual") did not apply to
+ * a child before her first period, and the stage gates above let a cycle
+ * phase through in pregnancy and after menopause.
+ */
+export const CHAT_STAGES = [
+  'pre-menstrual', 'menstrual-cycle', 'contraception', 'conception', 'ivf',
+  'pregnancy', 'postpartum', 'menopause', 'post-menopause',
+] as const;
+export const CHAT_STAGE_ALIASES: Record<string, (typeof CHAT_STAGES)[number]> = {
+  pregnant: 'pregnancy',
+  'trying-to-conceive': 'conception',
+  ttc: 'conception',
+  'regular-cycle': 'menstrual-cycle',
+  menstrual: 'menstrual-cycle',
+  cycle: 'menstrual-cycle',
+  premenstrual: 'pre-menstrual',
+  perimenopause: 'menopause',
+  'peri-menopause': 'menopause',
+  postmenopause: 'post-menopause',
+  post_menopause: 'post-menopause',
+};
+export function chatLifeStage(raw: unknown): string {
+  const v = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if ((CHAT_STAGES as readonly string[]).includes(v)) return v;
+  return CHAT_STAGE_ALIASES[v] ?? '';
+}
 
 export function allowedCycleLine(line: string, stage: string): boolean {
   if (!LATE_LINE.test(line)) return true;
-  if (!STAGES_WITH_LATE_PERIOD.has(stage.trim().toLowerCase())) return false;
+  if (!STAGES_WITH_LATE_PERIOD.has(chatLifeStage(stage))) return false;
   // 90 days since her last logged start, from either line: "No period
   // logged for N days" or the late line's "Cycle day N" (= N - 1 days).
   const stale = /^No period logged for (\d+) days/i.exec(line);
@@ -58,12 +90,19 @@ export const DOCTOR_NOTE_MAX_CHARS = 800;
  * birth (the page keeps the birth date in the browser; a new pregnancy
  * would otherwise be told "postpartum week 60").
  */
+/** Her age from the page payload, validated (the "Age:" line), or null. */
+export function pageAge(personalContext: unknown): number | null {
+  if (!personalContext || typeof personalContext !== 'object') return null;
+  const a = (personalContext as Record<string, unknown>).age;
+  return typeof a === 'number' && a > 0 && a < 130 ? Math.floor(a) : null;
+}
+
 export function buildPersonalContextBlock(personalContext: unknown, lifeStage: string | null | undefined): string {
   if (!personalContext || typeof personalContext !== 'object') return '';
   const pc = personalContext as Record<string, unknown>;
   const stage = typeof lifeStage === 'string' ? lifeStage : '';
   const lines: string[] = [];
-  const age = typeof pc.age === 'number' && pc.age > 0 && pc.age < 130 ? Math.floor(pc.age) : null;
+  const age = pageAge(pc);
   if (age !== null) lines.push(`Age: ${age}`);
   const amhSummary = typeof pc.amhSummary === 'string' ? pc.amhSummary.slice(0, 400) : null;
   if (amhSummary) lines.push(`AMH context: ${amhSummary}`);
@@ -153,6 +192,8 @@ export interface ChatContext {
   userTurnContent: string | null;
   /** Her message before that, for follow-ups that name no topic. */
   previousUserTurn: string | undefined;
+  /** The records carry her age (the page's validated age). */
+  ageKnown: boolean;
 }
 
 export function buildChatContext(input: ChatContextInput): ChatContext {
@@ -163,8 +204,10 @@ export function buildChatContext(input: ChatContextInput): ChatContext {
     .find((m) => m?.role === 'user' && typeof m.content === 'string')?.content as string | undefined;
 
   let medicalContext = '';
+  // Her stage as the app's key (aliases mapped, unknown text -> '').
+  const stage = chatLifeStage(profile?.life_stage);
   // Stage anchors ("what week am I?") only for the stage she is in now.
-  if (profile) medicalContext += buildProfileContext(profile, input.now, input.clientToday);
+  if (profile) medicalContext += buildProfileContext({ ...profile, life_stage: stage }, input.now, input.clientToday);
 
   // Question-aware personal records (see personal-retrieval.ts).
   const personalSelection = selectPersonalContext({
@@ -206,12 +249,12 @@ export function buildChatContext(input: ChatContextInput): ChatContext {
     babies: input.lifeBabies,
   });
 
-  medicalContext += buildPersonalContextBlock(input.personalContext, profile?.life_stage as string | undefined);
+  medicalContext += buildPersonalContextBlock(input.personalContext, stage);
 
-  return { medicalContext, personalSelection, userTurnContent, previousUserTurn };
+  return { medicalContext, personalSelection, userTurnContent, previousUserTurn, ageKnown: pageAge(input.personalContext) !== null };
 }
 
 /** The exact system prompt the chat sends: rules, records, sources, follow-up tail. */
-export function assembleChatSystemPrompt(medicalContext: string, evidenceBlock: string): string {
-  return buildChatSystemPrompt(medicalContext, evidenceBlock) + FOLLOWUPS_PROMPT;
+export function assembleChatSystemPrompt(medicalContext: string, evidenceBlock: string, opts: { ageKnown?: boolean } = {}): string {
+  return buildChatSystemPrompt(medicalContext, evidenceBlock, opts) + FOLLOWUPS_PROMPT;
 }

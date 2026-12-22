@@ -107,7 +107,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   // prompt harness ask-ai-prompt.test.ts builds the same block offline).
   // userTurnContent is captured now but persisted only with a reply: a
   // stream that fails before any text must not leave an orphan question.
-  const { medicalContext, personalSelection, userTurnContent, previousUserTurn } = buildChatContext({
+  const { medicalContext, personalSelection, userTurnContent, previousUserTurn, ageKnown } = buildChatContext({
     profile,
     personalRows,
     upcomingApts: upcomingApts as Row[],
@@ -134,7 +134,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   const { chatSources, researchItems, passages, block: evidenceBlock } = await selectChatEvidenceForTurn(userTurnContent, previousUserTurn, profile?.life_stage);
   // Follow-up chips come from a short tail block in the same reply (see
   // api/_lib/chat-followups.ts); it is stripped before the citation check.
-  const systemPrompt = assembleChatSystemPrompt(medicalContext, evidenceBlock);
+  const systemPrompt = assembleChatSystemPrompt(medicalContext, evidenceBlock, { ageKnown });
 
   const anthropicMessages = messages.map((m: { role: string; content: string }) => ({
     role: m.role === 'system' ? 'user' : m.role,

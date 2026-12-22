@@ -51,6 +51,7 @@ Who / level / where. "144" is tap-to-call wherever the text is rendered as a lin
   - Self-harm: her doctor or midwife now, or 143 with the English line; 144 if she feels unsafe.
   - Every "today" gets the emergency-department fallback.
   - Young users get 147 (`CHAT_YOUNG_HELP`).
+  - Age not known (no Age line, as `shows147` on the emergency page): 147 is named next to 143 (`CHAT_AGE_UNKNOWN_147`, the emergency page's 147 words). Tested per stage x age in `api/_lib/chat-safety-prompt.test.ts`.
 - Help page FAQ: "Contact your doctor, or call 144 in an emergency." 144 is now tappable.
 - Home urgent rows (`HOME_ROW`): IVF 144 sign; postpartum chest (new), heavy bleeding, doctor-now, now, today. All match their cards.
 
