@@ -23,7 +23,7 @@ vi.mock('@/integrations/db/client', () => ({
       chain.insert = (values: Record<string, unknown>) => { h.inserts.push({ table, values }); return chain; };
       chain.then = (ok: (v: unknown) => unknown) => {
         if (pending) h.updates.push({ table, values: pending.values, filters });
-        const error = h.failSupply && pending && 'pack_size' in pending.values ? { message: 'column "pack_size" does not exist' } : null;
+        const error = h.failSupply && pending && ['pack_size', 'ends_on', 'pack_started_on'].some(k => k in pending!.values) ? { message: 'column "pack_size" does not exist' } : null;
         return Promise.resolve({ data: pending ? null : h.rows, error }).then(ok);
       };
       return chain;
@@ -81,7 +81,8 @@ describe('MedicineLog edit', () => {
     await waitFor(() => expect(h.updates).toHaveLength(1));
     const u = h.updates[0];
     expect(u.table).toBe('medications');
-    expect(u.values).toMatchObject({ name: 'Iron bisglycinate', dose: '50 mg', reminder_times: ['20:00'], times_per_day: 1 });
+    expect(u.values).toMatchObject({ name: 'Iron bisglycinate', dose: '50 mg', reminder_times: ['20:00'] });
+    expect(u.values).not.toHaveProperty('times_per_day'); // still 1: unchanged fields are not sent (QA 2026-12-22)
     expect(u.filters).toEqual([['id', 'med-1'], ['user_id', 'u1']]);
     expect(h.inserts.filter(i => i.table === 'medications')).toHaveLength(0); // never a new row
     expect(h.lifeEvents).toEqual([{
@@ -124,6 +125,49 @@ describe('MedicineLog edit', () => {
     expect(h.updates[0].values).not.toHaveProperty('started_on');
   });
 
+  // QA 2026-12-22 lost updates, item 5: the form sent every field, so a
+  // device that only moved the reminder time put back the dose it had
+  // opened with, over a dose changed on another device meanwhile.
+  it('sends only the fields she changed, so a dose changed elsewhere is not put back', async () => {
+    h.rows = [{ ...IRON, started_on: '2026-11-06', ends_on: '2026-12-31', pack_size: 30, pack_started_on: '2026-11-06', cycle_day_from: null, cycle_day_to: null }];
+    render(<MedicineLog stage="pregnancy" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Iron' }));
+    fireEvent.change(screen.getByLabelText('Reminder time 1'), { target: { value: '21:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.updates).toHaveLength(1));
+    expect(Object.keys(h.updates[0].values).sort()).toEqual(['reminder_times', 'updated_at']);
+    expect(h.updates[0].values.reminder_times).toEqual(['21:00']);
+    expect(h.updates[0].filters).toEqual([['id', 'med-1'], ['user_id', 'u1']]);
+  });
+
+  // Review 2026-12-22: a field she clears on purpose must still be sent.
+  it('a dose, pack size or course end cleared on purpose is sent as empty', async () => {
+    h.rows = [{ ...IRON, ends_on: '2026-12-31', pack_size: 30, pack_started_on: '2026-11-06', cycle_day_from: null, cycle_day_to: null }];
+    render(<MedicineLog stage="pregnancy" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Iron' }));
+    fireEvent.change(screen.getByLabelText('Dose (optional)'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/^Doses in pack/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/^Last day of the course/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.updates).toHaveLength(1));
+    const v = h.updates[0].values;
+    expect(v.dose).toBeNull();
+    expect(v.pack_size).toBeNull();
+    expect(v.ends_on).toBeNull();
+    expect(v).not.toHaveProperty('name');
+    expect(v).not.toHaveProperty('reminder_times');
+  });
+
+  it('saving the form unchanged writes nothing', async () => {
+    h.rows = [IRON];
+    render(<MedicineLog stage="pregnancy" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Iron' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
+    expect(h.updates).toHaveLength(0);
+    expect(h.lifeEvents).toHaveLength(0);
+  });
+
   it('Cancel leaves the medicine unchanged', async () => {
     h.rows = [IRON];
     render(<MedicineLog stage="pregnancy" />);
@@ -146,7 +190,8 @@ describe('MedicineLog pack and course end (migration 027)', () => {
     fireEvent.change(screen.getByLabelText('Pack started on'), { target: { value: '2026-11-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.updates).toHaveLength(1));
-    expect(h.updates[0].values).toMatchObject({ pack_size: 30, pack_started_on: '2026-11-01', ends_on: null });
+    expect(h.updates[0].values).toMatchObject({ pack_size: 30, pack_started_on: '2026-11-01' });
+    expect(h.updates[0].values).not.toHaveProperty('ends_on'); // unchanged: not sent (QA 2026-12-22)
     expect(await screen.findByText(/Pack lasts until/)).toBeInTheDocument();
   });
 

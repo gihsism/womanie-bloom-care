@@ -32,6 +32,14 @@ type PushState =
   | { kind: 'off' }
   | { kind: 'on'; prefs: PushPrefs };
 
+// A save from a tab that had not seen the latest trigger time: the server
+// kept the stored (newer) time, and the card now shows it (QA 2026-12-22).
+const TRIGGER_CHANGED_ELSEWHERE = {
+  variant: 'destructive' as const,
+  title: 'Trigger time was changed on another device',
+  description: 'Your account kept the newer time, shown here. Please check it against your clinic\'s instructions before changing it again.',
+};
+
 const ALERT_TEXT = {
   hour: { title: 'Trigger shot in about 1 hour', description: 'A good moment to get everything ready.' },
   ten: { title: 'Trigger shot in 10 minutes', description: 'Take your time and follow your clinic\'s instructions.' },
@@ -42,7 +50,7 @@ interface Props {
   plan: IvfPlan;
   tz: string;
   serverOk: boolean;
-  onSave: (p: IvfPlan) => Promise<IvfSaveState>;
+  onSave: (p: IvfPlan, opts?: { clearedTriggerAt?: string | null }) => Promise<IvfSaveState>;
 }
 
 export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) {
@@ -107,6 +115,7 @@ export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) 
     if (!isDateStr(date) || !isTimeStr(time)) return;
     const at = zonedTimeToUtc(date, time, tz).toISOString();
     const stored = await onSave({ ...plan, triggerAt: at, triggerTz: tz });
+    if (stored === 'conflict') { toast(TRIGGER_CHANGED_ELSEWHERE); return; }
     const shown = localDateTime(new Date(at), tz);
     toast({
       title: 'Trigger time saved',
@@ -117,7 +126,10 @@ export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) 
   };
 
   const clear = async () => {
-    await onSave({ ...plan, triggerAt: null, triggerTz: null });
+    // The time she is clearing goes along: the account clears it only while
+    // it is still the stored one, even if this device could not read the
+    // account first (review 2026-12-22).
+    if ((await onSave({ ...plan, triggerAt: null, triggerTz: null }, { clearedTriggerAt: plan.triggerAt })) === 'conflict') { toast(TRIGGER_CHANGED_ELSEWHERE); return; }
     setDate(''); setTime(''); setEditing(true);
   };
 

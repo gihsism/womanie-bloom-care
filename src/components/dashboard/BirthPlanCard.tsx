@@ -8,6 +8,7 @@ import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/integrations/db/client';
+import { savePlanMerged } from '@/lib/planSave';
 import { Check, ChevronDown, FileHeart, Printer } from 'lucide-react';
 import {
   BIRTH_PLAN_LOCAL_KEY, BIRTH_PLAN_SECTIONS, EMPTY_PLAN, NOTE_MAX, parsePlan, planProgress, planStatusLine,
@@ -21,6 +22,10 @@ import {
 // is applied it simply stays on the device. "Show in my doctor's chart"
 // lets a connected doctor read it (read-only) in the patient chart.
 // Printable via /dashboard/birth-plan/print.
+// Saves are a merge on the server (POST /api/me/plan, QA 2026-12-22): the
+// card sends the plan as it last saw it in her account (`base`) with the
+// new one, so wishes or notes saved on another device (her partner's
+// phone) stay, and a stale tab never re-shares a plan she unshared.
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'device';
 
@@ -35,6 +40,8 @@ const BirthPlanCard = () => {
   const [serverOk, setServerOk] = useState(true);
   const timer = useRef<number | null>(null);
   const latest = useRef<{ plan: BirthPlan; shared: boolean }>({ plan: EMPTY_PLAN, shared: false });
+  // The plan as last seen in her account (null = no row seen, or not read yet).
+  const base = useRef<{ plan: BirthPlan; shared: boolean } | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -55,6 +62,7 @@ const BirthPlanCard = () => {
         setPlan(p);
         setShared(row.shared_with_doctor === true);
         latest.current = { plan: p, shared: row.shared_with_doctor === true };
+        base.current = latest.current;
         try { localStorage.setItem(BIRTH_PLAN_LOCAL_KEY(userId), JSON.stringify(p)); } catch { /* ignore */ }
       }
     })();
@@ -65,12 +73,22 @@ const BirthPlanCard = () => {
     if (!userId) return;
     if (!serverOk) { setSaveState('device'); return; }
     setSaveState('saving');
-    const { plan: p, shared: s } = latest.current;
-    const { error } = await db.from('birth_plans').upsert(
-      { user_id: userId, plan: JSON.stringify(p), shared_with_doctor: s, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' },
-    );
-    setSaveState(error ? 'device' : 'saved');
+    const sent = latest.current;
+    const r = await savePlanMerged('birth_plans', base.current?.plan ?? null, sent.plan,
+      { base: base.current?.shared, value: sent.shared });
+    if (!r.ok) { setSaveState('device'); return; }
+    const stored = { plan: parsePlan(r.plan), shared: r.shared ?? sent.shared };
+    // Shown (and taken as the new base) only if she has not changed the plan
+    // since this save left; otherwise the next save sends her newer edit
+    // against the old base and the server merges both again.
+    if (latest.current === sent) {
+      base.current = stored;
+      latest.current = stored;
+      setPlan(stored.plan);
+      setShared(stored.shared);
+      try { localStorage.setItem(BIRTH_PLAN_LOCAL_KEY(userId), JSON.stringify(stored.plan)); } catch { /* ignore */ }
+    }
+    setSaveState('saved');
   }, [userId, serverOk]);
 
   // A change still waiting for its debounce is saved now, not dropped:

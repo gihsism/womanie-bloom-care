@@ -49,6 +49,7 @@ import meDeleteAccount from './_routes/me/delete-account.js';
 import meDoctorNotes from './_routes/me/doctor-notes.js';
 import meExport from './_routes/me/export.js';
 import meNormalizeTitles from './_routes/me/normalize-titles.js';
+import mePlan from './_routes/me/plan.js';
 import meVisitQuestions from './_routes/me/visit-questions.js';
 import newsletterSubscribe from './_routes/newsletter/subscribe.js';
 import predictOvulation from './_routes/predict-ovulation.js';
@@ -124,6 +125,7 @@ export const ROUTES: Record<string, Handler> = {
   'me/doctor-notes': meDoctorNotes,
   'me/export': meExport,
   'me/normalize-titles': meNormalizeTitles,
+  'me/plan': mePlan,
   'me/visit-questions': meVisitQuestions,
   'newsletter/subscribe': newsletterSubscribe,
   'predict-ovulation': predictOvulation,
