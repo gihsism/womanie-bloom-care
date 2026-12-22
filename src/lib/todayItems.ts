@@ -136,7 +136,8 @@ export interface TodaySignals {
   /** Date of the last EPDS mood check; null = never taken; undefined = not known yet. */
   lastMoodCheck?: Date | null;
   /**
-   * Postpartum: the birth date (null/undefined = unknown). The mood check
+   * Postpartum: the birth date (null = none on file; undefined, with
+   * postpartumWeeks undefined too = the read has not answered: no mood row). The mood check
    * counts only EPDS checks taken after it; the first prompt comes 14 days
    * after the birth (NICE CG192; decision 2026-12-22).
    */
@@ -431,10 +432,13 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
   // stage page's mood card.
   const moodOver = mode === 'postpartum' && moodCheckWindowOver(s.postpartumWeeks);
   const birth = mode === 'postpartum' ? s.postpartumBirth ?? null : null;
-  // Postpartum with no birth date: a check on file may be a pregnancy one,
-  // so none counts; the prompt shows with a note asking for the date.
-  const birthUnknown = mode === 'postpartum' && !birth && s.postpartumWeeks == null;
-  if (MOOD_STAGES.includes(mode) && s.lastMoodCheck !== undefined && !moodOver) {
+  // Postpartum with no birth date (the read answered: none on file): a
+  // check on file may be a pregnancy one, so none counts; the prompt shows
+  // with a note asking for the date, also after a check (a nudge to add it).
+  // Birth read not answered yet (loading / failed, both undefined): no row.
+  const birthPending = mode === 'postpartum' && s.postpartumBirth === undefined && s.postpartumWeeks === undefined;
+  const birthUnknown = mode === 'postpartum' && !birthPending && !birth && s.postpartumWeeks == null;
+  if (MOOD_STAGES.includes(mode) && s.lastMoodCheck !== undefined && !moodOver && !birthPending) {
     // After the birth only a check taken since the birth counts; before the
     // first one, the prompt waits until 14 days after the birth.
     const last = birthUnknown || (birth && s.lastMoodCheck && startOfDay(s.lastMoodCheck) < startOfDay(birth)) ? null : s.lastMoodCheck;

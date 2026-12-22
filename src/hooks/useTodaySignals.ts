@@ -272,7 +272,9 @@ export function useTodaySignals(
   const [questionRows, setQuestionRows] = useState<QuestionRow[]>([]);
   // Goes up once a minute: the visit rows are re-read against the clock.
   const [minute, setMinute] = useState(0);
-  const [birthDate, setBirthDate] = useState<Date | null>(null);
+  // undefined until the birth read answered (loading, or every read so far
+  // failed): Home must not treat that as "no birth date" (review 95f1bf01).
+  const [birthDate, setBirthDate] = useState<Date | null | undefined>(undefined);
   // Doctor notes' times and the critical lab readings (see load); null = not loaded yet.
   const [noteTimes, setNoteTimes] = useState<number[] | null>(null);
   const [labs, setLabs] = useState<{ flagged: number; urgent: Array<{ title: string; at: number | null }> } | null>(null);
@@ -644,7 +646,7 @@ export function useTodaySignals(
   const postnatal = useMemo(() => {
     if (mode !== 'postpartum' || !uid || visitTimes === null) return false;
     const ticked = readJSON<Record<string, boolean>>(`postpartum:${uid}:milestones`)?.[POSTNATAL_MILESTONE_ID] === true;
-    return postnatalCheckDue({ birthDate, visits: visitTimes, ticked });
+    return postnatalCheckDue({ birthDate: birthDate ?? null, visits: visitTimes, ticked });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, uid, visitTimes, birthDate, accountVersion, s, today]);
 
@@ -743,7 +745,7 @@ export function useTodaySignals(
     ...screeningRows,
     lastMoodCheck,
     // Same whole-week count as the stage page (PostpartumDashboard).
-    postpartumWeeks: mode === 'postpartum' && birthDate ? differenceInWeeks(new Date(), birthDate) : null,
+    postpartumWeeks: mode !== 'postpartum' ? null : birthDate === undefined ? undefined : birthDate ? differenceInWeeks(new Date(), birthDate) : null,
     postnatalCheckDue: postnatal,
     recoveryRedFlags,
     ivfWarningSign: ivfWarningKind !== null,

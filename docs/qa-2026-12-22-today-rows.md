@@ -192,3 +192,10 @@ Reviewer note: NICE CG192 (Antenatal and postnatal mental health) covers the pos
   date), dashboard card at weeks 27/40/52 and none at 53, the row note in `TodayList`, and the
   updated week-26 test. Against main (source files restored): 14 fail; the week-53 and no-note
   controls pass. Gates: typecheck, full vitest (4613 passed, 3 skipped) and the build exit 0.
+- **Review fix (95f1bf01).** The birth date stays `undefined` until the birth read answers; only a
+  successful read with nothing on file counts as "unknown". While loading, and after a failed read
+  with no earlier answer, there is no postpartum mood row (a failed read after a good one keeps the
+  known date). Decision: with the birth date truly unknown the row stays after a check, as the
+  add-the-birth-date nudge. Tests: `src/hooks/useTodaySignals.moodBirth.test.tsx` (loading, failed,
+  failed after good, truly unknown) and one in `todayItems.mood12m.test.ts`; 3 fail on 95f1bf01.
+  Gates: typecheck, full vitest (4618 passed, 3 skipped), build exit 0.

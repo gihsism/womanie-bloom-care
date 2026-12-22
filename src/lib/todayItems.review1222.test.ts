@@ -74,8 +74,8 @@ describe('(d) after the birth the mood check counts from the birth', () => {
     expect(ids('postpartum', { postpartumBirth: daysAgo(30), postpartumWeeks: 4, lastMoodCheck: daysAgo(10) })).toEqual([]);
     expect(ids('postpartum', { postpartumBirth: daysAgo(30), postpartumWeeks: 4, lastMoodCheck: daysAgo(14) })).toEqual(['mood-check']);
   });
-  it('birth date unknown: as before', () => {
-    expect(ids('postpartum', { lastMoodCheck: null })).toEqual(['mood-check']);
+  it('birth date unknown (read answered, none on file): the prompt still shows', () => {
+    expect(ids('postpartum', { lastMoodCheck: null, postpartumBirth: null })).toEqual(['mood-check']);
   });
 });
 

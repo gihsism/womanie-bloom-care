@@ -178,11 +178,11 @@ describe('todayItems', () => {
     });
 
     it('mood check due: never taken, or 2 weeks since the last one; pregnancy and postpartum only', () => {
-      expect(todayItems('postpartum', { now: NOW, lastMoodCheck: null })[0])
+      expect(todayItems('postpartum', { now: NOW, lastMoodCheck: null, postpartumBirth: null })[0])
         .toEqual({ id: 'mood-check', label: 'Take the 2-minute mood check', target: `${STAGE_PAGE}#mood-check`, note: "Add your baby's birth date for better timing" });
       expect(ids('pregnancy', { lastMoodCheck: at(-13) })).toEqual([]);
       expect(todayItems('pregnancy', { now: NOW, lastMoodCheck: at(-14) })[0].label).toBe('Mood check due (every 2 weeks)');
-      expect(ids('postpartum', { lastMoodCheck: undefined })).toEqual([]); // not loaded yet
+      expect(ids('postpartum', { lastMoodCheck: undefined, postpartumBirth: null })).toEqual([]); // not loaded yet
       expect(ids('menopause', { lastMoodCheck: null })).toEqual([]);
     });
 

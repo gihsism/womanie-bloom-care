@@ -51,9 +51,15 @@ describe('postpartum mood check with the birth date unknown', () => {
   });
 
   it('never checked: same prompt and note; not loaded yet: nothing', () => {
-    const row = todayItems('postpartum', { now: NOW, lastMoodCheck: null }).find(i => i.id === 'mood-check');
+    const row = todayItems('postpartum', { now: NOW, lastMoodCheck: null, postpartumBirth: null, postpartumWeeks: null }).find(i => i.id === 'mood-check');
     expect(row?.note).toBe(MOOD_BIRTH_DATE_NOTE);
-    expect(todayItems('postpartum', { now: NOW, lastMoodCheck: undefined }).find(i => i.id === 'mood-check')).toBeUndefined();
+    expect(todayItems('postpartum', { now: NOW, lastMoodCheck: undefined, postpartumBirth: null, postpartumWeeks: null }).find(i => i.id === 'mood-check')).toBeUndefined();
+  });
+
+  it('birth read not answered yet (birth and weeks undefined): no mood row, whatever is on file', () => {
+    for (const lastMoodCheck of [null, addDays(NOW, -3), addDays(NOW, -60)]) {
+      expect(todayItems('postpartum', { now: NOW, lastMoodCheck }).find(i => i.id === 'mood-check')).toBeUndefined();
+    }
   });
 
   it('pregnancy and a known birth date carry no note', () => {
