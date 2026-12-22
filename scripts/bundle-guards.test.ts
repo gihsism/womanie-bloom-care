@@ -19,12 +19,6 @@ describe('bundle guards', () => {
     expect(readFileSync('src/lib/pillLog.ts', 'utf8')).not.toMatch(/from '\.\/missedPill'/);
   });
 
-  it('the service worker trims its precache and caches the rest on first use', () => {
-    const cfg = readFileSync('vite.config.ts', 'utf8');
-    expect(cfg).toMatch(/manifestTransforms/);
-    expect(cfg).toMatch(/cacheName: "womanie-chunks"/);
-  });
-
   // A fake build whose entry chunk is over the mainChunk budget.
   const fakeDist = () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'wbc-size-'));

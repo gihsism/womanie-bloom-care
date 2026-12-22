@@ -3,8 +3,6 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
 import { prerenderPublicPages } from "./scripts/vite-plugin-prerender";
-import { precacheFiles, trimPrecache, type ManifestChunk } from "./scripts/precache-plan";
-import { existsSync, readFileSync } from "node:fs";
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
@@ -126,33 +124,7 @@ export default defineConfig(() => ({
         // answered from the precache by their own files first.
         navigateFallback: "app.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/~oauth/],
-        // Only the JS the patient screens need is precached (scripts/
-        // precache-plan.ts; Home and the Stage tab with every card): the
-        // doctor/admin area, print pages, onboarding and other pages' lazy
-        // tabs are cached on first use by the "womanie-chunks" rule below.
-        manifestTransforms: [
-          (entries) => {
-            const file = path.resolve(__dirname, "dist/.vite/manifest.json");
-            if (!existsSync(file)) {
-              return { manifest: entries, warnings: ["precache-plan: no build manifest, precaching every chunk"] };
-            }
-            const manifest = JSON.parse(readFileSync(file, "utf8")) as Record<string, ManifestChunk>;
-            return { manifest: trimPrecache(entries, precacheFiles(manifest)), warnings: [] };
-          },
-        ],
         runtimeCaching: [
-          {
-            // Code chunks not in the precache (see manifestTransforms): file
-            // names carry a content hash, so a cached copy never goes stale.
-            urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && url.pathname.startsWith("/assets/") && url.pathname.endsWith(".js"),
-            handler: "CacheFirst",
-            options: {
-              cacheName: "womanie-chunks",
-              cacheableResponse: { statuses: [200] },
-              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 90 },
-            },
-          },
           {
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin && url.pathname.startsWith("/assets/") && /\.(png|jpe?g|webp)$/.test(url.pathname),

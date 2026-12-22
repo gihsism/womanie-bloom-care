@@ -25,16 +25,15 @@ describe('stale chunk after a deploy', () => {
     const reload = vi.fn();
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetchMock);
-    vi.stubGlobal('caches', { keys: vi.fn().mockResolvedValue(['workbox-precache-v2', 'womanie-chunks']), delete: del });
+    vi.stubGlobal('caches', { keys: vi.fn().mockResolvedValue(['workbox-precache-v2']), delete: del });
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistrations: vi.fn().mockResolvedValue([{ unregister }]) } });
     const loc = window.location;
     Object.defineProperty(window, 'location', { configurable: true, value: { ...loc, reload } });
     await hardReload();
-    expect(fetchMock).toHaveBeenCalledWith('/app.html', expect.objectContaining({ cache: 'no-store' }));
+    // A unique query, so the service worker's precached /app.html cannot answer.
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/^\/app\.html\?probe=\d+$/), expect.objectContaining({ cache: 'no-store' }));
     expect(unregister).toHaveBeenCalled();
     expect(del).toHaveBeenCalledWith('workbox-precache-v2');
-    // Screens she opened before stay available offline.
-    expect(del).not.toHaveBeenCalledWith('womanie-chunks');
     expect(reload).toHaveBeenCalledTimes(1);
     Object.defineProperty(window, 'location', { configurable: true, value: loc });
     vi.unstubAllGlobals();
@@ -91,6 +90,18 @@ describe('stale chunk after a deploy', () => {
     vi.useRealTimers();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
     expect(await serverReachable()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('each server check uses a fresh URL', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+    const now = vi.spyOn(Date, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(2000);
+    await serverReachable();
+    await serverReachable();
+    expect(fetchMock.mock.calls[0][0]).toBe('/app.html?probe=1000');
+    expect(fetchMock.mock.calls[1][0]).toBe('/app.html?probe=2000');
+    now.mockRestore();
     vi.unstubAllGlobals();
   });
 });

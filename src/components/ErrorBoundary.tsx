@@ -41,8 +41,8 @@ export class ErrorBoundary extends Component<Props, State> {
       // `fallback={null}` means "render nothing" (e.g. the toaster), not "use the default card".
       if (this.props.fallback !== undefined) return this.props.fallback;
       const stale = isStaleChunkError(this.state.error);
-      // Offline + missing chunk = a screen not saved on the phone yet (only
-      // the first screens are precached), not a new version.
+      // Offline + missing chunk = a screen not saved on the phone yet (e.g.
+      // before the offline copy finished downloading), not a new version.
       const offline = stale && typeof navigator !== 'undefined' && navigator.onLine === false;
 
       return (
