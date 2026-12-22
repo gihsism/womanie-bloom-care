@@ -148,11 +148,11 @@ describe('moodCheckWindowOver', () => {
     expect(moodCheckWindowOver(undefined)).toBe(false);
   });
 
-  it('returns false at exactly the last week (26)', () => {
+  it('returns false at exactly the last week (52)', () => {
     expect(moodCheckWindowOver(MOOD_CHECK_LAST_WEEK)).toBe(false);
   });
 
-  it('returns true one week past the last week (27)', () => {
+  it('returns true one week past the last week (53)', () => {
     expect(moodCheckWindowOver(MOOD_CHECK_LAST_WEEK + 1)).toBe(true);
   });
 

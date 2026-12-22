@@ -19,7 +19,7 @@ export function useGo(onSheet: (k: SheetKind) => void) {
   };
 }
 
-function Row({ label, onClick }: { label: string; onClick: () => void }) {
+function Row({ label, note, onClick }: { label: string; note?: string; onClick: () => void }) {
   return (
     <li>
       <button
@@ -29,7 +29,10 @@ function Row({ label, onClick }: { label: string; onClick: () => void }) {
       >
         {/* Wraps rather than cuts: on a phone a one-line row lost the end of
             the longer labels, which is where "call 144 now" sits (QA 2026-12-22). */}
-        <span className="min-w-0 break-words" data-testid="today-row-label">{label}</span>
+        <span className="min-w-0 break-words">
+          <span className="break-words" data-testid="today-row-label">{label}</span>
+          {note && <span className="block text-sm text-muted-foreground" data-testid="today-row-note">{note}</span>}
+        </span>
         <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>
     </li>
@@ -54,7 +57,7 @@ export function TodayList({ items, go, loadState }: { items: TodayItem[]; go: (t
         <p className="py-3 text-[15px] text-muted-foreground border-y border-border" role={loadState === 'failed' ? 'status' : undefined}>{note}</p>
       ) : (
         <ul ref={listRef} className="divide-y divide-border border-y border-border">
-          {shown.map((i) => <Row key={i.id} label={i.label} onClick={() => go(i.target)} />)}
+          {shown.map((i) => <Row key={i.id} label={i.label} note={i.note} onClick={() => go(i.target)} />)}
         </ul>
       )}
       {items.length > 0 && note && <p className="pt-2 text-sm text-muted-foreground" role="status">{note}</p>}

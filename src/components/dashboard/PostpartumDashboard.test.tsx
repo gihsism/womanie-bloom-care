@@ -116,6 +116,19 @@ describe('PostpartumDashboard mood check-in card and the EPDS screener', () => {
     expect(await screen.findByText(MOOD)).toBeInTheDocument();
   });
 
+  it.each([27 * 7, 40 * 7, 52 * 7])('still shows the card %i days after the birth (to 12 months, NICE CG192)', async (n) => {
+    setBirthDaysAgo(n);
+    render(<PostpartumDashboard />);
+    expect(await screen.findByText(MOOD)).toBeInTheDocument();
+  });
+
+  it('no card from week 53', async () => {
+    setBirthDaysAgo(53 * 7 + 1);
+    render(<PostpartumDashboard />);
+    await screen.findByText(/weeks postpartum/);
+    expect(screen.queryByText(MOOD)).not.toBeInTheDocument();
+  });
+
   it('submitting the screener further down the page clears the card at once', async () => {
     setBirthDaysAgo(30);
     render(<PostpartumDashboard />);

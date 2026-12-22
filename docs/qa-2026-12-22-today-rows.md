@@ -174,3 +174,21 @@ full vitest suite (4597 passed, 3 skipped) and the build all exit 0.
 - **O6.** An EPDS taken late in pregnancy counts for the first postpartum 2-week mood check.
 - **O7.** The mood-check row reads the device copy of the EPDS history; if the account sync failed,
   "Take the 2-minute mood check" can show to someone who took it on another device (the card shows its own load error).
+
+## Addendum 2026-12-22: postpartum mood check to 12 months (NICE CG192)
+
+Reviewer note: NICE CG192 (Antenatal and postnatal mental health) covers the postnatal period up to
+1 year after the birth, but after week 26 a postpartum user got no mood prompt at all.
+
+- **Window.** `MOOD_CHECK_LAST_WEEK` (api/_lib/postnatal-check.ts) is now 52: every 14 days to
+  week 12, monthly from week 13 until week 52 (whole weeks since the birth), nothing from week 53.
+  Home's Today row and the stage page's "Quick mood check-in" card share this one helper, so they
+  stay consistent. The card's self-harm and help lines are unchanged (shared HelpNumbers source).
+- **Birth date unknown (O6 for the unknown case).** A postpartum user with no birth date no longer
+  has an EPDS on file (possibly a pregnancy one) counted as the postpartum check: Home shows
+  "Take the 2-minute mood check" with a quiet note "Add your baby's birth date for better timing".
+  No other new wording.
+- **Tests.** `src/lib/todayItems.mood12m.test.ts` (weeks 27, 40, 52 due; 53 none; unknown birth
+  date), dashboard card at weeks 27/40/52 and none at 53, the row note in `TodayList`, and the
+  updated week-26 test. Against main (source files restored): 14 fail; the week-53 and no-note
+  controls pass. Gates: typecheck, full vitest (4613 passed, 3 skipped) and the build exit 0.
