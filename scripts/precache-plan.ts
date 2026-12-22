@@ -7,9 +7,9 @@
 //
 // Now the precache holds what the first screens need: the app shell (entry
 // + its static imports), each route page that patients use and its static
-// imports, and Home's stage heroes + Log sheet (Home waits for them).
-// Everything else (lazy tabs, dialogs, other stages' dashboards, charts,
-// the doctor/admin area, print pages, onboarding) is cached the first time
+// imports, and Home and the Stage tab with everything they lazy-load
+// (heroes, Log sheet, every stage card). Everything else (other pages' lazy
+// tabs and dialogs, the doctor/admin area, print pages, onboarding) is cached the first time
 // it is opened (runtimeCaching "womanie-chunks" in vite.config.ts), so it
 // still works offline once seen.
 //
@@ -20,9 +20,15 @@
 export const NOT_PRECACHED_ROUTES =
   /(^|\/|_)(doctor\/|admin\/|onboarding\/|Print[A-Z]|DoctorDashboard|PatientDetails|DoctorApprovals|DoctorLogIn|DoctorSignUp)/;
 
-/** Lazy pieces of Home that are precached anyway: Home shows a skeleton until her hero and the Log sheet are in. */
-export const HOME_LAZY_PRECACHED =
-  /components\/dashboard\/(ModeHeroStat|PregnancyBodyMap|BabyBodyMap|CycleDialHero|PillRingHero|MenopauseBodyMap|IVFTimelineHero|LogSheet)\.tsx$/;
+/**
+ * Route pages precached with everything they lazy-load too (cards, heroes,
+ * the Log sheet, dialogs inside them): Home and the Stage tab hold her
+ * day-to-day safety content (warning signs, trigger timer, missed-pill
+ * guidance, recovery check-in), which must open offline even if she never
+ * opened that card online. Taken from the build manifest, so a new card
+ * added to StagePage.tsx is precached automatically.
+ */
+export const FULLY_PRECACHED_ROUTES = /(^|\/|_)(PatientDashboard|StagePage)([.-]|$)/;
 
 export type ManifestChunk = {
   file: string;
@@ -43,12 +49,22 @@ export function precacheFiles(manifest: Record<string, ManifestChunk>): Set<stri
   };
   const entry = Object.keys(manifest).find((k) => manifest[k].isEntry);
   if (!entry) throw new Error("precacheFiles: no entry chunk in the build manifest");
+  // Static + lazy imports, all the way down (never back up into the entry,
+  // whose lazy imports are every route).
+  const done = new Set<string>();
+  const addAll = (k: string) => {
+    if (k === entry || done.has(k) || !manifest[k]) return;
+    done.add(k);
+    keys.add(k);
+    for (const imp of manifest[k].imports ?? []) addAll(imp);
+    for (const lazy of manifest[k].dynamicImports ?? []) addAll(lazy);
+  };
   addStatic(entry);
   for (const route of manifest[entry].dynamicImports ?? []) {
     const e = manifest[route];
     if (!e || NOT_PRECACHED_ROUTES.test(route) || NOT_PRECACHED_ROUTES.test(e.name ?? "")) continue;
-    addStatic(route);
-    for (const lazy of e.dynamicImports ?? []) if (HOME_LAZY_PRECACHED.test(lazy)) addStatic(lazy);
+    if (FULLY_PRECACHED_ROUTES.test(route) || FULLY_PRECACHED_ROUTES.test(e.name ?? "")) addAll(route);
+    else addStatic(route);
   }
   const files = new Set<string>();
   for (const k of keys) {

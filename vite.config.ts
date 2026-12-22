@@ -126,10 +126,10 @@ export default defineConfig(() => ({
         // answered from the precache by their own files first.
         navigateFallback: "app.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/~oauth/],
-        // Only the JS the first screens need is precached (scripts/
-        // precache-plan.ts): ~1.5 MB instead of ~3 MB of chunks downloaded
-        // over mobile data right after the first visit. The rest is cached
-        // on first use by the "womanie-chunks" rule below.
+        // Only the JS the patient screens need is precached (scripts/
+        // precache-plan.ts; Home and the Stage tab with every card): the
+        // doctor/admin area, print pages, onboarding and other pages' lazy
+        // tabs are cached on first use by the "womanie-chunks" rule below.
         manifestTransforms: [
           (entries) => {
             const file = path.resolve(__dirname, "dist/.vite/manifest.json");
