@@ -24,6 +24,12 @@ function chain(table: string) {
 vi.mock('@/integrations/db/client', () => ({ db: { from: (t: string) => chain(t) } }));
 
 import AIDoctorChat from './AIDoctorChat';
+import { appendVisitQuestions, parseAppendRequest } from '../../api/_lib/visit-questions-append';
+import { memoryVisitQuestionsStore } from '../../api/_lib/visit-questions-memory-store';
+
+// The save (POST /api/me/visit-questions) runs the real server merge on an
+// in-memory copy of visitRows.
+let server = memoryVisitQuestionsStore();
 
 const stored = [
   { role: 'user', content: 'Is my ferritin low?', created_at: '2026-11-05T09:00:00Z', conversation_id: 'c1' },
@@ -37,16 +43,23 @@ describe('Ask AI: Ask my doctor about this', () => {
     upserts.length = 0;
     deletes.length = 0;
     Element.prototype.scrollTo = vi.fn() as unknown as typeof Element.prototype.scrollTo;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.startsWith('/api/chat/messages')) return json({ messages: stored, hasMore: false });
       if (url.startsWith('/api/me/appointments')) return json({ appointments: [{ id: 42, scheduled_at: '2099-12-02T09:00:00Z' }] });
+      if (url === '/api/me/visit-questions') {
+        const req = parseAppendRequest(JSON.parse(String(init?.body)));
+        const r = req ? await appendVisitQuestions(server.store, 'u1', req) : { ok: false };
+        if (r.ok && req) upserts.push({ appointment_id: req.appointmentId });
+        return json(r);
+      }
       return json({});
     });
   });
 
   it('saves her question to the next visit and carries the unscheduled ones over', async () => {
     visitRows = [{ appointment_id: 'unscheduled', questions: [{ id: 'u', text: 'Earlier question', asked: false }] }];
+    server = memoryVisitQuestionsStore(Object.fromEntries(visitRows.map(r => [r.appointment_id, r.questions])));
     render(
       <MemoryRouter initialEntries={['/dashboard/ai-doctor']}>
         <Routes><Route path="/dashboard/ai-doctor" element={<AIDoctorChat />} /></Routes>
@@ -60,8 +73,10 @@ describe('Ask AI: Ask my doctor about this', () => {
     fireEvent.click(buttons[0]);
     await waitFor(() => expect(upserts).toHaveLength(1));
     expect(upserts[0].appointment_id).toBe('42');
-    expect(JSON.parse(String(upserts[0].questions)).map((q: { text: string }) => q.text)).toEqual(['Earlier question', 'Is my ferritin low?']);
-    await waitFor(() => expect(deletes).toEqual(['visit_questions']));
+    expect(server.list('42')?.map(q => q.text)).toEqual(['Earlier question', 'Is my ferritin low?']);
+    // Moved, not copied: gone from the unscheduled list in the same step.
+    expect(server.list('unscheduled')).toBeNull();
+    expect(deletes).toEqual([]);
     expect(await screen.findByText('In Questions to bring')).toBeInTheDocument();
   });
 });

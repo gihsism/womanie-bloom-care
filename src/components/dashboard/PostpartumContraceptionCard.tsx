@@ -14,7 +14,7 @@ import { FERTILE_FROM_WEEKS, contraceptionQuestions, lamWorks, methodRows, weeks
 // (lib/postpartumContraception.ts: NHS / FSRH). Nothing she ticks here is
 // saved: it only shapes what the card shows right now.
 
-type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'done'; added: number; visit: string | null } | { kind: 'error'; message: string };
+type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'done'; added: number; visit: string | null; full?: number } | { kind: 'error'; message: string };
 
 export default function PostpartumContraceptionCard({ mode }: { mode: string }) {
   const { user } = useAuth();
@@ -48,7 +48,7 @@ export default function PostpartumContraceptionCard({ mode }: { mode: string }) 
   const add = async () => {
     setSave({ kind: 'saving' });
     const r = await addQuestionsToNextVisit(uid, contraceptionQuestions(breastfeeding));
-    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit } : { kind: 'error', message: r.message });
+    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit, full: r.full } : { kind: 'error', message: r.message });
   };
 
   return (
@@ -110,7 +110,7 @@ export default function PostpartumContraceptionCard({ mode }: { mode: string }) 
         {save.kind === 'saving' ? 'Adding…' : 'Add questions for my next visit'}
       </Button>
       <div aria-live="polite">
-        {save.kind === 'done' && <p className="text-xs text-muted-foreground">{addedLine(save.added, save.visit)}</p>}
+        {save.kind === 'done' && <p className="text-xs text-muted-foreground">{addedLine(save.added, save.visit, save.full)}</p>}
         {save.kind === 'error' && <p className="text-xs text-destructive">{save.message}</p>}
       </div>
       <p className="text-[10px] text-muted-foreground">Based on NHS guidance on contraception after birth and the FSRH guideline Contraception After Pregnancy.</p>

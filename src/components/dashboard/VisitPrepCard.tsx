@@ -19,7 +19,8 @@ import type { LifeStage } from './DashboardHeader';
 import { getFriendlyName } from '@/lib/medical-utils';
 import { currentFlagged, flagRank } from '@/lib/labFlags';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
-import { UNSCHEDULED_VISIT_ID, addQuestion, fromSuggestions, parseQuestions, removeQuestion, toggleAsked, unaskedFromEarlierVisits, visitDaysAway, type VisitQuestion } from '@/lib/visitQuestions';
+import { appendToVisitList, LIST_FULL, type VisitQuestionOp } from '@/lib/addVisitQuestions';
+import { MAX_QUESTIONS, UNSCHEDULED_VISIT_ID, addQuestion, fromSuggestions, parseQuestions, removeQuestion, toggleAsked, unaskedFromEarlierVisits, visitDaysAway, type VisitQuestion } from '@/lib/visitQuestions';
 
 // Generates a personalised "questions to bring to your doctor"
 // checklist from the user's recent data + mode. Patients
@@ -297,46 +298,68 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
     return [...own, ...out.filter(q => !ownTexts.has(q.text.toLowerCase())).slice(0, 6)];
   }, [flagged, signals, ctx, mode, unscheduled, earlier]);
 
-  // Save (or re-save) the list to the upcoming visit.
+  // Every save goes to the server (POST /api/me/visit-questions), which
+  // applies it to the list as stored: nothing here writes a whole list
+  // back, so a save from another tab or device at the same moment is kept.
+  const SAVE_FAILED_TOAST = { variant: 'destructive' as const, title: 'Could not save', description: 'Check your connection and try again.' };
+
+  // First save of the list to the upcoming visit ("Save for my visit", a
+  // tick or her own question on the suggestions). Created on the server
+  // together with taking her unscheduled questions off that list (only
+  // those now on the visit's list, so one added from another tab meanwhile
+  // stays). If another tab saved this visit's list first, this one is
+  // merged into it, and the copied questions still leave the unscheduled list.
   const store = async (next: VisitQuestion[]) => {
-    if (!user || !upcomingApt) return;
-    const prev = saved;
+    if (!user || !upcomingApt || saved !== null) return;
     setSaved(next);
     setSaving(true);
-    const { error } = await db.from('visit_questions').upsert(
-      { user_id: user.id, appointment_id: String(upcomingApt.id), questions: JSON.stringify(next), updated_at: new Date().toISOString() },
-      { onConflict: 'user_id,appointment_id' },
-    );
+    const moveIds = unscheduled.map(q => q.id);
+    const r = await appendToVisitList({ appointmentId: String(upcomingApt.id), items: next, seed: next, saveSeed: true, moveIds, sameId: 'skip' });
     setSaving(false);
-    if (error) {
-      setSaved(prev);
-      toast({ variant: 'destructive', title: 'Could not save', description: 'Check your connection and try again.' });
+    if (!r) {
+      setSaved(null);
+      toast(SAVE_FAILED_TOAST);
       return;
     }
-    // First save to this visit carried the unscheduled questions over: clear that list.
-    if (prev === null && unscheduled.length > 0) {
-      const { error: delErr } = await db.from('visit_questions').delete()
-        .eq('user_id', user.id).eq('appointment_id', UNSCHEDULED_VISIT_ID);
-      if (!delErr) setUnscheduled([]);
-    }
+    setSaved(r.list);
+    const ids = new Set(r.list.map(q => q.id));
+    const texts = new Set(r.list.map(q => q.text.toLowerCase()));
+    setUnscheduled(u => u.filter(q => !(ids.has(q.id) || texts.has(q.text.toLowerCase()))));
+    if (r.full > 0) toast({ title: 'Your list is full', description: LIST_FULL });
   };
 
-  // No visit booked: her own questions go to the "unscheduled" list,
-  // which moves to the visit when she books one and saves.
-  const storeUnscheduled = async (next: VisitQuestion[]) => {
-    if (!user) return;
-    const prev = unscheduled;
-    setUnscheduled(next);
+  // A change to a list that is already saved (the visit's or the
+  // unscheduled one): her own new question, or a tick / untick / remove.
+  const saveChange = async (
+    appointmentId: string,
+    change: { items?: VisitQuestion[]; ops?: VisitQuestionOp[] },
+    optimistic: () => void, rollback: () => void, done: (list: VisitQuestion[] | null) => void,
+  ) => {
+    optimistic();
     setSaving(true);
-    const { error } = await db.from('visit_questions').upsert(
-      { user_id: user.id, appointment_id: UNSCHEDULED_VISIT_ID, questions: JSON.stringify(next), updated_at: new Date().toISOString() },
-      { onConflict: 'user_id,appointment_id' },
-    );
+    const r = await appendToVisitList({ appointmentId, items: change.items ?? [], ops: change.ops });
     setSaving(false);
-    if (error) {
-      setUnscheduled(prev);
-      toast({ variant: 'destructive', title: 'Could not save', description: 'Check your connection and try again.' });
+    if (!r) {
+      rollback();
+      toast(SAVE_FAILED_TOAST);
+      return;
     }
+    done(r.exists ? r.list : null);
+    if (r.full > 0) toast({ title: 'Your list is full', description: LIST_FULL });
+  };
+  const visitChange = (ops: VisitQuestionOp[]) => {
+    if (!upcomingApt || saved === null) return;
+    const prev = saved;
+    const local = ops.reduce((l, o) => (o.op === 'remove' ? removeQuestion(l, o.id) : toggleAsked(l, o.id)), prev);
+    void saveChange(String(upcomingApt.id), { ops }, () => setSaved(local), () => setSaved(prev), l => setSaved(l));
+  };
+  // No visit booked: her own questions are on the "unscheduled" list,
+  // which moves to the visit when she books one and saves.
+  const unscheduledChange = (ops: VisitQuestionOp[]) => {
+    const prev = unscheduled;
+    const local = ops.reduce((l, o) => (o.op === 'remove' ? removeQuestion(l, o.id) : l), prev);
+    void saveChange(UNSCHEDULED_VISIT_ID, { ops }, () => setUnscheduled(local), () => setUnscheduled(prev),
+      l => setUnscheduled((l ?? []).filter(q => !q.asked)));
   };
 
   const unshare = async () => {
@@ -357,23 +380,33 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
   const earlierIds = new Set(earlier.map(q => q.id));
 
   const addOwn = () => {
+    if (!user) return;
     if (!upcomingApt && visitsFailed) {
       toast({ variant: 'destructive', title: 'Could not save', description: 'Check your connection and try again.' });
       return;
     }
     if (!upcomingApt) {
       // Duplicate check against everything on the card, then saved to her own list.
-      if (addQuestion(list, draft) === list) return;
+      if (addQuestion(list, draft) === list) return fullNotice(list);
       const next = addQuestion(unscheduled, draft);
-      if (next === unscheduled) return;
+      if (next === unscheduled) return fullNotice(unscheduled);
+      const prev = unscheduled;
       setDraft('');
-      void storeUnscheduled(next);
+      void saveChange(UNSCHEDULED_VISIT_ID, { items: [next[next.length - 1]] },
+        () => setUnscheduled(next), () => setUnscheduled(prev), l => setUnscheduled((l ?? []).filter(q => !q.asked)));
       return;
     }
     const next = addQuestion(list, draft);
-    if (next === list) return;
+    if (next === list) return fullNotice(list);
     setDraft('');
-    void store(next);
+    if (!isSaved) { void store(next); return; }
+    const prev = saved;
+    void saveChange(String(upcomingApt.id), { items: [next[next.length - 1]] },
+      () => setSaved(next), () => setSaved(prev), l => setSaved(l));
+  };
+  // Nothing added because the list has no room: say so (a duplicate stays silent).
+  const fullNotice = (l: VisitQuestion[]) => {
+    if (draft.trim() && l.length >= MAX_QUESTIONS) toast({ title: 'Your list is full', description: LIST_FULL });
   };
 
   if (!loaded) return null;
@@ -437,7 +470,7 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
               <button
                 type="button"
                 className={`relative before:absolute before:-inset-[14px] before:content-[''] flex-shrink-0 mt-0.5 h-4 w-4 rounded border ${isChecked ? 'bg-primary border-primary' : 'border-border'} flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
-                onClick={() => (isSaved ? void store(toggleAsked(saved, q.id)) : persistChecked({ ...checked, [q.id]: !isChecked }))}
+                onClick={() => (isSaved ? visitChange([{ op: q.asked ? 'untick' : 'tick', id: q.id }]) : persistChecked({ ...checked, [q.id]: !isChecked }))}
                 aria-label={isChecked ? 'Mark as not asked' : 'Mark as asked'}
               >
                 {isChecked && <Check className="h-3 w-3 text-primary-foreground" />}
@@ -460,7 +493,7 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
                 <button
                   type="button"
                   className="tap-target flex-shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  onClick={() => void (isSaved ? store(removeQuestion(saved, q.id)) : storeUnscheduled(removeQuestion(unscheduled, q.id)))}
+                  onClick={() => (isSaved ? visitChange([{ op: 'remove', id: q.id }]) : unscheduledChange([{ op: 'remove', id: q.id }]))}
                   aria-label={`Remove question: ${q.text}`}
                 >
                   <X className="h-3.5 w-3.5" />

@@ -54,8 +54,7 @@ import { parseChatMeta, type ChatMeta } from '@/lib/chatMeta';
 import { flushPendingFeedback, newAnswerKey, readFeedback, saveFeedback, type FeedbackReason } from '@/lib/chatFeedback';
 import { AnswerFeedback, FollowUpChips, RecordChips } from '@/components/chat/AnswerExtras';
 import { chatToMarkdown, questionFromAnswer } from '@/lib/chatExport';
-import { addQuestion } from '@/lib/visitQuestions';
-import { addQuestionsToNextVisit } from '@/lib/addVisitQuestions';
+import { addQuestionsToNextVisit, LIST_FULL } from '@/lib/addVisitQuestions';
 import { currentFlagged, latestPerTest } from '@/lib/labFlags';
 import { chatErrorText, type ChatErrorKind, type ChatErrorState } from '@/lib/chatErrors';
 import { citedSources, linkCitations, splitSourcesFooter, stripSourcesFooter, stripUnknownCitations, type ChatSource } from '@/lib/research-sources';
@@ -903,13 +902,16 @@ export default function AIDoctorChat() {
       // One shared path (lib/addVisitQuestions): the visit the Visits card
       // shows (her doctor there sees it), her earlier questions carried
       // over, and nothing saved when her visits could not be read.
-      const r = await addQuestionsToNextVisit(user.id, [text], (existing, [t]) => {
-        const list = addQuestion(existing, t);
-        return { list, added: list === existing ? 0 : 1 };
-      });
+      const r = await addQuestionsToNextVisit(user.id, [text]);
       if (!r.ok) throw new Error(r.message);
       const added = r.added > 0;
       const where = r.visit ? `your visit on ${r.visit}` : 'your next visit';
+      if (!added && r.full) {
+        // Not saved: her list has no room. Not "already on your list".
+        setAskedIdx(a => { const { [idx]: _gone, ...rest } = a; return rest; });
+        toast({ variant: 'destructive', title: 'Your list is full', description: LIST_FULL });
+        return;
+      }
       setAskedIdx(a => ({ ...a, [idx]: 'saved' }));
       toast({
         title: added ? 'Added to Questions to bring' : 'Already on your list',
