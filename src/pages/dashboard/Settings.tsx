@@ -555,7 +555,7 @@ const Settings = () => {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <User className="h-5 w-5" />
+              <User aria-hidden="true" className="h-5 w-5" />
               Account
             </CardTitle>
             <CardDescription>
@@ -573,12 +573,13 @@ const Settings = () => {
                   placeholder="What should we call you?"
                   maxLength={80}
                   autoComplete="given-name"
+                  aria-describedby="profile-name-hint"
                 />
                 <Button type="submit" variant="outline" disabled={savingName || !nameInput.trim() || nameInput.trim() === savedName}>
                   {savingName ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : 'Save name'}
                 </Button>
               </div>
-              <p className="text-[11px] text-muted-foreground">Used in your Home greeting and by Ask AI.</p>
+              <p id="profile-name-hint" className="text-[0.6875rem] text-muted-foreground">Used in your Home greeting and by Ask AI.</p>
             </form>
             <Separator />
             <div className="flex items-center justify-between">
@@ -604,7 +605,7 @@ const Settings = () => {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <User className="h-5 w-5" />
+              <User aria-hidden="true" className="h-5 w-5" />
               Personal info
             </CardTitle>
             <CardDescription>
@@ -634,7 +635,7 @@ const Settings = () => {
                   <p id="dob-error" role="alert" className="text-sm text-destructive">Your date of birth cannot be in the future.</p>
                 )}
                 {dobDraft === null && ageFromDob(basicInfo.dateOfBirth) !== null && (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[0.6875rem] text-muted-foreground">
                     Age {ageFromDob(basicInfo.dateOfBirth)}
                   </p>
                 )}
@@ -706,7 +707,7 @@ const Settings = () => {
                 />
               </div>
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[0.6875rem] text-muted-foreground">
               These fields autosave as you change them.
             </p>
           </CardContent>
@@ -811,6 +812,7 @@ const Settings = () => {
                     autoComplete="new-password"
                     minLength={8}
                     required
+                    aria-describedby="new-password-hint"
                   />
                   {newPassword ? (
                     (() => {
@@ -827,7 +829,7 @@ const Settings = () => {
                               />
                             ))}
                           </div>
-                          <p className="text-[11px] flex items-center justify-between" role="status">
+                          <p id="new-password-hint" className="text-[0.6875rem] flex items-center justify-between" role="status">
                             <span className="font-medium">{s.label}</span>
                             <span className="text-muted-foreground">{s.hint}</span>
                           </p>
@@ -835,7 +837,7 @@ const Settings = () => {
                       );
                     })()
                   ) : (
-                    <p className="text-[11px] text-muted-foreground">At least 8 characters.</p>
+                    <p id="new-password-hint" className="text-[0.6875rem] text-muted-foreground">At least 8 characters.</p>
                   )}
                 </div>
                 <div className="space-y-1.5">
@@ -852,18 +854,18 @@ const Settings = () => {
                 <button
                   type="button"
                   onClick={() => setShowPasswords(!showPasswords)}
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                  className="tap-target flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  {showPasswords ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {showPasswords ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
                   {showPasswords ? 'Hide passwords' : 'Show passwords'}
                 </button>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[0.6875rem] text-muted-foreground">
                   Changing your password signs out every other device.
                 </p>
                 <div className="flex gap-2">
                   <Button type="submit" disabled={changingPassword} className="flex-1">
                     {changingPassword ? (
-                      <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Updating…</>
+                      <><Loader2 aria-hidden="true" className="h-4 w-4 mr-2 animate-spin" />Updating…</>
                     ) : (
                       'Update password'
                     )}
@@ -897,7 +899,7 @@ const Settings = () => {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Shield className="h-5 w-5" />
+              <Shield aria-hidden="true" className="h-5 w-5" />
               Privacy & security
             </CardTitle>
             <CardDescription>
@@ -915,23 +917,23 @@ const Settings = () => {
               disabled={exporting}
             >
               {exporting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
               ) : (
-                <Download className="h-4 w-4" />
+                <Download aria-hidden="true" className="h-4 w-4" />
               )}
               Download my data
             </Button>
             <Button
               variant="ghost"
               size="sm"
-              className="w-full gap-2"
+              className="tap-target w-full gap-2"
               onClick={() => handleDownloadData('summary')}
               disabled={exporting}
             >
-              <FileText className="h-4 w-4" />
+              <FileText aria-hidden="true" className="h-4 w-4" />
               Readable summary
             </Button>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[0.6875rem] text-muted-foreground">
               "Download my data" saves everything Womanie stores about you as one JSON file another app can read: profile, documents (each with a link that downloads the file while you are signed in), results, cycle and daily logs, medicines, pregnancy, baby and IVF records, visits and questions, chats, reminders, calendar sync settings and other settings. "Readable summary" saves the same data as a page you can open in any browser or print.
             </p>
             <Separator />
@@ -942,13 +944,13 @@ const Settings = () => {
               disabled={normalizing}
             >
               {normalizing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
               ) : (
-                <Wand2 className="h-4 w-4" />
+                <Wand2 aria-hidden="true" className="h-4 w-4" />
               )}
               Clean up test names + units
             </Button>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[0.6875rem] text-muted-foreground">
               Renames any inconsistently-extracted test titles and unit notations in your existing data (e.g. "Hb" → "Hemoglobin", "mcg/L" → "μg/L") so trends and history connect properly. New uploads are normalized automatically.
             </p>
             <Separator />
@@ -959,13 +961,13 @@ const Settings = () => {
               disabled={deleting}
             >
               {deleting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
               ) : (
-                <Trash2 className="h-4 w-4" />
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
               )}
               Delete my account
             </Button>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[0.6875rem] text-muted-foreground">
               Permanently erases your profile, every uploaded document, all analyses, cycle + daily logs, chat history, and doctor connections. This cannot be undone. Consider downloading your data first.
             </p>
           </CardContent>

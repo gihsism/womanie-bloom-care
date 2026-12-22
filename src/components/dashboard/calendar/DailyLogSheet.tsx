@@ -109,7 +109,9 @@ const DailyLogSheet = ({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="h-[80vh] rounded-t-3xl">
+      {/* Column layout: at 200% text the header grows and the list below
+          still scrolls to its end (it was 80vh - 120px and cut off). */}
+      <SheetContent side="bottom" className="h-[80vh] rounded-t-3xl flex flex-col">
         <SheetHeader className="pb-4">
           <SheetTitle className="flex items-center gap-2">
             <span className="text-xl">{format(date, 'EEEE d MMM')}</span>
@@ -119,12 +121,12 @@ const DailyLogSheet = ({
           </SheetDescription>
         </SheetHeader>
 
-        <ScrollArea className="h-[calc(80vh-120px)] pr-4">
+        <ScrollArea className="flex-1 min-h-0 pr-4">
           <div className="space-y-6 pb-8">
             {/* Symptoms Section */}
             <section className="space-y-3">
               <h3 className="font-semibold text-sm flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-destructive" />
+                <AlertCircle aria-hidden="true" className="h-4 w-4 text-destructive" />
                 Symptoms
               </h3>
               <div className="grid grid-cols-4 gap-2">
@@ -155,7 +157,7 @@ const DailyLogSheet = ({
             {/* Mood Section */}
             <section id="daily-log-mood" className="space-y-3">
               <h3 className="font-semibold text-sm flex items-center gap-2">
-                <Smile className="h-4 w-4 text-yellow-500" />
+                <Smile aria-hidden="true" className="h-4 w-4 text-yellow-500" />
                 Mood
               </h3>
               <div className="grid grid-cols-3 gap-2">
@@ -186,7 +188,7 @@ const DailyLogSheet = ({
             {/* Intimacy Section */}
             <section id="daily-log-intimacy" className="space-y-3">
               <h3 className="font-semibold text-sm flex items-center gap-2">
-                <Heart className="h-4 w-4 text-pink-500" />
+                <Heart aria-hidden="true" className="h-4 w-4 text-pink-500" />
                 Intimacy
               </h3>
               
@@ -198,7 +200,7 @@ const DailyLogSheet = ({
                       className="flex items-center justify-between p-3 bg-pink-500/10 rounded-xl"
                     >
                       <div className="flex items-center gap-2">
-                        <Heart className="h-4 w-4 text-pink-500" />
+                        <Heart aria-hidden="true" className="h-4 w-4 text-pink-500" />
                         <span className="text-sm font-medium">
                           {entry.protected ? 'Protected' : 'Unprotected'}
                         </span>
@@ -209,7 +211,7 @@ const DailyLogSheet = ({
                         onClick={() => removeIntercourse(idx)}
                         className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
                       >
-                        <X className="h-4 w-4" />
+                        <X aria-hidden="true" className="h-4 w-4" />
                       </Button>
                     </div>
                   ))}
@@ -239,7 +241,7 @@ const DailyLogSheet = ({
             {/* Discharge Section */}
             <section id="daily-log-discharge" className="space-y-3">
               <h3 className="font-semibold text-sm flex items-center gap-2">
-                <Droplet className="h-4 w-4 text-blue-500" />
+                <Droplet aria-hidden="true" className="h-4 w-4 text-blue-500" />
                 Cervical Mucus
               </h3>
               <div className="grid grid-cols-2 gap-2">
@@ -277,7 +279,7 @@ const DailyLogSheet = ({
             onClick={() => onOpenChange(false)}
             className="w-full h-12 rounded-xl"
           >
-            <Check className="h-4 w-4 mr-2" />
+            <Check aria-hidden="true" className="h-4 w-4 mr-2" />
             Done
           </Button>
         </div>

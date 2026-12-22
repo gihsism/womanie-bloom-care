@@ -66,7 +66,7 @@ export function BottomNav() {
               end={exact}
               className={({ isActive }) =>
                 cn(
-                  "flex h-full flex-col items-center justify-center gap-1 text-[11px] transition-colors",
+                  "flex h-full flex-col items-center justify-center gap-1 text-[0.6875rem] transition-colors",
                   isActive ? "text-primary font-medium" : "text-muted-foreground hover:text-foreground",
                 )
               }

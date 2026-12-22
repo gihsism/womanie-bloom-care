@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { RequiredMark } from '@/components/ui/required-mark';
 import { Label } from '@/components/ui/label';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -49,14 +50,16 @@ const PostpartumForm = () => {
       <Card className="p-6 lg:p-8">
         <div className="space-y-6">
           <div className="space-y-3">
-            <Label>When was your baby born? *</Label>
+            <Label id="pp-birth-label">When was your baby born? <RequiredMark /></Label>
             <Popover open={openPicker === 0} onOpenChange={(o) => setOpenPicker(o ? 0 : null)}>
               <PopoverTrigger asChild>
                 <Button
+                    id="pp-birth-date"
+                    aria-labelledby="pp-birth-label pp-birth-date"
                   variant="outline"
                   className={cn('w-full justify-start text-left font-normal', !birthDate && 'text-muted-foreground')}
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  <CalendarIcon aria-hidden="true" className="mr-2 h-4 w-4" />
                   {birthDate ? format(birthDate, DATE_FMT) : <span>Pick a date</span>}
                 </Button>
               </PopoverTrigger>

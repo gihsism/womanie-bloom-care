@@ -62,7 +62,7 @@ const DayActionSheet = ({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="h-auto max-h-[80vh] rounded-t-3xl">
+      <SheetContent side="bottom" className="h-auto max-h-[80vh] overflow-y-auto rounded-t-3xl" aria-describedby={undefined}>
         <SheetHeader className="pb-4">
           <SheetTitle className="text-center">
             {format(date, WEEKDAY_DAY_MONTH_FMT)}
@@ -79,6 +79,7 @@ const DayActionSheet = ({
                 open period (again a cycle after it began: she forgot to end it) */}
             {!isPeriodDay && canStartPeriodOn(format(dateStart, 'yyyy-MM-dd'), hasActivePeriod ? activePeriodStartDate : null) && (
               <button
+                type="button"
                 onClick={() => {
                   onStartPeriod();
                   onOpenChange(false);
@@ -92,7 +93,7 @@ const DayActionSheet = ({
               >
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Droplet className="h-5 w-5 text-primary" />
+                    <Droplet aria-hidden="true" className="h-5 w-5 text-primary" />
                   </div>
                   <div className="text-left">
                     <div className="font-medium">My period started</div>
@@ -107,6 +108,7 @@ const DayActionSheet = ({
             {/* If it's a period day, allow removal */}
             {isPeriodDay && (
               <button
+                type="button"
                 onClick={() => {
                   onRemovePeriodDay();
                   onOpenChange(false);
@@ -115,7 +117,7 @@ const DayActionSheet = ({
               >
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center">
-                    <Droplet className="h-5 w-5 text-primary-foreground fill-current" />
+                    <Droplet aria-hidden="true" className="h-5 w-5 text-primary-foreground fill-current" />
                   </div>
                   <div className="text-left">
                     <div className="font-medium">Period day</div>
@@ -130,7 +132,7 @@ const DayActionSheet = ({
               <div className="w-full p-4 rounded-xl border border-primary/20 bg-primary/5 space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                    <Droplet className="h-5 w-5 text-primary animate-pulse" />
+                    <Droplet aria-hidden="true" className="h-5 w-5 text-primary animate-pulse" />
                   </div>
                   <div className="text-left flex-1">
                     <div className="font-medium text-sm">Period is active</div>
@@ -147,13 +149,13 @@ const DayActionSheet = ({
                     <Button
                       size="sm"
                       variant="default"
-                      className="text-xs gap-1.5"
+                      className="tap-target text-xs gap-1.5"
                       onClick={() => {
                         onEndPeriod!(format(date, 'yyyy-MM-dd'));
                         onOpenChange(false);
                       }}
                     >
-                      <Check className="h-3.5 w-3.5" />
+                      <Check aria-hidden="true" className="h-3.5 w-3.5" />
                       {isToday
                         ? 'Ended today'
                         : isYesterday
@@ -167,6 +169,7 @@ const DayActionSheet = ({
 
             {/* Ovulation toggle */}
             <button
+              type="button"
               onClick={() => {
                 onMarkOvulation();
                 onOpenChange(false);
@@ -185,7 +188,7 @@ const DayActionSheet = ({
                   "w-10 h-10 rounded-full flex items-center justify-center",
                   isOvulationDay ? "bg-secondary" : "bg-muted"
                 )}>
-                  <Sparkles className={cn(
+                  <Sparkles aria-hidden="true" className={cn(
                     "h-5 w-5",
                     isOvulationDay ? "text-secondary-foreground" : "text-muted-foreground"
                   )} />
@@ -206,27 +209,27 @@ const DayActionSheet = ({
           <div className="space-y-2">
             <h3 className="text-sm font-medium text-muted-foreground px-1">Log for this day</h3>
             <div className="grid grid-cols-4 gap-2">
-              <button onClick={onLogSymptoms} className="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-muted/50 transition-colors">
+              <button type="button" onClick={onLogSymptoms} className="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-muted/50 transition-colors">
                 <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">
-                  <AlertCircle className="h-5 w-5 text-destructive" />
+                  <AlertCircle aria-hidden="true" className="h-5 w-5 text-destructive" />
                 </div>
                 <span className="text-xs text-muted-foreground">Symptoms</span>
               </button>
-              <button onClick={onLogMood} className="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-muted/50 transition-colors">
+              <button type="button" onClick={onLogMood} className="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-muted/50 transition-colors">
                 <div className="w-10 h-10 rounded-full bg-yellow-500/10 flex items-center justify-center">
-                  <Smile className="h-5 w-5 text-yellow-600" />
+                  <Smile aria-hidden="true" className="h-5 w-5 text-yellow-600" />
                 </div>
                 <span className="text-xs text-muted-foreground">Mood</span>
               </button>
-              <button onClick={onLogIntimacy} className="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-muted/50 transition-colors">
+              <button type="button" onClick={onLogIntimacy} className="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-muted/50 transition-colors">
                 <div className="w-10 h-10 rounded-full bg-pink-500/10 flex items-center justify-center">
-                  <Heart className="h-5 w-5 text-pink-500" />
+                  <Heart aria-hidden="true" className="h-5 w-5 text-pink-500" />
                 </div>
                 <span className="text-xs text-muted-foreground">Intimacy</span>
               </button>
-              <button onClick={onLogDischarge} className="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-muted/50 transition-colors">
+              <button type="button" onClick={onLogDischarge} className="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-muted/50 transition-colors">
                 <div className="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center">
-                  <Droplet className="h-5 w-5 text-secondary" />
+                  <Droplet aria-hidden="true" className="h-5 w-5 text-secondary" />
                 </div>
                 <span className="text-xs text-muted-foreground">Discharge</span>
               </button>

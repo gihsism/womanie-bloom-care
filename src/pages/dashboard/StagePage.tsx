@@ -96,7 +96,8 @@ export default function StagePage() {
   }
   if (loading || !mode) {
     return (
-      <div className="min-h-screen bg-background px-4 py-6 space-y-4">
+      <div className="min-h-screen bg-background px-4 py-6 space-y-4" aria-busy="true">
+        <p className="sr-only" role="status">Loading…</p>
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-64 w-full rounded-xl" />
       </div>
@@ -114,7 +115,7 @@ export default function StagePage() {
         <Link to="/dashboard" aria-label="Back to Home" className="tap-target flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </Link>
-        <h1 className="font-display text-[24px] font-normal leading-tight">{stageLabel(mode)}</h1>
+        <h1 className="font-display text-[1.5rem] font-normal leading-tight">{stageLabel(mode)}</h1>
       </header>
 
       <main className="w-full max-w-3xl mx-auto px-4 py-6">

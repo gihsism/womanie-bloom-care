@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { onHealthDataChange } from '@/lib/data-events';
 import { format, parseISO } from 'date-fns';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
@@ -112,7 +112,6 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [confirm, confirmDialog] = useConfirm();
-  const navigate = useNavigate();
   const ctx = useUserHealthContext();
 
   const [flagged, setFlagged] = useState<FlaggedRow[]>([]);
@@ -425,8 +424,8 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
         maxLength={300}
         className="h-8 text-xs"
       />
-      <Button type="submit" size="sm" variant="outline" className="h-8 gap-1" disabled={!draft.trim() || saving}>
-        <Plus className="h-3.5 w-3.5" /> Add
+      <Button type="submit" size="sm" variant="outline" className="tap-target h-8 gap-1" disabled={!draft.trim() || saving}>
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add
       </Button>
     </form>
   );
@@ -447,15 +446,16 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
     <Card className="p-4">
     {confirmDialog}
       <div className="flex items-center gap-2 mb-2">
-        <ClipboardCheck className="h-4 w-4 text-primary" />
+        <ClipboardCheck className="h-4 w-4 text-primary" aria-hidden="true" />
         <h3 className="text-sm font-semibold">Questions for your next visit</h3>
-        <Badge variant="outline" className="text-[10px] ml-auto">
-          {totalChecked}/{list.length}
+        <Badge variant="outline" className="text-[0.625rem] ml-auto">
+          <span aria-hidden="true">{totalChecked}/{list.length}</span>
+          <span className="sr-only">{totalChecked} of {list.length} asked</span>
         </Badge>
       </div>
 
       {upcomingApt && (
-        <p className="text-[11px] text-muted-foreground mb-3">
+        <p className="text-[0.6875rem] text-muted-foreground mb-3">
           Next visit: {format(parseISO(upcomingApt.scheduled_at), `${WEEKDAY_DAY_MONTH_FMT}, HH:mm`)}
           {upcomingApt.doctor_name && ` with ${upcomingApt.doctor_name}`}
           {' '}({visitDaysAway(parseISO(upcomingApt.scheduled_at))})
@@ -467,28 +467,32 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
           const isChecked = q.asked;
           return (
             <li key={q.id} className="flex items-start gap-2">
+              {/* A checkbox named by its question (was "Mark as asked" on
+                  every row, with the state only in the wording). */}
               <button
                 type="button"
+                role="checkbox"
+                aria-checked={isChecked}
                 className={`relative before:absolute before:-inset-[14px] before:content-[''] flex-shrink-0 mt-0.5 h-4 w-4 rounded border ${isChecked ? 'bg-primary border-primary' : 'border-border'} flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
                 onClick={() => (isSaved ? visitChange([{ op: q.asked ? 'untick' : 'tick', id: q.id }]) : persistChecked({ ...checked, [q.id]: !isChecked }))}
-                aria-label={isChecked ? 'Mark as not asked' : 'Mark as asked'}
+                aria-label={`Asked: ${q.text}`}
               >
-                {isChecked && <Check className="h-3 w-3 text-primary-foreground" />}
+                {isChecked && <Check className="h-3 w-3 text-primary-foreground" aria-hidden="true" />}
               </button>
               <p className={`text-xs leading-snug flex-1 ${isChecked ? 'line-through text-muted-foreground' : ''}`}>
                 {q.text}
                 {!isSaved && earlierIds.has(q.id) && !ownIds.has(q.id) && (
-                  <span className="block text-[10px] text-muted-foreground no-underline">Not asked last time</span>
+                  <span className="block text-[0.625rem] text-muted-foreground no-underline">Not asked last time</span>
                 )}
               </p>
-              <button
-                type="button"
-                className="tap-target text-[10px] text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1 py-0.5 flex-shrink-0"
-                onClick={() => navigate(`/dashboard/ai-doctor?q=${encodeURIComponent(q.text)}`)}
+              <Link
+                to={`/dashboard/ai-doctor?q=${encodeURIComponent(q.text)}`}
+                className="tap-target text-[0.625rem] text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1 py-0.5 flex-shrink-0"
+                aria-label={`Ask AI: ${q.text}`}
                 title="Ask the AI assistant first"
               >
                 Ask AI
-              </button>
+              </Link>
               {(isSaved || (!upcomingApt && ownIds.has(q.id))) && (
                 <button
                   type="button"
@@ -496,7 +500,7 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
                   onClick={() => (isSaved ? visitChange([{ op: 'remove', id: q.id }]) : unscheduledChange([{ op: 'remove', id: q.id }]))}
                   aria-label={`Remove question: ${q.text}`}
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </li>
@@ -507,7 +511,7 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
       {tableOk && !upcomingApt && (
         <div className="mb-3 space-y-2">
           {addForm}
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[0.6875rem] text-muted-foreground">
             {unscheduled.length > 0
               ? 'Your own questions are saved to your account. When you book a visit, you can save this list to it and your doctor will see it.'
               : 'Questions you add are saved to your account, ready for your next visit.'}
@@ -519,42 +523,46 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
         <div className="mb-3 space-y-2">
           {addForm}
           {isSaved ? (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[0.6875rem] text-muted-foreground">
               Saved to your visit on {format(parseISO(upcomingApt.scheduled_at), WEEKDAY_DAY_MONTH_FMT)}. Your doctor can see this list.{' '}
-              <button type="button" className="underline hover:text-foreground" onClick={unshare}>Remove from visit</button>
+              <button type="button" className="tap-target underline hover:text-foreground" onClick={unshare}>Remove from visit</button>
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="outline" className="gap-1.5" disabled={saving} onClick={() => void store(list)}>
-                <ClipboardCheck className="h-3.5 w-3.5" />
+              <Button size="sm" variant="outline" className="tap-target gap-1.5" disabled={saving} onClick={() => void store(list)}>
+                <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Save for my visit
               </Button>
-              <p className="text-[11px] text-muted-foreground">Your doctor will see the saved list before the visit.</p>
+              <p className="text-[0.6875rem] text-muted-foreground">Your doctor will see the saved list before the visit.</p>
             </div>
           )}
         </div>
       )}
 
       <div className="flex gap-2">
-        <Button size="sm" variant="outline" onClick={handleCopy} className="gap-1.5">
-          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+        <Button size="sm" variant="outline" onClick={handleCopy} className="tap-target gap-1.5">
+          {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
           {copied ? 'Copied' : 'Copy all'}
         </Button>
         {upcomingApt ? (
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => navigate(`/dashboard/appointments/${upcomingApt.id}/prep`)}>
-            <ExternalLink className="h-3.5 w-3.5" />
-            Prep sheet
+          <Button size="sm" variant="ghost" className="tap-target gap-1.5" asChild>
+            <Link to={`/dashboard/appointments/${upcomingApt.id}/prep`}>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              Prep sheet
+            </Link>
           </Button>
         ) : (
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => navigate('/dashboard/health-record/print')}>
-            <ExternalLink className="h-3.5 w-3.5" />
-            Print full record
+          <Button size="sm" variant="ghost" className="tap-target gap-1.5" asChild>
+            <Link to="/dashboard/health-record/print">
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              Print full record
+            </Link>
           </Button>
         )}
       </div>
 
       {allChecked && (
-        <p className="text-[11px] text-primary mt-3">
+        <p className="text-[0.6875rem] text-primary mt-3" role="status">
           All questions asked — great visit prep!
         </p>
       )}

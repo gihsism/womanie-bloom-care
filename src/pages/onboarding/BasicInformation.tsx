@@ -5,6 +5,7 @@ import { Calendar as CalendarIcon, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RequiredMark } from '@/components/ui/required-mark';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -71,7 +72,7 @@ const BasicInformation = () => {
           className="tap-target flex items-center gap-2 text-foreground hover:text-primary"
           aria-label="Go back"
         >
-          <ArrowLeft className="h-5 w-5" />
+          <ArrowLeft aria-hidden="true" className="h-5 w-5" />
           <span className="text-sm">Back</span>
         </button>
         <a href="/" onClick={(e) => { e.preventDefault(); window.location.href = '/'; }} className="tap-target text-xl font-bold text-primary hover:opacity-80 transition-opacity">
@@ -94,17 +95,19 @@ const BasicInformation = () => {
           <div className="space-y-6">
             {/* Date of Birth */}
             <div className="space-y-2">
-              <Label htmlFor="dob">Date of Birth *</Label>
+              {/* No single field to point at: the label names the group of
+                  year / month / day (it pointed at a missing id="dob"). */}
+              <Label id="dob-label">Date of Birth <RequiredMark /></Label>
               
               {/* Dropdown selectors for Year and Month */}
-              <div className="flex gap-2">
+              <div className="flex gap-2" role="group" aria-labelledby="dob-label" aria-describedby={dobInFuture(dateOfBirth) ? 'dob-error' : undefined}>
                 <Select 
                   value={dateOfBirth ? dateOfBirth.getFullYear().toString() : ''} 
                   onValueChange={(year) => {
                     setDateOfBirth(withDobPart(dateOfBirth, 'year', parseInt(year)));
                   }}
                 >
-                  <SelectTrigger aria-label="Birth year" className="flex-1">
+                  <SelectTrigger aria-label="Birth year" aria-required="true" aria-invalid={dobInFuture(dateOfBirth) || undefined} className="flex-1">
                     <SelectValue placeholder="Year" />
                   </SelectTrigger>
                   <SelectContent>
@@ -120,7 +123,7 @@ const BasicInformation = () => {
                     setDateOfBirth(withDobPart(dateOfBirth, 'month', parseInt(month)));
                   }}
                 >
-                  <SelectTrigger aria-label="Birth month" className="flex-1">
+                  <SelectTrigger aria-label="Birth month" aria-required="true" className="flex-1">
                     <SelectValue placeholder="Month" />
                   </SelectTrigger>
                   <SelectContent>
@@ -131,6 +134,8 @@ const BasicInformation = () => {
                 </Select>
 
                 <Input aria-label="Birth day"
+                  aria-required="true"
+                  inputMode="numeric"
                   type="number"
                   placeholder="Day"
                   min="1"
@@ -154,13 +159,15 @@ const BasicInformation = () => {
               <Popover open={openPicker === 0} onOpenChange={(o) => setOpenPicker(o ? 0 : null)}>
                 <PopoverTrigger asChild>
                   <Button
+                    id="dob-picker"
+                    aria-labelledby="dob-label dob-picker"
                     variant="outline"
                     className={cn(
                       'w-full justify-start text-left font-normal',
                       !dateOfBirth && 'text-muted-foreground'
                     )}
                   >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    <CalendarIcon aria-hidden="true" className="mr-2 h-4 w-4" />
                     {dateOfBirth ? format(dateOfBirth, DATE_FMT) : <span>Or pick from calendar</span>}
                   </Button>
                 </PopoverTrigger>
@@ -179,17 +186,18 @@ const BasicInformation = () => {
                 </PopoverContent>
               </Popover>
               {dobInFuture(dateOfBirth) && (
-                <p role="alert" className="text-sm text-destructive">Your date of birth cannot be in the future.</p>
+                <p id="dob-error" role="alert" className="text-sm text-destructive">Your date of birth cannot be in the future.</p>
               )}
             </div>
 
             {/* Height */}
             <div className="space-y-2">
-              <Label htmlFor="height">Height *</Label>
+              <Label htmlFor="height">Height <RequiredMark /></Label>
               <div className="flex gap-2">
                 {heightUnit === 'cm' ? (
                   <Input
                     id="height"
+                    required
                     type="number"
                     placeholder="170"
                     value={height}
@@ -199,6 +207,8 @@ const BasicInformation = () => {
                 ) : (
                   <>
                     <Input aria-label="Height (feet)"
+                      id="height"
+                      required
                       type="number"
                       placeholder="5"
                       value={heightFeet}
@@ -228,10 +238,11 @@ const BasicInformation = () => {
 
             {/* Weight */}
             <div className="space-y-2">
-              <Label htmlFor="weight">Weight *</Label>
+              <Label htmlFor="weight">Weight <RequiredMark /></Label>
               <div className="flex gap-2">
                 <Input
                   id="weight"
+                  required
                   type="number"
                   placeholder={weightUnit === 'kg' ? '65' : '143'}
                   value={weight}
@@ -283,8 +294,9 @@ const BasicInformation = () => {
               Continue
             </Button>
             <button
+              type="button"
               onClick={handleSkip}
-              className="w-full text-sm text-muted-foreground hover:text-primary transition-colors"
+              className="tap-target w-full text-sm text-muted-foreground hover:text-primary transition-colors"
             >
               Skip for now
             </button>

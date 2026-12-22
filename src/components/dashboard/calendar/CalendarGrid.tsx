@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { calendarDayLabel } from '@/lib/calendarDayLabel';
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, startOfWeek, endOfWeek, addDays, parseISO, differenceInDays } from 'date-fns';
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, startOfWeek, endOfWeek, addDays, addMonths, parseISO, differenceInDays } from 'date-fns';
 import { Droplet, Sparkles, Heart, CloudRain } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CyclePrediction, PeriodRecord } from '@/hooks/useCyclePrediction';
@@ -16,6 +16,8 @@ interface CalendarGridProps {
   currentMonth: Date;
   selectedDate: Date | null;
   onSelectDate: (date: Date) => void;
+  /** PageUp / PageDown on a day: show the previous / next month. */
+  onShiftMonth?: (delta: -1 | 1) => void;
   lastPeriodStart: Date;
   cycleLength: number;
   periodLength: number;
@@ -33,6 +35,7 @@ const CalendarGrid = ({
   currentMonth,
   selectedDate,
   onSelectDate,
+  onShiftMonth,
   selectedMode,
   daySignals,
   periodDays = new Set(),
@@ -222,40 +225,92 @@ const CalendarGrid = ({
     return { type: 'regular' as const, bgClass: 'bg-transparent', textClass: 'text-foreground', dashed: false, active: false };
   };
 
-  const weekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const weekDays: Array<[string, string]> = [['S', 'Sunday'], ['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday'], ['S', 'Saturday']];
+
+  // Keyboard (A11Y 2026-12-22): the month is one grid with one Tab stop;
+  // the arrow keys move a day / a week, Home / End go to the start / end of
+  // the week. The stop sits on the selected day, else today, else the 1st.
+  const dayKeys = calendarDays.map(d => format(d, 'yyyy-MM-dd'));
+  const monthKeyPrefix = format(currentMonth, 'yyyy-MM');
+  const pickDefault = () => {
+    const sel = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null;
+    if (sel && sel.startsWith(monthKeyPrefix)) return sel;
+    const t = format(today, 'yyyy-MM-dd');
+    if (t.startsWith(monthKeyPrefix)) return t;
+    return `${monthKeyPrefix}-01`;
+  };
+  const [focusKey, setFocusKey] = useState<string>(pickDefault);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const moveFocus = useRef(false);
+  // A new month (or a new selection) moves the Tab stop with it.
+  const selectedKey = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null;
+  useEffect(() => {
+    if (!focusKey.startsWith(monthKeyPrefix)) setFocusKey(pickDefault());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monthKeyPrefix, selectedKey]);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${focusKey}"]`)?.focus();
+  }, [focusKey]);
+
+  const onDayKeyDown = (e: KeyboardEvent<HTMLButtonElement>, key: string) => {
+    if ((e.key === 'PageUp' || e.key === 'PageDown') && onShiftMonth) {
+      e.preventDefault();
+      const delta = e.key === 'PageUp' ? -1 : 1;
+      // Same day number in the new month (31 Jan -> 28 Feb).
+      const target = addMonths(parseISO(key), delta);
+      moveFocus.current = true;
+      setFocusKey(format(target, 'yyyy-MM-dd'));
+      onShiftMonth(delta);
+      return;
+    }
+    const idx = dayKeys.indexOf(key);
+    const col = idx % 7;
+    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -col, End: 6 - col };
+    if (!(e.key in step)) return;
+    e.preventDefault();
+    const next = Math.max(0, Math.min(dayKeys.length - 1, idx + step[e.key]));
+    moveFocus.current = true;
+    setFocusKey(dayKeys[next]);
+  };
+
+  const cols = isPregnancyMode ? "grid-cols-[2rem_repeat(7,1fr)]" : "grid-cols-7";
 
   return (
-    <div className="space-y-2">
-      <div className={cn("grid gap-1", isPregnancyMode ? "grid-cols-[2rem_repeat(7,1fr)]" : "grid-cols-7")}>
+    <div ref={gridRef} role="grid" aria-label={format(currentMonth, 'MMMM yyyy')} className="space-y-2">
+      <div role="row" className={cn("grid gap-1", cols)}>
         {isPregnancyMode && (
-          <div className="text-center text-[10px] font-medium text-muted-foreground py-2">Wk</div>
+          <div role="columnheader" className="text-center text-[0.625rem] font-medium text-muted-foreground py-2">
+            <span aria-hidden="true">Wk</span><span className="sr-only">Pregnancy week</span>
+          </div>
         )}
-        {weekDays.map((day, i) => (
-          <div key={i} className="text-center text-xs font-medium text-muted-foreground py-2">
-            {day}
+        {weekDays.map(([short, full], i) => (
+          <div key={i} role="columnheader" className="text-center text-xs font-medium text-muted-foreground py-2">
+            <span aria-hidden="true">{short}</span><span className="sr-only">{full}</span>
           </div>
         ))}
       </div>
 
-      <div className="space-y-1">
+      <div role="rowgroup" className="space-y-1">
         {calendarWeeks.map((week, weekIdx) => {
           // Get pregnancy week from the middle of the row (Wednesday)
           const midDay = week[3] || week[0];
           const pregWeek = isPregnancyMode ? getPregnancyWeek(midDay) : null;
 
           return (
-            <div key={weekIdx} className={cn("grid gap-1", isPregnancyMode ? "grid-cols-[2rem_repeat(7,1fr)]" : "grid-cols-7")}>
+            <div key={weekIdx} role="row" className={cn("grid gap-1", cols)}>
               {isPregnancyMode && (
-                <div className="flex items-center justify-center">
+                <div role="rowheader" className="flex items-center justify-center">
                   {pregWeek !== null && pregWeek >= 0 && pregWeek <= 42 ? (
                     <span className={cn(
-                      "text-[10px] font-bold rounded-md px-1 py-0.5",
+                      "text-[0.625rem] font-bold rounded-md px-1 py-0.5",
                       pregWeek === getPregnancyWeek(today) ? "bg-primary text-primary-foreground" : "text-muted-foreground"
                     )}>
-                      {pregWeek}
+                      <span className="sr-only">Week </span>{pregWeek}
                     </span>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground/30">–</span>
+                    <span className="text-[0.625rem] text-muted-foreground/30" aria-hidden="true">–</span>
                   )}
                 </div>
               )}
@@ -278,15 +333,25 @@ const CalendarGrid = ({
                 );
 
                 return (
+                  <div key={date.toISOString()} role="gridcell" aria-selected={!!isSelected}>
                   <button
-                    key={date.toISOString()}
                     type="button"
-                    onClick={() => onSelectDate(date)}
-                    aria-label={calendarDayLabel(date, { type: dayType.type, isToday, logged: !!hasAnyData })}
+                    data-date={dateKey}
+                    tabIndex={dateKey === focusKey ? 0 : -1}
+                    onClick={() => { setFocusKey(dateKey); onSelectDate(date); }}
+                    onKeyDown={(e) => onDayKeyDown(e, dateKey)}
+                    aria-label={calendarDayLabel(date, {
+                      type: dayType.type, isToday, logged: !!hasAnyData,
+                      // The dots under the number, in words (they differ only by colour).
+                      loggedKinds: hasAnyData ? [
+                        hasSignals.symptoms.length > 0 && 'symptoms',
+                        hasSignals.intercourse.length > 0 && 'intimacy',
+                        hasSignals.mood.length > 0 && 'mood',
+                      ].filter((k): k is string => !!k) : [],
+                    })}
                     aria-current={isToday ? 'date' : undefined}
-                    aria-pressed={!!isSelected}
                     className={cn(
-                      "relative aspect-square flex flex-col items-center justify-center rounded-full transition-all duration-200",
+                      "relative w-full aspect-square flex flex-col items-center justify-center rounded-full transition-all duration-200",
                       "hover:scale-105 active:scale-95",
                       dayInfo.bgClass,
                       dayInfo.dashed && 'border-2 border-dashed border-primary/40',
@@ -295,41 +360,42 @@ const CalendarGrid = ({
                       isSelected && 'ring-2 ring-foreground ring-offset-2 ring-offset-background'
                     )}
                   >
-                    <span className={cn("text-sm font-semibold", dayInfo.textClass)}>
+                    <span className={cn("text-sm font-semibold", dayInfo.textClass)} aria-hidden="true">
                       {format(date, 'd')}
                     </span>
 
                     {/* Active period pulsing dot */}
                     {dayInfo.active && (
-                      <span className="absolute top-0 right-0 flex h-2.5 w-2.5">
+                      <span className="absolute top-0 right-0 flex h-2.5 w-2.5" aria-hidden="true">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
                         <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary" />
                       </span>
                     )}
 
-                    {/* Phase icons */}
+                    {/* Phase icons: the day's state is a shape too, not only a colour */}
                     {!dayInfo.active && (dayInfo.type === 'ovulation' || dayInfo.type === 'predicted-ovulation') && (
-                      <Sparkles className="absolute -top-0.5 -right-0.5 h-3 w-3 text-secondary-foreground" />
+                      <Sparkles aria-hidden="true" className="absolute -top-0.5 -right-0.5 h-3 w-3 text-secondary-foreground" />
                     )}
                     {!dayInfo.active && dayInfo.type === 'period' && (
-                      <Droplet className="absolute -top-0.5 -right-0.5 h-3 w-3 text-primary-foreground fill-current" />
+                      <Droplet aria-hidden="true" className="absolute -top-0.5 -right-0.5 h-3 w-3 text-primary-foreground fill-current" />
                     )}
                     {dayInfo.type === 'fertile' && (
-                      <Heart className="absolute -top-0.5 -right-0.5 h-3 w-3 text-accent-foreground" />
+                      <Heart aria-hidden="true" className="absolute -top-0.5 -right-0.5 h-3 w-3 text-accent-foreground" />
                     )}
                     {dayInfo.type === 'pms' && (
-                      <CloudRain className="absolute -top-0.5 -right-0.5 h-3 w-3 text-amber-600 dark:text-amber-400" />
+                      <CloudRain aria-hidden="true" className="absolute -top-0.5 -right-0.5 h-3 w-3 text-amber-600 dark:text-amber-400" />
                     )}
 
                     {/* Data indicator dots */}
                     {hasAnyData && (
-                      <div className="absolute -bottom-1 flex gap-0.5">
+                      <div className="absolute -bottom-1 flex gap-0.5" aria-hidden="true">
                         {hasSignals.symptoms.length > 0 && <div className="w-1.5 h-1.5 rounded-full bg-destructive" />}
                         {hasSignals.intercourse.length > 0 && <div className="w-1.5 h-1.5 rounded-full bg-primary/70" />}
                         {hasSignals.mood.length > 0 && <div className="w-1.5 h-1.5 rounded-full bg-secondary/70" />}
                       </div>
                     )}
                   </button>
+                  </div>
                 );
               })}
             </div>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { RequiredMark } from '@/components/ui/required-mark';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Calendar } from '@/components/ui/calendar';
@@ -63,25 +64,28 @@ const PregnancyForm = () => {
         <div className="space-y-6">
           {/* Pregnancy Date Selection */}
           <div className="space-y-4">
-            <Label>Choose how to track your pregnancy *</Label>
+            <Label id="preg-track-label">Choose how to track your pregnancy <RequiredMark /></Label>
             <Tabs value={dateType} onValueChange={(v) => setDateType(v as typeof dateType)}>
-              <TabsList className="grid w-full grid-cols-3">
+              <TabsList className="grid w-full grid-cols-3" aria-labelledby="preg-track-label">
                 <TabsTrigger value="lastPeriod">Last Period</TabsTrigger>
                 <TabsTrigger value="dueDate">Due Date</TabsTrigger>
                 <TabsTrigger value="currentWeek">Current Week</TabsTrigger>
               </TabsList>
 
               <TabsContent value="lastPeriod" className="mt-4">
+                <span id="preg-last-period-label" className="sr-only">Last period</span>
                 <Popover open={openPicker === 0} onOpenChange={(o) => setOpenPicker(o ? 0 : null)}>
                   <PopoverTrigger asChild>
                     <Button
+                      id="preg-last-period"
+                      aria-labelledby="preg-last-period-label preg-last-period"
                       variant="outline"
                       className={cn(
                         'w-full justify-start text-left font-normal',
                         !lastPeriodDate && 'text-muted-foreground'
                       )}
                     >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      <CalendarIcon aria-hidden="true" className="mr-2 h-4 w-4" />
                       {lastPeriodDate ? format(lastPeriodDate, DATE_FMT) : <span>Pick a date</span>}
                     </Button>
                   </PopoverTrigger>
@@ -99,16 +103,19 @@ const PregnancyForm = () => {
               </TabsContent>
 
               <TabsContent value="dueDate" className="mt-4">
+                <span id="preg-due-date-label" className="sr-only">Due date</span>
                 <Popover open={openPicker === 1} onOpenChange={(o) => setOpenPicker(o ? 1 : null)}>
                   <PopoverTrigger asChild>
                     <Button
+                      id="preg-due-date"
+                      aria-labelledby="preg-due-date-label preg-due-date"
                       variant="outline"
                       className={cn(
                         'w-full justify-start text-left font-normal',
                         !dueDate && 'text-muted-foreground'
                       )}
                     >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      <CalendarIcon aria-hidden="true" className="mr-2 h-4 w-4" />
                       {dueDate ? format(dueDate, DATE_FMT) : <span>Pick a date</span>}
                     </Button>
                   </PopoverTrigger>
@@ -127,6 +134,8 @@ const PregnancyForm = () => {
 
               <TabsContent value="currentWeek" className="mt-4">
                 <Input
+                  aria-label="Current week"
+                  aria-required="true"
                   type="number"
                   min="1"
                   max="42"

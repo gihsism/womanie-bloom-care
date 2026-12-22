@@ -21,8 +21,9 @@ const MEANING: Record<CalendarDayType, string | null> = {
   pms: 'PMS days (estimate)',
 };
 
-export function calendarDayLabel(date: Date, { type, isToday, logged = false }: { type: CalendarDayType; isToday: boolean; logged?: boolean }): string {
-  return [format(date, WEEKDAY_DAY_MONTH_FMT), isToday && 'today', MEANING[type], logged && 'log saved']
+export function calendarDayLabel(date: Date, { type, isToday, logged = false, loggedKinds = [] }: { type: CalendarDayType; isToday: boolean; logged?: boolean; loggedKinds?: string[] }): string {
+  const log = logged && (loggedKinds.length ? `log saved: ${loggedKinds.join(', ')}` : 'log saved');
+  return [format(date, WEEKDAY_DAY_MONTH_FMT), isToday && 'today', MEANING[type], log]
     .filter(Boolean)
     .join(', ');
 }

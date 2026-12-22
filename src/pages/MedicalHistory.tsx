@@ -6,7 +6,7 @@ import { lazy, Suspense, useEffect, useRef, useState, useMemo, useCallback } fro
 import ReportChanges from '@/components/records/ReportChanges';
 import { DocAnalysisStatus } from '@/components/records/DocAnalysisStatus';
 import { fetchAnalysisFailures, withoutFailure, type AnalysisFailures } from '@/lib/analysisStatus';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { localDay } from '@/hooks/useStageProfile';
 import { Card, CardContent } from '@/components/ui/card';
@@ -176,7 +176,7 @@ function ValueGauge({ value, unit, refRange, status, numberStyle }: { value: str
               style={{ left: `calc(${markerPct}% - 3px)` }}
             />
           </div>
-          <div className="flex justify-between text-[9px] text-muted-foreground">
+          <div className="flex justify-between text-[0.5625rem] text-muted-foreground">
             {deviationLabel ? (
               <>
                 <span className={
@@ -198,7 +198,7 @@ function ValueGauge({ value, unit, refRange, status, numberStyle }: { value: str
         </div>
       )}
       {markerPct === null && refRange && (
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-[0.625rem] text-muted-foreground">
           Your lab's range: {refRange} {unit || ''}
         </p>
       )}
@@ -219,7 +219,7 @@ function renderEnhancedSummary(summary: string) {
           return (
             <div key={i} className="bg-primary/5 rounded-xl p-4 border border-primary/10">
               <div className="flex items-center gap-2 mb-2">
-                <Lightbulb className="h-4 w-4 text-primary" />
+                <Lightbulb aria-hidden="true" className="h-4 w-4 text-primary" />
                 <span className="label-mono !text-primary">What you should know</span>
               </div>
               <ul className="space-y-2">
@@ -239,7 +239,7 @@ function renderEnhancedSummary(summary: string) {
           return (
             <div key={i} className="bg-muted/40 rounded-xl p-4 border border-border">
               <div className="flex items-center gap-2 mb-2">
-                <ArrowRight className="h-4 w-4 text-primary" />
+                <ArrowRight aria-hidden="true" className="h-4 w-4 text-primary" />
                 <span className="label-mono">What to do next</span>
               </div>
               <ul className="space-y-2">
@@ -259,7 +259,7 @@ function renderEnhancedSummary(summary: string) {
           return (
             <div key={i} className="bg-primary/5 rounded-xl p-4 border border-primary/20">
               <div className="flex items-center gap-2 mb-2">
-                <Link2 className="h-4 w-4 text-primary" />
+                <Link2 aria-hidden="true" className="h-4 w-4 text-primary" />
                 <span className="label-mono !text-primary">Cross-Referenced Patterns</span>
               </div>
               <ul className="space-y-2">
@@ -320,13 +320,13 @@ function ResultCard({ item, history = [], styles }: { item: MedicalDataItem; his
             <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-full flex-shrink-0 ${statusInfo.dot}`} />
             <span className="text-sm font-medium">{getFriendlyName(item.title)}</span>
           </div>
-          <Badge variant="outline" className={`text-[10px] px-2 py-0.5 ${statusInfo.color} border-current/20`}>
+          <Badge variant="outline" className={`text-[0.625rem] px-2 py-0.5 ${statusInfo.color} border-current/20`}>
             {statusInfo.label}
           </Badge>
           {showSparkline && (
             <div className="flex items-center gap-2 mt-2">
               <ResultSparkline points={sparklinePoints} />
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-[0.625rem] text-muted-foreground">
                 {sparklineCount} reading{sparklineCount > 1 ? 's' : ''}
               </span>
             </div>
@@ -348,7 +348,7 @@ function ResultCard({ item, history = [], styles }: { item: MedicalDataItem; his
         (item.raw_data?.possible_conditions?.length ?? 0) > 0 && (
         <div className="mt-2.5 bg-background/80 rounded-lg px-3 py-2.5 border border-border/40">
           <p className="label-mono mb-1.5 flex items-center gap-1">
-            <HelpCircle className="h-3 w-3" />
+            <HelpCircle aria-hidden="true" className="h-3 w-3" />
             What this could mean
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -362,13 +362,13 @@ function ResultCard({ item, history = [], styles }: { item: MedicalDataItem; his
               </span>
             ))}
           </div>
-          <p className="text-[9px] text-muted-foreground mt-2 italic">
+          <p className="text-[0.5625rem] text-muted-foreground mt-2 italic">
             ⚕️ These are possibilities, not diagnoses. Only your doctor can make a diagnosis.
           </p>
         </div>
       )}
       {item.date_recorded && (
-        <p className="text-[10px] text-muted-foreground mt-2">
+        <p className="text-[0.625rem] text-muted-foreground mt-2">
           📅 {resultDay(item.date_recorded) ?? format(new Date(item.date_recorded), DATE_FMT)}
         </p>
       )}
@@ -889,7 +889,7 @@ export default function MedicalHistory() {
         type="button"
         onClick={() => setOpenTrend(open ? null : lab.id)}
         aria-expanded={open}
-        className="inline-flex flex-shrink-0 items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+        className="tap-target inline-flex flex-shrink-0 items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline"
       >
         {open ? <ChevronUp className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
         {open ? 'Hide trend' : `Trend (${info.data.length})`}
@@ -937,18 +937,18 @@ export default function MedicalHistory() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="tap-target h-8 w-8 sm:h-9 sm:w-9" aria-label="More actions">
-                <MoreHorizontal className="h-4 w-4 sm:h-5 sm:w-5" />
+                <MoreHorizontal aria-hidden="true" className="h-4 w-4 sm:h-5 sm:w-5" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="bg-card z-50">
               {hasDocuments && (
                 <DropdownMenuItem onClick={reanalyzeAll} disabled={reanalyzing}>
-                  <RefreshCw className="mr-2 h-4 w-4" />
+                  <RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />
                   {reanalyzing ? `Analyzing ${reanalyzeProgress.done}/${reanalyzeProgress.total}…` : 'Re-analyze all documents'}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={() => window.open('/dashboard/health-record/print', '_blank', 'noopener,noreferrer')}>
-                <Printer className="mr-2 h-4 w-4" />
+                <Printer aria-hidden="true" className="mr-2 h-4 w-4" />
                 Print my record
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -996,7 +996,7 @@ export default function MedicalHistory() {
           </div>
           {hasDocuments && (
             <Button size="sm" className="gap-1.5 flex-shrink-0" onClick={() => setUploadOpen(true)}>
-              <Upload className="h-3.5 w-3.5" />
+              <Upload aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Upload a document</span>
               <span className="sm:hidden">Upload</span>
             </Button>
@@ -1021,13 +1021,13 @@ export default function MedicalHistory() {
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center justify-center py-12">
               <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4">
-                <FileText className="h-8 w-8 text-primary" />
+                <FileText aria-hidden="true" className="h-8 w-8 text-primary" />
               </div>
               <p className="text-sm text-muted-foreground text-center max-w-sm mb-4">
                 No documents yet. Upload a lab result, prescription or report and we'll explain it in plain language.
               </p>
               <Button className="gap-1.5" onClick={() => setUploadOpen(true)}>
-                <Upload className="h-4 w-4" />
+                <Upload aria-hidden="true" className="h-4 w-4" />
                 Upload a document
               </Button>
             </CardContent>
@@ -1084,7 +1084,7 @@ export default function MedicalHistory() {
             {documents.length > 5 && (
               <div className="px-4 pb-3">
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Search aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                   <input aria-label="Search documents"
                     type="search"
                     placeholder="Search by name, category, or what's inside the analysis…"
@@ -1155,7 +1155,7 @@ export default function MedicalHistory() {
                             {doc.ai_suggested_name || doc.file_name}
                           </button>
                         </p>
-                        <p id={`doc-meta-${doc.id}`} className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                        <p id={`doc-meta-${doc.id}`} className="text-[0.6875rem] text-muted-foreground flex items-center gap-1.5">
                           <span>{doc.uploaded_at ? format(new Date(doc.uploaded_at), DATE_FMT) : ''}</span>
                           {fromDoctor[doc.id] && (
                             <span className="text-primary font-medium">· From {fromDoctor[doc.id].doctor_name}</span>
@@ -1175,7 +1175,7 @@ export default function MedicalHistory() {
                           )}
                         </p>
                       </div>
-                      {isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0" /> : <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
+                      {isExpanded ? <ChevronUp aria-hidden="true" className="h-4 w-4 text-muted-foreground flex-shrink-0" /> : <ChevronDown aria-hidden="true" className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
                     </div>
 
                     {isExpanded && (
@@ -1188,52 +1188,48 @@ export default function MedicalHistory() {
                             )}
                           </p>
                         )}
-                        {/* Action buttons — always visible */}
-                        <div className="flex gap-2 py-3 flex-wrap">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 text-xs gap-1.5"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              const docName = doc.ai_suggested_name || doc.file_name;
-                              const q = `Can you walk me through what my "${docName}" results mean?`;
-                              navigate(`/dashboard/ai-doctor?q=${encodeURIComponent(q)}`);
-                            }}
-                          >
-                            <MessageCircle className="h-3 w-3" />
-                            Ask about this
+                        {/* Action buttons — always visible. 44 px touch areas
+                            (tap-target); gap-y-4 keeps wrapped rows' areas apart. */}
+                        <div className="flex gap-x-2 gap-y-4 py-3 flex-wrap">
+                          {/* Opens Ask AI, so a link (A11Y 2026-12-22) */}
+                          <Button variant="outline" size="sm" className="tap-target h-7 text-xs gap-1.5" asChild>
+                            <Link
+                              to={`/dashboard/ai-doctor?q=${encodeURIComponent(`Can you walk me through what my "${doc.ai_suggested_name || doc.file_name}" results mean?`)}`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                              Ask about this
+                            </Link>
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-7 text-xs gap-1.5"
+                            className="tap-target h-7 text-xs gap-1.5"
                             onClick={(e) => { e.stopPropagation(); reanalyzeOne(doc); }}
                             disabled={reanalyzingDoc === doc.id}
                           >
-                            {reanalyzingDoc === doc.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                            {reanalyzingDoc === doc.id ? <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" /> : <RefreshCw aria-hidden="true" className="h-3 w-3" />}
                             Re-analyze
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-7 text-xs gap-1.5"
+                            className="tap-target h-7 text-xs gap-1.5"
                             onClick={(e) => { e.stopPropagation(); renameDocument(doc.id, doc.ai_suggested_name || doc.file_name); }}
                           >
-                            <Pencil className="h-3 w-3" />
+                            <Pencil aria-hidden="true" className="h-3 w-3" />
                             Rename
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 text-xs gap-1.5"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              window.open(`/dashboard/doc/${doc.id}/print`, '_blank', 'noopener,noreferrer');
-                            }}
-                          >
-                            <Printer className="h-3 w-3" />
-                            Print / PDF
+                          <Button variant="outline" size="sm" className="tap-target h-7 text-xs gap-1.5" asChild>
+                            <a
+                              href={`/dashboard/doc/${doc.id}/print`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Printer className="h-3 w-3" aria-hidden="true" />
+                              Print / PDF<span className="sr-only"> (opens in a new tab)</span>
+                            </a>
                           </Button>
                           {documents.length > 1 && (
                             <DropdownMenu>
@@ -1241,10 +1237,10 @@ export default function MedicalHistory() {
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="h-7 text-xs gap-1.5"
+                                  className="tap-target h-7 text-xs gap-1.5"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <ArrowUpDown className="h-3 w-3" />
+                                  <ArrowUpDown aria-hidden="true" className="h-3 w-3" />
                                   Compare to…
                                 </Button>
                               </DropdownMenuTrigger>
@@ -1265,7 +1261,7 @@ export default function MedicalHistory() {
                                           {other.ai_suggested_name || other.file_name}
                                         </span>
                                         {other.uploaded_at && (
-                                          <span className="text-[10px] text-muted-foreground">
+                                          <span className="text-[0.625rem] text-muted-foreground">
                                             {format(new Date(other.uploaded_at), DATE_FMT)}
                                           </span>
                                         )}
@@ -1278,7 +1274,7 @@ export default function MedicalHistory() {
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-7 text-xs gap-1.5 text-destructive hover:text-destructive"
+                            className="tap-target h-7 text-xs gap-1.5 text-destructive hover:text-destructive"
                             onClick={async (e) => {
                               e.stopPropagation();
                               if (await confirm(deleteDocumentConfirm(doc.ai_suggested_name || doc.file_name))) {
@@ -1286,7 +1282,7 @@ export default function MedicalHistory() {
                               }
                             }}
                           >
-                            <Trash2 className="h-3 w-3" />
+                            <Trash2 aria-hidden="true" className="h-3 w-3" />
                             Delete
                           </Button>
                         </div>
@@ -1320,7 +1316,7 @@ export default function MedicalHistory() {
                           return (
                             <div className="bg-gradient-to-br from-destructive/5 via-destructive/5 to-destructive/5 dark:from-destructive/10 dark:to-transparent rounded-xl p-4 border border-destructive/20 mb-3">
                               <div className="flex items-center gap-2 mb-2">
-                                <AlertTriangle className="h-4 w-4 text-destructive" />
+                                <AlertTriangle aria-hidden="true" className="h-4 w-4 text-destructive" />
                                 <p className="label-mono !text-destructive">
                                   Read this first — top {flagged.length} {flagged.length === 1 ? 'finding' : 'findings'}
                                 </p>
@@ -1347,31 +1343,27 @@ export default function MedicalHistory() {
                                             </span>
                                           )}
                                           {f.reference_range && (
-                                            <span className="text-[10px] text-muted-foreground">
+                                            <span className="text-[0.625rem] text-muted-foreground">
                                               ref {f.reference_range}
                                             </span>
                                           )}
                                         </div>
                                         {f.notes && (
-                                          <p className="text-[12px] text-muted-foreground line-clamp-2 mt-0.5">
+                                          <p className="text-[0.75rem] text-muted-foreground line-clamp-2 mt-0.5">
                                             {f.notes}
                                           </p>
                                         )}
                                       </div>
-                                      <button
-                                        type="button"
-                                        className="tap-target flex-shrink-0 inline-flex items-center gap-1 text-[11px] text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          const q = valueBit
-                                            ? `What does my ${getFriendlyName(f.title)} of ${valueBit} mean for me?`
-                                            : `What does my ${getFriendlyName(f.title)} result mean for me?`;
-                                          navigate(`/dashboard/ai-doctor?q=${encodeURIComponent(q)}`);
-                                        }}
+                                      <Link
+                                        to={`/dashboard/ai-doctor?q=${encodeURIComponent(valueBit
+                                          ? `What does my ${getFriendlyName(f.title)} of ${valueBit} mean for me?`
+                                          : `What does my ${getFriendlyName(f.title)} result mean for me?`)}`}
+                                        className="tap-target flex-shrink-0 inline-flex items-center gap-1 text-[0.6875rem] text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1"
+                                        onClick={(e) => e.stopPropagation()}
                                       >
-                                        <MessageCircle className="h-3 w-3" />
-                                        Ask
-                                      </button>
+                                        <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                                        Ask<span className="sr-only"> about {getFriendlyName(f.title)}</span>
+                                      </Link>
                                     </li>
                                   );
                                 })}
@@ -1450,16 +1442,13 @@ export default function MedicalHistory() {
                                             {panel} · {labs.length}
                                           </p>
                                           {panel !== 'Other' && (
-                                            <button
-                                              type="button"
-                                              className="tap-target text-[10px] text-primary hover:underline"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                navigate(`/dashboard/panel/${slug}`);
-                                              }}
+                                            <Link
+                                              to={`/dashboard/panel/${slug}`}
+                                              className="tap-target text-[0.625rem] text-primary hover:underline"
+                                              onClick={(e) => e.stopPropagation()}
                                             >
-                                              View panel →
-                                            </button>
+                                              View panel<span className="sr-only"> {panel}</span> <span aria-hidden="true">→</span>
+                                            </Link>
                                           )}
                                         </div>
                                         <div className="divide-y divide-border/20">
@@ -1471,7 +1460,7 @@ export default function MedicalHistory() {
                                                 <span className="text-xs flex-1 min-w-0 truncate">{lab.title}</span>
                                                 <span className="text-xs font-mono font-medium text-foreground">{lab.value}{lab.unit ? ` ${lab.unit}` : ''}</span>
                                                 {lab.reference_range && (
-                                                  <span className="text-[9px] text-muted-foreground hidden sm:inline">({lab.reference_range})</span>
+                                                  <span className="text-[0.5625rem] text-muted-foreground hidden sm:inline">({lab.reference_range})</span>
                                                 )}
                                               </div>
                                             );
@@ -1522,7 +1511,7 @@ export default function MedicalHistory() {
                 {flaggedItems.length > 0 && (
                   <div id="attention" className="scroll-mt-20">
                     <h2 className="text-sm font-medium mb-3 flex items-center gap-2">
-                      <Eye className="h-4 w-4 text-destructive" />
+                      <Eye aria-hidden="true" className="h-4 w-4 text-destructive" />
                       Talk to your doctor about
                     </h2>
                     <div className="space-y-3">
@@ -1559,7 +1548,7 @@ export default function MedicalHistory() {
                           </div>
                         ))}
                       </div>
-                      <p className="text-[10px] text-muted-foreground italic">AI-assessed risk levels. Always confirm with your healthcare provider.</p>
+                      <p className="text-[0.625rem] text-muted-foreground italic">AI-assessed risk levels. Always confirm with your healthcare provider.</p>
                     </DialogContent>
                   </Dialog>
                 )}
@@ -1605,11 +1594,11 @@ export default function MedicalHistory() {
                 {stats.labsByPanel.length > 0 && (
                   <div id="results" className="scroll-mt-20">
                     <div className="flex items-center gap-2 mb-3">
-                      <FlaskConical className="h-4 w-4 text-primary flex-shrink-0" />
+                      <FlaskConical aria-hidden="true" className="h-4 w-4 text-primary flex-shrink-0" />
                       <h2 className="text-sm font-medium flex-shrink-0">All results</h2>
                       {/* Shrinks instead of pushing the page wider than a phone. */}
                       <div className="relative ml-auto min-w-0 w-40 sm:w-52">
-                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Search aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                         <input aria-label="Search results"
                           type="text"
                           placeholder="Search results..."
@@ -1646,7 +1635,7 @@ export default function MedicalHistory() {
                                 <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 rounded-full flex-shrink-0 ${hasIssues ? 'bg-destructive/60' : allGood ? 'bg-foreground/25' : 'bg-muted-foreground/40'}`} />
                                 <div>
                                   <span className="text-sm font-medium">{panelName}</span>
-                                  <p className="text-[11px] text-muted-foreground">
+                                  <p className="text-[0.6875rem] text-muted-foreground">
                                     {filteredLabs.length}{searchQuery ? `/${labs.length}` : ''} test{filteredLabs.length !== 1 ? 's' : ''} — {
                                       hasIssues
                                         ? `${currentOut.length} need${currentOut.length === 1 ? 's' : ''} review`
@@ -1655,7 +1644,7 @@ export default function MedicalHistory() {
                                   </p>
                                 </div>
                               </div>
-                              <ArrowRight className={`h-4 w-4 text-muted-foreground transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+                              <ArrowRight aria-hidden="true" className={`h-4 w-4 text-muted-foreground transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
                             </button>
                             {isExpanded && (() => {
                               const sorted = [...filteredLabs].sort((a, b) => {
@@ -1695,7 +1684,7 @@ export default function MedicalHistory() {
                                                 <span className="text-xs flex-1 min-w-0 truncate">{lab.title}</span>
                                                 <span className="text-xs font-mono font-medium text-foreground">{lab.value}{lab.unit ? ` ${lab.unit}` : ''}</span>
                                                 {lab.reference_range && (
-                                                  <span className="text-[9px] text-muted-foreground hidden sm:inline">({lab.reference_range})</span>
+                                                  <span className="text-[0.5625rem] text-muted-foreground hidden sm:inline">({lab.reference_range})</span>
                                                 )}
                                                 {trendButton(lab)}
                                               </div>
@@ -1723,7 +1712,7 @@ export default function MedicalHistory() {
                       <Card>
                         <CardContent className="p-4">
                           <div className="flex items-center gap-2 mb-3">
-                            <Stethoscope className="h-4 w-4 text-primary" />
+                            <Stethoscope aria-hidden="true" className="h-4 w-4 text-primary" />
                             <span className="text-sm font-medium">Current Conditions</span>
                           </div>
                           <div className="space-y-2">
@@ -1741,7 +1730,7 @@ export default function MedicalHistory() {
                       <Card>
                         <CardContent className="p-4">
                           <div className="flex items-center gap-2 mb-3">
-                            <Pill className="h-4 w-4 text-primary" />
+                            <Pill aria-hidden="true" className="h-4 w-4 text-primary" />
                             <span className="text-sm font-medium">Your Medications</span>
                           </div>
                           <div className="space-y-2">
@@ -1764,7 +1753,7 @@ export default function MedicalHistory() {
                 {/* and live in src/components/dashboard/.                          */}
                 <details className="group rounded-lg border border-border bg-card">
                   <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-medium">
-                    <Lightbulb className="h-4 w-4 text-primary" />
+                    <Lightbulb aria-hidden="true" className="h-4 w-4 text-primary" />
                     <span className="flex-1">More about your results</span>
                     <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
                   </summary>
@@ -1798,7 +1787,7 @@ export default function MedicalHistory() {
                   <Card>
                     <CardContent className="p-4">
                       <div className="flex items-center gap-2 mb-3">
-                        <Clock className="h-4 w-4 text-primary" />
+                        <Clock aria-hidden="true" className="h-4 w-4 text-primary" />
                         <span className="font-display text-base font-medium">Your Checkup Pattern</span>
                       </div>
                       <div className="space-y-2">

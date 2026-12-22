@@ -520,7 +520,7 @@ const CycleCalendar = ({
       {showCycleInfo && !hasAnyData && !loadFailed && (
         <Card className="p-6 text-center space-y-3 border-dashed border-2 border-primary/30 bg-primary/5">
           <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
-            <Sparkles className="h-6 w-6 text-primary" />
+            <Sparkles aria-hidden="true" className="h-6 w-6 text-primary" />
           </div>
           <h3 className="text-lg font-semibold text-foreground">Start tracking your cycle</h3>
           <p className="text-sm text-muted-foreground max-w-xs mx-auto">
@@ -545,24 +545,26 @@ const CycleCalendar = ({
       {/* Calendar Card */}
       <Card className="p-4">
         <div className="flex items-center justify-between gap-1 mb-4">
-          <Button variant="ghost" size="icon" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="h-8 w-8 shrink-0" aria-label="Previous month">
-            <ChevronLeft className="h-4 w-4" />
+          <Button variant="ghost" size="icon" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="tap-target h-8 w-8 shrink-0" aria-label="Previous month">
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
           
-          <h4 aria-level={2} className="font-display text-base sm:text-lg whitespace-nowrap min-w-0 truncate" style={{ fontWeight: 500 }}>
+          {/* Polite: the new month is read out after Previous / Next month. */}
+          <h4 aria-level={2} aria-live="polite" className="font-display text-base sm:text-lg whitespace-nowrap min-w-0 truncate" style={{ fontWeight: 500 }}>
             {format(currentMonth, 'MMMM yyyy')}
           </h4>
           
-          <div className="flex items-center gap-1 shrink-0">
-            <Button variant="ghost" size="icon" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="h-8 w-8" aria-label="Next month">
-              <ChevronRight className="h-4 w-4" />
+          {/* gap-3: the 44 px touch areas of Next month and Cycle Settings do not overlap */}
+          <div className="flex items-center gap-3 shrink-0">
+            <Button variant="ghost" size="icon" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="tap-target h-8 w-8" aria-label="Next month">
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
             
             {showCycleInfo && (
               <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
                 <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8 w-8 p-0 sm:w-auto sm:px-3 gap-1.5 text-xs font-medium" aria-label="Cycle Settings">
-                    <Settings2 className="h-3.5 w-3.5" />
+                  <Button variant="outline" size="sm" className="tap-target h-8 w-8 p-0 sm:w-auto sm:px-3 gap-1.5 text-xs font-medium" aria-label="Cycle Settings">
+                    <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">Cycle Settings</span>
                   </Button>
                 </DialogTrigger>
@@ -628,6 +630,7 @@ const CycleCalendar = ({
           currentMonth={currentMonth}
           selectedDate={selectedDate}
           onSelectDate={handleDateSelect}
+          onShiftMonth={(d) => setCurrentMonth(m => addMonths(m, d))}
           lastPeriodStart={lastPeriodStart}
           cycleLength={cycleLength}
           periodLength={periodLength}

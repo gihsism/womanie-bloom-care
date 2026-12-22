@@ -54,7 +54,7 @@ const ModeSetup = () => {
           className="tap-target flex items-center gap-2 text-foreground hover:text-primary transition-colors"
           aria-label="Go back"
         >
-          <ArrowLeft className="h-5 w-5" />
+          <ArrowLeft aria-hidden="true" className="h-5 w-5" />
           <span className="text-sm">Back</span>
         </button>
         <a href="/" onClick={(e) => { e.preventDefault(); window.location.href = '/'; }} className="tap-target text-xl font-bold text-primary hover:opacity-80 transition-opacity">
