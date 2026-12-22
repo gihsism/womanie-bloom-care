@@ -72,7 +72,8 @@ export const TAMPON_TIPS: string[] = [
 export const TALK_TO_SOMEONE: string[] = [
   'Feeling down, worried or not like yourself most days, or worried about food, your weight or your body? You are not alone, and it is not your fault. Talk to someone you trust, your doctor, or 147.',
   '147 (Pro Juventute) is for children and young people: free and confidential, by phone any time, or by WhatsApp, e-mail or chat (147.ch). The call does not show on the phone bill.',
-  'If you think about hurting yourself, tell an adult you trust or call 147 now. If you are in danger right now, call 144.',
+  // Same 144 conditions as the adult steps (lib/helpNumbers SELF_HARM_144, medical review MUST 1), in words for a young reader.
+  'If you think about hurting yourself, tell an adult you trust or call 147 now. If you have hurt yourself or taken too many pills or medicines, if you have a plan, or if you are in danger right now, call 144.',
   'Doctors must keep what you tell them private. In Switzerland, once you are old enough to understand your situation and decide about it (often from about 10 to 15, it depends), they may not tell your parents without your OK, unless they are worried about your safety. Talking with a parent often helps, and the doctor can help you with that.',
 ];
 

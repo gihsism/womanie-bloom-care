@@ -136,3 +136,29 @@ Who / level / where. "144" is tap-to-call wherever the text is rendered as a lin
 3. The **postpartum "pain strong or getting worse"** answer (check-in score 2, "talk to your Hebamme or doctor") has no time level. NICE NG194 lists increasing abdominal or perineal pain under "without delay". It could become a same-day flag.
 4. The **EPDS footer** ("If you're in crisis, call your doctor, 143 … or 144") is a general crisis line, not the item-10 instruction. It was left as it is; it is already tappable.
 5. **Seizures in pregnancy (eclampsia)** are not named on the pregnancy card. No source was fetched this round, so nothing was added.
+
+## Medical review round (0ca4898a: PASS WITH FIXES)
+
+All fixes are on the same branch. New and changed tests: `src/lib/crossStageQa1222.test.ts` (18 tests), `src/components/dashboard/crossStageQa1222.test.tsx` (10 tests), `src/lib/helpLinesInventory.test.ts` (3 tests).
+
+**Run against 0ca4898a:** 19 of the 31 tests fail. The 12 that pass there pin fixes from the first round that this round did not change: tap-to-call, period pain, postpartum bleeding wording, the BP toast, the fallbacks and the first inventory check.
+
+**Gates:** typecheck, vitest (440 files, 4484 tests), vite build and eslint on the changed files all exit 0.
+
+Existing tests updated to the reviewed texts:
+- `postpartumQa1221.review.test.tsx`: harm line.
+- `firstPeriodsQa1222.test.tsx`: teen 144 conditions.
+
+| # | Where | Change | Source |
+|---|---|---|---|
+| MUST 1 | `help-lines.ts` self-harm steps (mood card, EPDS result + toast, PMS card, check-in) | "Thoughts of harming yourself [or your baby], even once, are a reason to talk to someone now, not to wait. You will not be judged. Call Die Dargebotene Hand on 143, day and night (in English: 0800 143 000, 6–11 pm), and call your doctor [or midwife] today. If you cannot reach them today, go to a hospital emergency department. If you have hurt yourself or taken an overdose, if you have a plan, or if you might act on these thoughts or feel unsafe now, call 144." The same levels are in `CHAT_EMERGENCY_RULE`. The teen line (147) gets the same 144 conditions in young words: "taken too many pills or medicines". This replaces #1 of the first round ("doctor now"). | NHS "Where to get urgent help for mental health" (three levels) |
+| MUST 2 | `postpartumRecovery.ts`, check-in, Home | Self-harm has its own tier, `talk-now`. It ranks below call-now and doctor-now, so a call-now flag still wins. Self-harm on its own gives the banner headline = the shared lead, then the shared steps (all three numbers tappable, `recovery-self-harm-steps`), and no "Call your doctor or 144 now". `POSTPARTUM_NOW_LINE` no longer names self-harm; the always-visible line has a separate shared self-harm sentence. Home: "Self-harm thoughts logged: call 143 now, your doctor today". | — |
+| MUST 3 | `PREGNANCY_144_LINE`, `pregnancy144Line(week)`, `POSTPARTUM_CHEST_144`, chat rule | From 12 weeks: the reviewer's text, with a fit; 144 only for the faints with warning signs; any other faint → maternity unit. Before 12 weeks (or unknown): "Call 144 straight away with chest pain, sudden difficulty breathing or a fit (seizure)", next to the unchanged early-pregnancy line, which still sends any faint and heavy bleeding to 144. The exercise card follows the week. Postpartum: "Chest pain, sudden difficulty breathing, a fit (seizure), fainting, or feeling faint or dizzy with bleeding: call 144 now." Chat: "a fit (seizure), fainting with chest pain, breathlessness, bleeding or pain, or not coming round quickly". | NHS Healthier Together, fainting in pregnancy; NICE NG133 1.8 |
+| MUST 4 | `PersonalizedInsights.tsx` | HELLP: "needs checking today", "This needs medical review today, not at your next visit." The maternity-unit-now symptom clause is kept. Bile acids: "Moderate" 40–99, "Severe" 100 or more, no "immediate". Both ICP recommendations add "If your baby moves less or differently, call the maternity unit now, day or night." (`ICP_MOVEMENTS_LINE`). | RCOG GTG 43 Table 1, §6.2 |
+| Also 1 | `/dashboard/emergency` | A fixed block above her contacts with tappable 144 (ambulance), 143, 0800 143 000 (English, 6–11 pm) and 145 (Tox Info Suisse). 147 (Pro Juventute) shows only when her basic-info age is under 18; it is hidden when the age is unknown. "Call your local emergency number" is removed. | 143.ch, 147.ch |
+| Also 2 | `POSTPARTUM_CHEST_144` | "feeling faint" → "fainting, or feeling faint or dizzy with bleeding" (in MUST 3) | — |
+| Also 3 | `postpartumRecovery.ts` | The pain answer "Strong, or getting worse" raises the same-day flag `pain-worse`: "Pain in your tummy, back, perineum or scar that is strong or getting worse: call your midwife or doctor today." plus the fallback. It is set from the answer only, not as a checkbox. Home shows the today row. | NICE NG194 1.2.4 |
+| Also 4 | HELLP | Second threshold: platelets < 100 and ALT or AST > 70 (2 × the 35 upper limit the card uses) → "call the maternity unit now" | — |
+| Also 5 | `helpLinesInventory.test.ts` | Scans 143 / 144 / 145 / 147, "emergency services", 999 and 112 (SVG paths, number tables and placeholders are skipped). Every hit must be in a shared source (now including `HelpNumbers.tsx`), and each source's lines are pinned as a sorted inline snapshot instead of a count. | — |
+
+Open item 3 of the first round (postpartum pain) is done (Also 3). Item 2 (Emergency page) is done (Also 1).

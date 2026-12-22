@@ -43,8 +43,8 @@ describe('review #1-#4 Quick mood check-in', () => {
   it('harm line: not judged, help works, unsafe now -> 144, English 143 line, all tappable', async () => {
     const card = await open();
     const help = card.getByText(/Thoughts of harming yourself or your baby/);
-    expect(help.textContent).toMatch(/You will not be judged for saying this, and help works\./);
-    expect(help.textContent).toMatch(/If you might act on these thoughts or feel unsafe now, call 144\./);
+    expect(help.textContent).toMatch(/You will not be judged\. Help works\./);
+    expect(help.textContent).toMatch(/if you have a plan, or if you might act on these thoughts or feel unsafe now, call 144\./);
     expect(help.textContent).toMatch(/0800 143 000/);
     expect(help.textContent).toMatch(/6.11 pm/);
     expect(tel(help, '143')).toBeTruthy();

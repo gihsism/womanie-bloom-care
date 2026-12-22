@@ -13,9 +13,12 @@ import {
   MENTAL_STATE_SHORT, SAME_DAY_SHORT, redFlagLabel, upsertCheckin, weekPostpartum,
   type CheckinEntry, type ItemTrend, type RedFlagId, type Score,
 } from '@/lib/postpartumRecovery';
-import { Line143, With144 } from '@/components/HelpNumbers';
-import { POSTPARTUM_CHEST_144, POSTPARTUM_NOW_LINE } from '@/lib/helpNumbers';
+import { SelfHarmSteps, With144 } from '@/components/HelpNumbers';
+import { POSTPARTUM_CHEST_144, POSTPARTUM_NOW_LINE, selfHarmLead } from '@/lib/helpNumbers';
 import { scrollBehavior } from '@/lib/motion';
+
+/** Who to call for thoughts of self-harm after the birth (the mood card says the same). */
+const SELF_HARM_WHO = 'your doctor or midwife';
 
 // Weekly one-minute recovery check for the first 12 weeks after birth:
 // bleeding, pain, wound/stitches, pelvic floor, sleep, mood. Red flags
@@ -41,8 +44,10 @@ function UrgentBanner({ flags }: { flags: RedFlagId[] }) {
   const selfHarm = flags.includes('self-harm');
   // Chest pain: 144 now; other call-now flags win next; possible psychosis
   // has its own "doctor now" headline; mastitis / estrangement alone:
-  // "today", not "144 now" (lib/postpartumRecovery urgentHeadline).
+  // "today", not "144 now"; self-harm thoughts alone: the shared lead
+  // (lib/postpartumRecovery urgentHeadline), with the shared steps below.
   const headline = urgentHeadline(flags) ?? '';
+  const why = urgentWhyLine(flags);
   return (
     <div role="alert" className="rounded-lg border border-red-300 bg-red-50 dark:border-red-900/60 dark:bg-red-950/30 p-3 space-y-1.5" data-testid="recovery-urgent">
       <p className="text-sm font-semibold flex items-center gap-2 text-red-800 dark:text-red-200">
@@ -52,10 +57,12 @@ function UrgentBanner({ flags }: { flags: RedFlagId[] }) {
       <ul className="text-xs text-red-900/90 dark:text-red-100/90 list-disc pl-5 space-y-0.5">
         {flags.map(f => <li key={f}><With144 text={redFlagLabel(f)} /></li>)}
       </ul>
-      <p className="text-xs text-red-900/80 dark:text-red-100/80">
-        {urgentWhyLine(flags)}
-      </p>
-      {selfHarm && <p className="text-xs font-medium text-red-900 dark:text-red-100">You can also talk to Die Dargebotene Hand on <Line143 />.</p>}
+      {why && <p className="text-xs text-red-900/80 dark:text-red-100/80">{why}</p>}
+      {selfHarm && (
+        <p className="text-xs font-medium text-red-900 dark:text-red-100" data-testid="recovery-self-harm-steps">
+          <SelfHarmSteps who={SELF_HARM_WHO} />
+        </p>
+      )}
     </div>
   );
 }
@@ -180,7 +187,7 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
 
           <fieldset className="space-y-2 rounded-lg bg-muted/40 p-3">
             <legend className="text-sm font-medium px-1">Any of these right now?</legend>
-            {RED_FLAGS.map(f => (
+            {RED_FLAGS.filter(f => !f.fromAnswer).map(f => (
               <label key={f.id} className="flex items-start gap-2 text-xs cursor-pointer">
                 <Checkbox
                   checked={draft.redFlags.includes(f.id)}
@@ -279,6 +286,7 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
         <span>
         <With144 text={POSTPARTUM_CHEST_144} />
         {' '}<With144 text={POSTPARTUM_NOW_LINE} />
+        {' '}{selfHarmLead(true)} <SelfHarmSteps who={SELF_HARM_WHO} />
         {' '}<With144 text={MENTAL_STATE_SHORT} />
         {' '}{SAME_DAY_SHORT}
         </span>

@@ -5,7 +5,7 @@
 //        from 6-11 pm" (143.ch, checked 2026-12-21)
 //   144  ambulance / medical emergency
 
-import { SELF_HARM_144, selfHarmCallWho } from '@/lib/helpNumbers';
+import { SELF_HARM_143_PREFIX, SELF_HARM_144, selfHarmDoctorToday } from '@/lib/helpNumbers';
 
 const LINK = 'underline underline-offset-2 font-medium whitespace-nowrap';
 
@@ -31,9 +31,9 @@ export const With144 = ({ text }: { text: string }) => {
   return i < 0 ? <>{text}</> : <>{text.slice(0, i)}<Tel144 />{text.slice(i + 3)}</>;
 };
 
-/** "{lead} Call {who} now, or Die Dargebotene Hand on 143 ... If you might act on these thoughts or feel unsafe now, call 144." */
+/** The shared self-harm steps (lib/helpNumbers selfHarmStepsText), with 143, its English line and 144 tappable. */
 export const SelfHarmSteps = ({ who }: { who: string }) => (
   <>
-    {selfHarmCallWho(who)} <Line143 />. <With144 text={SELF_HARM_144} />
+    {SELF_HARM_143_PREFIX} <Line143 />{selfHarmDoctorToday(who)} <With144 text={SELF_HARM_144} />
   </>
 );

@@ -7,7 +7,7 @@ import { isHighBy, isLowBy, labRangeWords, labSide, type LabSide } from '@/lib/l
 import { AMH_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
 import { lpaHigh, shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 import { fastingGlucoseHigh, hba1cPercent, homaIR as homaIRFrom, isHba1cIfcc, withUnit } from '@/lib/bloodSugar';
-import { PREGNANCY_NO_REACH_TODAY } from '@/lib/helpNumbers';
+import { ICP_MOVEMENTS_LINE, PREGNANCY_NO_REACH_TODAY } from '@/lib/helpNumbers';
 
 interface LabResult {
   title: string;
@@ -311,13 +311,26 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     const lowPlatelets = lo(platelets, 150);
     const highLiver = hi(alt, 35) || hi(ast, 35);
 
+    // Medical review of the cross-stage QA (MUST 4, also-do 4): "needs
+    // checking today", not "immediate"; a stricter second threshold
+    // (platelets < 100 and ALT or AST more than twice the upper limit, 2 x 35)
+    // goes to the maternity unit now.
+    const severe = lo(platelets, 100) && (hi(alt, 70) || hi(ast, 70));
+    const symptomsNow = 'A severe headache, vision changes, pain under your ribs on the right, or nausea and vomiting: call the maternity unit now, day or night.';
     if (lowPlatelets && highLiver) {
-      insights.push({
-        title: 'Low platelets + elevated liver enzymes — needs immediate attention',
+      insights.push(severe ? {
+        title: 'Very low platelets + high liver enzymes — call the maternity unit now',
         emoji: '🚨',
         connectedTests: ['Platelets', ...(alt ? ['ALT'] : []), ...(ast ? ['AST'] : [])],
-        explanation: 'The combination of low platelets and elevated liver enzymes during pregnancy can indicate HELLP syndrome, a serious pregnancy complication. This needs immediate medical evaluation.',
-        recommendation: `Contact your doctor today. Do NOT wait for your next scheduled visit. ${PREGNANCY_NO_REACH_TODAY} A severe headache, vision changes, pain under your ribs on the right, or nausea and vomiting: call the maternity unit now, day or night.`,
+        explanation: 'Platelets below 100 together with liver enzymes more than twice the upper limit during pregnancy can indicate HELLP syndrome, a serious pregnancy complication. This needs to be checked now.',
+        recommendation: `Call the maternity unit (labour ward) of your hospital now, day or night, or your doctor if they can see you straight away. Do NOT wait for your next scheduled visit. ${symptomsNow}`,
+        severity: 'urgent',
+      } : {
+        title: 'Low platelets + elevated liver enzymes — needs checking today',
+        emoji: '🚨',
+        connectedTests: ['Platelets', ...(alt ? ['ALT'] : []), ...(ast ? ['AST'] : [])],
+        explanation: 'The combination of low platelets and elevated liver enzymes during pregnancy can indicate HELLP syndrome, a serious pregnancy complication. This needs medical review today, not at your next visit.',
+        recommendation: `Contact your doctor today. Do NOT wait for your next scheduled visit. ${PREGNANCY_NO_REACH_TODAY} ${symptomsNow}`,
         severity: 'urgent',
       });
     }
@@ -634,15 +647,18 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
   const bileAcids = findTest(data, ['Bile Acids', 'Total Bile Acids', 'Serum Bile Acids']);
   if (bileAcids && bileAcids.value >= 10 && lifeStage === 'pregnancy') {
     insights.push({
-      title: bileAcids.value >= 40 ? 'Severe cholestasis of pregnancy — needs immediate attention' : 'Elevated bile acids — possible intrahepatic cholestasis',
+      // RCOG GTG 43 (2022) Table 1: 19-39 mild, 40-99 moderate, 100 or more severe.
+      title: bileAcids.value >= 100 ? 'Severe cholestasis of pregnancy — contact your doctor today'
+        : bileAcids.value >= 40 ? 'Moderate cholestasis of pregnancy — contact your doctor today'
+        : 'Elevated bile acids — possible intrahepatic cholestasis',
       emoji: bileAcids.value >= 40 ? '🚨' : '⚠️',
       connectedTests: ['Bile Acids', ...(alt ? ['ALT'] : []), ...(ast ? ['AST'] : [])],
       explanation: `Your bile acids are ${bileAcids.value} μmol/L. Together with itching, 10 or more is what US guidance (SMFM 2021) uses to diagnose intrahepatic cholestasis of pregnancy (ICP); UK guidance (RCOG 2022) uses 19. Only your doctor can diagnose it.${bileAcids.value >= 40 ? ' Values >=40 carry increased risk of adverse outcomes.' : ''}${bileAcids.value >= 100 ? ' Values >=100 are severe — birth is usually planned at 35-36 weeks.' : ''} ICP causes intense itching and can affect the baby.`,
       recommendation: bileAcids.value >= 40
-        ? `Contact your doctor TODAY. ${PREGNANCY_NO_REACH_TODAY} You may need ursodeoxycholic acid (UDCA) treatment and increased fetal monitoring. Delivery timing will be discussed.`
+        ? `Contact your doctor TODAY. ${PREGNANCY_NO_REACH_TODAY} You may need ursodeoxycholic acid (UDCA) treatment and increased fetal monitoring. Delivery timing will be discussed. ${ICP_MOVEMENTS_LINE}`
         // Research round 10: "monitored weekly from 32 weeks" removed (not in
         // SMFM 2021 or RCOG 2022 as a fixed rule; the doctor sets the checks).
-        : 'Discuss with your doctor at your next visit. UDCA medication can help with the itching. Your doctor or midwife will tell you how often to repeat the blood test.',
+        : `Discuss with your doctor at your next visit. UDCA medication can help with the itching. Your doctor or midwife will tell you how often to repeat the blood test. ${ICP_MOVEMENTS_LINE}`,
       severity: bileAcids.value >= 40 ? 'urgent' : 'attention',
     });
   }

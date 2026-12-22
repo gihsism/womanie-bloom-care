@@ -4,7 +4,8 @@ import { Badge } from '@/components/ui/badge';
 import { Activity, Info, AlertCircle } from 'lucide-react';
 import { trimesterForWeek } from '@/lib/pregnancyWeeks';
 import { With144 } from '@/components/HelpNumbers';
-import { PREGNANCY_144_LINE } from '@/lib/helpNumbers';
+import { pregnancy144Line } from '@/lib/helpNumbers';
+import { EARLY_PREGNANCY_144_LINE, showsEarlyPregnancyFlags } from '@/lib/earlyPregnancyFlags';
 
 // Trimester-aware movement guidance for pregnancy mode.
 // Conservative — defers to clinician on the always-cleared question.
@@ -145,7 +146,10 @@ export default function PregnancyExercise({ weeksPregnant }: Props) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11px] font-medium"><With144 text={PREGNANCY_144_LINE} /></p>
+        <p className="mt-2 text-[11px] font-medium" data-testid="exercise-144">
+          <With144 text={pregnancy144Line(weeksPregnant)} />
+          {showsEarlyPregnancyFlags(weeksPregnant) && <> <With144 text={EARLY_PREGNANCY_144_LINE} /></>}
+        </p>
       </details>
 
       <p className="text-[10px] text-muted-foreground mt-3 leading-relaxed">

@@ -75,7 +75,8 @@ function ageBracketLabel(age: number): string {
   return bracket.ageTo >= 99 ? `${bracket.ageFrom}+` : `${bracket.ageFrom}–${bracket.ageTo}`;
 }
 
-function readAgeFromLocal(userId: string): number | null {
+/** Her age from the onboarding basic info on this device (null when not set). */
+export function readAgeFromLocal(userId: string): number | null {
   try {
     const raw = window.localStorage.getItem(`womanie_basic_info_${userId}`);
     if (!raw) return null;

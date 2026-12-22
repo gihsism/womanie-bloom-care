@@ -97,7 +97,7 @@ describe('#3 someone to talk to: 147, 144 and confidentiality', () => {
     const { container } = renderDash();
     const t = screen.getByTestId('first-periods-talk').textContent!;
     expect(t).toMatch(/147 \(Pro Juventute\) is for children and young people: free and confidential, by phone any time/);
-    expect(t).toMatch(/If you are in danger right now, call 144/);
+    expect(t).toMatch(/if you have a plan, or if you are in danger right now, call 144/);
     expect(t).toMatch(/worried about food, your weight or your body\? You are not alone, and it is not your fault/);
     expect(t).toMatch(/they may not tell your parents without your OK, unless they are worried about your safety/);
     expect(container.querySelector('a[href="tel:147"]')).not.toBeNull();
@@ -216,7 +216,7 @@ describe('#12 review: help-box wording and triage', () => {
   });
   it('self-harm: tell an adult or call 147 now; 144 if in danger', () => {
     renderDash();
-    expect(screen.getByTestId('first-periods-talk').textContent).toMatch(/If you think about hurting yourself, tell an adult you trust or call 147 now\. If you are in danger right now, call 144\./);
+    expect(screen.getByTestId('first-periods-talk').textContent).toMatch(/If you think about hurting yourself, tell an adult you trust or call 147 now\. If you have hurt yourself or taken too many pills or medicines, if you have a plan, or if you are in danger right now, call 144\./);
   });
 });
 

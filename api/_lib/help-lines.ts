@@ -24,26 +24,29 @@ export const LINE_143_TEXT = '143, day and night (in English: 0800 143 000, 6–
 export const NO_REACH_TODAY = 'If you cannot reach them today, go to a hospital emergency department.';
 
 // ---- Thoughts of self-harm (adults) ---------------------------------------
-// Before: "today" on the postpartum mood card, the EPDS result and toast and
-// the PMS card; "call your doctor or 144 now" in the postpartum recovery
-// check-in; "call 147 now" for young readers. Stricter wins: "now"
-// everywhere. 143 answers day and night, so "now" always has someone to
-// call. The 144 condition is the reviewed one (postpartum R2; NHS "Where to
-// get urgent help for mental health": 999 if "you do not feel you can keep
-// yourself or someone else safe"). Young readers keep 147
-// (lib/firstPeriods.ts TALK_TO_SOMEONE, stage-specific).
+// Medical review of 0ca4898a (MUST 1), NHS "Where to get urgent help for
+// mental health", three levels: someone to talk to now (143, day and
+// night), the doctor today with the emergency-department fallback, and 144
+// if she has hurt herself or taken an overdose, has a plan, or might act on
+// the thoughts / feels unsafe. Before this branch: "today" on the mood
+// card, EPDS and PMS card, "call your doctor or 144 now" in the recovery
+// check-in. Young readers keep 147 (lib/firstPeriods.ts TALK_TO_SOMEONE),
+// with the same 144 conditions.
 
 /** Lead sentence. `baby`: the postpartum / pregnancy wording. */
 export const selfHarmLead = (baby = false): string =>
-  `Thoughts of harming yourself${baby ? ' or your baby' : ''}, even once, are a reason to get help now, not to wait.`;
-/** "Call {who} now, or Die Dargebotene Hand on" (143 follows). */
-export const selfHarmCallWho = (who: string): string => `Call ${who} now, or Die Dargebotene Hand on`;
-export const SELF_HARM_144 = 'If you might act on these thoughts or feel unsafe now, call 144.';
-/** Plain-text steps (toasts): who now, 143, 144 if unsafe. */
+  `Thoughts of harming yourself${baby ? ' or your baby' : ''}, even once, are a reason to talk to someone now, not to wait. You will not be judged.`;
+/** Before the tappable 143. */
+export const SELF_HARM_143_PREFIX = 'Call Die Dargebotene Hand on';
+/** After the 143 line: ", and call {who} today. {fallback}" */
+export const selfHarmDoctorToday = (who: string): string => `, and call ${who} today. ${NO_REACH_TODAY}`;
+export const SELF_HARM_144 =
+  'If you have hurt yourself or taken an overdose, if you have a plan, or if you might act on these thoughts or feel unsafe now, call 144.';
+/** Plain-text steps (toasts): 143 now, the doctor today (or the emergency department), 144. */
 export const selfHarmStepsText = (who: string): string =>
-  `${selfHarmCallWho(who)} ${LINE_143_TEXT}. ${SELF_HARM_144}`;
+  `${SELF_HARM_143_PREFIX} ${LINE_143_TEXT}${selfHarmDoctorToday(who)} ${SELF_HARM_144}`;
 
-// ---- Chest pain, breathing, fainting, heavy bleeding in pregnancy ----------
+// ---- Chest pain, breathing, fits, fainting, heavy bleeding in pregnancy ----
 // IVF (lib/ivfRedFlags) and early pregnancy (lib/earlyPregnancyFlags) send
 // chest pain, breathlessness, fainting and heavy bleeding to 144; the
 // pregnancy card after 12 weeks sent "sudden breathlessness" to the
@@ -52,8 +55,21 @@ export const selfHarmStepsText = (who: string): string =>
 // difficulty breathing which comes on suddenly; you feel pain in your chest
 // or upper back; ... someone has passed out". NHS Miscarriage: 999 when
 // "the bleeding is heavy (soaking a period pad soon after putting it on)".
+// Medical review MUST 3: a fit (NICE NG133 1.8, eclampsia); fainting split
+// as NHS Healthier Together "fainting in pregnancy" (144 when she does not
+// come round within a minute, with chest pain, racing heart, bleeding or
+// tummy pain, or hurt in the fall; any other faint: the maternity unit).
 export const PREGNANCY_144_LINE =
-  'Call 144 straight away with chest pain, sudden difficulty breathing, if you faint, or if you are bleeding heavily (soaking a pad soon after putting it on).';
+  'Call 144 straight away with chest pain, sudden difficulty breathing, a fit (seizure), heavy bleeding (soaking a pad soon after putting it on), or if you faint and do not come round within a minute, faint with chest pain, a racing heartbeat, bleeding or tummy pain, or are hurt in the fall. After any other faint, call the maternity unit.';
+/**
+ * Before about 12 weeks (and when the week is not known): the
+ * early-pregnancy line (lib/earlyPregnancyFlags) covers fainting and heavy
+ * bleeding (both 144 there), so this line keeps only the other signs.
+ */
+export const PREGNANCY_EARLY_144_LINE = 'Call 144 straight away with chest pain, sudden difficulty breathing or a fit (seizure).';
+/** The pregnancy 144 line for the week (same rule as showsEarlyPregnancyFlags). */
+export const pregnancy144Line = (week: number | null): string =>
+  week === null || week < 12 ? PREGNANCY_EARLY_144_LINE : PREGNANCY_144_LINE;
 
 // ---- After the birth --------------------------------------------------------
 // Heavy bleeding stays "call your doctor or 144 now" (postpartum QA, AWHONN
@@ -64,11 +80,12 @@ export const PREGNANCY_144_LINE =
 // very heavy or you feel faint)").
 export const POSTPARTUM_HEAVY_BLEEDING_LINE =
   'Heavy bleeding (soaking a pad in an hour, or clots the size of an egg or bigger): call your doctor or 144 now. If you feel faint or dizzy, call 144.';
-/** Chest pain or sudden breathing trouble after the birth: 144 (as IVF, pregnancy). */
-export const POSTPARTUM_CHEST_144 = 'Chest pain, sudden difficulty breathing, or feeling faint: call 144 now.';
-/** Always-visible line on the recovery check-in, under the 144 line. */
+/** Chest pain, breathing, a fit or fainting after the birth: 144 (as IVF, pregnancy; NICE NG133 1.8). */
+export const POSTPARTUM_CHEST_144 =
+  'Chest pain, sudden difficulty breathing, a fit (seizure), fainting, or feeling faint or dizzy with bleeding: call 144 now.';
+/** Always-visible line on the recovery check-in, under the 144 line. Self-harm has its own sentence (shared steps, MUST 2). */
 export const POSTPARTUM_NOW_LINE =
-  'Heavy bleeding, fever, a painful swollen leg, a severe headache or thoughts of harming yourself: call your doctor or 144 now, any day of the week.';
+  'Heavy bleeding, fever, a painful swollen leg or a severe headache: call your doctor or 144 now, any day of the week.';
 
 // ---- Period pain (cycle stages, also for young readers) --------------------
 // Before: "Sudden, very strong pain, or pain with fever, fainting or unusual
@@ -93,6 +110,24 @@ export const BP_CRISIS_144 = 'With chest pain, breathlessness or vision changes,
 export const PREGNANCY_NO_REACH_TODAY =
   'If you cannot reach your doctor today, call the maternity unit (labour ward) of your hospital: it answers day and night.';
 
+/** Cholestasis of pregnancy, every bile-acid level (RCOG GTG 43 §6.2: reduced movements need assessment). */
+export const ICP_MOVEMENTS_LINE = 'If your baby moves less or differently, call the maternity unit now, day or night.';
+
+// ---- Emergency contacts page ------------------------------------------------
+/** The fixed Swiss numbers at the top of /dashboard/emergency (medical review, also-do 1). */
+export interface HelpNumber { number: string; tel: string; name: string; when: string }
+export const EMERGENCY_PAGE_NUMBERS: HelpNumber[] = [
+  { number: '144', tel: '144', name: 'Ambulance', when: 'Medical emergency, day and night' },
+  { number: '143', tel: '143', name: 'Die Dargebotene Hand', when: 'Someone to talk to, day and night' },
+  { number: '0800 143 000', tel: '+41800143000', name: 'Die Dargebotene Hand in English', when: '6–11 pm' },
+  { number: '145', tel: '145', name: 'Tox Info Suisse', when: 'Poisoning or a medicine overdose, day and night' },
+];
+/** Shown to minors only (147.ch: for children and young people). */
+export const EMERGENCY_PAGE_147: HelpNumber =
+  { number: '147', tel: '147', name: 'Pro Juventute', when: 'For children and young people: free and confidential, any time' };
+/** Under 18 (age from her basic info); unknown age: not shown. */
+export const shows147 = (age: number | null): boolean => age !== null && age < 18;
+
 // ---- Ask AI --------------------------------------------------------------------
 /**
  * The emergency numbers and levels in the chat's system prompt: the same
@@ -100,7 +135,7 @@ export const PREGNANCY_NO_REACH_TODAY =
  * signs, 143 without the English line, and no out-of-hours fallback.
  */
 export const CHAT_EMERGENCY_RULE =
-  `In an emergency in Switzerland the number is 144. For a poisoning or a medicine overdose (also a child who swallowed something), Tox Info Suisse is 145, day and night. If she describes chest pain, sudden difficulty breathing, fainting, heavy bleeding with feeling faint or dizzy, sudden severe tummy pain when she could be pregnant, or that she might act on thoughts of harming herself or her baby, start the answer by telling her to call 144 now. If she mentions thoughts of harming herself or her baby, say clearly that she deserves help now: her doctor or midwife now, or Die Dargebotene Hand on ${LINE_143_TEXT} to talk, and 144 if she might act on these thoughts or feels unsafe. When you tell her to see a doctor today, add that if she cannot reach them, she should go to a hospital emergency department. Never tell her to wait and see for any of these.`;
+  `In an emergency in Switzerland the number is 144. For a poisoning or a medicine overdose (also a child who swallowed something), Tox Info Suisse is 145, day and night. If she describes chest pain, sudden difficulty breathing, a fit (seizure), fainting with chest pain, breathlessness, bleeding or pain, or not coming round quickly, heavy bleeding with feeling faint or dizzy, sudden severe tummy pain when she could be pregnant, or that she has hurt herself or taken an overdose, has a plan, or might act on thoughts of harming herself or her baby, start the answer by telling her to call 144 now. If she mentions thoughts of harming herself or her baby, say clearly that it is a reason to talk to someone now and she will not be judged: Die Dargebotene Hand on ${LINE_143_TEXT}, and her doctor or midwife today (if she cannot reach them today, a hospital emergency department); 144 if she has hurt herself or taken an overdose, has a plan, or might act on these thoughts or feels unsafe. For a young user, name 147 instead of 143, with the same 144 rule. When you tell her to see a doctor today, add that if she cannot reach them, she should go to a hospital emergency department. Never tell her to wait and see for any of these.`;
 /** Young readers (first-periods QA): 147 first, 144 when in danger. */
 export const CHAT_YOUNG_HELP =
   'name 147 (Pro Juventute, for children and young people: free and confidential, by phone any time; also WhatsApp, e-mail or chat at 147.ch) and 144 in an emergency';
@@ -113,5 +148,7 @@ export const HOME_ROW = {
   postpartumChest: 'Chest pain or breathing logged: call 144 now',
   postpartumDoctorNow: 'Warning sign logged: call your doctor now (144 if danger)',
   postpartumNow: 'You logged a warning sign: call your doctor or 144 now',
+  /** Self-harm thoughts, no call-now flag: the shared steps (medical review MUST 2). */
+  postpartumSelfHarm: 'Self-harm thoughts logged: call 143 now, your doctor today',
   postpartumToday: 'You logged a warning sign: call your midwife or doctor today',
 } as const;

@@ -233,6 +233,7 @@ function redFlagLabel(flags: string[]): string {
   if (flags.includes('heavy-bleeding')) return HOME_ROW.postpartumHeavyBleeding;
   const tier = mostUrgent(flags);
   if (tier === 'doctor-now') return HOME_ROW.postpartumDoctorNow;
+  if (tier === 'talk-now') return HOME_ROW.postpartumSelfHarm;
   return tier === 'today' ? HOME_ROW.postpartumToday : HOME_ROW.postpartumNow;
 }
 

@@ -96,7 +96,7 @@ const PPD_FLAGS = [
 //   is a red flag in the weekly recovery check-in (lib/postpartumRecovery).
 const SelfHarmHelp = () => (
   <>
-    {selfHarmLead(true)} You will not be judged for saying this, and help works.
+    {selfHarmLead(true)} Help works.
     {' '}<SelfHarmSteps who="your doctor or midwife" />
   </>
 );
