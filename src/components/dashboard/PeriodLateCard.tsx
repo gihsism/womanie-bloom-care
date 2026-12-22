@@ -3,6 +3,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CalendarClock } from 'lucide-react';
 import { periodLateHelp, periodLateHiddenKey } from '@/lib/periodLate';
+import { With144 } from '@/components/HelpNumbers';
 
 // Home: the "period late?" note under Today (lib/periodLate.ts has the
 // rule and the wording). "Hide" keeps it away until the next logged
@@ -40,7 +41,8 @@ export default function PeriodLateCard({
         <p className="font-display text-base font-medium leading-snug">{help.title}</p>
       </div>
       <div className="space-y-2 text-[13px] leading-snug text-muted-foreground">
-        {help.lines.map(l => <p key={l}>{l}</p>)}
+        {/* "Call 144" as a tap-to-call number (as the postpartum texts). */}
+        {help.lines.map(l => <p key={l}><With144 text={l} /></p>)}
       </div>
       <div className="flex items-center gap-2 mt-3">
         <Button type="button" size="sm" variant="outline" onClick={onLog}>It started: log it</Button>

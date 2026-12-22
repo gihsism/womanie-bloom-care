@@ -20,7 +20,26 @@
 // - Iron: no routine supplement before pregnancy; a ferritin test if
 //   periods are heavy or she feels tired (the heavy-period card says the
 //   same).
+// - Higher folic acid dose for risk groups: EEK 2015 / NHS (FOLIC_HIGHER_DOSE).
 // Advice only in the words of these sources; no doses beyond folic acid.
+
+/**
+ * Who should ask about a higher folic acid dose (QA 2026-12-22). The item
+ * gave 400 µg to everyone, so a woman with diabetes or on epilepsy
+ * medicine bought the standard tablet. Swiss source: Eidgenössische
+ * Ernährungskommission (EEK), "Ernährung in den ersten 1000 Lebenstagen"
+ * (BLV, 2015), 2.1.5.1: "Eine erhöhte Einnahme von Folsäure (4-5 mg/d)
+ * wird bei Frauen, die bereits ein Kind mit Neuralrohrdefekt geboren
+ * haben, bei Diabetes mellitus (Typ 1 und 2), bei Adipositas (BMI > 30
+ * kg/m2), bei der Einnahme von Antiepileptika sowie Folsäureantagonisten
+ * empfohlen". NHS "Vitamins, supplements and nutrition in pregnancy"
+ * adds a neural tube defect in "you or the baby's father" or a relative,
+ * "sickle cell anaemia or thalassaemia" and "medicine for epilepsy or
+ * HIV"; "A higher dose is 5 milligrams (5mg)". The dose is her doctor's
+ * call, so the text names the groups and "ask", not a dose to buy.
+ */
+export const FOLIC_HIGHER_DOSE =
+  'Ask your doctor about a higher dose (4 to 5 mg a day, usually on prescription) before you start if you have diabetes, a BMI over 30, take medicine for epilepsy or HIV, take a medicine that works against folic acid, have sickle cell disease or thalassaemia, or if you, your partner, a close relative or an earlier pregnancy had a neural tube defect.';
 
 export interface PrepItem {
   id: string;
@@ -34,7 +53,7 @@ export const PREP_ITEMS: PrepItem[] = [
   {
     id: 'folic',
     title: 'Start folic acid',
-    body: '400 µg a day, ideally from at least 4 weeks before you get pregnant until the end of week 12. It lowers the risk of neural tube problems such as spina bifida. Many pharmacies sell it alone or in a pre-pregnancy vitamin.',
+    body: '400 µg a day, ideally from at least 4 weeks before you get pregnant until the end of week 12. It lowers the risk of neural tube problems such as spina bifida. Many pharmacies sell it alone or in a pre-pregnancy vitamin. ' + FOLIC_HIGHER_DOSE,
     link: { label: 'Add it to my medicines', to: '#medicines' },
   },
   {

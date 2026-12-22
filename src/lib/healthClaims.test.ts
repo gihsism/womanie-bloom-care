@@ -424,7 +424,8 @@ describe('round 21: claims checked against their sources', () => {
   });
 
   it('fertility outlook follows ACOG/ASRM 589; blood-sugar insight claims no insulin resistance', () => {
-    const fo = code(`${D}FertilityOutlookCard.tsx`);
+    // The chips' texts moved to lib/fertilityOutlook.ts (QA 2026-12-22).
+    const fo = code(`${D}FertilityOutlookCard.tsx`) + code('src/lib/fertilityOutlook.ts');
     expect(fo).not.toMatch(/Peak fertility window|Decline accelerates from 38/);
     expect(fo).toMatch(/from about 32/);
     const pi = code(`${D}PersonalizedInsights.tsx`);

@@ -1,7 +1,7 @@
 import { DATE_FMT } from '@/lib/dateFormat';
 import { Card } from '@/components/ui/card';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
-import { hormoneKeyForTitle, parseLabValue, amhAgeComparison } from '@/lib/hormone-reference';
+import { hormoneKeyForTitle, parseLabValue, amhAgeComparison, amhNoteFor } from '@/lib/hormone-reference';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
@@ -183,7 +183,7 @@ export default function AmhAgeContext({ mode }: AmhAgeContextProps) {
       <p className="text-xs text-muted-foreground flex items-start gap-1.5">
         <Info className="h-3 w-3 mt-0.5 flex-shrink-0" />
         <span>
-          {a.note}
+          {amhNoteFor(a, mode)}
           {dateLine && <span className="block mt-0.5 text-[10px] opacity-75">Your value {dateLine}.</span>}
         </span>
       </p>

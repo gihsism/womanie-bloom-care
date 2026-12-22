@@ -11,6 +11,10 @@
 // call follows Swiss practice: before about 12 weeks the gynaecologist or
 // a hospital emergency department, later the maternity unit (Gebärsaal /
 // salle d'accouchement) of the hospital or birth centre, day or night.
+//
+// Before about 12 weeks the card also shows the early-pregnancy signs
+// (ectopic pregnancy, miscarriage): lib/earlyPregnancyFlags.ts (QA
+// 2026-12-22, after medical review).
 
 export interface WarningSign { id: string; text: string; why?: string }
 

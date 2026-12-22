@@ -238,6 +238,25 @@ export function ttcTodayTasks(params: {
 // age 36 or with a known or suspected cause; it has no 6-month step.
 // See a doctor sooner with very irregular or absent periods or a known
 // cause (both say so).
+//
+// QA 2026-12-22: ASRM "Fertility evaluation of infertile women" (Fertil
+// Steril 2026;126:1027-36, replaces 2021; fetched 2026-12-22) keeps 12
+// months under 35 and 6 months from 35, "In women >40 years of age, more
+// immediate evaluation and treatment may be warranted" (we start at 40,
+// the earlier, safer reading), and: "diagnostic testing for infertility
+// should be initiated without delay on presentation with a condition
+// known to cause infertility", listing "Irregular menstrual cycles, cycle
+// length <25 or >35 days, intermenstrual bleeding, or amenorrhea",
+// "Recurrent pregnancy loss", "Known or suspected uterine/tubal/
+// peritoneal disease or endometriosis", "Known or suspected male
+// subfertility", "Sexual dysfunction", and conditions "that predispose to
+// diminished ovarian reserve (e.g., chemotherapy, radiation exposure ...)".
+// The card's "see a doctor sooner" line said only "very irregular or
+// absent" periods and left out repeated miscarriages, cancer treatment
+// and sexual difficulties: TTC_SEE_SOONER names them all, with the
+// numbers. (ASRM defines recurrent pregnancy loss as two or more.)
+export const TTC_SEE_SOONER =
+  'See a doctor without waiting if your periods are irregular, usually shorter than 25 or longer than 35 days, you bleed between periods or your periods have stopped, you have had two or more miscarriages, you have (or might have) endometriosis or had pelvic infections or surgery on your womb, tubes or ovaries, you have had chemotherapy or radiotherapy, sex is difficult or painful, or you know of a fertility problem for you or your partner.';
 
 export interface TtcDoctorAdvice {
   monthsTrying: number;

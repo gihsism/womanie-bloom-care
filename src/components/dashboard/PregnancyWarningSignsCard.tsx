@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { CALL_NOW, SAME_DAY, cleanPhone, maternityKey, whoToCall, type WarningSign } from '@/lib/pregnancyWarnings';
+import { EARLY_PREGNANCY_144_LINE, EARLY_PREGNANCY_TODAY_LINE, showsEarlyPregnancyFlags } from '@/lib/earlyPregnancyFlags';
+import { With144 } from '@/components/HelpNumbers';
 
 // "When to get help straight away" near the top of the pregnancy stage
 // page (lib/pregnancyWarnings.ts, NHS list, Swiss contacts), with her
@@ -56,6 +58,13 @@ export default function PregnancyWarningSignsCard({ week }: { week: number | nul
         <p className="text-xs font-semibold mb-1">Call now, day or night, if you have:</p>
         {list(CALL_NOW)}
       </div>
+      {showsEarlyPregnancyFlags(week) && (
+        <div data-testid="early-pregnancy-signs">
+          <p className="text-xs font-semibold mb-1">In early pregnancy (before about 12 weeks):</p>
+          <p className="text-sm font-medium"><With144 text={EARLY_PREGNANCY_144_LINE} /></p>
+          <p className="text-sm mt-1">{EARLY_PREGNANCY_TODAY_LINE}</p>
+        </div>
+      )}
       <div>
         <p className="text-xs font-semibold mb-1">Get advice the same day for:</p>
         {list(SAME_DAY)}
@@ -87,7 +96,7 @@ export default function PregnancyWarningSignsCard({ week }: { week: number | nul
           </Button>
         )}
       </div>
-      <p className="text-[10px] text-muted-foreground">Based on the NHS list of pregnancy symptoms you need to get help for.</p>
+      <p className="text-[10px] text-muted-foreground">Based on the NHS list of pregnancy symptoms you need to get help for, and the NHS ectopic pregnancy and miscarriage pages (NICE NG126).</p>
     </Card>
   );
 }

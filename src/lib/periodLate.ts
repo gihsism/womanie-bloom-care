@@ -1,6 +1,7 @@
 import { differenceInCalendarDays } from 'date-fns';
 import { MAX_LATE_DAYS } from './todayItems';
 import { localDay } from './localDay';
+import { LATE_PERIOD_144_LINE, LATE_PERIOD_TODAY_LINE } from './earlyPregnancyFlags';
 
 // Home's "Period late?" helper card: shown when the period is several days
 // past the predicted date (period tracking and trying to conceive). Pure,
@@ -16,6 +17,20 @@ import { localDay } from './localDay';
 // at MAX_LATE_DAYS like the row: beyond that the log is likely just stale.
 
 export const LATE_HELP_FROM_DAYS = 5;
+
+// Red flags when a period is late (QA 2026-12-22, trying to conceive):
+// the old closing line "With strong pain or heavy bleeding, get medical
+// help straight away" had no number and no early-pregnancy signs. The
+// lines and their sources live in lib/earlyPregnancyFlags.ts (shared with
+// the pregnancy warning signs card). 144 comes first.
+export { LATE_PERIOD_TODAY_LINE as PERIOD_LATE_TODAY_LINE, LATE_PERIOD_144_LINE as PERIOD_LATE_144_LINE } from './earlyPregnancyFlags';
+
+/**
+ * Trying to conceive: the card (with the red flags) from 1 day late, as
+ * any late period may be an early pregnancy (review open point 2). Period
+ * tracking keeps LATE_HELP_FROM_DAYS.
+ */
+export const CONCEPTION_LATE_HELP_FROM_DAYS = 1;
 const STAGES: readonly string[] = ['menstrual-cycle', 'conception'];
 
 export interface PeriodLateHelp {
@@ -27,14 +42,17 @@ export interface PeriodLateHelp {
 export function periodLateHelp(mode: string | null | undefined, periodDaysUntil: number | null | undefined): PeriodLateHelp | null {
   if (!mode || !STAGES.includes(mode) || periodDaysUntil == null) return null;
   const lateBy = -periodDaysUntil;
-  if (lateBy < LATE_HELP_FROM_DAYS || lateBy > MAX_LATE_DAYS) return null;
+  const from = mode === 'conception' ? CONCEPTION_LATE_HELP_FROM_DAYS : LATE_HELP_FROM_DAYS;
+  if (lateBy < from || lateBy > MAX_LATE_DAYS) return null;
   return {
     lateBy,
-    title: `Your period is ${lateBy} days later than predicted`,
+    title: `Your period is ${lateBy} ${lateBy === 1 ? 'day' : 'days'} later than predicted`,
     lines: [
       'Predictions are estimates. Cycles often shift by several days, for example with stress, illness, travel, or changes in sleep, exercise or weight.',
       'If you could be pregnant, a home pregnancy test is one way to find out. Tests are most reliable from the day your period was due; if the result is negative and your period still has not come, you can repeat it after a few days.',
-      'Ask your doctor if your period stays away, if this keeps happening, or if you are unsure what a result means. With strong pain or heavy bleeding, get medical help straight away.',
+      LATE_PERIOD_144_LINE,
+      LATE_PERIOD_TODAY_LINE,
+      'Ask your doctor if your period stays away, if this keeps happening, or if you are unsure what a result means.',
     ],
   };
 }

@@ -17,3 +17,9 @@ export const Line143 = () => (
     <Tel143 />, day and night (in English: <Tel143English />, 6–11 pm)
   </>
 );
+
+/** A sentence with its first "144" as a tap-to-call number (period-late card, early-pregnancy signs). */
+export const With144 = ({ text }: { text: string }) => {
+  const i = text.indexOf('144');
+  return i < 0 ? <>{text}</> : <>{text.slice(0, i)}<Tel144 />{text.slice(i + 3)}</>;
+};
