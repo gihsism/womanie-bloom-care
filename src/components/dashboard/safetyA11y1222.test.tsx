@@ -20,9 +20,9 @@ import PregnancyWarningSignsCard from './PregnancyWarningSignsCard';
 import IvfWarningSignsCard from './ivf/IvfWarningSignsCard';
 import PostpartumRecoveryCheckin from './PostpartumRecoveryCheckin';
 
-const CALL_144 = 'Call 144, Ambulance';
-const CALL_143 = 'Call 143, Die Dargebotene Hand';
-const CALL_143_EN = 'Call 0800 143 000, Die Dargebotene Hand in English';
+const CALL_144 = '144, Ambulance';
+const CALL_143 = '143, Die Dargebotene Hand';
+const CALL_143_EN = '0800 143 000, Die Dargebotene Hand in English';
 const read = (p: string) => readFileSync(resolve(__dirname, p), 'utf8');
 
 beforeEach(() => { localStorage.clear(); h.toast.mockReset(); });
@@ -43,6 +43,13 @@ describe('(1) tap-to-call numbers', () => {
     const links = screen.getAllByRole('link');
     expect(links.map(a => a.getAttribute('aria-label'))).toEqual([CALL_143, CALL_143_EN, CALL_144]);
     for (const a of links) expect(a).toHaveClass('tap-target');
+  });
+
+  it('names do not start with "Call": the sentence around the link already says it', () => {
+    const { container } = render(<p>Call <Tel144 /> now. Saving this note can wait.</p>);
+    expect(screen.getByRole('link')).toHaveAccessibleName(CALL_144);
+    expect(container.textContent).toBe('Call 144 now. Saving this note can wait.');
+    for (const a of [CALL_144, CALL_143, CALL_143_EN]) expect(a).not.toMatch(/^call/i);
   });
 
   it('the tap-target utility gives at least 44 px each way', () => {
@@ -141,7 +148,7 @@ describe('(4) emergency page: landmarks, headings, numbers', () => {
     await open();
     const links = within(screen.getByRole('region', { name: 'Help numbers in Switzerland' })).getAllByRole('link');
     expect(links.map(a => a.getAttribute('aria-label'))).toEqual([
-      CALL_144, CALL_143, CALL_143_EN, 'Call 145, Tox Info Suisse', 'Call 147, Pro Juventute',
+      CALL_144, CALL_143, CALL_143_EN, '145, Tox Info Suisse', '147, Pro Juventute',
     ]);
     expect(links.map(a => a.textContent)).toEqual(['144', '143', '0800 143 000', '145', '147']);
     for (const a of links) expect(a).toHaveClass('min-h-11', 'min-w-11');
@@ -150,7 +157,7 @@ describe('(4) emergency page: landmarks, headings, numbers', () => {
   it('a saved contact\'s number is a named link with a touch area', async () => {
     localStorage.setItem('womanie_emergency_contacts_u1', JSON.stringify([{ id: 'c1', name: 'Test Person', relationship: '', phone: '+41 79 000 00 00' }]));
     await open();
-    const a = await screen.findByRole('link', { name: 'Call +41 79 000 00 00, Test Person' });
+    const a = await screen.findByRole('link', { name: '+41 79 000 00 00, Test Person' });
     expect(a).toHaveAttribute('href', 'tel:+41 79 000 00 00');
     expect(a).toHaveClass('tap-target');
     expect(screen.getByRole('button', { name: 'Remove Test Person' })).toHaveClass('tap-target');

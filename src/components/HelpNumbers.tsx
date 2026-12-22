@@ -8,13 +8,14 @@
 import { EMERGENCY_PAGE_NUMBERS, SELF_HARM_143_PREFIX, SELF_HARM_144, selfHarmDoctorToday, type HelpNumber } from '@/lib/helpNumbers';
 
 // Accessibility pass 2026-12-22: each number is a real link (tel:) whose
-// accessible name says what it calls ("Call 144, Ambulance"; the visible
+// accessible name says what it calls ("144, Ambulance"; the visible
 // digits stay in the name, WCAG 2.5.3), and `tap-target` (index.css) gives
 // it an invisible 44 x 44 px touch area without moving the sentence.
 const LINK = 'tap-target underline underline-offset-2 font-medium whitespace-nowrap';
 
-/** "Call 144, Ambulance": the names of the emergency page (help-lines.ts). */
-export const callLabel = (n: Pick<HelpNumber, 'number' | 'name'>): string => n.name ? `Call ${n.number}, ${n.name}` : `Call ${n.number}`;
+/** "144, Ambulance": the names of the emergency page (help-lines.ts). No
+ *  "Call" in front: the sentences around the links already say "call". */
+export const callLabel = (n: Pick<HelpNumber, 'number' | 'name'>): string => n.name ? `${n.number}, ${n.name}` : n.number;
 const byTel = (tel: string): HelpNumber => EMERGENCY_PAGE_NUMBERS.find(n => n.tel === tel) ?? { number: tel, tel, name: '', when: '' };
 
 const Tel = ({ href }: { href: `tel:${string}` }) => {

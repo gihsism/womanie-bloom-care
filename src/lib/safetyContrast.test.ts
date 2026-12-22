@@ -91,6 +91,19 @@ describe('Tailwind colours on the postpartum warning surfaces >= 4.5:1', () => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(AA);
   });
 
+  it('the components still use the colours checked above', () => {
+    const src = (p: string) => readFileSync(resolve(__dirname, p), 'utf8');
+    const recovery = src('../components/dashboard/PostpartumRecoveryCheckin.tsx');
+    expect(recovery).toContain('bg-red-50 dark:border-red-900/60 dark:bg-red-950/30');
+    expect(recovery).toContain('text-red-800 dark:text-red-200');
+    expect(recovery).toContain('text-red-900/90 dark:text-red-100/90');
+    expect(recovery).toContain('text-red-900/80 dark:text-red-100/80');
+    const page = src('../components/dashboard/PostpartumDashboard.tsx');
+    expect(page).toContain('bg-red-50/40 dark:bg-red-900/10');
+    expect(page).toContain('text-red-700 dark:text-red-300');
+    expect(page).toContain('font-medium text-red-800 dark:text-red-200');
+  });
+
   it('the recovery trend uses orange-700, not orange-600, for "worse"', () => {
     const src = readFileSync(resolve(__dirname, '../components/dashboard/PostpartumRecoveryCheckin.tsx'), 'utf8');
     expect(src).toMatch(/text-orange-700 dark:text-orange-400">.*worse/);
