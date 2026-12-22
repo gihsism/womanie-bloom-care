@@ -14,8 +14,42 @@ export function isStaleChunkError(err: unknown): boolean {
   return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|ChunkLoadError|Loading chunk [\w-]+ failed|'[\w$]+\._result\.default'|reading 'default'\)/i.test(msg);
 }
 
-/** Drop the service worker and its caches, then reload from the network. */
+const PROBE_TIMEOUT_MS = 4000;
+
+/**
+ * Can the server hand us a fresh app right now? navigator.onLine is true on
+ * a weak signal where nothing loads; wiping the offline copy then leaves no
+ * app at all. Checked with the app shell, bypassing every cache.
+ */
+export async function serverReachable(timeoutMs = PROBE_TIMEOUT_MS): Promise<boolean> {
+  if (typeof fetch === 'undefined') return false;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => ctrl?.abort(), timeoutMs);
+  try {
+    const res = await Promise.race([
+      // Unique query: the service worker answers a plain /app.html from its
+      // precache, which would "succeed" with no network at all.
+      fetch(`/app.html?probe=${Date.now()}`, { cache: 'no-store', signal: ctrl?.signal }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
+    ]);
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Drop the service worker and its caches, then reload
+ * from the network. Only when the server answers: otherwise a plain reload,
+ * which keeps the offline copy.
+ */
 export async function hardReload(): Promise<void> {
+  if (!(await serverReachable())) {
+    window.location.reload();
+    return;
+  }
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -33,6 +67,10 @@ export async function hardReload(): Promise<void> {
 
 /** Recover once; returns false (and does nothing) if we already tried within the last minute. */
 export function reloadOnceForStaleChunk(now = Date.now(), reload: () => void = () => { void hardReload(); }): boolean {
+  // Offline, a missing chunk is a screen not cached yet (e.g. before the
+  // offline copy finished downloading), not a stale deploy: dropping the offline cache
+  // and reloading would leave her with no app at all until she is back online.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   try {
     const last = Number(sessionStorage.getItem(KEY) || 0);
     if (last && now - last < WINDOW_MS) return false;

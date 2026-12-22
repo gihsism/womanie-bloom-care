@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/check-bundle-size.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -16,7 +16,7 @@
     "e2e:report": "playwright show-report e2e/.report",
     "e2e:local": "npm run build && playwright test -c e2e-local/playwright.config.ts",
     "size": "node scripts/check-bundle-size.mjs",
-    "size:build": "npm run build && node scripts/check-bundle-size.mjs"
+    "size:build": "npm run build"
   },
   "dependencies": {
     "@capacitor/android": "^8.2.0",

@@ -3,7 +3,7 @@
 // contraception card and DailyLogging). Shared parser so the card and
 // Home's "Today" list never disagree.
 
-import { ACTIVE_DAYS, isPillType } from './missedPill';
+import { ACTIVE_DAYS, isPillType } from './pillTypes';
 
 export type PillStatus = 'on-time' | 'late' | 'missed';
 

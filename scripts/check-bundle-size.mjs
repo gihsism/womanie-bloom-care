@@ -22,10 +22,21 @@ const MANIFEST = path.join(DIST, ".vite", "manifest.json");
 // Budgets in KB gzip, ~10% above the sizes after reliability round 3
 // (2026-11-28: landing 108.9 KB, Home 142.0 KB, Home + heaviest hero
 // 158.6 KB). Raise them only on purpose, with the reason in the commit.
+// 2026-12-22 (docs/perf-2026-12-22.md): features since 11-28 had taken Home
+// to 165.5 / 179.1 KB, over budget unnoticed because nothing ran this
+// check. After the pill-types split Home is 160.4 / 174.0 KB; budgets
+// re-based ~10% above that. `npm run build` now runs this check: it fails
+// locally and in tests (scripts/bundle-guards.test.ts), but on Vercel
+// (VERCEL set) it only warns, so a budget can never block an urgent fix.
+// mainChunk = the entry file alone; precache = everything sw.js downloads
+// up front after the first visit (raw KB, not gzip: what the phone stores;
+// 3,578 KB on 2026-12-22, every chunk precached as before).
 export const BUDGETS = {
   landing: 120,
-  home: 156,
-  homeWithHero: 174,
+  home: 176,
+  homeWithHero: 191,
+  mainChunk: 40,
+  precache: 3950,
 };
 
 // Home's per-stage heroes (lazy in src/pages/PatientDashboard.tsx).
@@ -123,10 +134,19 @@ for (const [route, src] of Object.entries(pageKeys)) {
   }
 }
 
+// The entry file on its own (index-*.js), and the service-worker precache.
+rows.push({ route: "mainChunk", kb: kb(gz(manifest[entryKey].file)), files: 1, note: manifest[entryKey].file });
+const SW = path.join(DIST, "sw.js");
+if (existsSync(SW)) {
+  const urls = [...new Set([...readFileSync(SW, "utf8").matchAll(/url:"([^"]+)"/g)].map((x) => x[1]))];
+  const bytes = urls.reduce((n, u) => n + (existsSync(path.join(DIST, u)) ? readFileSync(path.join(DIST, u)).length : 0), 0);
+  rows.push({ route: "precache", kb: kb(bytes), files: urls.length, note: "raw, sw.js precache list" });
+}
+
 if (process.argv.includes("--json")) {
   console.log(JSON.stringify(rows, null, 2));
 } else {
-  console.log("First-load JS (gzip, incl. the landing shell)");
+  console.log("First-load JS (gzip, incl. the landing shell); mainChunk = entry alone; precache = raw");
   for (const r of rows) {
     const budget = BUDGETS[r.route];
     console.log(
@@ -140,5 +160,9 @@ if (process.argv.includes("--json")) {
 const over = rows.filter((r) => BUDGETS[r.route] && r.kb > BUDGETS[r.route]);
 if (over.length) {
   for (const r of over) console.error(`OVER BUDGET: ${r.route} ${r.kb} KB > ${BUDGETS[r.route]} KB`);
-  process.exit(1);
+  if (process.env.VERCEL) {
+    console.error("(Vercel build: warning only, the deploy goes ahead. Fix or raise the budget on purpose.)");
+  } else {
+    process.exit(1);
+  }
 }
