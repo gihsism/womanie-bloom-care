@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { IVF_MISSED_DOSE_LINE } from '@/lib/ivfRedFlags';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
@@ -169,9 +170,7 @@ const IVFMedicationAdherence = () => {
         <div className="flex items-start gap-2 p-2.5 rounded-lg bg-destructive/5 border border-destructive/30">
           <AlertCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-destructive" />
           <p className="text-xs text-destructive">
-            {recentMissed} missed dose{recentMissed === 1 ? '' : 's'} in the last 7 days. IVF
-            medication timing is more sensitive than most schedules — call your clinic to
-            confirm any adjustments needed.
+            {recentMissed} missed dose{recentMissed === 1 ? '' : 's'} in the last 7 days. {IVF_MISSED_DOSE_LINE}
           </p>
         </div>
       )}

@@ -432,14 +432,30 @@ export const TWW_SYMPTOMS = [
 ] as const;
 
 /**
- * Signs to call the clinic about straight away (OHSS: HFEA, RCOG; heavy
- * bleeding). Logged in the same list as TWW_SYMPTOMS, shown apart, and
- * the only entries the app reacts to (a call-your-clinic note, and Home's
- * Today row for 2 days).
+ * Signs to call the clinic about now (OHSS, infection after the egg
+ * retrieval: RCOG, HFEA, USZ, Fertisuisse; see lib/ivfRedFlags.ts).
+ * Logged in the same list as TWW_SYMPTOMS, shown apart, and with
+ * TWW_EMERGENCY_SIGNS the only entries the app reacts to (an alert, and
+ * Home's Today row for 2 days).
  */
 export const TWW_WARNING_SIGNS = [
-  'Strong tummy pain', 'Belly swelling quickly', 'Short of breath', 'Much less urine', 'Heavy bleeding',
+  'Strong tummy pain', 'Belly swelling quickly', 'Much less urine', 'Vomiting', 'Fever or chills',
 ] as const;
+
+/**
+ * Signs for 144 (QA 2026-12-22): breathing, chest pain, fainting, a
+ * swollen painful leg (blood clot: RCOG, HUG) and heavy bleeding (the
+ * app's early-pregnancy rule, NHS miscarriage). 'Short of breath' and
+ * 'Heavy bleeding' were in TWW_WARNING_SIGNS (call the clinic) before.
+ */
+export const TWW_EMERGENCY_SIGNS = [
+  'Short of breath', 'Chest pain', 'Fainting', 'Painful swollen leg', 'Heavy bleeding (soaking a pad)',
+] as const;
+
+/** Labels saved by the earlier version, still read as warning signs. */
+const LEGACY_WARNING_SIGNS = ['Heavy bleeding'] as const;
+
+const ALL_WARNING_SIGNS: readonly string[] = [...TWW_WARNING_SIGNS, ...TWW_EMERGENCY_SIGNS, ...LEGACY_WARNING_SIGNS];
 
 /** Hours a logged warning sign keeps Home's "call your clinic" row. */
 export const WARNING_SIGN_HOURS = 48;
@@ -447,7 +463,7 @@ export const WARNING_SIGN_HOURS = 48;
 /** A warning sign in an entry logged within the last WARNING_SIGN_HOURS. */
 export function recentWarningSign(entries: SymptomEntry[], now: Date): boolean {
   const since = now.getTime() - WARNING_SIGN_HOURS * 3_600_000;
-  const signs: readonly string[] = TWW_WARNING_SIGNS;
+  const signs = ALL_WARNING_SIGNS;
   return entries.some(e => {
     const t = Date.parse(e.occurred_at);
     if (Number.isNaN(t) || t < since || t > now.getTime() + 60_000) return false;

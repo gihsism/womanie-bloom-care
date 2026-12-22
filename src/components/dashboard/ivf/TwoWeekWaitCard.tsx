@@ -5,14 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useLifeEvents } from '@/hooks/useLifeEvents';
-import { TWW_SYMPTOMS, TWW_WARNING_SIGNS, groupSymptomLog, twoWeekWait, type IvfPlan } from '@/lib/ivfJourney';
+import { TWW_EMERGENCY_SIGNS, TWW_SYMPTOMS, TWW_WARNING_SIGNS, groupSymptomLog, twoWeekWait, type IvfPlan } from '@/lib/ivfJourney';
 import { fmtDay } from './ivfFormat';
+import { Line143, Tel144, With144 } from '@/components/HelpNumbers';
+import { IVF_144_LINE, IVF_CLINIC_NOW_LINE } from '@/lib/ivfRedFlags';
 
 // Two-week wait (after the embryo transfer, until test day): a day
 // counter, a gentle note on early home tests, and a symptom log that only
 // records (life_events kind 'tww_symptom'), never scores or interprets.
-// The one exception: the warning signs (TWW_WARNING_SIGNS: OHSS, heavy
-// bleeding) show a call-your-clinic note when ticked, and Home's Today
+// The one exception: the warning signs (TWW_WARNING_SIGNS: clinic now;
+// TWW_EMERGENCY_SIGNS: 144, QA 2026-12-22) show an alert when ticked, and Home's Today
 // list puts "call your clinic" first for 2 days after one is saved.
 
 interface SymptomData { symptoms: string[]; note?: string }
@@ -32,6 +34,7 @@ export default function TwoWeekWaitCard({ plan, tz, now }: Props) {
 
   const toggle = (s: string) => setPicked(p => (p.includes(s) ? p.filter(x => x !== s) : [...p, s]));
   const warningPicked = picked.some(p => (TWW_WARNING_SIGNS as readonly string[]).includes(p));
+  const emergencyPicked = picked.some(p => (TWW_EMERGENCY_SIGNS as readonly string[]).includes(p));
   const chip = (s: string) => (
     <button
       key={s}
@@ -98,13 +101,21 @@ export default function TwoWeekWaitCard({ plan, tz, now }: Props) {
         <div className="flex flex-wrap gap-2" role="group" aria-label="What you notice today">
           {TWW_SYMPTOMS.map(chip)}
         </div>
-        <p className="text-xs font-medium pt-1">Signs to call your clinic about</p>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Signs to call your clinic about">
+        <p className="text-xs font-medium pt-1">Signs to call your clinic about now</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Signs to call your clinic about now">
           {TWW_WARNING_SIGNS.map(chip)}
         </div>
-        {warningPicked && (
+        <p className="text-xs font-medium pt-1">Signs to call 144 for</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Signs to call 144 for">
+          {TWW_EMERGENCY_SIGNS.map(chip)}
+        </div>
+        {emergencyPicked ? (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-2.5 text-xs font-medium" data-testid="ivf-tww-warning">
+            Call <Tel144 /> now. Saving this note can wait.
+          </p>
+        ) : warningPicked && (
           <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-2.5 text-xs" data-testid="ivf-tww-warning">
-            Call your clinic now. Out of hours, use your clinic's emergency number, or 144 in an emergency.
+            Call your clinic now, also at night on its emergency number. If you cannot reach anyone, go to a hospital emergency department.
           </p>
         )}
         <Textarea value={note} onChange={e => setNote(e.target.value)} placeholder="Anything else (optional)" maxLength={500} rows={2} aria-label="Note" />
@@ -124,8 +135,13 @@ export default function TwoWeekWaitCard({ plan, tz, now }: Props) {
         </ul>
       )}
 
-      <p className="text-xs text-muted-foreground">
-        Call your clinic if you have strong tummy pain, a belly that swells quickly, shortness of breath or heavy bleeding. Out of hours, use your clinic's emergency number, or 144 in an emergency.
+      <div className="space-y-1 text-xs" data-testid="ivf-tww-triage">
+        <p className="font-medium"><With144 text={IVF_144_LINE} /></p>
+        <p className="text-muted-foreground">{IVF_CLINIC_NOW_LINE}</p>
+      </div>
+
+      <p className="text-xs text-muted-foreground" data-testid="ivf-tww-support">
+        The wait can be very hard, whatever the result. If you would like to talk to someone, Die Dargebotene Hand is there on <Line143 />.
       </p>
     </Card>
   );

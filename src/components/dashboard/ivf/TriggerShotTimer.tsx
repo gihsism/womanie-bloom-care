@@ -17,6 +17,7 @@ import {
 } from '@/lib/ivfJourney';
 import type { IvfSaveState } from '@/hooks/useIvfPlan';
 import { fmtClock, fmtMoment } from './ivfFormat';
+import { TRIGGER_MISSED_LINE } from '@/lib/ivfRedFlags';
 
 // Trigger-shot timer (#ivf-trigger): she types the exact date and time her
 // clinic gave her; a live countdown, an in-app alert 1 hour and 10 minutes
@@ -34,7 +35,7 @@ type PushState =
 const ALERT_TEXT = {
   hour: { title: 'Trigger shot in about 1 hour', description: 'A good moment to get everything ready.' },
   ten: { title: 'Trigger shot in 10 minutes', description: 'Take your time and follow your clinic\'s instructions.' },
-  now: { title: 'It\'s trigger time', description: 'Follow your clinic\'s instructions.' },
+  now: { title: 'It\'s trigger time', description: 'Follow your clinic\'s instructions. If the time has passed or you are not sure the full dose went in, call your clinic now.' },
 } as const;
 
 interface Props {
@@ -193,6 +194,7 @@ export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) 
             </p>
           )}
           <p className="text-xs text-muted-foreground">While the app is open you also get a reminder here. Setting an alarm on your phone as well is a good idea.</p>
+          <p className="text-xs font-medium" data-testid="ivf-trigger-missed">{TRIGGER_MISSED_LINE}</p>
         </div>
       )}
     </Card>

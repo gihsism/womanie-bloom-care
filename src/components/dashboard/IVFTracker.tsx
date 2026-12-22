@@ -20,6 +20,7 @@ import type { IVFEvent } from './ivf/IVFCalendar';
 import IVFJourneyCard from './ivf/IVFJourneyCard';
 import TriggerShotTimer from './ivf/TriggerShotTimer';
 import TwoWeekWaitCard from './ivf/TwoWeekWaitCard';
+import IvfWarningSignsCard from './ivf/IvfWarningSignsCard';
 import { deviceTz } from './ivf/ivfFormat';
 import { useIvfPlan } from '@/hooks/useIvfPlan';
 import { ivfStatus } from '@/lib/ivfJourney';
@@ -236,6 +237,7 @@ const IVFTracker = ({ ivfStartDate, ivfPhase, onSetIVFStart, onUpdatePhase, with
       {/* IVF timeline from her clinic's dates, the trigger timer and the
           two-week wait. */}
       {journey}
+      <IvfWarningSignsCard phase={status.phase ?? ivfPhase} />
       {triggerWindow && <TriggerShotTimer plan={ivf.plan} tz={tz} serverOk={ivf.serverOk} onSave={ivf.save} />}
       {showTww && <TwoWeekWaitCard plan={ivf.plan} tz={tz} now={now} />}
 

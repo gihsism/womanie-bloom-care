@@ -46,3 +46,13 @@ export const EARLY_PREGNANCY_TODAY_LINE =
 
 /** The early block shows before 12 weeks, and when the week is not known (safer). */
 export const showsEarlyPregnancyFlags = (week: number | null): boolean => week === null || week < 12;
+
+/**
+ * IVF, a positive hCG result (BetaHcgTracker; QA 2026-12-22). The same
+ * signs as the late-period line, with any bleeding kept in (the IVF card
+ * has no other bleeding rule) and the clinic named first. NICE NG126
+ * 1.8.7: a good hCG rise does not exclude an ectopic pregnancy; 1.8.3:
+ * symptoms count for more than hCG results.
+ */
+export const IVF_EARLY_PREGNANCY_TODAY_LINE =
+  `Pain low down in your tummy (often on one side), pain in the tip of your shoulder, bleeding or a brown watery discharge, pink, grey or white lumps coming out of your vagina, or discomfort when you pee or poo: contact your fertility clinic or gynaecologist today, even if your hCG is rising. ${NO_REACH} ${ECTOPIC_OR_MISCARRIAGE}`;
