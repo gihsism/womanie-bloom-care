@@ -137,7 +137,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const filename = requested.startsWith(`${user.id}/`) ? requested : `${user.id}/${requested}`;
 
       const blob = await put(filename, req, {
-        access: documentUploadAccess(),
+        // A doctor's profile photo is shown to every visitor of the public
+        // directory by its URL, so it is public on purpose. Health
+        // documents never come through here (client upload above, private).
+        access: 'public',
         addRandomSuffix: true,
         contentType: AVATAR_TYPES[declaredType],
         token: process.env.BLOB_READ_WRITE_TOKEN,

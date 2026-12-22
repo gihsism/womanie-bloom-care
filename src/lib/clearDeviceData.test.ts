@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { clearDeviceDataFor } from './clearDeviceData';
 import { ACCOUNT_ITEMS } from './account-data';
 
@@ -70,5 +71,13 @@ describe('clearDeviceDataFor (after account deletion)', () => {
     localStorage.setItem('womanie_chat_history', JSON.stringify([{ role: 'user', content: 'my lab results' }]));
     clearDeviceDataFor(UID);
     expect(localStorage.getItem('womanie_chat_history')).toBeNull();
+  });
+});
+
+describe('legacy device chat history (womanie_chat_history)', () => {
+  it('is never read or imported into an account by the chat page, only removed', () => {
+    const src = readFileSync('src/pages/AIDoctorChat.tsx', 'utf8');
+    expect(src).not.toMatch(/getItem\(\s*'womanie_chat_history'/);
+    expect(src).toMatch(/removeItem\(\s*'womanie_chat_history'/);
   });
 });

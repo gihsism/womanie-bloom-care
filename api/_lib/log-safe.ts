@@ -11,8 +11,8 @@
 //  - an error thrown by fetch may carry the URL, a signed upload URL included.
 // errSummary keeps what is needed to debug (error name, SQLSTATE code,
 // constraint / table / column names) and drops the rest. Messages of other
-// errors are kept, cut to 160 characters, with emails, URLs and long
-// digit runs masked.
+// errors are kept, cut to 160 characters, with emails, URLs and every
+// number masked.
 
 const PG_CODE = /^[0-9A-Z]{5}$/;
 
@@ -21,12 +21,28 @@ function field(err: object, key: string): string | undefined {
   return typeof v === 'string' && v ? v.slice(0, 64) : undefined;
 }
 
-function mask(text: string): string {
+/** Log-safe text: emails, links and every number (decimals and short ones too: a lab value) masked, cut to 160 characters. */
+export function maskLogText(text: string): string {
   return text
-    .replace(/[^\s@"'<>]+@[^\s@"'<>]+\.[a-z]{2,}/gi, '[email]')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
     .replace(/https?:\/\/[^\s"'<>]+/gi, '[url]')
-    .replace(/\d{4,}/g, '[n]')
+    .replace(/\d+(?:[.,]\d+)*/g, '[n]')
     .slice(0, 160);
+}
+const mask = maskLogText;
+
+/**
+ * An Anthropic API error body, reduced to its error type
+ * ("invalid_request_error", "overloaded_error"...). The message is dropped:
+ * it can quote parts of the request.
+ */
+export function anthropicErrorType(body: string): string {
+  try {
+    const t = (JSON.parse(body) as { error?: { type?: unknown } })?.error?.type;
+    return typeof t === 'string' && /^[a-z_]{1,64}$/.test(t) ? t : 'unknown';
+  } catch {
+    return 'unparsed';
+  }
 }
 
 export function errSummary(err: unknown): string {

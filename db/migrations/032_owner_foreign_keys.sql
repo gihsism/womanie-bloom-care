@@ -1,5 +1,6 @@
--- NOT APPLIED. Written by the privacy QA pass of 2026-12-22; needs a human
--- decision and a pre-flight check before anyone runs it (see below).
+-- DO NOT APPLY - PENDING DECISION (on hold since 2026-12-22).
+-- Written by the privacy QA pass of 2026-12-22. It is not to be run until
+-- the owner decides to; even then the pre-flight checks below come first.
 --
 -- Why: "Delete my account" (api/_routes/me/delete-account.ts) deletes her
 -- rows and her sessions in one transaction. A write from her OTHER phone that

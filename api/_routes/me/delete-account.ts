@@ -130,10 +130,13 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       ...(canonicalEmail ? [sql`DELETE FROM newsletter_subscribers WHERE email = ${canonicalEmail}`] : []),
       // llm_cache has no user_id column; summary and panel-summary entries
       // are keyed by a prefix that embeds the user id, so we wipe them with
-      // LIKE. analyze-document entries are content-addressed with no user id
-      // in the key and may be shared with other users, so we leave them.
+      // LIKE. Document-analysis entries are keyed analysis_v1:<id>: too;
+      // older un-prefixed ones cannot be matched to her and are purged once
+      // past 30 days (api/analyze-document.ts PURGE_EXPIRED_ANALYSES).
       sql`DELETE FROM llm_cache WHERE request_hash LIKE ${'summary_v1:' + user.id + ':%'}`,
       sql`DELETE FROM llm_cache WHERE request_hash LIKE ${'panel_summary_v1:' + user.id + ':%'}`,
+      // Her cached document analyses (the reply is her extracted medical content).
+      sql`DELETE FROM llm_cache WHERE request_hash LIKE ${'analysis_v1:' + user.id + ':%'}`,
       ...(hasRateLimits ? [sql`DELETE FROM rate_limit_counters WHERE subject_hash = ANY(${rateLimitSubjects})`] : []),
       sql`DELETE FROM auth_users WHERE id = ${user.id}`,
     ]);

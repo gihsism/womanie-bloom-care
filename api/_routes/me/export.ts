@@ -208,6 +208,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
            FROM llm_cache
           WHERE request_hash LIKE 'summary_v1:' || $1 || ':%'
              OR request_hash LIKE 'panel_summary_v1:' || $1 || ':%'
+             OR request_hash LIKE 'analysis_v1:' || $1 || ':%'
           ORDER BY created_at DESC`,
         [user.id]
       )).catch(() => []),

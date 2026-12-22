@@ -11,7 +11,7 @@ import { db } from '@/integrations/db/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { emitHealthDataChange } from '@/lib/data-events';
-import { uploadDocumentBlob } from '@/lib/documentFiles';
+import { PRIVATE_UPLOAD_UNAVAILABLE, uploadDocumentBlob } from '@/lib/documentFiles';
 
 interface DocumentUploadProps {
   open?: boolean;
@@ -166,7 +166,11 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
       console.error('Upload error:', error);
       toast({
         title: 'Upload failed',
-        description: 'There was an error uploading your document',
+        // The secure-storage message says what happened; anything else
+        // keeps the general one.
+        description: error instanceof Error && error.message === PRIVATE_UPLOAD_UNAVAILABLE
+          ? PRIVATE_UPLOAD_UNAVAILABLE
+          : 'There was an error uploading your document',
         variant: 'destructive',
       });
     } finally {

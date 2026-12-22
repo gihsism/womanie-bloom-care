@@ -8,6 +8,7 @@ import { DOCTOR_ONLY_WRITE_TABLES, hasDoctorRole } from '../_lib/doctor-account.
 import { notifyDoctorOfBooking } from '../_lib/doctor-notify.js';
 import { checkAccessCodeInsert } from '../_lib/access-code.js';
 import { checkWholeRowWrite, OUTDATED_BODY } from '../_lib/whole-row-retire.js';
+import { isPrivateBlobUrl, PUBLIC_DOCUMENT_REFUSED } from '../_lib/blob-url.js';
 
 // Which column identifies "mine" for each table accessible via /api/db.
 // - string: single owner column; its value must equal the session user id.
@@ -224,6 +225,16 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       if (blocked.length) {
         return res.status(403).json({ error: `Column(s) not writable via /api/db: ${blocked.join(', ')}` });
       }
+    }
+    // A new document's file must be a PRIVATE blob (a public blob is
+    // readable by anyone who has the link). Updates of file_path are refused
+    // above; older public documents stay readable.
+    if (operation === 'insert' && table === 'health_documents') {
+      const rows = Array.isArray(insertData) ? insertData : [insertData];
+      const bad = rows.some(r => r && typeof r === 'object'
+        && (r as Record<string, unknown>).file_path != null
+        && !isPrivateBlobUrl((r as Record<string, unknown>).file_path));
+      if (bad) return res.status(400).json({ error: PUBLIC_DOCUMENT_REFUSED });
     }
     if (operation === 'update' && UPDATABLE_COLUMNS[table]) {
       const allowed = UPDATABLE_COLUMNS[table];

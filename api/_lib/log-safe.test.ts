@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { errSummary } from './log-safe';
+import { anthropicErrorType, errSummary, maskLogText } from './log-safe';
 
 describe('errSummary: an error, without her data', () => {
   it('a Postgres error keeps the SQLSTATE and names, drops the echoed values', () => {
@@ -27,6 +27,17 @@ describe('errSummary: an error, without her data', () => {
     expect(errSummary(new Error('x'.repeat(500))).length).toBeLessThan(200);
   });
 
+  it('masks decimals and short numbers too (a lab value, a dose)', () => {
+    expect(maskLogText('TSH 4.7 mIU/L, ferritin 9, dose 0,5 mg')).toBe('TSH [n] mIU/L, ferritin [n], dose [n] mg');
+    expect(errSummary(new Error('value 12.5 rejected'))).toBe('Error value [n] rejected');
+  });
+
+  it('an Anthropic error body is reduced to its error type', () => {
+    expect(anthropicErrorType('{"type":"error","error":{"type":"invalid_request_error","message":"prompt mentions ferritin 9"}}')).toBe('invalid_request_error');
+    expect(anthropicErrorType('<html>bad gateway</html>')).toBe('unparsed');
+    expect(anthropicErrorType('{"error":{"type":"Has Spaces 4.7"}}')).toBe('unknown');
+  });
+
   it('handles non-errors', () => {
     expect(errSummary(undefined)).toBe('undefined');
     expect(errSummary('to her@example.com')).toBe('to [email]');
@@ -47,17 +58,57 @@ describe('server logs: no raw error objects, no health text', () => {
     .filter((f, i, all) => all.indexOf(f) === i)
     .map(f => ({ f, src: readFileSync(new URL(f, root), 'utf8') }));
 
-  it('console.error / warn never receive a bare caught error (use errSummary)', () => {
+  // Every name a caught error is bound to in the file: `catch (x)`,
+  // `.catch((x) =>`, `.catch(x =>`, `.catch(function (x)`.
+  const caughtNames = (src: string) => new Set([
+    ...[...src.matchAll(/\bcatch\s*\(\s*([A-Za-z_$][\w$]*)/g)].map(m => m[1]),
+    ...[...src.matchAll(/\.catch\(\s*(?:async\s*)?\(?\s*([A-Za-z_$][\w$]*)\s*(?::[^)=]*)?\)?\s*=>/g)].map(m => m[1]),
+  ]);
+  // The full argument text of every console.* call (balanced parentheses,
+  // across lines, string contents ignored).
+  const consoleArgs = (src: string): string[] => {
+    const out: string[] = [];
+    for (const m of src.matchAll(/console\.(?:log|info|warn|error|debug)\(/g)) {
+      let depth = 1; let i = m.index! + m[0].length; let quote: string | null = null; let args = '';
+      for (; i < src.length && depth > 0; i++) {
+        const c = src[i];
+        if (quote) { if (c === '\\') { i++; continue; } if (c === quote) quote = null; args += ' '; continue; }
+        if (c === "'" || c === '"' || c === '`') { quote = c; args += ' '; continue; }
+        if (c === '(') depth++;
+        if (c === ')') depth--;
+        if (depth > 0) args += c;
+      }
+      out.push(args);
+    }
+    return out;
+  };
+
+  it('a caught error reaches console.* only through errSummary (or as its .name / code)', () => {
     const bad: string[] = [];
     for (const { f, src } of sources) {
-      for (const m of src.matchAll(/console\.(?:error|warn|log)\(([^;]*)\);/g)) {
-        const args = m[1];
-        // last argument is a bare identifier that names an error
-        if (/,\s*[a-zA-Z]*(?:^e|err|Err|error|Error)\s*$/.test(args) || /,\s*e\s*$/.test(args)) bad.push(`${f}: ${m[0].slice(0, 100)}`);
-        if (/as Error\)\?\.message/.test(args)) bad.push(`${f}: ${m[0].slice(0, 100)}`);
+      const names = caughtNames(src);
+      if (names.size === 0) continue;
+      for (const args of consoleArgs(src)) {
+        // Allowed: errSummary(x), errorCode(x), pgField(x, 'code'), x.name, x?.name, `x instanceof Error`.
+        const rest = args
+          .replace(/\b(?:errSummary|errorCode)\(\s*[\w$]+\s*\)/g, ' ')
+          .replace(/\bpgField\(\s*[\w$]+\s*,[^)]*\)/g, ' ')
+          .replace(/\b[\w$]+\s*(?:as\s+Error\s*\)\s*)?\??\.name\b/g, ' ')
+          .replace(/\b[\w$]+\s+instanceof\s+Error\b/g, ' ');
+        for (const n of names) {
+          if (new RegExp(`(^|[^\\w$.])${n.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest)) bad.push(`${f}: console(${args.trim().slice(0, 90)}) uses ${n}`);
+        }
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it('the guard itself catches the patterns it is for', () => {
+    const sample = `try { x() } catch (oops) {\n  console.error(\n    'failed:',\n    oops\n  );\n}\np.catch((e2) => console.warn(e2.message));`;
+    const names = caughtNames(sample);
+    expect([...names].sort()).toEqual(['e2', 'oops']);
+    const flagged = consoleArgs(sample).filter(a => [...names].some(n => new RegExp(`(^|[^\\w$.])${n}(?![\\w$])`).test(a)));
+    expect(flagged.length).toBe(2);
   });
 
   it('no log line carries a slice of a model reply, a chat or a document', () => {

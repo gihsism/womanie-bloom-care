@@ -55,7 +55,7 @@ export const PRIVACY_TABLES: Record<string, TableRule> = {
   user_app_data: { export: 'rows', erase: 'delete' },
   visit_questions: { export: 'rows', erase: 'delete' },
   chat_messages: { export: 'rows', erase: 'delete' },
-  llm_cache: { export: 'rows', erase: 'delete', why: 'only her summary / panel-summary entries (key embeds her id); document-analysis entries are content-addressed, shared, expire after 30 days' },
+  llm_cache: { export: 'rows', erase: 'delete', why: 'her summary, panel-summary and document-analysis entries (key embeds her id); older un-prefixed analysis entries cannot be matched to her and are purged once past 30 days' },
 
   // Doctor relationship
   patient_access_codes: { export: 'rows', erase: 'delete' },

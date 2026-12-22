@@ -15,40 +15,41 @@ export function openDocumentFile(documentId: string): void {
   window.open(documentFileUrl(documentId), '_blank', 'noopener,noreferrer');
 }
 
-type BlobAccess = 'public' | 'private';
+// Health documents are only ever stored privately: a private blob answers
+// only to the server's store token, a public one to anyone with the link.
+// The server says whether private storage is switched on (GET /api/upload,
+// BLOB_DOCUMENT_ACCESS=private); if it is not, or the check fails, or the
+// store refuses a private upload, the upload FAILS with a plain message.
+// There is deliberately no fallback to a public upload.
+export const PRIVATE_UPLOAD_UNAVAILABLE =
+  "Your document wasn't uploaded: secure storage isn't available right now. Please try again later.";
 
-// The server decides the access mode (GET /api/upload): 'private' once the
-// store supports it, 'public' (random, never-exposed URL) until then.
-async function uploadAccess(): Promise<BlobAccess> {
+async function privateStorageOn(): Promise<boolean> {
   try {
     const r = await fetch('/api/upload', { method: 'GET', credentials: 'same-origin' });
-    if (r.ok) {
-      const { access } = await r.json();
-      if (access === 'private') return 'private';
-    }
-  } catch { /* fall through */ }
-  return 'public';
+    if (!r.ok) return false;
+    const { access } = await r.json();
+    return access === 'private';
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Uploads a document straight from the browser to Vercel Blob (bypasses the
- * 4.5 MB serverless body cap). If a private upload is refused (store not
- * set up for private blobs) it retries once as public so the patient's
- * upload never fails on configuration. Returns the Blob result; its URL
+ * 4.5 MB serverless body cap), privately. Returns the Blob result; its URL
  * is written once to health_documents.file_path and never read back.
+ * Throws PRIVATE_UPLOAD_UNAVAILABLE when private storage is not available.
  */
 export async function uploadDocumentBlob(pathname: string, file: File, clientPayload?: string): Promise<{ url: string }> {
+  if (!(await privateStorageOn())) throw new Error(PRIVATE_UPLOAD_UNAVAILABLE);
   const { upload } = await import('@vercel/blob/client');
   const opts = { handleUploadUrl: '/api/upload', contentType: file.type, ...(clientPayload ? { clientPayload } : {}) };
-  const access = await uploadAccess();
-  if (access === 'private') {
-    try {
-      return await upload(pathname, file, { ...opts, access: 'private' });
-    } catch (err) {
-      console.warn('Private upload refused, retrying as public:', err instanceof Error ? err.name : err);
-    }
+  try {
+    return await upload(pathname, file, { ...opts, access: 'private' });
+  } catch {
+    throw new Error(PRIVATE_UPLOAD_UNAVAILABLE);
   }
-  return upload(pathname, file, { ...opts, access: 'public' });
 }
 
 // Upload limits shared by the patient's own upload and a doctor sending a

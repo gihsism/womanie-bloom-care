@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/node';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { maskLogText } from './log-safe.js';
 
 // Request bodies here are health data (chat turns, lab values, notes) and
 // cookies carry the session JWT. sendDefaultPii:false already drops
@@ -110,10 +111,12 @@ export function scrubEvent<E extends ScrubbableEvent>(event: E): E {
       event.tags[k] = /url|path/i.test(k) ? stripUrl(event.tags[k]) : SENSITIVE_KEY.test(k) ? '[Filtered]' : event.tags[k];
     }
   }
-  if (event.message) event.message = String(maskText(event.message));
+  // Same masking as server log lines (api/_lib/log-safe.ts): emails, links
+  // and every number (a lab value, a date) in the message and exception text.
+  if (event.message) event.message = maskLogText(event.message);
   if (event.transaction) event.transaction = String(stripUrl(event.transaction));
   for (const ex of event.exception?.values ?? []) {
-    if (ex.value) ex.value = String(maskText(ex.value));
+    if (ex.value) ex.value = maskLogText(ex.value);
   }
   for (const span of event.spans ?? []) {
     if (span.description) span.description = span.description.replace(/[?#]\S*/g, '');

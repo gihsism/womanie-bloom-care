@@ -16,7 +16,7 @@ vi.mock('./_lib/anthropic.js', () => ({
   replyText: () => undefined,
 }));
 
-import handler from './analyze-document.js';
+import handler, { analysisCacheKey, PURGE_EXPIRED_ANALYSES } from './analyze-document.js';
 import { getAuthUser } from './_lib/auth.js';
 
 const USER = { id: 'user_attacker', email: 'a@test.com', sessionId: 's1' };
@@ -140,5 +140,16 @@ describe('POST /api/analyze-document: doctor-sent documents', () => {
     await handler(req('doc_sent', 'pat_2'), res);
     expect(res._status).toBe(403);
     expect(get).not.toHaveBeenCalled();
+  });
+});
+
+describe('analysis cache: keyed to the owner, purged after 30 days', () => {
+  it('the key carries the document owner\'s id, so account deletion can find it', () => {
+    expect(analysisCacheKey('user_9', 'ab'.repeat(32))).toBe(`analysis_v1:user_9:${'ab'.repeat(32)}`);
+  });
+  it('the purge only touches analysis entries past 30 days (never summary keys)', () => {
+    expect(PURGE_EXPIRED_ANALYSES).toMatch(/created_at < now\(\) - interval '30 days'/);
+    expect(PURGE_EXPIRED_ANALYSES).toMatch(/analysis_v1:%/);
+    expect(PURGE_EXPIRED_ANALYSES).not.toMatch(/summary/);
   });
 });

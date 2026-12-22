@@ -57,9 +57,12 @@ function rowOfA(): Record<string, unknown> {
   };
 }
 
+let ownRow: Record<string, unknown> | undefined;
+
 function respond(text: string, params: unknown[]): unknown[] {
   executed.push({ text, params });
   if (!bindsB(params)) return [rowOfA()];
+  if (ownRow) return [{ ...ownRow }];
   if (mode === 'doctor') {
     if (/doctor_patient_connections/.test(text)) return []; // B is connected to nobody
     if (/\buser_roles\b/.test(text)) return [{ role: 'doctor', user_id: B, '?column?': 1 }];
@@ -153,6 +156,12 @@ interface Case {
   unscopedWrites?: { pattern: RegExp; why: string }[];
   /** Status codes the route must answer with (e.g. admin-only routes). */
   expectStatus?: number[];
+  /**
+   * B's own existing row, returned to every query that binds B, so a
+   * save-with-merge route finds her row, its version matches and the write
+   * really runs (without it they answer 409 and the write path is skipped).
+   */
+  ownRow?: Record<string, unknown>;
 }
 
 const uuidA = '11111111-1111-4111-8111-111111111111';
@@ -167,6 +176,12 @@ const CASES: Case[] = [
   { route: 'me/plan', method: 'POST', body: { user_id: A, table: 'birth_plans', value: { a: 1 }, shared: true } },
   { route: 'me/plan', method: 'POST', body: { user_id: A, table: 'ivf_plans', value: { a: 1 } } },
   { route: 'me/visit-questions', method: 'POST', body: { user_id: A, appointmentId: 'appt_A', items: [{ text: 'q' }], moveIds: ['q_A'] } },
+  // The same four saves with B's own row present: the merge succeeds and
+  // the UPDATE runs, still bound to B, with A's id in the body ignored.
+  { route: 'me/app-data', method: 'POST', body: { user_id: A, key: 'screenings', value: ['x'], base: null }, ownRow: { version: '1', value: [], user_id: B }, expectStatus: [200] },
+  { route: 'me/day-log', method: 'POST', body: { user_id: A, day: '2026-12-01', next: { mood: ['ok'] } }, ownRow: { version: '1', user_id: B, mood: null, symptoms: null }, expectStatus: [200] },
+  { route: 'me/plan', method: 'POST', body: { user_id: A, table: 'birth_plans', value: { a: 1 } }, ownRow: { version: '1', id: 'plan_B', plan: {}, shared_with_doctor: false, user_id: B }, expectStatus: [200] },
+  { route: 'me/visit-questions', method: 'POST', body: { user_id: A, appointmentId: 'appt_B', items: [{ text: 'q' }] }, ownRow: { version: '1', updated: 1, created: 1, moved: 0, id: 'appt_B', questions: [], user_id: B, patient_id: B, appointment_id: 'appt_B', updated_at: '2026-12-01T00:00:00Z' }, expectStatus: [200] },
   { route: 'me/appointments', method: 'GET', query: { upcoming: '1' } },
   { route: 'me/chart-access', method: 'GET' },
   { route: 'me/doctor-notes', method: 'GET' },
@@ -248,6 +263,7 @@ const MUTATION = /\b(INSERT\s+INTO|UPDATE\s+[a-z_]+\s+(?:[a-z]+\s+)?SET|DELETE\s
 
 async function run(c: Case) {
   executed = [];
+  ownRow = c.ownRow;
   const handler = c.handler ?? ROUTES[c.route];
   expect(handler, `no handler for ${c.route}`).toBeTypeOf('function');
   const req = {
@@ -292,6 +308,7 @@ describe.each(['patient', 'doctor'] as const)('user B (%s) cannot read or change
     expect(body, 'A\'s data reached B\'s response').not.toContain(SECRET);
     expect(unscopedWrites, 'a write ran without binding the session user').toEqual([]);
     if (c.expectStatus) expect(c.expectStatus).toContain(out.status);
+    if (c.ownRow) expect(executed.some(e => /\bUPDATE\b|\bINSERT\b/i.test(e.text) && bindsB(e.params)), 'the write path ran').toBe(true);
   });
 });
 

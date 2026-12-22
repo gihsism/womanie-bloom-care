@@ -107,6 +107,15 @@ describe('me/delete-account security invariants', () => {
 
   // user_app_data (migration 011) is erased with everything else once it
   // exists, and its absence (migration not yet applied) can't break deletion.
+  it('erases her cached document analyses (key analysis_v1:<her id>:), not other accounts\' ones', async () => {
+    await handler(mockReq({ confirm: CONFIRM_PHRASE }), mockRes());
+    const cacheDeletes = tagFn.mock.calls
+      .filter(c => (c[0] as string[]).join('?').includes('DELETE FROM llm_cache'))
+      .map(c => c[1]);
+    expect(cacheDeletes).toContain('analysis_v1:user_1:%');
+    expect(cacheDeletes.every(v => typeof v === 'string' && v.includes(':user_1:'))).toBe(true);
+  });
+
   it('erases user_app_data only when the table exists', async () => {
     const sqlText = () => tagFn.mock.calls.map(c => (c[0] as string[]).join('?')).join('\n');
     query.mockImplementation(async (q: string) =>

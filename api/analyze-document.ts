@@ -95,6 +95,16 @@ async function clearAnalysisFailure(sql: NeonSql, documentId: string, ownerId: s
   }
 }
 
+/** llm_cache key of a document analysis: `analysis_v1:<owner id>:<sha256>`. */
+export function analysisCacheKey(userId: string, sha: string): string {
+  return `analysis_v1:${userId}:${sha}`;
+}
+
+// Analysis entries past the 30 days a cache hit allows: the prefixed ones
+// and the older bare 64-hex keys. Summary entries are left to their own code.
+export const PURGE_EXPIRED_ANALYSES =
+  "DELETE FROM llm_cache WHERE created_at < now() - interval '30 days' AND (request_hash LIKE 'analysis_v1:%' OR request_hash ~ '^[0-9a-f]{64}$')";
+
 async function hashRequest(data: string): Promise<string> {
   const encoder = new TextEncoder();
   const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(data));
@@ -444,7 +454,11 @@ async function processWithAI(
   const contentStr = JSON.stringify(userContent);
   // Hash includes STATIC_RULES so a future prompt-rules revision invalidates
   // the llm_cache naturally. Model name is hashed in too.
-  const cacheKey = await hashRequest(STATIC_RULES + dynamicHeader + contentStr + SONNET_MODEL);
+  // Prefixed with the document owner's id (like summary_v1:<id>:...), so
+  // "Delete my account" can erase her cached analyses (the reply is her
+  // extracted medical content). The header already carried her own
+  // context, so entries were never really shared between accounts.
+  const cacheKey = analysisCacheKey(userId, await hashRequest(STATIC_RULES + dynamicHeader + contentStr + SONNET_MODEL));
 
   // Check cache. Entries older than 30 days are treated as a miss so a model
   // upgrade (or any drift) refreshes within a month instead of lingering
@@ -460,6 +474,12 @@ async function processWithAI(
   let fromCache = false;
 
   const t0 = Date.now();
+  if (!(cached.length > 0 && cached[0].response_text)) {
+    // Best-effort retention: expired analysis entries (never read again
+    // after 30 days) are removed instead of kept indefinitely, including
+    // the older un-prefixed ones that no account can be matched to.
+    await sql.query(PURGE_EXPIRED_ANALYSES).catch(() => {});
+  }
   if (cached.length > 0 && cached[0].response_text) {
     logStage(documentId, 'llm_cache_hit', t0);
     fromCache = true;

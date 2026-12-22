@@ -529,7 +529,7 @@ describe('api/_routes/db error responses', () => {
 });
 
 describe('health_documents.file_path never reaches the client', () => {
-  const URL_ = 'https://abc.public.blob.vercel-storage.com/user_abc/scan-R4nd.pdf';
+  const URL_ = 'https://abc.private.blob.vercel-storage.com/user_abc/scan-R4nd.pdf';
   beforeEach(() => {
     vi.mocked(getAuthUser).mockResolvedValue(SESSION_USER);
     query.mockReset();
@@ -569,6 +569,23 @@ describe('health_documents.file_path never reaches the client', () => {
       expect(res._status).toBe(403);
     }
     expect(query).not.toHaveBeenCalled();
+  });
+
+  it('a new document must be a PRIVATE blob: a public or non-Blob file_path is refused before any query', async () => {
+    query.mockResolvedValue([]);
+    for (const file_path of ['https://abc.public.blob.vercel-storage.com/user_abc/scan.pdf', 'https://evil.example.com/user_abc/x.pdf', 42]) {
+      const res = mockRes();
+      await handler(mockReq({ table: 'health_documents', operation: 'insert', insertData: { file_name: 'a.pdf', file_path } }), res);
+      expect(res._status).toBe(400);
+      const many = mockRes();
+      await handler(mockReq({ table: 'health_documents', operation: 'insert', insertData: [{ file_name: 'a.pdf', file_path }] }), many);
+      expect(many._status).toBe(400);
+    }
+    expect(query).not.toHaveBeenCalled();
+    // A row without a file (none attached) is still allowed.
+    const ok = mockRes();
+    await handler(mockReq({ table: 'health_documents', operation: 'insert', insertData: { file_name: 'note' } }), ok);
+    expect(ok._status).toBe(200);
   });
 
   it('leaves other tables untouched', async () => {
