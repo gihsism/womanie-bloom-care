@@ -71,6 +71,9 @@ const EXAMPLES: Record<string, string[]> = {
   menopause: ['HRT', 'Vitamin D', 'Calcium', 'Magnesium'],
   'post-menopause': ['Vitamin D', 'Calcium', 'HRT'],
   contraception: ['Contraceptive pill'],
+  // Before a first period: no iron quick-add for a child (NHS: an iron
+  // overdose in a young child can be fatal; QA 2026-12-22).
+  'pre-menstrual': ['Painkiller'],
 };
 const DEFAULT_EXAMPLES = ['Iron', 'Vitamin D', 'Magnesium', 'Painkiller'];
 

@@ -46,6 +46,8 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   const relevant = STAGES.includes(mode);
   // "Before first period" is a stage for young girls: no sex-related wording or cervical screening.
   const young = mode === 'pre-menstrual';
+  // Young readers see a paediatrician or family doctor first (pädiatrie schweiz), so "your doctor".
+  const gyn = young ? 'doctor' : 'gynaecologist';
 
   const load = useCallback(async () => {
     if (!user || !relevant) return;
@@ -78,7 +80,12 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   const bleeding = useMemo(() => summariseBleeding(signals, starts), [signals, starts]);
   // The bleeding part shows once she ticked a heavy-period sign; flow days alone stay on the calendar.
   const bleedingShown = bleeding.periods.some(p => p.soakedDays + p.clotDays > 0) || bleeding.heavyPeriods > 0;
-  const unexpected = useMemo(() => summariseUnexpected(signals, starts, format(new Date(), 'yyyy-MM-dd')), [signals, starts]);
+  const unexpected = useMemo(() => {
+    const u = summariseUnexpected(signals, starts, format(new Date(), 'yyyy-MM-dd'));
+    // Before a first period: no "bleeding after sex" count, also from days logged on
+    // another stage before she switched (medical review 2026-12-22).
+    return young ? { ...u, afterSexDays: [], raise: u.betweenEpisodes.length >= 2 } : u;
+  }, [signals, starts, young]);
   const unexpectedShown = unexpected.afterSexDays.length > 0 || unexpected.betweenEpisodes.length > 0;
   const questions = useMemo(
     () => [...(summary.hasData ? painQuestions(summary) : []), ...bleedingQuestions(bleeding), ...unexpectedQuestions(unexpected, { screening: !young })],
@@ -161,7 +168,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
 
       {raise ? (
         <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 mb-3">
-          <p className="text-sm font-medium mb-1">Worth raising with your gynaecologist</p>
+          <p className="text-sm font-medium mb-1">Worth raising with your {gyn}</p>
           <p className="text-xs text-foreground/90 leading-relaxed">
             Period pain that is severe, keeps you from your usual things, or comes on other days too is common,
             but it is not something you have to put up with. There are treatments, and sometimes there is a cause,
@@ -171,7 +178,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
       ) : (
         <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
           Keep logging on period days: if the pain is often 7/10 or more, or keeps you from your usual things,
-          that is worth raising with your gynaecologist.
+          that is worth raising with your {gyn}.
         </p>
       )}
       </>)}
@@ -195,12 +202,12 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
               <p className="text-xs text-foreground/90 leading-relaxed">
                 Soaking through within 2 hours, clots of 2.5 cm or more, or bleeding for more than 7 days, period after
                 period, are signs of heavy periods. They are common and treatable, and they can lower your iron, so it is
-                worth asking your gynaecologist about them and about an iron (ferritin) check.
+                worth asking your {gyn} about them and about an iron (ferritin) check.
               </p>
             </div>
           ) : (
             <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-              If these signs come back period after period, that is worth raising with your gynaecologist.
+              If these signs come back period after period, that is worth raising with your {gyn}.
             </p>
           )}
         </div>
@@ -227,7 +234,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
               <p className="text-sm font-medium mb-1">Worth getting checked</p>
               <p className="text-xs text-foreground/90 leading-relaxed">
                 {unexpected.afterSexDays.length > 0 ? 'Bleeding after sex' : 'Bleeding between periods that keeps happening'} is
-                worth showing to your gynaecologist or family doctor. Most causes are harmless and easy to treat, but it should be
+                worth showing to {young ? 'your doctor' : 'your gynaecologist or family doctor'}. Most causes are harmless and easy to treat, but it should be
                 looked at{young ? '.' : ', and it is a good moment to check your cervical screening is up to date.'}
                 {mode === 'contraception' && ' Spotting is common in the first 3 months of a new hormonal method; tell your doctor if it carries on or is new for you.'}
               </p>

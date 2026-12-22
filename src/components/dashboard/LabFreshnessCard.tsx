@@ -48,9 +48,10 @@ const MODE_TARGETS: Record<string, Array<{ key: HormoneKey; label: string; month
   'menstrual-cycle': [
     { key: 'tsh', label: 'TSH', monthsBeforeNudge: 24, reason: 'Thyroid changes can affect your cycle. Worth rechecking if your cycle or energy changes.' },
   ],
-  'pre-menstrual': [
-    { key: 'tsh', label: 'TSH', monthsBeforeNudge: 24, reason: 'Thyroid changes can feel like PMS (tiredness, low mood). Worth rechecking if symptoms change.' },
-  ],
+  // No 'pre-menstrual' entry (QA 2026-12-22): no guideline asks for a
+  // repeat thyroid test in a healthy girl before her first period, and
+  // there is no PMS before periods start (NICE NG88 1.2.10 even advises
+  // against thyroid tests for heavy periods without thyroid signs).
   contraception: [
     { key: 'tsh', label: 'TSH', monthsBeforeNudge: 36, reason: 'Thyroid changes can affect your bleeding pattern. Worth rechecking if it changes.' },
   ],

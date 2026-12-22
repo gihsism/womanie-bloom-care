@@ -139,6 +139,11 @@ export const GUIDES: Guide[] = [
     // (founder decision 2026-12-11, was 16): NHS and ACOG say 15, or 13 if
     // there are no other signs of puberty such as breast development
     // (.planning/CITATIONS_2026-12-10.md row 45).
+    // QA 2026-12-22 (docs/qa-2026-12-22-first-periods.md): 90 days between
+    // periods needs a check even once and also while cycles are still
+    // irregular (ACOG CO 651 Box 3; Paediatrica 2017), plus <21/>45 days,
+    // bleeding-disorder signs (NICE NG88 1.2.7) and safe painkiller use
+    // for under-16s (NHS: no aspirin under 16; ACOG CO 760 NSAID timing).
     id: 'first-periods-normal',
     title: 'What is normal in the first years',
     stages: ['pre-menstrual'],
@@ -149,12 +154,13 @@ export const GUIDES: Guide[] = [
           'The first period usually comes between 8 and 17, at about 12 on average, often about 2 years after breasts start to grow.',
           'In the first years, the time from one period to the next can be anywhere from about 3 to 6 weeks (21 to 45 days), and can change from month to month.',
           'A period usually lasts 2 to 7 days. It can look like a lot, but it is usually only a few tablespoons of blood.',
-          'Some pain or cramps on the first days is common: a hot water bottle, moving around and a painkiller such as ibuprofen or paracetamol (as on the pack) can help.',
+          'Some pain or cramps on the first days is common: a hot water bottle, moving around and a painkiller such as ibuprofen or paracetamol can help. Ibuprofen works best started early, when your period starts, and taken with food. Do not take ibuprofen if you are being sick or have diarrhoea, or if it has made your asthma worse before.',
+          'Ask a parent before you take a medicine. Take only the dose on the pack for your age (and weight, if the pack says so). If the pack says it is not for your age, do not take it; ask a pharmacist. Do not take two medicines with the same ingredient at once (some cold and flu medicines also contain paracetamol). Do not take aspirin (acetylsalicylic acid, ASS) if you are under 16.',
         ],
       },
     ],
-    seeDoctor: 'See a doctor if your periods have not started by 15, or by 13 if there are no other signs of puberty such as breast development, if you soak a pad every 1 to 2 hours, if a period lasts more than 7 days, if pain stops you going to school even with painkillers, or if periods stop for more than 3 months after they had started coming regularly.',
-    source: 'NHS (Starting periods, Periods) and the American College of Obstetricians and Gynecologists (Committee Opinion 651).',
+    seeDoctor: 'See a doctor if your periods have not started by 15, or by 13 if there are no other signs of puberty such as breast development, or 3 years after your breasts started to grow; if periods come more often than every 21 days or more than 45 days apart; if there are more than 3 months (90 days) between two periods, even once; if your periods were regular and then become very irregular; if a period lasts more than 7 days; if you soak a pad every 1 to 2 hours; if your periods are heavy and you bruise or bleed easily, or someone in your family has a bleeding disorder; or if pain stops you going to school even with painkillers.',
+    source: 'NHS (Starting periods, Periods, Period pain, Aspirin, Paracetamol for children), the American College of Obstetricians and Gynecologists (Committee Opinions 651 and 760), pädiatrie schweiz (Paediatrica 2017) and NICE NG88.',
   },
 ];
 

@@ -17,6 +17,7 @@ import ShareWithDoctor from '@/components/dashboard/ShareWithDoctor';
 import { doctorDisplayName } from '@/lib/doctorName';
 // Loaded on first use: it carries the date picker, which the page itself never needs.
 const BookingDialog = lazy(() => import('@/components/booking/BookingDialog'));
+import { PRE_MENSTRUAL_DOCTOR_KEYWORDS, matchesStageKeywords } from '@/lib/doctorStageKeywords';
 import { formatPrice } from '@/lib/booking';
 
 interface Doctor {
@@ -192,7 +193,8 @@ const FindDoctor = () => {
       case 'post-menopause':
         return ['menopause', 'climacteric', 'hrt', 'hormone'];
       case 'pre-menstrual':
-        return ['gynecolog', 'gynaecolog', 'reproductive'];
+        // Children and teens: paediatricians, paediatric / adolescent gynaecology and gynaecologists (lib/doctorStageKeywords.ts).
+        return PRE_MENSTRUAL_DOCTOR_KEYWORDS;
       case 'contraception':
         return ['gynecolog', 'gynaecolog', 'family planning', 'contracept'];
       case 'menstrual-cycle':
@@ -204,11 +206,7 @@ const FindDoctor = () => {
 
   const isRecommended = (d: Doctor): boolean => {
     if (stageKeywords.length === 0) return false;
-    const hay = [
-      ...(Array.isArray(d.specialties) ? d.specialties : []),
-      d.bio ?? '',
-    ].join(' ').toLowerCase();
-    return stageKeywords.some(k => hay.includes(k));
+    return matchesStageKeywords(stageKeywords, Array.isArray(d.specialties) ? d.specialties : [], d.bio ?? '');
   };
 
   const filteredDoctors = doctors.filter(doctor => {
