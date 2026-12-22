@@ -33,6 +33,10 @@ export async function hardReload(): Promise<void> {
 
 /** Recover once; returns false (and does nothing) if we already tried within the last minute. */
 export function reloadOnceForStaleChunk(now = Date.now(), reload: () => void = () => { void hardReload(); }): boolean {
+  // Offline, a missing chunk is a screen not cached yet (only the first
+  // screens are precached), not a stale deploy: dropping the offline cache
+  // and reloading would leave her with no app at all until she is back online.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   try {
     const last = Number(sessionStorage.getItem(KEY) || 0);
     if (last && now - last < WINDOW_MS) return false;

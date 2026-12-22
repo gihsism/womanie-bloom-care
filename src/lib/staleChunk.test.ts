@@ -50,4 +50,13 @@ describe('stale chunk after a deploy', () => {
     expect(reloadOnceForStaleChunk(1_100_000, reload)).toBe(true);
     expect(reload).toHaveBeenCalledTimes(2);
   });
+
+  it('never drops the offline cache while offline (the screen is just not cached yet)', () => {
+    const reload = vi.fn();
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(reloadOnceForStaleChunk(2_000_000, reload)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    onLine.mockRestore();
+    expect(reloadOnceForStaleChunk(2_000_000, reload)).toBe(true);
+  });
 });

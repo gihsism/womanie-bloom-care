@@ -41,6 +41,9 @@ export class ErrorBoundary extends Component<Props, State> {
       // `fallback={null}` means "render nothing" (e.g. the toaster), not "use the default card".
       if (this.props.fallback !== undefined) return this.props.fallback;
       const stale = isStaleChunkError(this.state.error);
+      // Offline + missing chunk = a screen not saved on the phone yet (only
+      // the first screens are precached), not a new version.
+      const offline = stale && typeof navigator !== 'undefined' && navigator.onLine === false;
 
       return (
         <div className="min-h-[50vh] flex items-center justify-center px-4">
@@ -48,9 +51,11 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="w-14 h-14 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto">
               <AlertTriangle className="h-7 w-7 text-destructive" />
             </div>
-            <h2 className="text-lg font-bold">{stale ? 'Womanie was just updated' : 'Something went wrong'}</h2>
+            <h2 className="text-lg font-bold">{offline ? "You're offline" : stale ? 'Womanie was just updated' : 'Something went wrong'}</h2>
             <p className="text-sm text-muted-foreground">
-              {stale
+              {offline
+                ? 'This screen is not saved on your phone yet. It opens once you are back online.'
+                : stale
                 ? 'Loading the new version. If this screen stays, tap Refresh.'
                 : 'An unexpected error occurred. Try refreshing the page.'}
             </p>
@@ -67,8 +72,10 @@ export class ErrorBoundary extends Component<Props, State> {
                 size="sm"
                 onClick={() => {
                   // Drop the offline cache too: a plain reload can bring back
-                  // the same stale page from the service worker.
-                  void hardReload();
+                  // the same stale page from the service worker. Not offline:
+                  // that would leave no app at all until she is back online.
+                  if (offline) window.location.reload();
+                  else void hardReload();
                 }}
               >
                 <RefreshCw className="h-4 w-4 mr-1.5" />
