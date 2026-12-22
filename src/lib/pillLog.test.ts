@@ -39,7 +39,8 @@ describe('hormone-pill days by pill type (24/4 packs, 2026-12-21)', () => {
     expect(yesterdayPillUnanswered(rows, 23, now)).toBe(false);
     expect(yesterdayPillUnanswered(rows, 23, now, 24)).toBe(true);
     expect(yesterdayPillUnanswered(rows, 24, now, 24)).toBe(true);
-    expect(yesterdayPillUnanswered(rows, 25, now, 24)).toBe(false); // break days, as day 22 of a 21/7 pack
+    // Day 25 is the first break day: yesterday (day 24) was the last active pill, so it still asks (review 2026-12-22, FSRH).
+    expect(yesterdayPillUnanswered(rows, 25, now, 24)).toBe(true);
     expect(yesterdayPillUnanswered(rows, 26, now, 24)).toBe(false);
     expect(yesterdayPillUnanswered(rows, 1, now, 24)).toBe(false);
     expect(yesterdayPillUnanswered(rows, 1, now, 28)).toBe(true);

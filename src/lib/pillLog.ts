@@ -31,7 +31,8 @@ export function lastHormonePillDay(pillType: unknown): number {
 
 /**
  * Yesterday has no pill tick although she ticks regularly (any tick in the
- * last 7 days), outside the pill-free week and pack day 1 — the case where
+ * last 7 days), outside the pill-free week (its first day still asks about
+ * the last active pill) and pack day 1 — the case where
  * Home asks "Yesterday's pill not ticked. Missed it?" (lib/todayItems.ts),
  * so the contraception card offers to answer it.
  */
@@ -42,7 +43,10 @@ export function yesterdayPillUnanswered(
   lastHormoneDay = 21,
 ): boolean {
   // Day 1: yesterday was a break day (only when the pack has a break).
-  if (packDay != null && (packDay > lastHormoneDay || (packDay === 1 && lastHormoneDay < 28))) return false;
+  // The first break day still asks: yesterday was the last active pill, and a
+  // miss in the last active week changes the advice (FSRH: skip the break;
+  // review 2026-12-22).
+  if (packDay != null && ((packDay > lastHormoneDay + 1) || (packDay === 1 && lastHormoneDay < 28))) return false;
   const yesterday = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const weekAgo = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
   const ticked = rows.filter(r => String(r.signal_date).slice(0, 10) >= weekAgo && parsePillStatus(r.notes) != null);

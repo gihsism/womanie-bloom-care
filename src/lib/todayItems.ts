@@ -130,6 +130,12 @@ export interface TodaySignals {
   vaccinesDue?: string[];
   /** Date of the last EPDS mood check; null = never taken; undefined = not known yet. */
   lastMoodCheck?: Date | null;
+  /**
+   * Postpartum: the birth date (null/undefined = unknown). The mood check
+   * counts only EPDS checks taken after it; the first prompt comes 14 days
+   * after the birth (NICE CG192; decision 2026-12-22).
+   */
+  postpartumBirth?: Date | null;
   /** Postpartum: whole weeks since the birth; null/undefined = birth date unknown. */
   postpartumWeeks?: number | null;
   /** Postpartum: weeks 5-8 after the birth with no visit logged since (lib/postnatalCheck.ts). */
@@ -142,6 +148,13 @@ export interface TodaySignals {
    * the stages without the EPDS check.
    */
   lastMoodLog?: Date | null;
+  /**
+   * Whether the reads behind these rows have answered (useTodaySignals):
+   * 'loading' before they all have, 'failed' when one of them failed.
+   * Omitted = 'ready'. Never a row itself: TodayList uses it so an empty
+   * list is not read as "Nothing needs you today" (todayListNote).
+   */
+  loadState?: 'loading' | 'ready' | 'failed';
   /** Getting-started progress; omitted or done === total hides the row. */
   setup?: { done: number; total: number; nameMissing?: boolean; nextTarget?: Target } | null;
 }
@@ -237,6 +250,11 @@ function redFlagLabel(flags: string[]): string {
   return tier === 'today' ? HOME_ROW.postpartumToday : HOME_ROW.postpartumNow;
 }
 
+/** Urgent rows that send her to 144 or 143 now: first in the urgent group. */
+const EMERGENCY_LINE_ROWS: readonly string[] = [
+  IVF_EMERGENCY_ROW, HOME_ROW.postpartumChest, HOME_ROW.postpartumHeavyBleeding, HOME_ROW.postpartumNow, HOME_ROW.postpartumSelfHarm,
+];
+
 export function todayItems(mode: LifeStage, s: TodaySignals): TodayItem[] {
   return rankedTodayItems(mode, s).slice(0, MAX_TODAY);
 }
@@ -249,24 +267,28 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
   let tier: Tier = TIER.ACT;
   const items = { push: (i: TodayItem) => { ranked.push({ ...i, tier }); } };
 
-  // 0. Urgent: always first, whatever else is due.
+  // 0. Urgent: always first, whatever else is due. Inside the group
+  // (decision 2026-12-22): a 144 / 143 row, then the other "call now /
+  // today" warning-sign rows, then a critical lab result, then an overdue
+  // contraception date.
   tier = TIER.URGENT;
   const urgentResults = s.urgentResults ?? [];
+  const ivfWarning: TodayItem | null = mode === 'ivf' && s.ivfWarningSign ? {
+    id: 'ivf-warning',
+    label: s.ivfWarningKind === 'emergency' ? IVF_EMERGENCY_ROW : 'You logged a warning sign: call your clinic now',
+    target: `${STAGE_PAGE}#ivf-tww`,
+  } : null;
+  const redFlags = mode === 'postpartum' ? s.recoveryRedFlags ?? [] : [];
+  const redFlag: TodayItem | null = redFlags.length > 0
+    ? { id: 'recovery-red-flag', label: redFlagLabel(redFlags), target: `${STAGE_PAGE}#recovery` }
+    : null;
+  const callsEmergencyLine = (i: TodayItem | null) => !!i && EMERGENCY_LINE_ROWS.includes(i.label);
+  for (const row of [ivfWarning, redFlag]) if (row && callsEmergencyLine(row)) items.push(row);
+  for (const row of [ivfWarning, redFlag]) if (row && !callsEmergencyLine(row)) items.push(row);
   if (urgentResults.length === 1) {
     items.push({ id: 'urgent-result', label: fit(`${urgentResults[0]} marked urgent by the lab: call your doctor`), target: RECORDS });
   } else if (urgentResults.length > 1) {
     items.push({ id: 'urgent-result', label: `${urgentResults.length} results marked urgent: call your doctor`, target: RECORDS });
-  }
-  if (mode === 'ivf' && s.ivfWarningSign) {
-    items.push({
-      id: 'ivf-warning',
-      label: s.ivfWarningKind === 'emergency' ? IVF_EMERGENCY_ROW : 'You logged a warning sign: call your clinic now',
-      target: `${STAGE_PAGE}#ivf-tww`,
-    });
-  }
-  const redFlags = mode === 'postpartum' ? s.recoveryRedFlags ?? [] : [];
-  if (redFlags.length > 0) {
-    items.push({ id: 'recovery-red-flag', label: redFlagLabel(redFlags), target: `${STAGE_PAGE}#recovery` });
   }
   const methodRows = mode === 'contraception' ? s.contraceptionDue ?? [] : [];
   for (const r of methodRows.filter(r => r.overdue)) items.push({ id: r.id, label: fit(r.label), target: `${STAGE_PAGE}#contraception` });
@@ -293,10 +315,16 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
 //    the next 2 days or late.
   const pill = s.pill;
   const lastHormoneDay = pill?.lastHormoneDay ?? 21;
-  if (mode === 'contraception' && pill && !(pill.packDay != null && pill.packDay > lastHormoneDay)) {
+  // In the pill-free days there is no pill today; but on the first of them
+  // yesterday was the last active pill, and a miss in the last active week
+  // changes the advice (FSRH: skip the break), so "Missed it?" still asks
+  // (review 2026-12-22).
+  const inBreak = !!pill && pill.packDay != null && pill.packDay > lastHormoneDay;
+  const firstBreakDay = !!pill && pill.packDay != null && pill.packDay === lastHormoneDay + 1;
+  if (mode === 'contraception' && pill && (!inBreak || firstBreakDay)) {
     const due = minutesOf(pill.reminderTime);
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    if (!pill.takenToday && due != null && nowMin >= due) {
+    if (!inBreak && !pill.takenToday && due != null && nowMin >= due) {
       items.push({ id: 'pill-missed', label: `Today's pill not ticked yet (due ${pill.reminderTime})`, target: `${STAGE_PAGE}#contraception` });
     } else if (pill.takenYesterday === false && !(pill.packDay != null && pill.packDay === 1 && lastHormoneDay < 28)) {
       items.push({ id: 'pill-missed', label: "Yesterday's pill not ticked. Missed it?", target: `${STAGE_PAGE}#contraception` });
@@ -396,9 +424,14 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
   tier = TIER.NUDGE;
   // After the birth it stops after week 26, as the stage page's mood card.
   const moodOver = mode === 'postpartum' && moodCheckWindowOver(s.postpartumWeeks);
+  const birth = mode === 'postpartum' ? s.postpartumBirth ?? null : null;
   if (MOOD_STAGES.includes(mode) && s.lastMoodCheck !== undefined && !moodOver) {
-    const last = s.lastMoodCheck;
-    if (last === null) {
+    // After the birth only a check taken since the birth counts; before the
+    // first one, the prompt waits until 14 days after the birth.
+    const last = birth && s.lastMoodCheck && startOfDay(s.lastMoodCheck) < startOfDay(birth) ? null : s.lastMoodCheck;
+    if (last === null && birth && daysBetween(birth, now) < MOOD_CHECK_EVERY_DAYS) {
+      // Too early after the birth: no prompt yet.
+    } else if (last === null) {
       items.push({ id: 'mood-check', label: 'Take the 2-minute mood check', target: `${STAGE_PAGE}#mood-check` });
     } else {
       // After the birth: monthly from week 13, as the stage page's mood card.
@@ -437,6 +470,20 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
 }
 
 export const NOTHING_TODAY = 'Nothing needs you today';
+export const TODAY_CHECKING = "Checking what's due today…";
+export const TODAY_LOAD_FAILED = "We couldn't check what's due today just now. We'll try again in a few minutes.";
+export const TODAY_PARTLY_LOADED = "Some of today's items couldn't be loaded just now.";
+
+/**
+ * The line under (or instead of) the Today rows. "Nothing needs you today"
+ * only once every read has answered: before that, or when one failed, an
+ * empty list says nothing about her day (QA 2026-12-22, Today rows).
+ */
+export function todayListNote(rowCount: number, loadState: TodaySignals['loadState']): string | null {
+  const state = loadState ?? 'ready';
+  if (rowCount === 0) return state === 'ready' ? NOTHING_TODAY : state === 'loading' ? TODAY_CHECKING : TODAY_LOAD_FAILED;
+  return state === 'failed' ? TODAY_PARTLY_LOADED : null;
+}
 
 export interface PrimaryAction {
   label: string;

@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   periodFailed: false,
   profileFailed: false,
   retry: () => {},
+  signals: {} as Record<string, unknown>,
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', name: 'Anna Muster' }, loading: false }) }));
@@ -30,7 +31,7 @@ vi.mock('@/hooks/useStageProfile', () => ({
   }),
 }));
 vi.mock('@/hooks/useCycleModel', () => ({ useCycleModel: () => ({ loaded: true, periodRecords: [], prediction: { periodFromOvulation: false } }) }));
-vi.mock('@/hooks/useTodaySignals', () => ({ useTodaySignals: () => ({}) }));
+vi.mock('@/hooks/useTodaySignals', () => ({ useTodaySignals: () => state.signals }));
 vi.mock('@/components/dashboard/ModeHeroStat', () => ({ default: () => <section>Log your last period to start tracking</section> }));
 vi.mock('@/components/dashboard/LogSheet', () => ({ default: () => null }));
 
@@ -39,7 +40,7 @@ import PatientDashboard from './PatientDashboard';
 const home = () => render(<MemoryRouter><PatientDashboard /></MemoryRouter>);
 
 beforeEach(() => {
-  state.mode = 'menstrual-cycle'; state.profile = null; state.periodFailed = false; state.profileFailed = false; state.retry = () => {};
+  state.mode = 'menstrual-cycle'; state.profile = null; state.periodFailed = false; state.profileFailed = false; state.retry = () => {}; state.signals = {};
 });
 
 describe('Home when her data cannot be loaded', () => {
@@ -68,5 +69,12 @@ describe('Home when her data cannot be loaded', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("We couldn't load your Home just now");
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalled();
+  });
+
+  it("Today rows not loaded: no \"Nothing needs you today\" (QA 2026-12-22)", async () => {
+    state.signals = { loadState: 'failed' };
+    home();
+    expect(await screen.findByText(/We couldn't check what's due today/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing needs you today')).toBeNull();
   });
 });
