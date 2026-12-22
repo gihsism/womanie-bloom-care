@@ -37,13 +37,13 @@ const DashboardHeader = ({ userName, selectedMode }: DashboardHeaderProps) => {
 
   return (
     <div>
-      <h1 className="font-display text-[26px] font-normal leading-tight">
+      <h1 className="font-display text-[1.625rem] font-normal leading-tight">
         {getGreeting()}, {userName}
       </h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {stageLabel(selectedMode)}
         {' · '}
-        <Link to="/dashboard/settings#life-stage" className="text-primary underline underline-offset-2" aria-label={`Change life stage (now ${stageLabel(selectedMode)})`}>
+        <Link to="/dashboard/settings#life-stage" className="tap-target text-primary underline underline-offset-2" aria-label={`Change life stage (now ${stageLabel(selectedMode)})`}>
           change
         </Link>
       </p>

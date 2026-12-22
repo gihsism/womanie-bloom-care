@@ -1,7 +1,8 @@
 import { useConfirm } from '@/components/ConfirmDialog';
 import { deleteChatConfirm, deleteAllChatsConfirm } from '@/lib/confirmCopy';
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { replyForSpeech } from '@/lib/replyForSpeech';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -309,6 +310,9 @@ export default function AIDoctorChat() {
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  // Read out once, politely, when an answer has finished (A11Y 2026-12-22):
+  // the conversation log itself stays quiet so nothing is read twice.
+  const [replyAnnouncement, setReplyAnnouncement] = useState('');
   // The last answer that did not arrive: message + Try again under the chat.
   const [chatError, setChatError] = useState<ChatErrorState | null>(null);
   // Tracks which assistant message was just copied so the Copy button
@@ -596,6 +600,7 @@ export default function AIDoctorChat() {
     if (override === undefined) setInput('');
     else setInput(i => (i.trim() === text ? '' : i));
     setIsStreaming(true);
+    setReplyAnnouncement('');
     // Keys her rating of this answer until the server hands back its id.
     const answerKey = newAnswerKey();
 
@@ -703,6 +708,12 @@ export default function AIDoctorChat() {
       },
       onDone: () => {
         setIsStreaming(false);
+        if (assistantSoFar) setReplyAnnouncement(`Ask AI replied: ${replyForSpeech(stripSourcesFooter(assistantSoFar))}`);
+        // The box was disabled while the answer streamed, which drops focus
+        // to the page: put it back so she can type the next question.
+        requestAnimationFrame(() => {
+          if (!document.activeElement || document.activeElement === document.body) textareaRef.current?.focus();
+        });
         // The server stored this turn; mirror it into Past chats without a refetch.
         if (assistantSoFar) {
           const now = new Date().toISOString();
@@ -969,7 +980,7 @@ export default function AIDoctorChat() {
   if (authLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <Loader2 aria-hidden="true" className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
@@ -986,14 +997,14 @@ export default function AIDoctorChat() {
         <div className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2">
           {showPast && (
             <Button variant="ghost" size="icon" className="tap-target h-8 w-8" onClick={() => setShowPast(false)} aria-label="Back to chat">
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             </Button>
           )}
-          <h1 className="font-display text-[17px] font-medium leading-tight flex-1 min-w-0 truncate">
+          <h1 className="font-display text-[1.0625rem] font-medium leading-tight flex-1 min-w-0 truncate">
             {showPast ? 'Past chats' : 'Ask AI'}
           </h1>
           {!showPast && !isNewChat && (
-            <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs shrink-0" onClick={startNewChat} disabled={isStreaming}>
+            <Button variant="ghost" size="sm" className="tap-target h-8 gap-1.5 text-xs shrink-0" onClick={startNewChat} disabled={isStreaming}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               New chat
             </Button>
@@ -1007,7 +1018,7 @@ export default function AIDoctorChat() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="tap-target h-8 w-8 shrink-0" aria-label="More options">
-                <MoreHorizontal className="h-4 w-4" />
+                <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -1017,7 +1028,7 @@ export default function AIDoctorChat() {
                   <DropdownMenuRadioItem key={m.id} value={m.id}>
                     <span className="flex flex-col">
                       <span className="text-xs font-medium">{m.label}</span>
-                      <span className="text-[10px] text-muted-foreground">{m.description}</span>
+                      <span className="text-[0.625rem] text-muted-foreground">{m.description}</span>
                     </span>
                   </DropdownMenuRadioItem>
                 ))}
@@ -1061,15 +1072,15 @@ export default function AIDoctorChat() {
           {/* Messages */}
           {/* role="log": a finished answer is read out once it has arrived;
               aria-busy holds the announcement while it is still streaming. */}
-          <div ref={scrollRef} role="log" aria-label="Conversation" aria-busy={isStreaming} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          <div ref={scrollRef} role="log" aria-label="Conversation" aria-live="off" aria-busy={isStreaming} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
             {messages.map((msg, i) => (
               <div key={i} className="space-y-2">
               <div
                 className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 {msg.role === 'assistant' && (
-                  <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-1">
-                    <Bot className="h-3.5 w-3.5 text-primary" />
+                  <div aria-hidden="true" className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-1">
+                    <Bot aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
                   </div>
                 )}
                 <div
@@ -1079,6 +1090,7 @@ export default function AIDoctorChat() {
                       : 'bg-muted rounded-bl-md'
                   }`}
                 >
+                  <span className="sr-only">{msg.role === 'user' ? 'You:' : 'Ask AI:'} </span>
                   {msg.role === 'assistant' ? (
                     <>
                       {(() => {
@@ -1107,7 +1119,7 @@ export default function AIDoctorChat() {
                                 type="button"
                                 onClick={() => { if (!askedIdx[i]) void askDoctor(i); }}
                                 disabled={Boolean(askedIdx[i])}
-                                className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground"
+                                className="tap-target mt-1.5 inline-flex items-center gap-1 text-[0.6875rem] text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground"
                                 data-testid="ask-doctor"
                               >
                                 {askedIdx[i] === 'saved'
@@ -1124,14 +1136,14 @@ export default function AIDoctorChat() {
                         <button
                           type="button"
                           onClick={() => copyAssistantMessage(i, msg.content)}
-                          className="absolute -bottom-3 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-background border border-border text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hover:text-foreground"
+                          className="absolute -bottom-3 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-background border border-border text-[0.625rem] text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hover:text-foreground"
                           aria-label="Copy this reply"
                           title="Copy this reply"
                         >
                           {justCopiedIdx === i ? (
-                            <><Check className="h-3 w-3" />Copied</>
+                            <><Check aria-hidden="true" className="h-3 w-3" />Copied</>
                           ) : (
-                            <><Copy className="h-3 w-3" />Copy</>
+                            <><Copy aria-hidden="true" className="h-3 w-3" />Copy</>
                           )}
                         </button>
                       )}
@@ -1141,8 +1153,8 @@ export default function AIDoctorChat() {
                   )}
                 </div>
                 {msg.role === 'user' && (
-                  <div className="w-7 h-7 rounded-full bg-secondary/10 flex items-center justify-center flex-shrink-0 mt-1">
-                    <User className="h-3.5 w-3.5 text-secondary" />
+                  <div aria-hidden="true" className="w-7 h-7 rounded-full bg-secondary/10 flex items-center justify-center flex-shrink-0 mt-1">
+                    <User aria-hidden="true" className="h-3.5 w-3.5 text-secondary" />
                   </div>
                 )}
               </div>
@@ -1154,8 +1166,8 @@ export default function AIDoctorChat() {
 
             {isStreaming && messages[messages.length - 1]?.role !== 'assistant' && (
               <div className="flex gap-3">
-                <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <Bot className="h-3.5 w-3.5 text-primary" />
+                <div aria-hidden="true" className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <Bot aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <div className="bg-muted rounded-2xl rounded-bl-md px-4 py-3">
                   <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" role="img" aria-label="Loading" />
@@ -1170,7 +1182,7 @@ export default function AIDoctorChat() {
                   <p className="font-medium text-destructive">{title}</p>
                   <p className="text-muted-foreground mt-0.5">{detail}</p>
                   <p className="text-muted-foreground text-xs mt-1">Your question is kept, so nothing is lost.</p>
-                  <Button variant="outline" size="sm" className="mt-2 h-8 text-xs" onClick={() => { void handleSend(chatError.question); }}>
+                  <Button variant="outline" size="sm" className="tap-target mt-2 h-8 text-xs" onClick={() => { void handleSend(chatError.question); }}>
                     Try again
                   </Button>
                 </div>
@@ -1222,27 +1234,27 @@ export default function AIDoctorChat() {
                 aria-label="Send"
               >
                 {isStreaming ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Send className="h-4 w-4" />
+                  <Send aria-hidden="true" className="h-4 w-4" />
                 )}
               </Button>
             </div>
             <p className="text-xs text-center mt-2">
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard/appointments')}
+              <Link
+                to="/dashboard/appointments"
                 className="tap-target text-primary hover:underline underline-offset-2"
               >
-                Prefer a real doctor? Book a visit &rarr;
-              </button>
+                Prefer a real doctor? Book a visit <span aria-hidden="true">&rarr;</span>
+              </Link>
             </p>
-            <p className="text-[10px] text-muted-foreground text-center mt-1">
+            <p className="text-[0.625rem] text-muted-foreground text-center mt-1">
               Information only, not medical advice.
             </p>
           </div>
         </>
       )}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="reply-announcer">{replyAnnouncement}</div>
     </main>
   );
 }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { RequiredMark } from '@/components/ui/required-mark';
 import { Label } from '@/components/ui/label';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -54,20 +55,22 @@ const RegularCycleForm = ({ contraception = false }: { contraception?: boolean }
         <div className="space-y-6">
           {/* Last Period Start */}
           <div className="space-y-2">
-            <Label>
+            <Label id="rc-last-period-label">
               When did your last period start?{' '}
-              {contraception ? <span className="text-muted-foreground text-sm">(Optional, skip if you don't have periods)</span> : '*'}
+              {contraception ? <span className="text-muted-foreground text-sm">(Optional, skip if you don't have periods)</span> : <RequiredMark />}
             </Label>
             <Popover open={openPicker === 0} onOpenChange={(o) => setOpenPicker(o ? 0 : null)}>
               <PopoverTrigger asChild>
                 <Button
+                    id="rc-last-period"
+                    aria-labelledby="rc-last-period-label rc-last-period"
                   variant="outline"
                   className={cn(
                     'w-full justify-start text-left font-normal',
                     !lastPeriodStart && 'text-muted-foreground'
                   )}
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  <CalendarIcon aria-hidden="true" className="mr-2 h-4 w-4" />
                   {lastPeriodStart ? format(lastPeriodStart, DATE_FMT) : <span>Pick a date</span>}
                 </Button>
               </PopoverTrigger>
@@ -86,9 +89,9 @@ const RegularCycleForm = ({ contraception = false }: { contraception?: boolean }
 
           {/* Average Cycle Length */}
           <div className="space-y-2">
-            <Label>Average cycle length (days) *</Label>
+            <Label>Average cycle length (days) <RequiredMark /></Label>
             <Select value={cycleLength.toString()} onValueChange={(v) => setCycleLength(Number(v))}>
-              <SelectTrigger aria-label="Average cycle length (days)">
+              <SelectTrigger aria-label="Average cycle length (days)" aria-required="true">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -51,7 +51,8 @@ function CycleLoadFailedHero() {
 
 function HomeSkeleton() {
   return (
-    <div className="min-h-screen bg-background px-4 py-6 space-y-4">
+    <div className="min-h-screen bg-background px-4 py-6 space-y-4" aria-busy="true">
+      <p className="sr-only" role="status">Loading…</p>
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-4 w-32" />
       <Skeleton className="h-64 w-full rounded-xl" />

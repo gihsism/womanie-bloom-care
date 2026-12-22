@@ -430,7 +430,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
                 </div>
               )}
               {cycleWhen !== 'every' && (
-                <p className="text-[10px] text-muted-foreground mt-1">
+                <p className="text-[0.625rem] text-muted-foreground mt-1">
                   Day 1 is the first day of your period. Reminders and “Due” follow the period you log{lastPeriod ? '' : ' (none logged yet, so it reminds every day for now)'}. Take it on the days your doctor or pharmacist told you.
                 </p>
               )}
@@ -465,11 +465,11 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
             <Button size="sm" className="flex-1" onClick={save} disabled={!name.trim()}>Save</Button>
           </div>
           {editing && (
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[0.625rem] text-muted-foreground">
               Past doses keep the name and dose they were taken under. New reminder times apply from now on.
             </p>
           )}
-          {!editing && <p className="text-[10px] text-muted-foreground">
+          {!editing && <p className="text-[0.625rem] text-muted-foreground">
             Examples are names people often track, not recommendations. Take medicines as your doctor or pharmacist advised.
           </p>}
         </div>
@@ -499,12 +499,12 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
                   <div className="text-sm font-medium truncate">
                     {m.name}{m.dose ? <span className="text-muted-foreground font-normal"> · {m.dose}</span> : null}
                   </div>
-                  <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                  <div className="text-[0.6875rem] text-muted-foreground flex items-center gap-1.5 flex-wrap">
                     {target > 0 ? `${taken} of ${target} today` : `${taken} today`}
                     {(m.reminder_times ?? []).length > 0 && (
                       <span className="flex items-center gap-0.5"><Bell className="h-3 w-3" />{(m.reminder_times ?? []).join(', ')}</span>
                     )}
-                    {due.length > 0 && <Badge className="h-4 px-1.5 text-[10px]">Due {due[0]}</Badge>}
+                    {due.length > 0 && <Badge className="h-4 px-1.5 text-[0.625rem]">Due {due[0]}</Badge>}
                     {days && <span>· {days}{!onDay && cycleDay ? ` (today is day ${cycleDay}: not today)` : ''}</span>}
                     {supplyNote(m) && <span>· {supplyNote(m)}</span>}
                   </div>
@@ -523,7 +523,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
                 </button>
               </div>
               {taken > 0 && (
-                <button type="button" onClick={() => undoLast(m)} className="text-[10px] text-muted-foreground underline mt-1">
+                <button type="button" onClick={() => undoLast(m)} className="text-[0.625rem] text-muted-foreground underline mt-1">
                   Undo last
                 </button>
               )}
@@ -534,7 +534,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
 
       {recent.length > 0 && (
         <div className="pt-2 border-t">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Recently taken</p>
+          <p className="text-[0.625rem] uppercase tracking-wide text-muted-foreground mb-1">Recently taken</p>
           <ul className="space-y-0.5">
             {recent.map(d => (
               <li key={d.id} className="text-xs flex justify-between text-muted-foreground">

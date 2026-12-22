@@ -93,7 +93,8 @@ describe('Home template', () => {
 
   it('pregnancy week 30: "Count kicks" is the filled button, and a quiet "Log today" still opens the log', async () => {
     await renderHome('pregnancy', 30);
-    const kicks = screen.getByRole('button', { name: 'Count kicks' });
+    // It goes to the kick counter, so it is a link styled as the filled button (A11Y 2026-12-22).
+    const kicks = screen.getByRole('link', { name: 'Count kicks' });
     const log = screen.getByRole('button', { name: 'Log today' });
     expect(kicks.className).not.toMatch(/underline-offset/);
     expect(log.className).toMatch(/underline-offset/); // link variant, not a second filled button

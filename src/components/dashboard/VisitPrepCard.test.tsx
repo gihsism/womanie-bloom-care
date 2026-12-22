@@ -3,7 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const authUser = { id: 'u1' };
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: authUser }) }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => vi.fn(),
+  Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => <a href={to} {...rest}>{children}</a>,
+}));
 vi.mock('@/lib/data-events', () => ({ onHealthDataChange: () => () => {} }));
 const toast = vi.fn();
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
@@ -87,7 +90,10 @@ describe('VisitPrepCard: questions to bring', () => {
     expect(await screen.findByText('Is my iron ok?')).toBeInTheDocument();
     server = memoryVisitQuestionsStore(Object.fromEntries(rows.map(r => [r.appointment_id, r.questions])), 'u1');
     await appendVisitQuestions(server.store, 'u1', { appointmentId: 'next', items: [{ id: 'own:x', text: 'From my phone' }] });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Mark as asked' })[0]);
+    // A checkbox named by its question (A11Y 2026-12-22).
+    const tick = screen.getByRole('checkbox', { name: 'Asked: Is my iron ok?' });
+    expect(tick).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(tick);
     fireEvent.click(screen.getByRole('button', { name: 'Remove question: Vitamin D?' }));
     await waitFor(() => expect(server?.list('next')?.map(q => q.id)).toEqual(['a', 'own:x']));
     expect(server?.list('next')?.[0].asked).toBe(true);

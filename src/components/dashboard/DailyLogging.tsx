@@ -421,7 +421,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         </div>
         {saved && (
           <Badge variant="outline" className="text-primary border-primary/30 gap-1">
-            <Check className="h-3 w-3" /> Saved
+            <Check aria-hidden="true" className="h-3 w-3" /> Saved
           </Badge>
         )}
       </div>
@@ -443,7 +443,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                 }`}
               >
                 <span className="text-lg" aria-hidden="true">{m.emoji}</span>
-                <span className="text-[10px]">{m.label}</span>
+                <span className="text-[0.625rem]">{m.label}</span>
               </button>
             ))}
           </div>
@@ -460,7 +460,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                   type="button"
                   aria-pressed={data.periodFlow === f.value}
                   onClick={() => update('periodFlow', f.value)}
-                  className={`flex-1 min-w-0 px-0.5 py-2 rounded-lg border text-[11px] sm:text-xs font-medium transition-all ${
+                  className={`flex-1 min-w-0 px-0.5 py-2 rounded-lg border text-[0.6875rem] sm:text-xs font-medium transition-all ${
                     data.periodFlow === f.value
                       ? 'border-primary bg-primary/10'
                       : 'border-border hover:border-primary/30'
@@ -514,7 +514,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                 </button>
               ))}
             </div>
-            <div className="flex justify-between text-[10px] text-muted-foreground mt-1" aria-hidden="true">
+            <div className="flex justify-between text-[0.625rem] text-muted-foreground mt-1" aria-hidden="true">
               <span>No pain</span><span>Worst imaginable</span>
             </div>
             <div className="mt-2 flex items-center gap-2">
@@ -566,7 +566,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
                 </button>
               ))}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1.5">
+            <p className="text-[0.625rem] text-muted-foreground mt-1.5">
               Heavy red lasting past week 2, or new bright red after fading, is worth a call to your provider.
             </p>
           </div>
@@ -732,9 +732,9 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
 
         <Button onClick={handleSave} className="w-full" disabled={isLoading}>
           {isLoading ? (
-            <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Saving...</>
+            <><Loader2 aria-hidden="true" className="h-4 w-4 mr-2 animate-spin" />Saving...</>
           ) : saved ? (
-            <><Check className="h-4 w-4 mr-2" />Saved — tap to update</>
+            <><Check aria-hidden="true" className="h-4 w-4 mr-2" />Saved — tap to update</>
           ) : (
             'Save today\'s log'
           )}

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { RequiredMark } from '@/components/ui/required-mark';
 import { Label } from '@/components/ui/label';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -69,19 +70,21 @@ const MenopauseForm = () => {
         <div className="space-y-6">
           {/* Last Period */}
           <div className="space-y-4">
-            <Label>When was your last period? *</Label>
+            <Label id="mp-last-period-label">When was your last period? <RequiredMark /></Label>
             <p className="text-sm text-muted-foreground">Twelve months or more without a period counts as after menopause; Home then shows that stage.</p>
             {!dontRemember && (
               <Popover open={openPicker === 0} onOpenChange={(o) => setOpenPicker(o ? 0 : null)}>
                 <PopoverTrigger asChild>
                   <Button
+                    id="mp-last-period"
+                    aria-labelledby="mp-last-period-label mp-last-period"
                     variant="outline"
                     className={cn(
                       'w-full justify-start text-left font-normal',
                       !lastPeriod && 'text-muted-foreground'
                     )}
                   >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    <CalendarIcon aria-hidden="true" className="mr-2 h-4 w-4" />
                     {lastPeriod ? format(lastPeriod, DATE_FMT) : <span>Pick a date</span>}
                   </Button>
                 </PopoverTrigger>
@@ -117,9 +120,9 @@ const MenopauseForm = () => {
 
           {/* Main Concerns */}
           <div className="space-y-4">
-            <Label>Main concerns (select all that apply)</Label>
+            <Label id="mp-concerns-label">Main concerns (select all that apply)</Label>
             <p className="text-sm text-muted-foreground">Your menopause page will track these for you. You can change them there.</p>
-            <div className="space-y-3">
+            <div className="space-y-3" role="group" aria-labelledby="mp-concerns-label">
               {concernOptions.map((option) => (
                 <div key={option.id} className="flex items-center space-x-2">
                   <Checkbox

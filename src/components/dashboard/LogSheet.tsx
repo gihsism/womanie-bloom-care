@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import DailyLogging from '@/components/dashboard/DailyLogging';
 import MedicineLog from '@/components/dashboard/MedicineLog';
@@ -19,7 +19,6 @@ interface Props {
 }
 
 export default function LogSheet({ open, onOpenChange, mode, weeksPregnant }: Props) {
-  const navigate = useNavigate();
   const shortcuts = actionsFor(mode, weeksPregnant).filter(a => !a.target.startsWith('sheet:') && a.label !== 'Medicines');
   const medsFirst = open === 'medicines';
   // The sheet title is the heading for the log; the card's own "Today's
@@ -35,17 +34,19 @@ export default function LogSheet({ open, onOpenChange, mode, weeksPregnant }: Pr
           <SheetDescription className="sr-only">Log how you feel today and tick off your medicines.</SheetDescription>
         </SheetHeader>
         {shortcuts.length > 0 && (
-          <div className="flex flex-wrap gap-2 mb-4">
+          // Each shortcut goes to another screen, so it is a link; gap-y-4
+          // keeps the 44 px touch areas of wrapped rows apart (A11Y 2026-12-22).
+          <div className="flex flex-wrap gap-x-2 gap-y-4 mb-4">
             {shortcuts.map(a => (
-              <button
+              <Link
                 key={a.label}
-                type="button"
-                onClick={() => { onOpenChange(false); navigate(a.target); }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[13px] hover:bg-muted"
+                to={a.target}
+                onClick={() => onOpenChange(false)}
+                className="tap-target inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[0.8125rem] hover:bg-muted"
               >
                 <a.icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {a.label}
-              </button>
+              </Link>
             ))}
           </div>
         )}

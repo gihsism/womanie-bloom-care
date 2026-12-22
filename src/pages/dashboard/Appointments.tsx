@@ -262,7 +262,7 @@ const Appointments = () => {
           <img src={apt.doctor_avatar_url} alt="" className="w-12 h-12 rounded-full object-cover flex-shrink-0" />
         ) : (
           <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <Stethoscope className="h-6 w-6 text-primary" />
+            <Stethoscope aria-hidden="true" className="h-6 w-6 text-primary" />
           </div>
         )}
         <div className="flex-1 min-w-0">
@@ -274,39 +274,39 @@ const Appointments = () => {
               {name}
             </Link>
             {apt.doctor_verified && (
-              <span className="inline-flex items-center gap-1 text-[10px] text-green-700 dark:text-green-300">
-                <ShieldCheck className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1 text-[0.625rem] text-green-700 dark:text-green-300">
+                <ShieldCheck aria-hidden="true" className="h-3 w-3" />
                 Verified
               </span>
             )}
             {isCancelled && (
-              <Badge variant="outline" className="h-4 px-1.5 text-[9px] border-destructive/40 text-destructive">
+              <Badge variant="outline" className="h-4 px-1.5 text-[0.5625rem] border-destructive/40 text-destructive">
                 Cancelled
               </Badge>
             )}
             {isCompleted && (
-              <Badge variant="outline" className="h-4 px-1.5 text-[9px] bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200 border-transparent">
+              <Badge variant="outline" className="h-4 px-1.5 text-[0.5625rem] bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200 border-transparent">
                 Completed
               </Badge>
             )}
             {isNoShow && (
-              <Badge variant="outline" className="h-4 px-1.5 text-[9px] bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200 border-transparent">
+              <Badge variant="outline" className="h-4 px-1.5 text-[0.5625rem] bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200 border-transparent">
                 No-show
               </Badge>
             )}
             {apt.payment_status === 'pending' && !isCancelled && kind === 'upcoming' && (
-              <Badge variant="outline" className="h-4 px-1.5 text-[9px]">Payment pending</Badge>
+              <Badge variant="outline" className="h-4 px-1.5 text-[0.5625rem]">Payment pending</Badge>
             )}
           </div>
-          {specialty && <p className="text-[11px] text-muted-foreground mb-1">{specialty}</p>}
+          {specialty && <p className="text-[0.6875rem] text-muted-foreground mb-1">{specialty}</p>}
           <p className="text-xs text-muted-foreground">
             {kind === 'upcoming'
               ? `${practiceDayLabel(when)} · ${formatPracticeTime(when)}${swissSuffix(outside)} · ${when.getTime() <= Date.now() ? 'now' : `in ${formatDistanceToNowStrict(when)}`}`
               : `${formatPracticeDate(when)} · ${formatPracticeTime(when)}${swissSuffix(outside)}`}
             {apt.duration ? ` · ${apt.duration} min` : ''}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-0.5 inline-flex items-center gap-1">
-            {isVideo ? <Video className="h-3 w-3" /> : <MapPin className="h-3 w-3" />}
+          <p className="text-[0.6875rem] text-muted-foreground mt-0.5 inline-flex items-center gap-1">
+            {isVideo ? <Video aria-hidden="true" className="h-3 w-3" /> : <MapPin aria-hidden="true" className="h-3 w-3" />}
             {isVideo ? 'Video consultation' : 'In-person'}
             {!isVideo && apt.doctor_practice_address && kind === 'upcoming' && !isCancelled
               ? <span> · {apt.doctor_practice_address}</span>
@@ -316,7 +316,7 @@ const Appointments = () => {
             const own = patientCancelReason(apt.notes);
             if (own) {
               return (
-                <p className="text-[11px] mt-1.5 text-muted-foreground break-words">
+                <p className="text-[0.6875rem] mt-1.5 text-muted-foreground break-words">
                   <span className="font-medium">Your reason:</span> {own}
                 </p>
               );
@@ -324,7 +324,7 @@ const Appointments = () => {
             const reason = doctorCancelReason(apt.notes);
             if (!reason) return null;
             return (
-              <p className="text-[11px] mt-1.5 px-2 py-1 rounded bg-destructive/5 border border-destructive/20 text-destructive">
+              <p className="text-[0.6875rem] mt-1.5 px-2 py-1 rounded bg-destructive/5 border border-destructive/20 text-destructive">
                 <span className="font-medium">Cancelled by doctor:</span> {reason}
               </p>
             );
@@ -354,7 +354,7 @@ const Appointments = () => {
               }}
               title="Add to calendar"
             >
-              <CalendarPlus className="h-3.5 w-3.5" />
+              <CalendarPlus aria-hidden="true" className="h-3.5 w-3.5" />
               Add to calendar
             </Button>
             <Button
@@ -375,7 +375,7 @@ const Appointments = () => {
               onClick={() => setRescheduling(apt)}
               disabled={busyId === apt.id}
             >
-              <CalendarCog className="h-3.5 w-3.5" />
+              <CalendarCog aria-hidden="true" className="h-3.5 w-3.5" />
               Reschedule
             </Button>
             <Button
@@ -385,7 +385,7 @@ const Appointments = () => {
               onClick={() => cancel(apt)}
               disabled={busyId === apt.id}
             >
-              <X className="h-3.5 w-3.5" />
+              <X aria-hidden="true" className="h-3.5 w-3.5" />
               Cancel
             </Button>
           </div>
@@ -410,7 +410,7 @@ const Appointments = () => {
                 state instead, so the page never shows two. */}
             {loaded && nextVisit && (
               <Button variant="default" size="sm" className="gap-2" onClick={bookVisit}>
-                <Search className="h-4 w-4" />
+                <Search aria-hidden="true" className="h-4 w-4" />
                 Book a visit
               </Button>
             )}
@@ -422,7 +422,7 @@ const Appointments = () => {
         {/* Next visit, with the questions to bring attached to it */}
         <section aria-labelledby="next-visit-heading">
           <div className="flex items-center gap-2 mb-3">
-            <CalendarClock className="h-4 w-4 text-primary" />
+            <CalendarClock aria-hidden="true" className="h-4 w-4 text-primary" />
             <h2 id="next-visit-heading" className="text-sm font-semibold text-muted-foreground">
               Your next visit
             </h2>
@@ -437,7 +437,7 @@ const Appointments = () => {
             <Card className="p-6 text-center">
               <p className="text-sm text-muted-foreground mb-3">No visits yet.</p>
               <Button size="sm" className="gap-2" onClick={bookVisit}>
-                <Search className="h-4 w-4" />
+                <Search aria-hidden="true" className="h-4 w-4" />
                 Book a visit
               </Button>
             </Card>
@@ -485,7 +485,7 @@ const Appointments = () => {
         {/* Your doctors: who can see your records, and when they looked */}
         <details className="group rounded-lg border border-border bg-card">
           <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-medium">
-            <Users className="h-4 w-4 text-primary" />
+            <Users aria-hidden="true" className="h-4 w-4 text-primary" />
             <span className="flex-1">Your doctors</span>
             <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
@@ -498,7 +498,7 @@ const Appointments = () => {
         {/* Past visits */}
         <details className="group rounded-lg border border-border bg-card">
           <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-medium">
-            <History className="h-4 w-4 text-muted-foreground" />
+            <History aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
             <span className="flex-1">Past visits{loaded ? ` (${past.length})` : ''}</span>
             <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
@@ -519,7 +519,7 @@ const Appointments = () => {
                         key={key}
                         type="button"
                         onClick={() => setPastFilter(key)}
-                        className={`text-[11px] px-2.5 py-1 rounded-full border transition-colors ${
+                        className={`text-[0.6875rem] px-2.5 py-1 rounded-full border transition-colors ${
                           active
                             ? 'bg-primary text-primary-foreground border-primary'
                             : 'bg-muted/40 hover:bg-muted text-foreground border-transparent'

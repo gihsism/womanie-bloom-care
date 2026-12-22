@@ -228,7 +228,7 @@ const TodayStatusCard = ({
 
           {/* Tier label badge */}
           <div className="flex items-center justify-center gap-2 mt-2 flex-wrap">
-            <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-medium", getTierBadgeColor())}>
+            <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[0.625rem] font-medium", getTierBadgeColor())}>
               {prediction.tierLabel}
             </span>
           </div>

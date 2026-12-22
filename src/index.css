@@ -25,15 +25,16 @@
     --secondary: 340 10% 12%;
     --secondary-foreground: 15 55% 97%;
 
-    /* Soft raspberry */
+    /* Soft raspberry. Text on it is ink: white was 3.6:1 (a highlighted
+       menu or select option), ink is 4.7:1 (A11Y 2026-12-22). */
     --accent: 336 52% 60%;
-    --accent-foreground: 0 0% 100%;
+    --accent-foreground: 340 10% 12%;
 
     --muted: 15 30% 89%;
     --muted-foreground: 10 8% 32%;
 
     --purple: 336 52% 60%;
-    --purple-foreground: 0 0% 100%;
+    --purple-foreground: 340 10% 12%;
 
     --turquoise: 10 8% 32%;
     --turquoise-foreground: 0 0% 100%;
@@ -118,6 +119,15 @@
 @layer base {
   * {
     @apply border-border;
+  }
+
+  /* A visible keyboard focus ring on everything that has none of its own
+     (plain links, rows, chips); components with focus-visible:ring-* keep
+     theirs, as they also set outline-none. Ring colour >= 3:1 on the wall
+     and cards, light and dark (tokenContrast.test.ts). A11Y 2026-12-22. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 
   body {

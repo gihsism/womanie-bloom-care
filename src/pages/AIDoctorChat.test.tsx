@@ -182,6 +182,13 @@ describe('Ask AI', () => {
     const log = screen.getByRole('log', { name: 'Conversation' });
     await waitFor(() => expect(log).toHaveAttribute('aria-busy', 'false'));
     expect(log).toContainElement(screen.getByText('Your ferritin of 9 is low.'));
+    // The finished answer is read out once, politely, from one status
+    // region; the log stays quiet so it is not read twice (A11Y 2026-12-22).
+    expect(log).toHaveAttribute('aria-live', 'off');
+    const announcer = screen.getByTestId('reply-announcer');
+    expect(announcer).toHaveAttribute('aria-live', 'polite');
+    expect(announcer).toHaveTextContent('Ask AI replied: Your ferritin of 9 is low.');
+    expect(screen.getByRole('textbox', { name: 'Your question' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Suggested follow-up questions' })).toBe(followups);
     expect(screen.getByRole('group', { name: 'From your records' })).toBeInTheDocument();
     expect(screen.queryByText(/\[\[followups/)).toBeNull();
@@ -202,7 +209,7 @@ describe('Ask AI', () => {
 
   it('offers a real doctor as one line under the input', () => {
     renderChat();
-    fireEvent.click(screen.getByRole('button', { name: /prefer a real doctor\? book a visit/i }));
+    fireEvent.click(screen.getByRole('link', { name: /prefer a real doctor\? book a visit/i }));
     expect(screen.getByTestId('where')).toHaveTextContent('/dashboard/appointments');
   });
 
