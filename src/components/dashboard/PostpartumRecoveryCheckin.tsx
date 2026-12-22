@@ -40,7 +40,11 @@ const SCORE_WORD: Record<Score, string> = {
   3: 'urgent',
 };
 
-function UrgentBanner({ flags }: { flags: RedFlagId[] }) {
+// live: the banner that appears while she ticks a box in the form. The
+// saved week's banner is already there when the card opens, so it is not
+// an alert (a screen reader would announce it again on every visit and
+// again when the form closes after saving).
+function UrgentBanner({ flags, live = false }: { flags: RedFlagId[]; live?: boolean }) {
   const selfHarm = flags.includes('self-harm');
   // Chest pain: 144 now; other call-now flags win next; possible psychosis
   // has its own "doctor now" headline; mastitis / estrangement alone:
@@ -49,9 +53,9 @@ function UrgentBanner({ flags }: { flags: RedFlagId[] }) {
   const headline = urgentHeadline(flags) ?? '';
   const why = urgentWhyLine(flags);
   return (
-    <div role="alert" className="rounded-lg border border-red-300 bg-red-50 dark:border-red-900/60 dark:bg-red-950/30 p-3 space-y-1.5" data-testid="recovery-urgent">
+    <div role={live ? 'alert' : undefined} className="rounded-lg border border-red-300 bg-red-50 dark:border-red-900/60 dark:bg-red-950/30 p-3 space-y-1.5" data-testid="recovery-urgent">
       <p className="text-sm font-semibold flex items-center gap-2 text-red-800 dark:text-red-200">
-        <Phone className="h-4 w-4" />
+        <Phone className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
         <span><With144 text={headline} /></span>
       </p>
       <ul className="text-xs text-red-900/90 dark:text-red-100/90 list-disc pl-5 space-y-0.5">
@@ -68,9 +72,9 @@ function UrgentBanner({ flags }: { flags: RedFlagId[] }) {
 }
 
 function TrendDirection({ d }: { d: ItemTrend['direction'] }) {
-  if (d === 'better') return <span className="inline-flex items-center gap-0.5 text-[11px] text-primary"><ArrowDownRight className="h-3 w-3" />better</span>;
-  if (d === 'worse') return <span className="inline-flex items-center gap-0.5 text-[11px] text-orange-600 dark:text-orange-400"><ArrowUpRight className="h-3 w-3" />worse</span>;
-  if (d === 'same') return <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground"><ArrowRight className="h-3 w-3" />same</span>;
+  if (d === 'better') return <span className="inline-flex items-center gap-0.5 text-[0.6875rem] text-primary"><ArrowDownRight className="h-3 w-3" />better</span>;
+  if (d === 'worse') return <span className="inline-flex items-center gap-0.5 text-[0.6875rem] text-orange-700 dark:text-orange-400"><ArrowUpRight className="h-3 w-3" />worse</span>;
+  if (d === 'same') return <span className="inline-flex items-center gap-0.5 text-[0.6875rem] text-muted-foreground"><ArrowRight className="h-3 w-3" />same</span>;
   return null;
 }
 
@@ -135,10 +139,10 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
     <Card className="p-4 space-y-4" data-testid="recovery-checkin">
       <div className="flex items-center justify-between">
         <h4 aria-level={3} className="font-semibold flex items-center gap-2">
-          <HeartPulse className="h-4 w-4 text-primary" />
+          <HeartPulse className="h-4 w-4 text-primary" aria-hidden="true" />
           Recovery check-in
         </h4>
-        <Badge variant="outline" className="text-[10px]">Week {week} of {CHECKIN_WEEKS}</Badge>
+        <Badge variant="outline" className="text-[0.625rem]">Week {week} of {CHECKIN_WEEKS}</Badge>
       </div>
 
       {/* Red flags: while any applies, the call-now message stays up. In
@@ -176,7 +180,7 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
                 })}
               </div>
               {item.id === 'mood' && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[0.6875rem] text-muted-foreground">
                   For a fuller picture, the{' '}
                   <button type="button" onClick={goToMoodCheck} className="underline underline-offset-2 hover:text-foreground">mood check (EPDS)</button>{' '}
                   on this page takes two minutes.
@@ -200,13 +204,13 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
             ))}
           </fieldset>
 
-          {shownUrgent.length > 0 && <UrgentBanner flags={shownUrgent} />}
+          {shownUrgent.length > 0 && <UrgentBanner flags={shownUrgent} live />}
 
           <div className="flex items-center gap-2">
             <Button size="sm" onClick={save} disabled={!isComplete(draft.answers)}>Save this week</Button>
             {editing && thisWeek && <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>}
             {!isComplete(draft.answers) && (
-              <span className="text-[11px] text-muted-foreground">Answer all six to save.</span>
+              <span className="text-[0.6875rem] text-muted-foreground">Answer all six to save.</span>
             )}
           </div>
         </div>
@@ -234,7 +238,7 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
             <Button size="sm" variant="outline" onClick={goToMoodCheck}>Take the mood check (EPDS)</Button>
           )}
           <div>
-            <button type="button" onClick={startEdit} className="text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground">
+            <button type="button" onClick={startEdit} className="text-[0.6875rem] text-muted-foreground underline underline-offset-2 hover:text-foreground">
               Change this week's answers
             </button>
           </div>
@@ -243,7 +247,7 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
 
       {lastWeek >= 1 && (
         <div className="space-y-2" data-testid="recovery-trend">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Over the weeks</p>
+          <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">Over the weeks</p>
           <div className="overflow-x-auto">
             <table className="text-xs border-collapse">
               <thead>
@@ -270,7 +274,7 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
               </tbody>
             </table>
           </div>
-          <p className="text-[11px] text-muted-foreground flex flex-wrap gap-x-3 gap-y-1">
+          <p className="text-[0.6875rem] text-muted-foreground flex flex-wrap gap-x-3 gap-y-1">
             {([0, 1, 2] as Score[]).map(s => (
               <span key={s} className="inline-flex items-center gap-1">
                 <span className={`inline-block h-2 w-2 rounded-full ${SCORE_DOT[s]}`} />{SCORE_WORD[s]}
@@ -281,8 +285,8 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
       )}
 
       {/* Always visible, per NHS: these never wait for next week's check. */}
-      <p className="text-[11px] text-muted-foreground flex items-start gap-1.5">
-        <Phone className="h-3 w-3 mt-0.5 flex-shrink-0" />
+      <p className="text-[0.6875rem] text-muted-foreground flex items-start gap-1.5">
+        <Phone className="h-3 w-3 mt-0.5 flex-shrink-0" aria-hidden="true" />
         <span>
         <With144 text={POSTPARTUM_CHEST_144} />
         {' '}<With144 text={POSTPARTUM_NOW_LINE} />

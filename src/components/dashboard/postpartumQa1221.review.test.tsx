@@ -23,6 +23,7 @@ vi.mock('@/components/research/EvidenceNote', () => ({ default: () => null }));
 vi.mock('./BabyTracker', () => ({ default: () => null }));
 vi.mock('./PostpartumPelvicFloor', () => ({ default: () => null }));
 
+import { POSTPARTUM_HEAVY_BLEEDING_LINE } from '@/lib/helpNumbers';
 import PostpartumDashboard from './PostpartumDashboard';
 import EpdsScreener from './EpdsScreener';
 import PostpartumRecoveryCheckin from './PostpartumRecoveryCheckin';
@@ -118,6 +119,17 @@ describe('review #5/#8 lochia card', () => {
     render(<PostpartumLochiaCard birthDate={birth} />);
     expect(await screen.findByText(/still bright red past week 2/)).toHaveTextContent('Call your midwife or doctor today.');
     expect(screen.getByRole('img', { name: new RegExp(`^Day 0 \\(`) })).toBeInTheDocument();
+  });
+  it('"still bright red" also carries the shared heavy-bleeding 144 line, tappable (review of 06726ad6)', async () => {
+    const birth = new Date(); birth.setHours(0, 0, 0, 0); birth.setDate(birth.getDate() - 20);
+    h.signals = [14, 15, 16, 17, 18, 19, 20].map(n => {
+      const d = new Date(birth); d.setDate(d.getDate() + n);
+      return { signal_date: format(d, 'yyyy-MM-dd'), notes: 'Lochia: heavy-red' };
+    });
+    render(<PostpartumLochiaCard birthDate={birth} />);
+    const p = await screen.findByText(/still bright red past week 2/);
+    expect(p.textContent).toContain(POSTPARTUM_HEAVY_BLEEDING_LINE);
+    expect(tel(p, '144')).toBeTruthy();
   });
 });
 

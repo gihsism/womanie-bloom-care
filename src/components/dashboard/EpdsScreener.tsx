@@ -225,7 +225,7 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold">Mood self-check (EPDS)</p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[0.6875rem] text-muted-foreground">
             Edinburgh Postnatal Depression Scale · 10 questions, 2 minutes
           </p>
         </div>
@@ -239,8 +239,8 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
       {!taking && latest && lastInterp && (
         <div className={`rounded-lg border p-3 ${lastInterp.color}`}>
           <p className="text-xs font-semibold">{lastInterp.label}</p>
-          <p className="text-[11px] mt-1 leading-relaxed">{lastInterp.message}</p>
-          <p className="text-[10px] mt-2 opacity-75">Taken {format(parseISO(latest.date), DATE_FMT)}</p>
+          <p className="text-[0.6875rem] mt-1 leading-relaxed">{lastInterp.message}</p>
+          <p className="text-[0.625rem] mt-2 opacity-75">Taken {format(parseISO(latest.date), DATE_FMT)}</p>
         </div>
       )}
 
@@ -258,7 +258,7 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
 
       {taking && (
         <div className="space-y-3">
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[0.6875rem] text-muted-foreground">
             Thinking about the <span className="font-medium text-foreground/80">past 7 days</span>, choose the option closest to how you've felt.
           </p>
           {QUESTIONS.map((q, qi) => (
@@ -274,7 +274,7 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
                     type="button"
                     aria-pressed={answers[qi] === oi}
                     onClick={() => setAnswers(prev => prev.map((v, i) => (i === qi ? oi : v)))}
-                    className={`text-[11px] px-2 py-1 rounded border ${
+                    className={`text-[0.6875rem] px-2 py-1 rounded border ${
                       answers[qi] === oi
                         ? 'bg-primary text-primary-foreground border-primary'
                         : 'bg-card hover:bg-muted/50'
@@ -299,12 +299,12 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
 
       {!taking && history.length > 1 && (
         <details className="mt-3">
-          <summary className="text-[11px] text-muted-foreground cursor-pointer hover:text-foreground">
+          <summary className="text-[0.6875rem] text-muted-foreground cursor-pointer hover:text-foreground">
             Previous screens ({history.length})
           </summary>
           <ul className="mt-2 space-y-1">
             {history.slice(0, 8).map((h, i) => (
-              <li key={i} className="text-[11px] flex items-center gap-2">
+              <li key={i} className="text-[0.6875rem] flex items-center gap-2">
                 <span className="text-muted-foreground w-24">{format(parseISO(h.date), DATE_FMT)}</span>
                 <span className="font-mono">{h.total}/30</span>
                 {h.flaggedItem10 && <span className="text-destructive">· item 10 flagged</span>}
@@ -314,7 +314,7 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
         </details>
       )}
 
-      <p className="text-[10px] text-muted-foreground mt-3 leading-relaxed">
+      <p className="text-[0.625rem] text-muted-foreground mt-3 leading-relaxed">
         Reference: Cox JL, Holden JM, Sagovsky R (1987). EPDS is a screening tool, not a diagnosis.
         If you're in crisis, call your doctor, <Tel143 /> (Die Dargebotene Hand; in English <Tel143English />, 6–11 pm) or <Tel144 />.
       </p>

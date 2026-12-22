@@ -125,7 +125,7 @@ export default function PostpartumLochiaCard({ birthDate }: Props) {
         <Droplet className="h-4 w-4 text-primary" />
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-semibold">Lochia progression</h3>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[0.6875rem] text-muted-foreground">
             Day-by-day, since birth. Usually red → brown → yellowish over several weeks, often 4 to 6, sometimes longer.
           </p>
         </div>
@@ -150,7 +150,7 @@ export default function PostpartumLochiaCard({ birthDate }: Props) {
 
       <div className="flex flex-wrap gap-2 mb-3">
         {(Object.keys(LABEL) as LochiaLevel[]).map(l => (
-          <div key={l} className="flex items-center gap-1 text-[10px]">
+          <div key={l} className="flex items-center gap-1 text-[0.625rem]">
             <div className={`h-2.5 w-2.5 rounded ${COLOR[l]}`} />
             <span className="text-muted-foreground">{LABEL[l]}</span>
           </div>
@@ -159,12 +159,13 @@ export default function PostpartumLochiaCard({ birthDate }: Props) {
 
       {(reBleed || persistentRed) && (
         <div className={attentionBanner}>
-          <AlertCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-destructive" />
+          <AlertCircle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-destructive" aria-hidden="true" />
           <div className="text-xs">
             {persistentRed && (
               <p className="leading-snug">
                 Bleeding is still bright red past week 2 — this is later than the typical
                 fade. Call your midwife or doctor today. {NO_REACH_TODAY}
+                {' '}<With144 text={POSTPARTUM_HEAVY_BLEEDING_LINE} />
               </p>
             )}
             {reBleed && !persistentRed && (

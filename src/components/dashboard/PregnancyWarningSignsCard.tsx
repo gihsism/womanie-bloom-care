@@ -78,7 +78,7 @@ export default function PregnancyWarningSignsCard({ week }: { week: number | nul
       <div className="rounded-lg border p-3 space-y-2">
         {phone && !editing ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild size="sm" className="gap-1.5">
+            <Button asChild size="sm" className="tap-target gap-1.5">
               <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}><Phone className="h-3.5 w-3.5" aria-hidden="true" /> Call my maternity unit</a>
             </Button>
             <span className="text-xs text-muted-foreground tabular-nums">{phone}</span>
@@ -99,7 +99,7 @@ export default function PregnancyWarningSignsCard({ week }: { week: number | nul
           </Button>
         )}
       </div>
-      <p className="text-[10px] text-muted-foreground">Based on the NHS list of pregnancy symptoms you need to get help for, and the NHS ectopic pregnancy and miscarriage pages (NICE NG126).</p>
+      <p className="text-[0.625rem] text-muted-foreground">Based on the NHS list of pregnancy symptoms you need to get help for, and the NHS ectopic pregnancy and miscarriage pages (NICE NG126).</p>
     </Card>
   );
 }

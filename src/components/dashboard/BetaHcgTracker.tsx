@@ -108,7 +108,7 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
           <Droplet className="h-4 w-4 text-primary" />
           Beta hCG tracker
         </h4>
-        <Badge variant="outline" className="text-[10px]">
+        <Badge variant="outline" className="text-[0.625rem]">
           Your clinic reads the results
         </Badge>
       </div>
@@ -213,7 +213,7 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
               return (
                 <div key={`${d.date}-${d.time}`} className="space-y-1">
                   {pair && (
-                    <div className="text-[10px] text-muted-foreground pl-3 border-l-2 border-muted ml-1.5">
+                    <div className="text-[0.625rem] text-muted-foreground pl-3 border-l-2 border-muted ml-1.5">
                       {pair.to.value >= pair.from.value ? '↑' : '↓'} {(pair.to.value / Math.max(pair.from.value, 1)).toFixed(2)}× in {pair.hours}h
                       {pair.change !== null && (
                         <> · {pair.change >= 0 ? '+' : '−'}{Math.round(Math.abs(pair.change) * 100)}% per 48h</>
