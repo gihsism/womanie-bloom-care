@@ -1,4 +1,7 @@
 import { Card } from '@/components/ui/card';
+import { IVF_OHSS_TIP } from '@/lib/ivfRedFlags';
+import { IVF_LIFESTYLE_TIP } from '@/lib/ivfLifestyle';
+import { FOLIC_HIGHER_DOSE } from '@/lib/preconception';
 import { Badge } from '@/components/ui/badge';
 import { Apple, Info } from 'lucide-react';
 
@@ -23,7 +26,7 @@ const ALWAYS_TIPS = [
     key: 'folate',
     label: 'Folate / folic acid',
     amount: '400 µg/day as a tablet, before transfer',
-    rationale: 'The neural tube closes in the first weeks of pregnancy. Swiss advice (BLV): 400 µg folic acid a day from before pregnancy until at least the end of week 12. Your clinic may advise a different dose.',
+    rationale: 'The neural tube closes in the first weeks of pregnancy. Swiss advice (BLV): 400 µg folic acid a day from before pregnancy until at least the end of week 12. Your clinic may advise a different dose. ' + FOLIC_HIGHER_DOSE,
     food: 'Leafy greens, lentils, fortified cereals, citrus + prenatal vitamin.',
   },
   {
@@ -40,8 +43,7 @@ const PHASE_TIPS: Record<NonNullable<Phase>, { headline: string; bullets: string
     headline: 'Preparation: 3+ months out from transfer.',
     bullets: [
       'Begin or continue your prenatal vitamin with folate now',
-      'Keep caffeine moderate: up to 200 mg a day, about 1-2 cups of coffee (EFSA, BLV)',
-      'Best to stop alcohol from this point: it is advised against when trying to get pregnant, and some studies link it to lower IVF success',
+      IVF_LIFESTYLE_TIP,
       'Vitamin D: the everyday amount is 600 IU a day (BLV); if a test shows a low level, your doctor will advise you',
       'Strength + cardio 4-5×/week unless your clinic says otherwise',
     ],
@@ -49,8 +51,8 @@ const PHASE_TIPS: Record<NonNullable<Phase>, { headline: string; bullets: string
   stimulation: {
     headline: 'Stimulation: focus on hydration and steady protein.',
     bullets: [
-      'Drink to thirst, about 1.5–2 L a day (BLV). Call your clinic straight away if you get severe tummy pain or swelling, sickness or vomiting, much less urine, sudden weight gain or shortness of breath: these can be signs of OHSS (HFEA, RCOG)',
-      'Electrolytes (broth, coconut water, sports drinks) if bloating intensifies',
+      `Drink to thirst, about 1.5–2 L a day (BLV). ${IVF_OHSS_TIP}`,
+      'Broth or other salty drinks are fine if you like them; if the bloating gets worse, call your clinic rather than treating it yourself',
       'Steady protein at each meal; no extra amount has been shown to help the ovaries',
       'Avoid strenuous core exercise (twisted ovaries risk); walking + gentle yoga are fine',
     ],
@@ -82,9 +84,9 @@ const PHASE_TIPS: Record<NonNullable<Phase>, { headline: string; bullets: string
     headline: 'Transfer day: warm, easy, hydrated.',
     bullets: [
       'Eat a normal balanced breakfast/lunch — no fasting needed',
-      'Warm foods + drinks for the day of transfer (Traditional Chinese Medicine convention, modest evidence, common practice)',
+      'Warm foods and drinks are fine if they feel good; there is no evidence that they help the embryo',
       'No raw / undercooked / high-mercury fish from here on',
-      'Keep caffeine at ≤200 mg, no alcohol',
+      IVF_LIFESTYLE_TIP,
     ],
   },
   tww: {
@@ -100,7 +102,7 @@ const PHASE_TIPS: Record<NonNullable<Phase>, { headline: string; bullets: string
     bullets: [
       'Full pregnancy guidelines apply',
       'If beta positive: continue prenatal, hydrate, start the pregnancy nutrition guidance',
-      'If beta negative: prioritise iron + B12 + protein for recovery',
+      'If the test is negative: no special diet is needed. Eat in a way that feels good and be gentle with yourself',
     ],
   },
 };

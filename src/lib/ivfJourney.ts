@@ -432,27 +432,57 @@ export const TWW_SYMPTOMS = [
 ] as const;
 
 /**
- * Signs to call the clinic about straight away (OHSS: HFEA, RCOG; heavy
- * bleeding). Logged in the same list as TWW_SYMPTOMS, shown apart, and
- * the only entries the app reacts to (a call-your-clinic note, and Home's
- * Today row for 2 days).
+ * Signs to call the clinic about now (OHSS, infection after the egg
+ * retrieval: RCOG, HFEA, USZ, Fertisuisse; see lib/ivfRedFlags.ts).
+ * Logged in the same list as TWW_SYMPTOMS, shown apart, and with
+ * TWW_EMERGENCY_SIGNS the only entries the app reacts to (an alert, and
+ * Home's Today row for 2 days).
  */
 export const TWW_WARNING_SIGNS = [
-  'Strong tummy pain', 'Belly swelling quickly', 'Short of breath', 'Much less urine', 'Heavy bleeding',
+  'Strong tummy pain', 'Belly swelling quickly', 'Much less urine', 'Vomiting', 'Fever or chills',
 ] as const;
+
+/**
+ * Signs for 144 (QA 2026-12-22): breathing, chest pain, fainting, a
+ * swollen painful leg (blood clot: RCOG, HUG) and heavy bleeding (the
+ * app's early-pregnancy rule, NHS miscarriage). 'Short of breath' and
+ * 'Heavy bleeding' were in TWW_WARNING_SIGNS (call the clinic) before.
+ */
+export const TWW_EMERGENCY_SIGNS = [
+  'Short of breath', 'Chest pain', 'Fainting', 'Painful swollen leg', 'Heavy bleeding (soaking a pad)',
+] as const;
+
+/** Labels saved by the earlier version, still read as 144 signs (old "Heavy bleeding"). */
+const LEGACY_EMERGENCY_SIGNS = ['Heavy bleeding'] as const;
+
+const EMERGENCY: readonly string[] = [...TWW_EMERGENCY_SIGNS, ...LEGACY_EMERGENCY_SIGNS];
+const CLINIC: readonly string[] = TWW_WARNING_SIGNS;
 
 /** Hours a logged warning sign keeps Home's "call your clinic" row. */
 export const WARNING_SIGN_HOURS = 48;
 
+export type WarningSignKind = 'emergency' | 'clinic';
+
+/**
+ * The strongest warning sign logged within the last WARNING_SIGN_HOURS:
+ * 'emergency' (a 144 sign, review 2026-12-22) wins over 'clinic'.
+ */
+export function recentWarningKind(entries: SymptomEntry[], now: Date): WarningSignKind | null {
+  const since = now.getTime() - WARNING_SIGN_HOURS * 3_600_000;
+  let kind: WarningSignKind | null = null;
+  for (const e of entries) {
+    const t = Date.parse(e.occurred_at);
+    if (Number.isNaN(t) || t < since || t > now.getTime() + 60_000) continue;
+    const list = Array.isArray(e.data?.symptoms) ? e.data.symptoms.filter((x): x is string => typeof x === 'string') : [];
+    if (list.some(x => EMERGENCY.includes(x))) return 'emergency';
+    if (list.some(x => CLINIC.includes(x))) kind = 'clinic';
+  }
+  return kind;
+}
+
 /** A warning sign in an entry logged within the last WARNING_SIGN_HOURS. */
 export function recentWarningSign(entries: SymptomEntry[], now: Date): boolean {
-  const since = now.getTime() - WARNING_SIGN_HOURS * 3_600_000;
-  const signs: readonly string[] = TWW_WARNING_SIGNS;
-  return entries.some(e => {
-    const t = Date.parse(e.occurred_at);
-    if (Number.isNaN(t) || t < since || t > now.getTime() + 60_000) return false;
-    return Array.isArray(e.data?.symptoms) && e.data.symptoms.some(x => typeof x === 'string' && signs.includes(x));
-  });
+  return recentWarningKind(entries, now) !== null;
 }
 
 export interface SymptomEntry { id?: string; occurred_at: string; data: { symptoms?: unknown; note?: unknown } }

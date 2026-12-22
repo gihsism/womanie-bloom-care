@@ -19,7 +19,7 @@ import { babyVaccineReminders, type BabyForVaccines } from '@/lib/babyVaccines';
 import { postnatalCheckDue, pickBirthDate, POSTNATAL_MILESTONE_ID } from '@/lib/postnatalCheck';
 import { currentFlagged, labFlag } from '@/lib/labFlags';
 import { contraceptionRows, isMethodId, METHOD_DATES_KEY, parseMethodDates } from '@/lib/contraceptionSchedule';
-import { hasAnyDate, ivfTodayDates, localDateTime, parseIvfPlan, recentWarningSign, IVF_PLAN_LOCAL_KEY, WARNING_SIGN_HOURS, type IvfPlan, type SymptomEntry } from '@/lib/ivfJourney';
+import { hasAnyDate, ivfTodayDates, localDateTime, parseIvfPlan, recentWarningKind, IVF_PLAN_LOCAL_KEY, WARNING_SIGN_HOURS, type IvfPlan, type SymptomEntry } from '@/lib/ivfJourney';
 import { assessCheckin, parseCheckins, RECOVERY_CHECKINS_KEY } from '@/lib/postpartumRecovery';
 import { deviceTz } from '@/components/dashboard/ivf/ivfFormat';
 import { isVisitAhead } from '@/lib/visitAhead';
@@ -536,8 +536,8 @@ export function useTodaySignals(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, recoveryKey, accountVersion, s]);
 
-  const ivfWarningSign = useMemo(
-    () => mode === 'ivf' && recentWarningSign(ivfLog, new Date()),
+  const ivfWarningKind = useMemo(
+    () => (mode === 'ivf' ? recentWarningKind(ivfLog, new Date()) : null),
     // `tasks` changes on the 5-minute refresh: let a 48-hour-old sign drop off.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [mode, ivfLog, tasks],
@@ -586,7 +586,8 @@ export function useTodaySignals(
     postpartumWeeks: mode === 'postpartum' && birthDate ? differenceInWeeks(new Date(), birthDate) : null,
     postnatalCheckDue: postnatal,
     recoveryRedFlags,
-    ivfWarningSign,
+    ivfWarningSign: ivfWarningKind !== null,
+    ivfWarningKind,
     ttc,
     setup: s.setup ? { ...s.setup, done: s.setup.done + Number(hasName), nameMissing: !hasName } : s.setup,
     // Settings -> Reminders, the in-app switches (the phone has its own per-device ones):

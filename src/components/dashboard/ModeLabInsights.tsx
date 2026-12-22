@@ -29,7 +29,7 @@ const IVF_TESTS: TestDef[] = [
   { names: ['progesterone'], label: 'Progesterone', note: 'Uterine lining support' },
   { names: ['tsh'], label: 'Thyroid (TSH)', note: 'Clinics often aim for under 2.5; guidelines differ' },
   { names: ['prolactin'], label: 'Prolactin', note: 'High = can suppress ovulation' },
-  { names: ['vitamin d', '25-oh'], label: 'Vitamin D', note: 'Linked to IVF success rates' },
+  { names: ['vitamin d', '25-oh'], label: 'Vitamin D', note: 'Studies on IVF results disagree' },
   { names: ['ferritin'], label: 'Iron Stores', note: 'Energy for treatment' },
   { names: ['testosterone'], label: 'Testosterone', note: 'Ovarian function marker' },
 ];

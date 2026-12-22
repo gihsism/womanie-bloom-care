@@ -230,8 +230,13 @@ describe('IVF screens', () => {
     expect(n).not.toMatch(/30\+ ng\/mL/);
     expect(n).not.toMatch(/2\.5–3 L/);
   });
-  it('OHSS warning signs say to call the clinic straight away', () => {
-    for (const s of [n, p]) expect(s).toMatch(/Call your clinic straight away[^']*shortness of breath: these can be signs of OHSS/);
+  // QA 2026-12-22 (docs/qa-2026-12-22-ivf.md): shortness of breath, chest
+  // pain and a swollen leg moved from "call your clinic" to 144; both
+  // screens use the shared tip from lib/ivfRedFlags.ts.
+  it('OHSS warning signs: clinic now, breathing / chest / leg to 144', () => {
+    for (const s of [n, p]) expect(s).toMatch(/IVF_OHSS_TIP/);
+    const f = read('src/lib/ivfRedFlags.ts');
+    expect(f).toMatch(/call your clinic now\. Short of breath, chest pain or a painful swollen leg: call 144/);
   });
   it('no CoQ10 advice, no "fast from midnight", single embryo is the usual', () => {
     expect(p).not.toMatch(/CoQ10|Fast from midnight|One or two embryos|painless/);

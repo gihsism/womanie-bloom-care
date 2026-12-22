@@ -7,19 +7,20 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { Droplet, Plus, X, TrendingUp, AlertCircle } from 'lucide-react';
-import { format, parseISO, differenceInHours } from 'date-fns';
+import { format } from 'date-fns';
 import { healthTone } from '@/lib/medical-utils';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { BETA_HCG_BOOSTER_NOTE, change48, hoursBetween, readBeta, sortDraws, type BetaDraw } from '@/lib/betaHcg';
+import { EARLY_PREGNANCY_144_LINE, IVF_EARLY_PREGNANCY_TODAY_LINE } from '@/lib/earlyPregnancyFlags';
+import { Line143, With144 } from '@/components/HelpNumbers';
 
-// Beta hCG tracker for IVF mode. After embryo transfer the clinic
-// draws a beta hCG blood test ~9-14 days later, then repeats it every
-// 48 hours. In a healthy pregnancy hCG roughly doubles every 48-72
-// hours through ~6 weeks gestation. A flat or slow-rising curve is a
-// red flag the patient's clinic will want to monitor closely.
+// Beta hCG tracker for IVF mode: she logs each blood result after the
+// transfer. What the card says comes from lib/betaHcg.ts (NICE NG126 1.8,
+// QA 2026-12-22); once a result is positive it also shows the
+// early-pregnancy red flags (lib/earlyPregnancyFlags.ts), because symptoms
+// count for more than the numbers (NG126 1.8.3).
 //
-// All state lives in per-user localStorage. When the schema gets an
-// `ivf_lab_results` table this can swap the storage path for an
-// /api/db upsert without changing callers.
+// All state lives in per-user localStorage (synced as account data).
 
 interface BetaHcgTrackerProps {
   // The TWW / Beta phases are when this is most relevant, but we don't
@@ -27,20 +28,7 @@ interface BetaHcgTrackerProps {
   ivfPhase?: string | null;
 }
 
-interface BetaDraw {
-  // YYYY-MM-DD
-  date: string;
-  // HH:MM (24h), optional. When omitted we use noon for the math.
-  time: string | null;
-  // hCG value in mIU/mL.
-  value: number;
-}
-
 const KEY = (uid: string) => `womanie_beta_hcg_${uid}`;
-
-function toIsoMinute(date: string, time: string | null): string {
-  return `${date}T${(time || '12:00')}:00`;
-}
 
 const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
   const { user } = useAuth();
@@ -76,95 +64,15 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
     }
   };
 
-  const sorted = useMemo(
-    () =>
-      [...draws].sort((a, b) =>
-        toIsoMinute(a.date, a.time).localeCompare(toIsoMinute(b.date, b.time))
-      ),
-    [draws]
+  const sorted = useMemo(() => sortDraws(draws), [draws]);
+  const pairs = useMemo(
+    () => sorted.slice(1).map((to, i) => ({ from: sorted[i], to, hours: Math.round(hoursBetween(sorted[i], to)), change: change48(sorted[i], to) })),
+    [sorted],
   );
-
-  // Compute doubling time between consecutive draws. Healthy early
-  // pregnancy is 48–72 hours; substantially slower (>96h) is a
-  // clinical red flag the user's RE will want to follow up on.
-  const pairs = useMemo(() => {
-    const out: Array<{
-      from: BetaDraw;
-      to: BetaDraw;
-      hours: number;
-      ratio: number;
-      doublingTimeHours: number | null;
-    }> = [];
-    for (let i = 1; i < sorted.length; i++) {
-      const prev = sorted[i - 1];
-      const curr = sorted[i];
-      const hours = differenceInHours(
-        parseISO(toIsoMinute(curr.date, curr.time)),
-        parseISO(toIsoMinute(prev.date, prev.time))
-      );
-      const ratio = curr.value / Math.max(prev.value, 1);
-      const doublingTimeHours =
-        ratio > 1 ? (hours * Math.LN2) / Math.log(ratio) : null;
-      out.push({ from: prev, to: curr, hours, ratio, doublingTimeHours });
-    }
-    return out;
-  }, [sorted]);
-
   const latest = sorted[sorted.length - 1] ?? null;
-  const trend = pairs[pairs.length - 1] ?? null;
-
-  const interpretLatest = (): { tone: 'positive' | 'caution' | 'flat' | null; label: string; detail: string } | null => {
-    if (!latest) return null;
-    if (latest.value < 5) {
-      return {
-        tone: 'flat',
-        label: 'Negative',
-        detail: 'hCG below 5 mIU/mL is not detectable as pregnancy. Talk to your clinic about next steps.',
-      };
-    }
-    if (latest.value < 25 && !trend) {
-      return {
-        tone: 'caution',
-        label: 'Borderline',
-        detail: 'Single low-positive draw. A repeat in 48 hours is the standard follow-up.',
-      };
-    }
-    if (trend?.doublingTimeHours !== null && trend?.doublingTimeHours !== undefined) {
-      if (trend.doublingTimeHours <= 72) {
-        return {
-          tone: 'positive',
-          label: 'Doubling normally',
-          detail: `hCG is doubling roughly every ${trend.doublingTimeHours.toFixed(0)} hours — within the typical 48-72h window.`,
-        };
-      }
-      if (trend.doublingTimeHours <= 96) {
-        return {
-          tone: 'caution',
-          label: 'Slower than typical',
-          detail: `Doubling about every ${trend.doublingTimeHours.toFixed(0)} hours. Slower than the 48-72h reassurance window but still rising — your clinic will want to keep monitoring.`,
-        };
-      }
-      if (trend.ratio < 1) {
-        return {
-          tone: 'flat',
-          label: 'Falling',
-          detail: `hCG dropped from ${trend.from.value} to ${trend.to.value} mIU/mL. Contact your clinic — this can indicate an early loss.`,
-        };
-      }
-      return {
-        tone: 'flat',
-        label: 'Plateau / slow rise',
-        detail: `Doubling time around ${trend.doublingTimeHours.toFixed(0)} hours — well outside the 48-72h reassurance window. Your clinic should review urgently.`,
-      };
-    }
-    return {
-      tone: 'positive',
-      label: 'Positive — single draw',
-      detail: 'Wait for the repeat draw to assess the doubling trend.',
-    };
-  };
-
-  const interpretation = interpretLatest();
+  const interpretation = readBeta(draws);
+  const positive = !!latest && latest.value >= 5;
+  const needsSupport = interpretation?.kind === 'negative' || interpretation?.kind === 'falling';
 
   const addDraw = () => {
     const num = parseFloat(value);
@@ -201,13 +109,14 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
           Beta hCG tracker
         </h4>
         <Badge variant="outline" className="text-[10px]">
-          Doubles every 48-72h normally
+          Your clinic reads the results
         </Badge>
       </div>
       <p className="text-xs text-muted-foreground -mt-1">
-        Log each blood draw your clinic does after transfer. We'll calculate the doubling time
-        and flag results outside the typical range — it's not medical advice, just a sanity check.
+        Log each blood test your clinic does after the transfer. The card shows how much the value
+        changed over 48 hours. It is not a diagnosis: how you feel counts for more than the numbers.
       </p>
+      <p className="text-xs text-muted-foreground" data-testid="beta-booster">{BETA_HCG_BOOSTER_NOTE}</p>
 
       {/* Add new draw */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end p-3 rounded-lg bg-muted/30">
@@ -259,13 +168,15 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
               ? healthTone.ok.tint
               : interpretation.tone === 'caution'
               ? healthTone.watch.tint
+              : interpretation.tone === 'info'
+              ? 'border-border bg-muted/30'
               : 'border-destructive/30 bg-destructive/5'
           }`}
         >
           {interpretation.tone === 'positive' ? (
             <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-full flex-shrink-0 mt-1.5 ${healthTone.ok.dot}`} />
-          ) : interpretation.tone === 'caution' ? (
-            <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0 text-destructive" />
+          ) : interpretation.tone === 'info' ? (
+            <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0 text-muted-foreground" />
           ) : (
             <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0 text-destructive" />
           )}
@@ -276,7 +187,20 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
         </div>
       )}
 
-      {/* Draws list with doubling between */}
+      {positive && (
+        <div className="space-y-1 rounded-lg border border-destructive/30 p-3 text-xs" data-testid="beta-red-flags">
+          <p className="font-medium"><With144 text={EARLY_PREGNANCY_144_LINE} /></p>
+          <p>{IVF_EARLY_PREGNANCY_TODAY_LINE}</p>
+        </div>
+      )}
+
+      {needsSupport && (
+        <p className="text-xs text-muted-foreground" data-testid="beta-support">
+          This can be a very hard moment. Your clinic can put you in touch with counselling, and Die Dargebotene Hand is there on <Line143 />.
+        </p>
+      )}
+
+      {/* Draws list with the change between */}
       {sorted.length > 0 && (
         <div className="space-y-1">
           <h5 aria-level={4} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
@@ -290,9 +214,9 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
                 <div key={`${d.date}-${d.time}`} className="space-y-1">
                   {pair && (
                     <div className="text-[10px] text-muted-foreground pl-3 border-l-2 border-muted ml-1.5">
-                      ↑ {pair.ratio.toFixed(2)}× in {pair.hours}h
-                      {pair.doublingTimeHours !== null && (
-                        <> · doubling ~{pair.doublingTimeHours.toFixed(0)}h</>
+                      {pair.to.value >= pair.from.value ? '↑' : '↓'} {(pair.to.value / Math.max(pair.from.value, 1)).toFixed(2)}× in {pair.hours}h
+                      {pair.change !== null && (
+                        <> · {pair.change >= 0 ? '+' : '−'}{Math.round(Math.abs(pair.change) * 100)}% per 48h</>
                       )}
                     </div>
                   )}
@@ -322,8 +246,8 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
 
       {sorted.length === 0 && (
         <p className="text-xs text-muted-foreground text-center py-3">
-          Your first beta is usually ~9–14 days after transfer. Log it here and we'll plot the
-          doubling.
+          Your first blood test is usually about 9 to 14 days after the transfer, on the day your
+          clinic gives you. Log it here.
         </p>
       )}
     </Card>
