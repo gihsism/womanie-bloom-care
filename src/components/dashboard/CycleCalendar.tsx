@@ -630,6 +630,7 @@ const CycleCalendar = ({
           currentMonth={currentMonth}
           selectedDate={selectedDate}
           onSelectDate={handleDateSelect}
+          onShiftMonth={(d) => setCurrentMonth(m => addMonths(m, d))}
           lastPeriodStart={lastPeriodStart}
           cycleLength={cycleLength}
           periodLength={periodLength}

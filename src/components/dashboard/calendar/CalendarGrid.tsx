@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { calendarDayLabel } from '@/lib/calendarDayLabel';
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, startOfWeek, endOfWeek, addDays, parseISO, differenceInDays } from 'date-fns';
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, startOfWeek, endOfWeek, addDays, addMonths, parseISO, differenceInDays } from 'date-fns';
 import { Droplet, Sparkles, Heart, CloudRain } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CyclePrediction, PeriodRecord } from '@/hooks/useCyclePrediction';
@@ -16,6 +16,8 @@ interface CalendarGridProps {
   currentMonth: Date;
   selectedDate: Date | null;
   onSelectDate: (date: Date) => void;
+  /** PageUp / PageDown on a day: show the previous / next month. */
+  onShiftMonth?: (delta: -1 | 1) => void;
   lastPeriodStart: Date;
   cycleLength: number;
   periodLength: number;
@@ -33,6 +35,7 @@ const CalendarGrid = ({
   currentMonth,
   selectedDate,
   onSelectDate,
+  onShiftMonth,
   selectedMode,
   daySignals,
   periodDays = new Set(),
@@ -242,7 +245,7 @@ const CalendarGrid = ({
   // A new month (or a new selection) moves the Tab stop with it.
   const selectedKey = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null;
   useEffect(() => {
-    if (!focusKey.startsWith(monthKeyPrefix) || (selectedKey && selectedKey.startsWith(monthKeyPrefix))) setFocusKey(pickDefault());
+    if (!focusKey.startsWith(monthKeyPrefix)) setFocusKey(pickDefault());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthKeyPrefix, selectedKey]);
   useEffect(() => {
@@ -252,6 +255,16 @@ const CalendarGrid = ({
   }, [focusKey]);
 
   const onDayKeyDown = (e: KeyboardEvent<HTMLButtonElement>, key: string) => {
+    if ((e.key === 'PageUp' || e.key === 'PageDown') && onShiftMonth) {
+      e.preventDefault();
+      const delta = e.key === 'PageUp' ? -1 : 1;
+      // Same day number in the new month (31 Jan -> 28 Feb).
+      const target = addMonths(parseISO(key), delta);
+      moveFocus.current = true;
+      setFocusKey(format(target, 'yyyy-MM-dd'));
+      onShiftMonth(delta);
+      return;
+    }
     const idx = dayKeys.indexOf(key);
     const col = idx % 7;
     const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -col, End: 6 - col };
@@ -320,16 +333,23 @@ const CalendarGrid = ({
                 );
 
                 return (
-                  <div key={date.toISOString()} role="gridcell">
+                  <div key={date.toISOString()} role="gridcell" aria-selected={!!isSelected}>
                   <button
                     type="button"
                     data-date={dateKey}
                     tabIndex={dateKey === focusKey ? 0 : -1}
                     onClick={() => { setFocusKey(dateKey); onSelectDate(date); }}
                     onKeyDown={(e) => onDayKeyDown(e, dateKey)}
-                    aria-label={calendarDayLabel(date, { type: dayType.type, isToday, logged: !!hasAnyData })}
+                    aria-label={calendarDayLabel(date, {
+                      type: dayType.type, isToday, logged: !!hasAnyData,
+                      // The dots under the number, in words (they differ only by colour).
+                      loggedKinds: hasAnyData ? [
+                        hasSignals.symptoms.length > 0 && 'symptoms',
+                        hasSignals.intercourse.length > 0 && 'intimacy',
+                        hasSignals.mood.length > 0 && 'mood',
+                      ].filter((k): k is string => !!k) : [],
+                    })}
                     aria-current={isToday ? 'date' : undefined}
-                    aria-pressed={!!isSelected}
                     className={cn(
                       "relative w-full aspect-square flex flex-col items-center justify-center rounded-full transition-all duration-200",
                       "hover:scale-105 active:scale-95",

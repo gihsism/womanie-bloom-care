@@ -25,5 +25,7 @@ describe('calendarDayLabel', () => {
 
   it('mentions a log on that day', () => {
     expect(calendarDayLabel(d, { type: 'period', isToday: true, logged: true })).toBe('Sat 28 Nov, today, period, log saved');
+    // The coloured dots in words (A11Y 2026-12-22).
+    expect(calendarDayLabel(d, { type: 'regular', isToday: false, logged: true, loggedKinds: ['symptoms', 'mood'] })).toBe('Sat 28 Nov, log saved: symptoms, mood');
   });
 });

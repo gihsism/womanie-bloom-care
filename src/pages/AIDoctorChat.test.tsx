@@ -187,7 +187,7 @@ describe('Ask AI', () => {
     expect(log).toHaveAttribute('aria-live', 'off');
     const announcer = screen.getByTestId('reply-announcer');
     expect(announcer).toHaveAttribute('aria-live', 'polite');
-    expect(announcer).toHaveTextContent('Ask AI replied: Your ferritin of 9 is low.');
+    expect(announcer).toHaveTextContent(/^Ask AI replied\.$/); // short; the reply is read in the log
     expect(screen.getByRole('textbox', { name: 'Your question' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Suggested follow-up questions' })).toBe(followups);
     expect(screen.getByRole('group', { name: 'From your records' })).toBeInTheDocument();

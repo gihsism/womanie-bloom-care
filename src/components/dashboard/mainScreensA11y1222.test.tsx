@@ -24,7 +24,7 @@ const prediction = {
   predictedPeriodStart: new Date(2026, 11, 28), predictedOvulationDate: new Date(2026, 11, 14),
 } as unknown as CyclePrediction;
 
-const renderGrid = (onSelectDate = vi.fn()) => render(
+const renderGrid = (onSelectDate = vi.fn(), extra: Partial<React.ComponentProps<typeof CalendarGrid>> = {}) => render(
   <CalendarGrid
     currentMonth={new Date(2026, 1, 1)}
     selectedDate={new Date(2026, 1, 10)}
@@ -35,6 +35,7 @@ const renderGrid = (onSelectDate = vi.fn()) => render(
     selectedMode="menstrual-cycle"
     daySignals={{}}
     prediction={prediction}
+    {...extra}
   />,
 );
 
@@ -77,6 +78,30 @@ describe('Cycle calendar with a keyboard and a screen reader', () => {
     await user.keyboard('{ArrowRight}{Enter}');
     expect(onSelectDate).toHaveBeenCalledTimes(1);
     expect(onSelectDate.mock.calls[0][0].getDate()).toBe(11);
+  });
+
+  it('the selected day is marked on its grid cell (aria-selected), not as a pressed button', () => {
+    renderGrid();
+    const day = screen.getByRole('button', { name: /^Tue 10 Feb/ });
+    expect(day).not.toHaveAttribute('aria-pressed');
+    expect(day.closest('[role="gridcell"]')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: /^Wed 11 Feb/ }).closest('[role="gridcell"]')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('PageUp / PageDown ask for the previous / next month', async () => {
+    const user = userEvent.setup();
+    const onShiftMonth = vi.fn();
+    renderGrid(vi.fn(), { onShiftMonth });
+    screen.getByRole('button', { name: /^Tue 10 Feb/ }).focus();
+    await user.keyboard('{PageDown}');
+    expect(onShiftMonth).toHaveBeenLastCalledWith(1);
+    await user.keyboard('{PageUp}');
+    expect(onShiftMonth).toHaveBeenLastCalledWith(-1);
+  });
+
+  it('a logged day names what was logged (the dots differ only by colour)', () => {
+    renderGrid(vi.fn(), { daySignals: { '2026-02-12': { symptoms: ['cramps'], intercourse: [], mood: ['happy'], discharge: '' } } });
+    expect(screen.getByRole('button', { name: 'Thu 12 Feb, log saved: symptoms, mood' })).toBeInTheDocument();
   });
 
   it('the key shows the day icons, not only colours', () => {
@@ -141,6 +166,16 @@ describe('Onboarding forms', () => {
     const skip = screen.getByRole('button', { name: 'Skip for now' });
     expect(skip).toHaveAttribute('type', 'button');
     expect(skip).toHaveClass('tap-target');
+  });
+});
+
+describe('Ask AI copy button on touch screens', () => {
+  it('always shows on a device without hover, with a 44 px touch area; hover-only on desktop', () => {
+    const src = readFileSync(resolve(__dirname, '../../pages/AIDoctorChat.tsx'), 'utf8');
+    const cls = src.match(/className="([^"]*)"\s*aria-label="Copy this reply"/)?.[1] ?? '';
+    expect(cls).toContain('opacity-0 group-hover:opacity-100');
+    expect(cls).toContain('[@media(hover:none)]:opacity-100');
+    expect(cls).toContain('[@media(hover:none)]:before:-inset-y-[13px]');
   });
 });
 

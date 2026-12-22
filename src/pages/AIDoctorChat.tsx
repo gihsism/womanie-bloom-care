@@ -2,7 +2,6 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { deleteChatConfirm, deleteAllChatsConfirm } from '@/lib/confirmCopy';
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { replyForSpeech } from '@/lib/replyForSpeech';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -310,8 +309,8 @@ export default function AIDoctorChat() {
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
-  // Read out once, politely, when an answer has finished (A11Y 2026-12-22):
-  // the conversation log itself stays quiet so nothing is read twice.
+  // Said once, politely, when an answer has finished (A11Y 2026-12-22): a
+  // short notice; the reply itself stays readable in the (quiet) log.
   const [replyAnnouncement, setReplyAnnouncement] = useState('');
   // The last answer that did not arrive: message + Try again under the chat.
   const [chatError, setChatError] = useState<ChatErrorState | null>(null);
@@ -708,7 +707,7 @@ export default function AIDoctorChat() {
       },
       onDone: () => {
         setIsStreaming(false);
-        if (assistantSoFar) setReplyAnnouncement(`Ask AI replied: ${replyForSpeech(stripSourcesFooter(assistantSoFar))}`);
+        if (assistantSoFar) setReplyAnnouncement('Ask AI replied.');
         // The box was disabled while the answer streamed, which drops focus
         // to the page: put it back so she can type the next question.
         requestAnimationFrame(() => {
@@ -1136,7 +1135,7 @@ export default function AIDoctorChat() {
                         <button
                           type="button"
                           onClick={() => copyAssistantMessage(i, msg.content)}
-                          className="absolute -bottom-3 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-background border border-border text-[0.625rem] text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hover:text-foreground"
+                          className="absolute -bottom-3 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-background border border-border text-[0.625rem] text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity hover:text-foreground [@media(hover:none)]:opacity-100 [@media(hover:none)]:before:absolute [@media(hover:none)]:before:-inset-x-1 [@media(hover:none)]:before:-inset-y-[13px] [@media(hover:none)]:before:content-['']"
                           aria-label="Copy this reply"
                           title="Copy this reply"
                         >
