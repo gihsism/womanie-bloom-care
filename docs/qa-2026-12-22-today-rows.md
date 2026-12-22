@@ -105,10 +105,58 @@ Gates: `npm run typecheck`, `npx vitest run`, `npx vite build`, all exit 0.
 ## New interface text (not medical, please check the tone)
 
 - "Checking what's due today…"
-- "We couldn't check what's due today just now. Check your connection."
+- "We couldn't check what's due today just now. We'll try again in a few minutes." (wording from the review)
 - "Some of today's items couldn't be loaded just now."
 
-## Open points (not changed: medical or product decisions)
+## Review of fd087d5a (PASS WITH FIXES) and the decisions taken
+
+Fixes on the same branch:
+
+1. **Kept rows had no maximum age.** A "medicine due" row kept after a failed read stayed after
+   midnight. Medicine (due / running out) and baby vaccine rows now carry the local day they
+   were worked out for, and Home drops them when the day changes. Both reads run again at midnight.
+   The urgent lab, IVF sign and visit rows are kept as before. The doctor-note count (14 days) and the urgent-lab
+   window are now worked out at render time from the stored times, so they move on while Home stays open (was O5).
+2. **Missed pill on the first pill-free day** (FSRH: a miss in the last active week -> skip the
+   break). On pack day `lastHormoneDay + 1` (day 22 of 21/7, day 25 of 24/4) Home and the card
+   still ask "Yesterday's pill not ticked. Missed it?" until she answers. The other break days
+   ask nothing, and the "today" row stays off in the break (`todayItems.ts`, `pillLog.ts
+   yesterdayPillUnanswered`; the 24/4 day-25 line in `pillLog.test.ts` was updated to the decision).
+3. The pill read's exception path clears the pill row, the same as a failed read.
+4. Visits and doctor notes: a read that has not answered after 15 s counts as failed
+   (`fetchJsonOrNull`, AbortController).
+5. No retries of failed reads while the app is in the background. When it comes back to the
+   foreground, failed reads are tried once.
+6. Failed-state wording: "We couldn't check what's due today just now. We'll try again in a few minutes."
+7. The IVF log read drops an answer for a stage no longer on screen. This guard is defensive:
+   the IVF rows are already gated by stage, so no test can see it.
+
+Decisions (reviewer's advice):
+
+- **(a) Order inside the urgent group.** 144 / 143 rows come first (IVF emergency sign;
+  postpartum chest pain, heavy bleeding, "doctor or 144 now", self-harm 143). The other "call
+  now / today" warning-sign rows come next (IVF clinic sign, postpartum "doctor now" and
+  "today" flags), then the critical lab row, then overdue contraception. The existing ranking
+  test was updated (was O3).
+- **(b) Urgent lab row for 30 days.** The row shows only for readings within 30 days of
+  `date_recorded`, falling back to the upload date (`created_at`). A reading with no date stays
+  urgent. Older ones stay in "results to talk to your doctor about" (`urgentLabTitles`, was O1).
+- **(c) = fix 2** (was O2).
+- **(d) Postpartum mood check counts from the birth.** Only an EPDS taken on or after the
+  birth date counts. Before the first one, the first prompt comes 14 days after the birth;
+  after that the existing cadence applies (every 14 days, monthly from week 13 as the mood card,
+  ending after week 26). NICE CG192. With the birth date unknown, nothing changes (was O6).
+  Interpretation to confirm: "then every 14 days" was read as "the existing cadence", which
+  already switches to monthly from week 13.
+
+Tests: `src/lib/todayItems.review1222.test.ts` (13) and `src/hooks/useTodaySignals.review1222.test.tsx` (6),
+plus the two updated existing tests (ranking order, 24/4 day 25). Against fd087d5a (its three
+source files restored): 17 fail. That is 15 of the 19 new tests plus both updated tests. The 4
+new tests that pass are controls (contraception order unchanged, the old result still counted,
+the postpartum cadence after a post-birth check, birth date unknown). Gates: typecheck, the
+full vitest suite (4597 passed, 3 skipped) and the build all exit 0.
+
+## Open points from the first pass (O1, O2, O3, O5 and O6 are settled above)
 
 - **O1. Urgent lab row has no age limit.** A result the lab marked critical stays as
   "<test> marked urgent by the lab: call your doctor" at the top of Home for as long as it is the

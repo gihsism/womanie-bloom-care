@@ -78,9 +78,9 @@ describe('Today ranking: urgent rows always first', () => {
       .toBeGreaterThan(ids('contraception', { ...busy, contraceptionDue: soon }).indexOf('medicine-due'));
   });
 
-  it('several urgent rows keep their own order: results, warning signs, injection', () => {
+  it('inside the urgent group: 144 / 143 rows, then other warning signs, then a critical result, then the injection (decision 2026-12-22)', () => {
     const rows = ids('postpartum', { urgentResults: ['Haemoglobin'], recoveryRedFlags: ['heavy-bleeding'], appointmentToday: at(0, 14) });
-    expect(rows).toEqual(['urgent-result', 'recovery-red-flag', 'visit-today']);
+    expect(rows).toEqual(['recovery-red-flag', 'urgent-result', 'visit-today']);
   });
 });
 

@@ -28,7 +28,49 @@ import { currentFertileWindow, ttcTodayTasks } from '@/lib/ttc';
 import { SCREENINGS_KEY, parseScreeningRecords, screeningsDueForHome } from '@/lib/screenings';
 import type { SignalLike } from '@/lib/ovulation';
 
-type FlagRow = { id: string; title: string; status: string | null; data_type: string | null; date_recorded: string | null };
+type FlagRow = { id: string; title: string; status: string | null; data_type: string | null; date_recorded: string | null; created_at?: string | null };
+
+/** A result the lab marked critical stays an urgent Home row this many days after its reading date. */
+export const URGENT_LAB_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+/**
+ * The tests whose latest reading the lab marked critical, for the urgent
+ * row: only readings within URGENT_LAB_DAYS of their date (date_recorded,
+ * else the upload date); a reading with no date at all stays urgent.
+ * Older ones are still in the "results to talk to your doctor about"
+ * count (decision 2026-12-22, review of the Today rows QA).
+ */
+export function urgentLabTitles(urgent: ReadonlyArray<{ title: string; at: number | null }>, now: number): string[] {
+  return urgent.filter(u => u.at == null || now - u.at <= (URGENT_LAB_DAYS + 1) * DAY_MS).map(u => u.title);
+}
+
+const readingTime = (r: FlagRow): number | null => {
+  for (const d of [r.date_recorded, r.created_at]) {
+    const t = d ? Date.parse(d) : NaN;
+    if (Number.isFinite(t)) return t;
+  }
+  return null;
+};
+
+/** fetch() of a JSON endpoint; null when it fails, is not ok, or takes longer than the timeout. */
+export async function fetchJsonOrNull(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<unknown> {
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => ctrl?.abort(), timeoutMs);
+  try {
+    const r = await Promise.race([
+      fetch(url, ctrl ? { signal: ctrl.signal } : undefined),
+      new Promise<null>(resolve => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+    if (!r || !r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+export const FETCH_TIMEOUT_MS = 15_000;
 
 // Reads the few facts Home's "Today" list ranks (lib/todayItems.ts):
 // visits (today / within a week, with the number of her own "Questions to
@@ -231,7 +273,12 @@ export function useTodaySignals(
   // Goes up once a minute: the visit rows are re-read against the clock.
   const [minute, setMinute] = useState(0);
   const [birthDate, setBirthDate] = useState<Date | null>(null);
-  const [tasks, setTasks] = useState<Pick<TodaySignals, 'medicinesDue' | 'medicinesRunningOut' | 'pill' | 'babyVaccines' | 'lastMoodLog' | 'contraceptionDue' | 'methodMissing'>>({});
+  // Doctor notes' times and the critical lab readings (see load); null = not loaded yet.
+  const [noteTimes, setNoteTimes] = useState<number[] | null>(null);
+  const [labs, setLabs] = useState<{ flagged: number; urgent: Array<{ title: string; at: number | null }> } | null>(null);
+  // medsDay / babyDay: the local day the medicine and baby vaccine rows were
+  // worked out for. A failed read keeps them, but only for that day.
+  const [tasks, setTasks] = useState<Pick<TodaySignals, 'medicinesDue' | 'medicinesRunningOut' | 'pill' | 'babyVaccines' | 'lastMoodLog' | 'contraceptionDue' | 'methodMissing'> & { medsDay?: string; babyDay?: string }>({});
   // Trying to conceive: tests / temperatures by day and period starts; null = not loaded.
   const [ttcData, setTtcData] = useState<{ signals: Record<string, SignalLike>; starts: string[] } | null>(null);
   // IVF: her treatment dates (ivf_plans, device copy first); null = not loaded.
@@ -269,16 +316,16 @@ export function useTodaySignals(
       const [apptResp, notesResp, critRes, docsRes, signalsRes, questionsRes] = await Promise.all([
         // null = the read failed: that part keeps its last known state
         // (a failed refresh must not wipe a visit or an urgent result).
-        fetch('/api/me/appointments').then(r => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/me/doctor-notes').then(r => (r.ok ? r.json() : null)).catch(() => null),
-        db.from('current_extracted_data').select('id, title, status, data_type, date_recorded').eq('user_id', user.id),
+        // A read that takes longer than 15 s counts as failed.
+        fetchJsonOrNull('/api/me/appointments'),
+        fetchJsonOrNull('/api/me/doctor-notes'),
+        db.from('current_extracted_data').select('id, title, status, data_type, date_recorded, created_at').eq('user_id', user.id),
         db.from('health_documents').select('id').eq('user_id', user.id).limit(1),
         db.from('daily_health_signals').select('id').eq('user_id', user.id).limit(1),
         // Best-effort: a failed read (or no table yet) leaves the rows without a count.
         Promise.resolve(db.from('visit_questions').select('appointment_id, questions').eq('user_id', user.id))
           .catch(() => ({ data: null, error: true })),
       ]);
-      const now = Date.now();
       const apptOk = !!apptResp && Array.isArray((apptResp as { appointments?: unknown }).appointments);
       const notesOk = !!notesResp && Array.isArray((notesResp as { notes?: unknown }).notes);
       const labsOk = !critRes?.error && Array.isArray(critRes?.data);
@@ -296,15 +343,19 @@ export function useTodaySignals(
       const hasDoc = Array.isArray(docsRes.data) && docsRes.data.length > 0;
       const hasLog = Array.isArray(signalsRes.data) && signalsRes.data.length > 0;
       const current = labsOk ? currentFlagged(critRes.data as FlagRow[]) : [];
+      // The note times and the critical readings' dates are kept: the
+      // 14-day and 30-day windows are worked out at render time, so they
+      // move on while Home stays open.
+      if (notesOk) setNoteTimes(notes.map(n => (n.created_at ? Date.parse(n.created_at) : NaN)).filter(Number.isFinite));
+      if (labsOk) {
+        setLabs({
+          flagged: current.length,
+          urgent: current.filter(r => labFlag(r.status) === 'urgent' && r.title.trim())
+            .map(r => ({ title: r.title.trim(), at: readingTime(r) })),
+        });
+      }
       setS(prev => ({
         ...prev,
-        ...(notesOk ? { newDoctorNotes: notes.filter(n => n.created_at && Date.parse(n.created_at) >= now - NOTE_WINDOW_MS).length } : {}),
-        // Same list as Records' "Talk to your doctor about": the latest
-        // reading of each test, outside the range (shared rule, labFlags).
-        ...(labsOk ? {
-          flaggedResults: current.length,
-          urgentResults: current.filter(r => labFlag(r.status) === 'urgent').map(r => r.title.trim()).filter(Boolean),
-        } : {}),
         // The name part is added at render time from the CURRENT profile
         // name: an earlier load (before the profile arrived) finishing last
         // must not show "Add your name" to someone who has one.
@@ -362,7 +413,7 @@ export function useTodaySignals(
       }
       const medicinesRunningOut = supplyReminders((Array.isArray(medsRes.data) ? medsRes.data : []) as Med[], now)
         .map(r => ({ name: r.name, label: r.label }));
-      setTasks(t => ({ ...t, medicinesDue, medicinesRunningOut }));
+      setTasks(t => ({ ...t, medicinesDue, medicinesRunningOut, medsDay: format(now, 'yyyy-MM-dd') }));
       mark('meds', true, null);
     } catch {
       // Keep the last known state.
@@ -413,7 +464,9 @@ export function useTodaySignals(
       setTasks(t => ({ ...t, pill, contraceptionDue, methodMissing }));
       mark('pill', true, mode ?? null);
     } catch {
-      // Keep the last known state.
+      // As a failed read: no pill row rather than an old "not ticked yet".
+      if (modeRef.current !== mode) return;
+      setTasks(t => ({ ...t, pill: null }));
       mark('pill', false, mode ?? null);
     }
   }, [uid, mode, mark]);
@@ -444,7 +497,7 @@ export function useTodaySignals(
         }
         const babies: BabyForVaccines[] = ((Array.isArray(babiesRes.data) ? babiesRes.data : []) as Array<{ id: string; name: string | null; birth_date: string | null }>)
           .map(b => ({ name: b.name, birth_date: b.birth_date ? String(b.birth_date).slice(0, 10) : null, lastVaccineAt: last.get(b.id) ?? null }));
-        setTasks(t => ({ ...t, babyVaccines: babyVaccineReminders(babies, now), lastMoodLog: undefined }));
+        setTasks(t => ({ ...t, babyVaccines: babyVaccineReminders(babies, now), babyDay: format(now, 'yyyy-MM-dd'), lastMoodLog: undefined }));
         // Same sources as the stage page's recovery list: the birth record,
         // else the babies, else the date kept on this device.
         const rec = (Array.isArray(birthRes.data) ? birthRes.data[0] : null) as { birth_at?: string | null } | null;
@@ -514,6 +567,7 @@ export function useTodaySignals(
       const since = new Date(Date.now() - WARNING_SIGN_HOURS * 3_600_000).toISOString();
       const { data, error } = await db.from('life_events').select('data, occurred_at').eq('user_id', uid)
         .eq('kind', 'tww_symptom').gte('occurred_at', since);
+      if (modeRef.current !== mode) return;
       // A failed refresh keeps the warning signs already loaded (it must not
       // take a "call 144 / your clinic now" row off Home).
       if (error) { mark('ivfLog', false, mode); return; }
@@ -533,22 +587,29 @@ export function useTodaySignals(
   useEffect(() => { void loadIvf(); }, [loadIvf]);
   useEffect(() => onHealthDataChange(() => { void loadIvf(); }), [loadIvf]);
 
-  useEffect(() => { void loadMeds(); }, [loadMeds]);
-  useEffect(() => { void loadStageExtras(); }, [loadStageExtras]);
+  // `today`: read again after midnight (the rows kept for yesterday are dropped then).
+  useEffect(() => { void loadMeds(); }, [loadMeds, today]);
+  useEffect(() => { void loadStageExtras(); }, [loadStageExtras, today]);
   useEffect(() => onHealthDataChange(() => { void loadStageExtras(); }), [loadStageExtras]);
   // The pill method lives in an account-synced device key: re-read on sync.
   useEffect(() => { void loadPill(); }, [loadPill, accountVersion]);
   useEffect(() => onHealthDataChange(() => { void loadMeds(); void loadPill(); }), [loadMeds, loadPill]);
   // Reminder times pass while Home stays open.
   useEffect(() => {
-    const t = window.setInterval(() => {
-      void loadMeds(); void loadPill();
-      // A read that failed is tried again rather than waiting for new data.
+    // A read that failed is tried again rather than waiting for new data;
+    // not while the app is in the background, and once when it comes back.
+    const retryFailed = () => {
       if (statusRef.current.core?.ok === false) void load();
       if (statusRef.current.extras?.ok === false) void loadStageExtras();
       if (statusRef.current.ivfLog?.ok === false) void loadIvfLog();
+    };
+    const t = window.setInterval(() => {
+      void loadMeds(); void loadPill();
+      if (!document.hidden) retryFailed();
     }, 5 * 60_000);
-    return () => window.clearInterval(t);
+    const onVisible = () => { if (!document.hidden) retryFailed(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', onVisible); };
   }, [loadMeds, loadPill, load, loadStageExtras, loadIvfLog]);
   // A visit ends, or midnight passes, while Home stays open.
   useEffect(() => {
@@ -664,9 +725,18 @@ export function useTodaySignals(
   }, [mode, ttcData, period?.lastPeriodStart?.getTime(), period?.cycleLength, tasks, today]);
 
   const hasName = !!profileName?.trim();
+  const { medsDay, babyDay, ...taskSignals } = tasks;
+  const nowMs = Date.now();
   return {
     ...s,
-    ...tasks,
+    ...taskSignals,
+    // Rows worked out for an earlier day (a read failed since midnight) are dropped.
+    ...(medsDay !== undefined && medsDay !== today ? { medicinesDue: [], medicinesRunningOut: [] } : {}),
+    ...(babyDay !== undefined && babyDay !== today ? { babyVaccines: [] } : {}),
+    ...(noteTimes ? { newDoctorNotes: noteTimes.filter(t => t >= nowMs - NOTE_WINDOW_MS).length } : {}),
+    ...(labs ? { flaggedResults: labs.flagged, urgentResults: urgentLabTitles(labs.urgent, nowMs) } : {}),
+    // After the birth: the mood check counts from the birth (see todayItems).
+    postpartumBirth: mode === 'postpartum' ? birthDate : null,
     ...ivf,
     vaccinesDue,
     screeningsDue,
