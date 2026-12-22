@@ -6,6 +6,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const h = vi.hoisted(() => ({
   offline: true,
+  refuse: false,
   upserts: [] as Array<{ table: string; row: unknown }>,
   meds: [{ id: 'med-1', name: 'Iron', dose: '100 mg', times_per_day: 2, reminder_times: [], active: true }],
   toasts: [] as Array<{ title: string; description?: string; variant?: string }>,
@@ -48,14 +49,24 @@ vi.mock('@/hooks/useLifeEvents', () => ({
 vi.mock('@/components/research/EvidenceNote', () => ({ default: () => null }));
 
 import DailyLogging from './DailyLogging';
+import { installDayLogFetch } from '@/test/dayLogFetch';
 import MedicineLog from './MedicineLog';
 import { readUpserts, queueUpsert } from '@/lib/pendingUpserts';
 import { readQueue, pendingKey } from '@/lib/pendingEvents';
 import { format } from 'date-fns';
 
+// Today's log is saved through POST /api/me/day-log (a merge, lib/dayLog.ts).
+installDayLogFetch(row => {
+  if (h.offline) return 'offline';
+  if (h.refuse) return 400;
+  h.upserts.push({ table: 'daily_health_signals', row });
+  return 200;
+});
+
 beforeEach(() => {
   localStorage.clear();
   h.offline = true;
+  h.refuse = false;
   h.upserts = [];
   h.toasts = [];
 });
@@ -76,22 +87,28 @@ describe("today's log offline", () => {
 
   it('a server refusal is still shown as a failure, not queued', async () => {
     h.offline = false;
-    const { db } = await import('@/integrations/db/client');
-    const orig = db.from;
-    (db as { from: unknown }).from = (t: string) => {
-      const c = orig(t) as unknown as Record<string, unknown>;
-      c.upsert = () => ({ then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { error: 'Invalid value in request.' } }).then(ok) });
-      return c;
-    };
-    try {
-      render(<DailyLogging selectedMode="menstrual-cycle" />);
-      fireEvent.click(screen.getByRole('button', { name: /Save today's log/ }));
-      await waitFor(() => expect(h.toasts.length).toBe(1));
-      expect(h.toasts[0].variant).toBe('destructive');
-      expect(readUpserts(localStorage, 'u1')).toHaveLength(0);
-    } finally {
-      (db as { from: unknown }).from = orig;
-    }
+    h.refuse = true;
+    render(<DailyLogging selectedMode="menstrual-cycle" />);
+    fireEvent.click(screen.getByRole('button', { name: /Save today's log/ }));
+    await waitFor(() => expect(h.toasts.length).toBe(1));
+    expect(h.toasts[0].variant).toBe('destructive');
+    expect(readUpserts(localStorage, 'u1')).toHaveLength(0);
+  });
+
+  it('a save made online after an offline one takes the queued entry off (it is in the save)', async () => {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    queueUpsert(localStorage, 'u1', {
+      key: `daily_health_signals:${today}`, table: 'daily_health_signals', onConflict: 'user_id,signal_date',
+      row: { user_id: 'u1', signal_date: today, mood: null, symptoms: null, discharge: null, notes: 'Sleep: 7h' },
+      base: { notes: 'Pill: on-time' },
+    });
+    h.offline = false;
+    render(<DailyLogging selectedMode="menstrual-cycle" />);
+    fireEvent.click(screen.getByRole('button', { name: /Save today's log/ }));
+    await waitFor(() => expect(h.upserts).toHaveLength(1));
+    // Merged against the base from before the offline save, not the queued row.
+    expect((h.upserts[0].row as { base: unknown }).base).toEqual({ notes: 'Pill: on-time' });
+    expect(readUpserts(localStorage, 'u1')).toHaveLength(0);
   });
 
   it('reopening the log shows what was saved on the phone', async () => {

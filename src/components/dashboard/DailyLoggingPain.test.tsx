@@ -38,6 +38,10 @@ vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: () => {} }) }));
 vi.mock('@/lib/data-events', () => ({ emitHealthDataChange: () => {} }));
 
 import DailyLogging from './DailyLogging';
+import { installDayLogFetch } from '@/test/dayLogFetch';
+
+// Saves go to POST /api/me/day-log (a merge), recorded here like the old upsert.
+installDayLogFetch(row => { h.upserts.push(row); });
 
 beforeEach(() => {
   localStorage.clear();

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/integrations/db/client';
 import { emitHealthDataChange } from '@/lib/data-events';
+import { dayLogFields, saveDayLog } from '@/lib/dayLog';
 import { flushUpserts, isNetworkFailure, type PendingUpsert, type SendResult } from '@/lib/pendingUpserts';
 
 // Sends what was saved on the phone while offline (today's log) as soon as
@@ -9,6 +10,17 @@ import { flushUpserts, isNetworkFailure, type PendingUpsert, type SendResult } f
 // app comes back to the front. Renders nothing.
 
 export async function sendPendingUpsert(e: PendingUpsert): Promise<SendResult> {
+  // A day's log is sent as a merge against the day the form had loaded
+  // (lib/dayLog.ts), so a log saved from another device while this phone
+  // was offline is kept. An entry from an older version has no base: it
+  // is merged as additions only (nothing removed).
+  const day = typeof e.row.signal_date === 'string' ? e.row.signal_date : null;
+  if (e.table === 'daily_health_signals' && day) {
+    const { user_id: _u, signal_date: _d, ...next } = e.row;
+    const r = await saveDayLog(day, dayLogFields(e.base ?? null), dayLogFields(next) ?? {});
+    if (r.ok) return 'ok';
+    return r.network || isNetworkFailure(null) ? 'network' : 'rejected';
+  }
   const { error } = await db.from(e.table).upsert(e.row, { onConflict: e.onConflict });
   if (!error) return 'ok';
   return isNetworkFailure(error) ? 'network' : 'rejected';

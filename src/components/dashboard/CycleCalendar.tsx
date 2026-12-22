@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db } from '@/integrations/db/client';
+import { saveDayLog } from '@/lib/dayLog';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { emitHealthDataChange, onHealthDataChange } from '@/lib/data-events';
@@ -400,21 +401,40 @@ const CycleCalendar = ({
     });
   };
   
-  const saveHealthSignal = async (date: Date, signal: DaySignal) => {
+  // Each tap is saved as a merge against the day as it was before the tap
+  // (lib/dayLog.ts): two quick taps landing out of order, or a log saved
+  // from the daily log form or another device meanwhile, are all kept.
+  const saveSeq = useRef(new Map<string, number>());
+  const saveHealthSignal = async (date: Date, before: DaySignal, signal: DaySignal) => {
     try {
       if (!user) return;
-      const { error } = await db
-        .from('daily_health_signals')
-        .upsert({
-          user_id: user.id,
-          signal_date: format(date, 'yyyy-MM-dd'),
-          symptoms: signal.symptoms,
-          intercourse: signal.intercourse,
-          mood: signal.mood,
-          discharge: signal.discharge,
-          notes: signal.notes,
-        }, { onConflict: 'user_id,signal_date' });
-      if (error) throw error;
+      const dateKey = format(date, 'yyyy-MM-dd');
+      const seq = (saveSeq.current.get(dateKey) ?? 0) + 1;
+      saveSeq.current.set(dateKey, seq);
+      const fields = (sig: DaySignal) => ({
+        symptoms: sig.symptoms,
+        intercourse: sig.intercourse,
+        mood: sig.mood,
+        discharge: sig.discharge,
+        notes: sig.notes,
+      });
+      const r = await saveDayLog(dateKey, fields(before), fields(signal));
+      if (!r.ok) throw new Error('Failed to save');
+      // Show the day as stored (with anything merged in), unless a later
+      // tap on the same day is already on its way.
+      if (saveSeq.current.get(dateKey) === seq) {
+        setDaySignals(prev => ({
+          ...prev,
+          [dateKey]: {
+            ...signal,
+            symptoms: r.row.symptoms ?? [],
+            mood: r.row.mood ?? [],
+            intercourse: (r.row.intercourse as DaySignal['intercourse'] | undefined) ?? signal.intercourse,
+            discharge: (r.row.discharge as DaySignal['discharge'] | null | undefined) ?? signal.discharge,
+            notes: r.row.notes ?? '',
+          },
+        }));
+      }
       emitHealthDataChange();
     } catch (error) {
       console.error('Error saving health signal:', error);
@@ -429,9 +449,10 @@ const CycleCalendar = ({
   
   const updateSignalForDate = (date: Date, updates: Partial<DaySignal>) => {
     const dateKey = format(date, 'yyyy-MM-dd');
-    const updatedSignal = { ...getSignalForDate(date), ...updates };
+    const before = getSignalForDate(date);
+    const updatedSignal = { ...before, ...updates };
     setDaySignals(prev => ({ ...prev, [dateKey]: updatedSignal }));
-    saveHealthSignal(date, updatedSignal);
+    saveHealthSignal(date, before, updatedSignal);
   };
 
   const hasAnyData = periodRecords.length > 0 || !!initialPeriodStart;

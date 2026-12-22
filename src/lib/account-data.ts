@@ -18,6 +18,14 @@ import { db } from '@/integrations/db/client';
 //   local copy is refreshed from the account.
 // - If the account can't be reached, nothing changes and the device data
 //   keeps working exactly as before.
+// - A save is a merge, not a replace (POST /api/me/app-data, QA
+//   2026-12-22 lost updates): the device sends the value it last saw in the
+//   account (kept in `<key>__account_base`) with its new value, and the
+//   server applies her edit on top of what another tab or device saved
+//   meanwhile. The merged value comes back and becomes the local copy.
+// - An edit is marked unsynced the moment it is written, not only when
+//   its save failed, so closing the tab inside the save delay does not
+//   lose it: the next page load sends it.
 
 export type AccountDataFormat = 'json' | 'text';
 
@@ -94,6 +102,8 @@ export function localKeyFor(template: string, userId: string): string {
 
 export const backupKeyFor = (localKey: string) => `${localKey}__before_account_sync`;
 const unsyncedKeyFor = (localKey: string) => `${localKey}__unsynced`;
+/** The value this device last saw in the account (what its next save is merged against). */
+export const baseKeyFor = (localKey: string) => `${localKey}__account_base`;
 
 // ── Value conversion ────────────────────────────────────────────────
 
@@ -130,8 +140,12 @@ export interface AccountBackend {
   readAll(): Promise<{ ok: boolean; rows: Array<{ key: string; value: unknown }> }>;
   /** Plain insert. Must fail (not overwrite) if the item already exists. */
   insertIfAbsent(key: string, value: unknown): Promise<boolean>;
-  /** Save the user's own edit (insert or update). */
-  save(key: string, value: unknown): Promise<boolean>;
+  /**
+   * Save the user's own edit, merged on the server into what the account
+   * holds now (`base` = what this device last saw there; undefined if
+   * unknown). Returns false on failure, else true or the merged value.
+   */
+  save(key: string, value: unknown, base?: unknown): Promise<boolean | { value: unknown }>;
 }
 
 export interface SyncResult {
@@ -175,21 +189,33 @@ export async function syncAccountItems(
       if (localValue !== undefined && await backend.insertIfAbsent(key, localValue).catch(() => false)) {
         result.copiedUp.push(localKey);
         clearUnsynced(store, localKey);
+        safeSet(store, baseKeyFor(localKey), localRaw as string);
       }
       continue;
     }
 
-    // An edit made on this device after a successful sync, which then
-    // failed to reach the account: send it now.
+    // An edit made on this device that has not reached the account yet
+    // (failed, or the tab closed first): send it now, merged into what
+    // the account holds.
     if (safeGet(store, unsyncedKeyFor(localKey)) === '1' && localValue !== undefined) {
-      if (await backend.save(key, localValue).catch(() => false)) {
+      const saved = await backend.save(key, localValue, readBase(store, localKey, item.format)).catch(() => false as const);
+      if (saved) {
         clearUnsynced(store, localKey);
         result.pushed.push(localKey);
+        const mergedRaw = typeof saved === 'object' ? toLocalString(saved.value, item.format) : localRaw;
+        if (mergedRaw !== undefined && mergedRaw !== null) {
+          safeSet(store, baseKeyFor(localKey), mergedRaw);
+          if (mergedRaw !== localRaw) {
+            safeSet(store, localKey, mergedRaw);
+            result.refreshed.push(localKey);
+          }
+        }
       }
       continue;
     }
 
     const serverRaw = toLocalString(serverValue, item.format);
+    if (serverRaw !== undefined) safeSet(store, baseKeyFor(localKey), serverRaw);
     if (serverRaw === undefined || serverRaw === localRaw) continue;
     if (localValue !== undefined && sameValue(localValue, serverValue)) continue;
     // Keep the device's own copy before refreshing it (first one wins, so
@@ -201,6 +227,11 @@ export async function syncAccountItems(
     result.refreshed.push(localKey);
   }
   return result;
+}
+
+/** The account value this device last saw; undefined when none is known. */
+function readBase(store: KeyValueStore, localKey: string, format: AccountDataFormat): unknown {
+  return toAccountValue(safeGet(store, baseKeyFor(localKey)), format);
 }
 
 function clearUnsynced(store: KeyValueStore, localKey: string) {
@@ -223,18 +254,39 @@ const dbBackend: AccountBackend = {
     const { error } = await db.from('user_app_data').insert({ key, value: JSON.stringify(value) });
     return !error;
   },
-  async save(key, value) {
-    const { error } = await db.from('user_app_data').upsert(
-      { key, value: JSON.stringify(value), updated_at: new Date().toISOString() },
-      { onConflict: 'user_id,key' },
-    );
-    return !error;
+  async save(key, value, base) {
+    try {
+      const r = await fetch('/api/me/app-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(base === undefined ? { key, value } : { key, value, base }),
+      });
+      if (!r.ok) return false;
+      const out = await r.json().catch(() => null) as { value?: unknown } | null;
+      return out && 'value' in out ? { value: out.value } : true;
+    } catch {
+      return false;
+    }
   },
 };
 
 const syncs = new Map<string, Promise<SyncResult>>();
 type Listener = (changedLocalKeys: Set<string>) => void;
 const listeners = new Set<Listener>();
+const syncedOk = new Set<string>();
+// What THIS page last saw in the account, per local key. Two tabs of one
+// browser share localStorage (and its stored base), but each tab's screen
+// shows what that tab loaded; its saves are merged against that, so a tab
+// that did not see the other tab's edit does not remove it.
+const pageBase = new Map<string, string>();
+function setBase(localKey: string, raw: string) {
+  pageBase.set(localKey, raw);
+  safeSet(window.localStorage, baseKeyFor(localKey), raw);
+}
+function notifyRefreshed(localKeys: string[]) {
+  const changed = new Set(localKeys);
+  for (const l of listeners) { try { l(changed); } catch { /* keep going */ } }
+}
 
 /** Runs once per user per page load; later calls get the same promise. */
 export function syncAccountData(userId: string): Promise<SyncResult> {
@@ -244,10 +296,15 @@ export function syncAccountData(userId: string): Promise<SyncResult> {
     p = syncAccountItems(userId, ACCOUNT_ITEMS, window.localStorage, dbBackend)
       .catch(() => ({ ok: false, copiedUp: [], refreshed: [], pushed: [] }))
       .then(r => {
-        if (r.refreshed.length) {
-          const changed = new Set(r.refreshed);
-          for (const l of listeners) { try { l(changed); } catch { /* keep going */ } }
+        if (r.ok) {
+          syncedOk.add(userId);
+          for (const i of ACCOUNT_ITEMS) {
+            const k = localKeyFor(i.template, userId);
+            const b = safeGet(window.localStorage, baseKeyFor(k));
+            if (b !== null && b !== '') pageBase.set(k, b);
+          }
         }
+        if (r.refreshed.length) notifyRefreshed(r.refreshed);
         return r;
       });
     syncs.set(userId, p);
@@ -279,6 +336,10 @@ export function pushAccountData(userId: string | undefined | null, localKey: str
   if (!userId || typeof window === 'undefined') return;
   const item = ACCOUNT_ITEMS.find(i => localKeyFor(i.template, userId) === localKey);
   if (!item) return;
+  // Marked now, so an edit is not lost if the tab closes before it is sent.
+  // Only once this page load's sync has worked: before that, a value
+  // written on mount (a default) must not count as her edit.
+  if (syncedOk.has(userId)) safeSet(window.localStorage, unsyncedKeyFor(localKey), '1');
   const prev = pending.get(localKey);
   if (prev) clearTimeout(prev);
   pending.set(localKey, setTimeout(() => {
@@ -286,11 +347,26 @@ export function pushAccountData(userId: string | undefined | null, localKey: str
     void (async () => {
       const synced = await syncAccountData(userId);
       if (!synced.ok) return; // Account unreachable: the device copy stays as is.
-      const value = toAccountValue(safeGet(window.localStorage, localKey), item.format);
+      const store = window.localStorage;
+      const sentRaw = safeGet(store, localKey);
+      const value = toAccountValue(sentRaw, item.format);
       if (value === undefined) return;
-      const ok = await dbBackend.save(accountKeyFor(item.template), value).catch(() => false);
-      if (ok) clearUnsynced(window.localStorage, localKey);
-      else safeSet(window.localStorage, unsyncedKeyFor(localKey), '1');
+      const seen = pageBase.get(localKey);
+      const base = seen !== undefined ? toAccountValue(seen, item.format) : readBase(store, localKey, item.format);
+      const saved = await dbBackend.save(accountKeyFor(item.template), value, base).catch(() => false as const);
+      if (!saved) { safeSet(store, unsyncedKeyFor(localKey), '1'); return; }
+      const mergedRaw = typeof saved === 'object' ? toLocalString(saved.value, item.format) : sentRaw;
+      if (mergedRaw === undefined || mergedRaw === null) return;
+      setBase(localKey, mergedRaw);
+      // Edited again while this was on its way: that edit is sent next
+      // (its own push is pending) and merges against the new base.
+      if (safeGet(store, localKey) !== sentRaw) return;
+      clearUnsynced(store, localKey);
+      if (mergedRaw !== sentRaw) {
+        // Something saved elsewhere came in with the merge: show it.
+        safeSet(store, localKey, mergedRaw);
+        notifyRefreshed([localKey]);
+      }
     })();
   }, 400));
 }

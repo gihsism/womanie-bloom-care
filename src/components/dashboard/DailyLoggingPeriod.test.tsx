@@ -39,6 +39,10 @@ vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: (t: { title: str
 vi.mock('@/lib/data-events', () => ({ emitHealthDataChange: () => { h.emitted++; } }));
 
 import DailyLogging from './DailyLogging';
+import { installDayLogFetch } from '@/test/dayLogFetch';
+
+// Today's log is saved through POST /api/me/day-log (a merge); it succeeds here.
+installDayLogFetch(() => {});
 
 const today = format(new Date(), 'yyyy-MM-dd');
 
