@@ -124,7 +124,8 @@ describe('addQuestionsToNextVisit: the visit the Visits card shows', () => {
       { id: 'pain:1', text: 'Could my period pain be endometriosis?', asked: false },
     ]);
     expect(posts[0].moveIds).toEqual(['own:a', 'own:b']);
-    expect(stored('unscheduled')).toBeNull();
+    // Only what landed on the visit's list leaves: the one she ticked as asked stays (and is not shown).
+    expect(stored('unscheduled')).toEqual([{ id: 'own:b', text: 'Done one', asked: true }]);
     expect(stored('past')).not.toBeNull();
   });
 

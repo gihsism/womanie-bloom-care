@@ -78,11 +78,17 @@ export type AppendBody = {
   moveIds?: string[];
   /** Same id already on the list: 'reword' updates its wording (default), 'skip' leaves it. */
   sameId?: 'reword' | 'skip';
+  /** Her edits by id, applied on the list as stored (an id no longer there is left alone). */
+  ops?: VisitQuestionOp[];
 };
-export type AppendResponse = { list: VisitQuestion[]; added: number; changed: boolean; full: number; created: boolean };
+export type VisitQuestionOp =
+  | { op: 'tick' | 'untick' | 'remove'; id: string }
+  | { op: 'reword'; id: string; text: string };
+/** `exists: false`: that list is not saved (any more), e.g. removed in another tab. */
+export type AppendResponse = { list: VisitQuestion[]; added: number; changed: boolean; full: number; created: boolean; exists: boolean };
 
 /**
- * Adds to one list on the server (POST /api/me/visit-questions), merged
+ * Adds to or edits one list on the server (POST /api/me/visit-questions), merged
  * there on the row as stored, so a save from another tab or device at the
  * same moment is never overwritten; null when it could not be saved.
  */
@@ -96,7 +102,10 @@ export async function appendToVisitList(body: AppendBody): Promise<AppendRespons
     if (!r.ok) return null;
     const out = await r.json();
     if (!out || typeof out !== 'object' || typeof out.added !== 'number') return null;
-    return { list: parseQuestions(out.list), added: out.added, changed: out.changed === true, full: Number(out.full) || 0, created: out.created === true };
+    return {
+      list: parseQuestions(out.list), added: out.added, changed: out.changed === true,
+      full: Number(out.full) || 0, created: out.created === true, exists: out.exists !== false,
+    };
   } catch {
     return null;
   }

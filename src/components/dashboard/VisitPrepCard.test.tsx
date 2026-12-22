@@ -51,10 +51,6 @@ function mockAppointments(appointments: unknown[]) {
 }
 const posted = () => vi.mocked(global.fetch).mock.calls.filter(c => c[0] === '/api/me/visit-questions');
 
-const lastSaved = () => {
-  const row = upsert.mock.calls.at(-1)?.[0] as { appointment_id: string; questions: string };
-  return { appointment_id: row.appointment_id, questions: JSON.parse(row.questions) as Array<{ text: string }> };
-};
 
 describe('VisitPrepCard: questions to bring', () => {
   beforeEach(() => { rows = []; upsert.mockClear(); localStorage.clear(); });
@@ -77,8 +73,26 @@ describe('VisitPrepCard: questions to bring', () => {
     rows = [{ appointment_id: 'unscheduled', questions: [{ id: 'own:1', text: 'Is my iron ok?', asked: false }] }];
     render(<VisitPrepCard mode="menstrual-cycle" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove question: Is my iron ok?' }));
-    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1));
-    expect(lastSaved()).toEqual({ appointment_id: 'unscheduled', questions: [] });
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    expect(JSON.parse(String(posted()[0][1]?.body))).toMatchObject({ appointmentId: 'unscheduled', ops: [{ op: 'remove', id: 'own:1' }] });
+    await waitFor(() => expect(server?.list('unscheduled')).toEqual([]));
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('ticking a saved question while another tab adds one: both are kept (no whole-list write)', async () => {
+    const day = 86_400_000;
+    mockAppointments([{ id: 'next', scheduled_at: new Date(Date.now() + 5 * day).toISOString(), status: 'scheduled', doctor_name: 'Dr. B' }]);
+    rows = [{ appointment_id: 'next', questions: [{ id: 'a', text: 'Is my iron ok?', asked: false }, { id: 'b', text: 'Vitamin D?', asked: false }] }];
+    render(<VisitPrepCard mode="menstrual-cycle" />);
+    expect(await screen.findByText('Is my iron ok?')).toBeInTheDocument();
+    server = memoryVisitQuestionsStore(Object.fromEntries(rows.map(r => [r.appointment_id, r.questions])), 'u1');
+    await appendVisitQuestions(server.store, 'u1', { appointmentId: 'next', items: [{ id: 'own:x', text: 'From my phone' }] });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Mark as asked' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove question: Vitamin D?' }));
+    await waitFor(() => expect(server?.list('next')?.map(q => q.id)).toEqual(['a', 'own:x']));
+    expect(server?.list('next')?.[0].asked).toBe(true);
+    expect(await screen.findByText('From my phone')).toBeInTheDocument();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('questions not asked at an earlier visit come back, marked, and are saved to the next visit', async () => {

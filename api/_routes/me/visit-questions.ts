@@ -4,12 +4,15 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { appendVisitQuestions, neonVisitQuestionsStore, parseAppendRequest } from '../../_lib/visit-questions-append.js';
 
-// Adds questions to one of her "Questions to bring" lists without losing
-// any to a save from another tab or device (api/_lib/visit-questions-append.ts).
+// Every save to one of her "Questions to bring" lists: adding questions and
+// her edits by id (tick, untick, remove, reword), applied to the list as
+// stored so nothing from another tab or device is lost
+// (api/_lib/visit-questions-append.ts). No browser path writes a whole list.
 //
 //   POST /api/me/visit-questions
-//        { appointmentId, items: [{ id?, text, asked? }], seed?, saveSeed?, moveIds?, sameId? }
-//     -> { list, added, changed, full, created }
+//        { appointmentId, items: [{ id?, text, asked? }], ops?: [{ op, id, text? }],
+//          seed?, saveSeed?, moveIds?, sameId? }
+//     -> { list, added, changed, full, created, exists }
 //
 // The row is always the session user's own (user_id = session id, never
 // from the body), as /api/db scopes visit_questions by user_id.

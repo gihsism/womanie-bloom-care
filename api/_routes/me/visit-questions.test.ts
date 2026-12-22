@@ -49,7 +49,7 @@ describe('POST /api/me/visit-questions', () => {
   });
 
   it("only ever touches the session user's rows (a user_id in the body is ignored)", async () => {
-    query.mockResolvedValueOnce([{ version: '7', questions: [] }]).mockResolvedValueOnce([{ id: 'row' }]);
+    query.mockResolvedValueOnce([{ version: '7', questions: [] }]).mockResolvedValueOnce([{ updated: 1, moved: 0 }]);
     const res = mockRes();
     await handler(mockReq('POST', { appointmentId: 'v1', user_id: 'someone_else', items: [{ id: 'p', text: 'A question' }] }), res);
     expect(res._status).toBe(200);
@@ -58,7 +58,7 @@ describe('POST /api/me/visit-questions', () => {
   });
 
   it('a list that keeps changing gives 409, never a silent overwrite', async () => {
-    query.mockImplementation(async (sql: string) => (sql.startsWith('SELECT') ? [{ version: '1', questions: [] }] : []));
+    query.mockImplementation(async (sql: string) => (sql.startsWith('SELECT') ? [{ version: '1', questions: [] }] : [{ updated: 0, moved: 0 }]));
     const res = mockRes();
     await handler(mockReq('POST', { appointmentId: 'v1', items: [{ id: 'p', text: 'A' }] }), res);
     expect(res._status).toBe(409);
