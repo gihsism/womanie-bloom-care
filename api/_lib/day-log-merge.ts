@@ -85,25 +85,53 @@ const ck = (v: unknown) => JSON.stringify(v && typeof v === 'object' && !Array.i
   ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
   : v);
 
-/** Multiset merge (two equal entries are two): stored + (next - base) per entry, never below zero. */
+const entryId = (e: unknown) => {
+  const id = e && typeof e === 'object' && !Array.isArray(e) ? (e as Record<string, unknown>).id : undefined;
+  return typeof id === 'string' && id ? id : null;
+};
+
+/**
+ * Intercourse entries. Entries with an `id` (the app adds one) are one
+ * entry each: adding the same one again (a resent save) changes nothing.
+ * Entries without one (older saves) are counted, so two equal ones are two:
+ * stored + (next - base) per entry, never below zero.
+ */
 export function mergeEntries(base: unknown, next: unknown, stored: unknown): unknown[] {
+  const bList = entries(base);
+  const nList = entries(next);
+  const bIds = new Set(bList.map(entryId).filter(Boolean));
+  const nIds = new Set(nList.map(entryId).filter(Boolean));
   const count = (list: unknown[]) => {
     const m = new Map<string, number>();
-    for (const e of list) m.set(ck(e), (m.get(ck(e)) ?? 0) + 1);
+    for (const e of list) if (!entryId(e)) m.set(ck(e), (m.get(ck(e)) ?? 0) + 1);
     return m;
   };
-  const b = count(entries(base));
-  const n = count(entries(next));
-  const out: unknown[] = [];
+  const b = count(bList);
+  const n = count(nList);
   const left = new Map<string, number>();
   for (const k of new Set([...b.keys(), ...n.keys()])) left.set(k, (n.get(k) ?? 0) - (b.get(k) ?? 0));
+  const out: unknown[] = [];
+  const outIds = new Set<string>();
   for (const e of entries(stored)) {
+    const id = entryId(e);
+    if (id) {
+      if (bIds.has(id) && !nIds.has(id)) continue; // She removed it.
+      if (outIds.has(id)) continue;
+      outIds.add(id);
+      out.push(e);
+      continue;
+    }
     const k = ck(e);
     const d = left.get(k) ?? 0;
     if (d < 0) { left.set(k, d + 1); continue; } // She removed one of these.
     out.push(e);
   }
-  for (const e of entries(next)) {
+  for (const e of nList) {
+    const id = entryId(e);
+    if (id) {
+      if (!bIds.has(id) && !outIds.has(id)) { out.push(e); outIds.add(id); } // She added it.
+      continue;
+    }
     const k = ck(e);
     const d = left.get(k) ?? 0;
     if (d > 0) { out.push(e); left.set(k, d - 1); } // She added one of these.
@@ -117,27 +145,102 @@ export function segments(notes: unknown): string[] {
   return notes.split(/\.\s+|\.$/).map(s => s.trim()).filter(Boolean);
 }
 
-/** "Pill" for "Pill: late", "Sleep quality" for "Sleep quality: 4/5"; null for her own words. */
+// The segments the app itself writes, one value each (same patterns as the
+// daily log form's reader, DailyLogging formFromRow, and the pill / ovulation
+// cards). Only these are replaced by a new value of the same kind; anything
+// else is her own words and is never replaced, even when it starts with the
+// same word ("Pill: forgot it, took it at noon", "Sleep: bad night").
+const APP_SEGMENTS: RegExp[] = [
+  /^Flow:\s*(spotting|light|medium|heavy)$/i,
+  /^LH test:\s*(not-tested|positive|negative|peak)$/i,
+  /^Intercourse:\s*(no|yes-protected|yes-unprotected)$/i,
+  /^Pill:\s*(on-time|late|missed)$/i,
+  /^Medication:\s*(all-on-time|late|missed)$/i,
+  /^Hot flashes:\s*\d+$/i,
+  /^BBT:\s*\d+(?:\.\d+)?\s*°?\s*[CF]?$/i,
+  /^Sleep:\s*\d+(?:\.\d+)?\s*h$/i,
+  /^Sleep quality:\s*[1-5]\/5$/i,
+  /^Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)$/i,
+  /^Pain:\s*\d{1,2}\/10$/i,
+];
+
+/** Which app-written kind a segment is (index into APP_SEGMENTS), or -1 for her own words. */
+export function segmentKind(s: string): number {
+  return APP_SEGMENTS.findIndex(re => re.test(s.trim()));
+}
+
+/** Kept for callers/tests: "pill" for "Pill: late"; null for her own words. */
 export function segmentLabel(s: string): string | null {
   const m = /^([A-Za-z][A-Za-z ]{0,24}):\s/.exec(s);
   return m ? m[1].toLowerCase() : null;
 }
 
+// The note as segments WITH what follows each one (". ", ".\n", a final
+// "."), so joining them back gives exactly the text she typed.
+type Tok = { text: string; sep: string };
+function tokens(notes: unknown): Tok[] {
+  if (typeof notes !== 'string' || !notes) return [];
+  const out: Tok[] = [];
+  const re = /\.\s+|\.$/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(notes))) {
+    out.push({ text: notes.slice(last, m.index), sep: m[0] });
+    last = m.index + m[0].length;
+    if (m[0].length === 0) re.lastIndex++;
+  }
+  if (last < notes.length) out.push({ text: notes.slice(last), sep: '' });
+  return out.filter(t => t.text.trim() !== '');
+}
+const countOf = (list: string[]) => {
+  const m = new Map<string, number>();
+  for (const x of list) m.set(x, (m.get(x) ?? 0) + 1);
+  return m;
+};
+
 export function mergeNotes(base: unknown, next: unknown, stored: unknown): string | null {
-  const b = segments(base);
-  const n = segments(next);
-  const bSet = new Set(b);
-  const nSet = new Set(n);
-  const removed = new Set(b.filter(s => !nSet.has(s)));
-  const added = n.filter(s => !bSet.has(s));
-  const addedLabels = new Set(added.map(segmentLabel).filter((l): l is string => !!l));
-  const out = segments(stored).filter(s => {
-    if (removed.has(s)) return false;
-    const l = segmentLabel(s);
-    return !(l && addedLabels.has(l)); // Replaced by her new value for that label.
-  });
-  for (const s of added) if (!out.includes(s)) out.push(s);
-  return out.length ? out.join('. ') : null;
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+  // Nothing changed on one side: the other side's text exactly as written.
+  if ((str(stored) ?? '') === (str(base) ?? '')) return str(next);
+  if ((str(next) ?? '') === (str(base) ?? '')) return str(stored);
+  // Both changed: apply her change segment by segment. Repeated sentences
+  // are counted, so removing one copy removes one.
+  const b = countOf(segments(base));
+  const nList = segments(next);
+  const n = countOf(nList);
+  const removeLeft = new Map<string, number>();
+  for (const [k, c] of b) if ((n.get(k) ?? 0) < c) removeLeft.set(k, c - (n.get(k) ?? 0));
+  const added: string[] = [];
+  const addLeft = new Map<string, number>();
+  for (const [k, c] of n) if ((b.get(k) ?? 0) < c) addLeft.set(k, c - (b.get(k) ?? 0));
+  for (const s of nList) {
+    const c = addLeft.get(s) ?? 0;
+    if (c > 0) { added.push(s); addLeft.set(s, c - 1); }
+  }
+  const addedKinds = new Set(added.map(segmentKind).filter(k => k >= 0));
+  const out: Tok[] = [];
+  for (const t of tokens(stored)) {
+    const s = t.text.trim();
+    const r = removeLeft.get(s) ?? 0;
+    if (r > 0) { removeLeft.set(s, r - 1); continue; }
+    const kind = segmentKind(s);
+    if (kind >= 0 && addedKinds.has(kind) && !n.has(s)) continue; // her new value of that kind replaces it
+    out.push({ ...t });
+  }
+  // The note keeps its ending (a final full stop or none) whatever was removed or added.
+  const storedToks = tokens(stored);
+  const finalSep = storedToks.length ? storedToks[storedToks.length - 1].sep.replace(/\s+$/, '') : '';
+  if (out.length) out[out.length - 1].sep = finalSep;
+  const have = countOf(out.map(t => t.text.trim()));
+  for (const s of added) {
+    const c = have.get(s) ?? 0;
+    if (c >= (n.get(s) ?? 0)) continue; // already there as often as she has it
+    have.set(s, c + 1);
+    if (out.length) out[out.length - 1].sep = '. ';
+    out.push({ text: s, sep: finalSep });
+  }
+  const text = out.map(t => t.text + t.sep).join('').replace(/\s+$/, '');
+  return text.trim() ? text : null;
 }
 
 const scalar = (v: unknown) => (typeof v === 'string' && v ? v : null);
@@ -237,9 +340,11 @@ function parseFields(v: unknown): DayFields | null {
     out.notes = x as string | null;
   }
   if ('intercourse' in o) {
-    const x = o.intercourse;
-    if (x !== null && (!Array.isArray(x) || x.length > MAX_INTERCOURSE || !x.every(e => e && typeof e === 'object' && !Array.isArray(e)))) return null;
-    out.intercourse = (x as unknown[] | null) ?? [];
+    // Days saved before this change can hold `{}` here (an empty array sent
+    // as a Postgres array literal into the jsonb column): not a list = none.
+    const x = Array.isArray(o.intercourse) ? o.intercourse : [];
+    if (x.length > MAX_INTERCOURSE || !x.every(e => e && typeof e === 'object' && !Array.isArray(e))) return null;
+    out.intercourse = x;
   }
   return out;
 }

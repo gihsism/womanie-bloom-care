@@ -15,7 +15,19 @@ export interface DayLogFields {
 
 export type DayLogSave =
   | { ok: true; row: DayLogFields }
-  | { ok: false; network: boolean };
+  | { ok: false; network: boolean; status?: number };
+
+/**
+ * A failure worth trying again later (the offline queue keeps the entry):
+ * no answer, signed out for a moment (401), the day kept changing (409),
+ * too many requests (429) or a server error (5xx). Anything else is a refusal.
+ */
+export function isRetryable(r: DayLogSave): boolean {
+  if (r.ok) return false;
+  if (r.network) return true;
+  const st = r.status ?? 0;
+  return st === 401 || st === 408 || st === 409 || st === 429 || st >= 500;
+}
 
 export async function saveDayLog(day: string, base: DayLogFields | null, next: DayLogFields): Promise<DayLogSave> {
   let r: Response;
@@ -28,7 +40,7 @@ export async function saveDayLog(day: string, base: DayLogFields | null, next: D
   } catch {
     return { ok: false, network: true };
   }
-  if (!r.ok) return { ok: false, network: false };
+  if (!r.ok) return { ok: false, network: false, status: r.status };
   const out = await r.json().catch(() => null) as { row?: DayLogFields } | null;
   return { ok: true, row: out?.row ?? next };
 }

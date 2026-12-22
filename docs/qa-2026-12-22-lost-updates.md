@@ -2,7 +2,7 @@
 
 **Scope.** Every place where the browser reads a whole list or object row, changes it, and writes the whole thing back through `/api/db`, so that a second save from another card, tab or device in between is lost. Visit questions were fixed earlier the same day (`POST /api/me/visit-questions`, commit 7f23228c). This round fixes the two worst remaining cases the same way: a merge on the server with a version check (Postgres `xmin` compare-and-swap, retried with jitter). Both run under `api/_routes` and `router.ts`, so there is no new serverless function. The rest are ranked below with a recommendation.
 
-**Gates.** `npm run typecheck` 0, `npx vitest run` 0 (459 files passed, 1 skipped; 4722 tests; no flake re-run needed), `npx vite build` 0.
+**Gates.** `npm run typecheck` 0, `npx vitest run` 0, `npx vite build` 0 (after the review round: 460 files passed, 1 skipped; 4739 tests; no flake re-run needed).
 
 **No schema change and no migration.** Both fixes use the same rows and columns the app already reads and writes. Nothing was applied to the live database.
 
@@ -11,6 +11,7 @@
 - The daily log form and the pill card saved at the same moment. Both kept.
 - 10 devices each added a blood-pressure reading at once. All 11 readings were there.
 - 5 first saves of a new item at once. All kept, and another user's row with the same key was untouched.
+- Review round, on a fresh throwaway database: a real `{}` intercourse row (written as today's upsert writes it) takes a new entry. A resent save with the same entry id adds it once. "Pill: forgot it, took it at noon" survives the pill tick. "Sleep: bad night, woke at 3.\nCalmer later." survives a concurrent "Sleep: 6h" plus "Pill: late", with its line break and final full stop. 10 concurrent first saves were still all kept.
 
 ---
 
@@ -65,6 +66,26 @@ Files: `api/_lib/merge3.ts` (generic three-way JSON merge), `api/_lib/app-data-m
 - The rules of `account-data.ts` still hold: copy-up stays insert-only, nothing is deleted, and an unreachable account changes nothing.
 
 ---
+
+## Review round (independent review of 88c36b80: FAIL with 3 blockers, all fixed)
+
+- **B1, her own words were replaced.** Adding an app segment dropped every stored segment with the same label, including her own words ("Pill: forgot it, took it at noon" when the pill card ticked, "Sleep: bad night" when the form added "Sleep: 6h"). Now only the app's own fixed formats are replaced by a new value of the same kind (the same patterns the form reads back: `Flow`, `LH test`, `Pill`, `BBT`, `Sleep: 7h`, ...). Anything else is never replaced.
+- **B2, days with intimacy `{}`.** The live column `daily_health_signals.intercourse` is **jsonb** (checked read-only on the live database). Today's `/api/db` upsert sends the JS array as a Postgres array literal. So on live today, **calendar intimacy logging with any entry fails**, and an empty list is stored as `{}`. This branch writes JSON text, which fixes it. The server reads a non-list (`{}`) as no entries instead of refusing with 400, and so does the calendar (`Array.isArray`). Tested on a real `{}` row on Postgres 17.
+- **B3, a queued offline log loaded into the form.** If the queue sent it before she saved, what she then removed came back. The form now remembers the queued row it loaded (or last queued). If that entry has left the queue by save time, the server holds it, so her save is merged against it.
+- **F1.** The queue retries a day log answered with 401, 408, 409, 429 or 5xx later instead of counting it as a refusal (5 refusals drop an entry). A 400 is still a refusal.
+- **F3.** `flushUpserts` no longer puts back an entry taken off during a failed send (the form saved that day online meanwhile). A newer entry queued during the send wins.
+- **F5.** An edit made before this page load's sync worked (offline start, or before the sync finished) is marked `__unsynced = '2'`. On a later load it is sent as a merge if the device has synced before (it has a base). On a device that never synced, the account wins as before (with the backup kept), so a default written on a new phone's mount never replaces her data.
+- **F6, her formatting.** When only one side changed the note, that side's text is kept exactly as typed. When both changed, the merge works on the text with its separators, so line breaks, a final full stop and repeated sentences are kept (removing one copy removes one).
+- **F7.** The calendar gives each new intimacy entry an `id`, so a save sent twice (offline replay) adds it once. Older entries without an id are still counted.
+
+## Trade-offs of the account-data merge (review F4)
+
+- **The same plain value changed on two devices: hers wins.** This covers a reminder time, a phone number or a yes/no. Last write wins per field, never per item or per whole list.
+- **No base known** (an edit queued by an older version, or on a device that never saw the account): nothing is removed. A reading she deleted on that device can come back, but nothing is lost.
+- **Items without an `id`** (blood-pressure readings, weight entries) are matched by content. Editing one is "remove the old, add the new", so an edit on one device and a delete of the same reading on another keeps the edited copy.
+- **Order.** Her order comes first. Items added elsewhere are inserted at their position in the stored list (top for newest-first lists). Lists the app sorts for display are unaffected.
+- **Two tabs of one browser.** Each tab merges against what it loaded (in-memory base), and the stored base serves only the next page load.
+- **The server only sees JSON.** It cannot check that a merged checklist or log is valid for the card. The cards already validate what they read (they filter malformed entries), so a merge cannot crash a card, but it can produce a combination no single device made.
 
 ## Recommendations for the rest
 

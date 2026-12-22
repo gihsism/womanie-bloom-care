@@ -71,11 +71,50 @@ describe('merge rules', () => {
     expect(mergeNotes('Pill: late', '', 'Pill: late')).toBeNull();
   });
 
+  it("her own words are never replaced by an app value that starts the same way (review B1)", () => {
+    // The pill card ticks; her note about the pill stays.
+    expect(mergeNotes('Flow: light', 'Flow: light. Pill: on-time', 'Flow: light. Pill: forgot it, took it at noon'))
+      .toBe('Flow: light. Pill: forgot it, took it at noon. Pill: on-time');
+    // The form adds "Sleep: 6h"; her "Sleep: bad night" stays.
+    expect(mergeNotes('', 'Sleep: 6h', 'Sleep: bad night, woke at 3'))
+      .toBe('Sleep: bad night, woke at 3. Sleep: 6h');
+    // An app value still replaces the app value of the same kind.
+    expect(mergeNotes('Pill: on-time', 'Pill: late', 'Pill: on-time. Sleep: 7h. Pill: forgot it')).toBe('Sleep: 7h. Pill: forgot it. Pill: late');
+  });
+
+  it('keeps her formatting: line breaks, a final full stop, repeated sentences (review F6)', () => {
+    // Nothing changed elsewhere: her text exactly as she typed it.
+    const typed = 'Felt dizzy.\nTook a rest.\n\nFelt dizzy. Better by noon.';
+    expect(mergeNotes('', typed, '')).toBe(typed);
+    // Changed on both sides: her line breaks and final full stop survive.
+    expect(mergeNotes('Felt dizzy.\nTook a rest.', 'Felt dizzy.\nTook a rest.', 'Felt dizzy.\nTook a rest. Pill: on-time'))
+      .toBe('Felt dizzy.\nTook a rest. Pill: on-time');
+    expect(mergeNotes('Pill: late', 'Pill: on-time', 'Felt dizzy.\nTook a rest. Pill: late.'))
+      .toBe('Felt dizzy.\nTook a rest. Pill: on-time.');
+    // A repeated sentence: removing one copy removes one.
+    expect(mergeNotes('Cramps. Cramps', 'Cramps', 'Cramps. Cramps. Pill: on-time')).toBe('Cramps. Pill: on-time');
+  });
+
   it('intercourse entries are counted (adding one adds one)', () => {
     const p = { protected: true };
     const u = { protected: false };
     expect(mergeEntries([p], [p, p], [p, u])).toEqual([p, u, p]);
     expect(mergeEntries([p, u], [u], [p, u, p])).toEqual([u, p]);
+  });
+
+  it('entries with an id are one entry each: a save sent twice adds it once (review F7)', () => {
+    const e1 = { protected: true, id: 'e1' };
+    const e2 = { protected: false, id: 'e2' };
+    const once = mergeEntries([], [e1], []);
+    expect(mergeEntries([], [e1], once)).toEqual([e1]);
+    expect(mergeEntries([e1], [e1, e2], [e1, e2])).toEqual([e1, e2]);
+    expect(mergeEntries([e1, e2], [e2], [e1, e2, { protected: true }])).toEqual([e2, { protected: true }]);
+  });
+
+  it('a stored `{}` (old save of an empty list into jsonb) reads as no entries (review B2)', () => {
+    expect(mergeEntries([], [{ protected: true, id: 'x' }], {})).toEqual([{ protected: true, id: 'x' }]);
+    expect(parseDayLogRequest({ day: DAY, base: { intercourse: {} }, next: { intercourse: [{ protected: true }] } }))
+      .toEqual({ day: DAY, base: { intercourse: [] }, next: { intercourse: [{ protected: true }] } });
   });
 
   it('discharge: hers if she changed it, else the stored one', () => {
@@ -173,6 +212,7 @@ describe('request validation', () => {
     expect(parseDayLogRequest({ day: DAY, next: { mood: 'sad' } })).toBeNull();
     expect(parseDayLogRequest({ day: DAY, next: { notes: 'x'.repeat(5000) } })).toBeNull();
     expect(parseDayLogRequest({ day: DAY, next: { intercourse: ['yes'] } })).toBeNull();
+    expect(parseDayLogRequest({ day: DAY, next: { intercourse: {} } })).toEqual({ day: DAY, base: null, next: { intercourse: [] } });
     // Unknown fields (user_id!) are ignored, never written.
     expect(parseDayLogRequest({ day: DAY, next: { notes: 'a', user_id: 'someone' } })).toEqual({ day: DAY, base: null, next: { notes: 'a' } });
   });

@@ -109,3 +109,29 @@ describe('merge base of a queued day log (QA 2026-12-22 lost updates)', () => {
     expect(readUpserts(s, 'u1').map(e => e.key)).toEqual(['daily_health_signals:2026-12-21']);
   });
 });
+
+describe('flush while the form saves the same day online (review F3)', () => {
+  it('an entry taken off during a failed send is not put back', async () => {
+    const s = memStore();
+    queueUpsert(s, 'u1', day('2026-12-22'));
+    const r = await flushUpserts(s, 'u1', async () => {
+      // The form saved today online meanwhile and dropped the entry; then this send fails.
+      dropUpsert(s, 'u1', 'daily_health_signals:2026-12-22');
+      return 'network';
+    });
+    expect(r.left).toBe(0);
+    expect(readUpserts(s, 'u1')).toHaveLength(0);
+  });
+
+  it('an entry replaced during the send (a newer offline save) keeps the newer one', async () => {
+    const s = memStore();
+    queueUpsert(s, 'u1', day('2026-12-22'), new Date('2026-12-22T08:00:00Z'));
+    await flushUpserts(s, 'u1', async () => {
+      queueUpsert(s, 'u1', { ...day('2026-12-22'), row: { signal_date: '2026-12-22', mood: ['sad'] } }, new Date('2026-12-22T08:01:00Z'));
+      return 'network';
+    });
+    const q = readUpserts(s, 'u1');
+    expect(q).toHaveLength(1);
+    expect(q[0].row.mood).toEqual(['sad']);
+  });
+});

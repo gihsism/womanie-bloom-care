@@ -200,6 +200,11 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
   // against it on the server, so what another card or device saved to the
   // day meanwhile is kept (QA 2026-12-22 lost updates).
   const baseRef = useRef<{ day: string; fields: DayLogFields | null } | null>(null);
+  // The offline-queued log the form was filled from (or last queued). If
+  // PendingSync has sent it by the time she saves, the server holds it, so
+  // it is what her save is merged against: something she then removed
+  // must go, not come back.
+  const queuedRef = useRef<{ day: string; queuedAt: string; row: Record<string, unknown> } | null>(null);
   const flowLabelId = useId();
   const painLabelId = useId();
   // Screen readers: each set of choice buttons is a named group, and the
@@ -231,6 +236,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
       const existing = (queued ?? fromServer) as { notes?: string | null; mood?: string[] | null; symptoms?: string[] | null; discharge?: string | null } | null;
 
       // What the form shows now is what a save is merged against (lib/dayLog.ts).
+      queuedRef.current = queuedEntry ? { day: today, queuedAt: queuedEntry.queuedAt, row: queuedEntry.row } : null;
       baseRef.current = { day: today, fields: queuedEntry ? (queuedEntry.base as DayLogFields | null | undefined) ?? null : dayLogFields(fromServer as Record<string, unknown> | null) };
       if (existing) setData(prev => ({ ...prev, ...formFromRow(existing) }));
     } catch (error) {
@@ -326,7 +332,13 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         symptoms: data.symptoms.length > 0 ? data.symptoms : null,
         notes: noteParts || null,
       };
-      const base = baseRef.current?.day === today ? baseRef.current.fields : null;
+      let base = baseRef.current?.day === today ? baseRef.current.fields : null;
+      const q = queuedRef.current?.day === today ? queuedRef.current : null;
+      if (q) {
+        let still: PendingUpsert | null = null;
+        try { still = pendingEntry(localStorage, user.id, dailyLogKey(today)); } catch { still = null; }
+        if (!still || still.queuedAt !== q.queuedAt) base = dayLogFields(q.row); // sent meanwhile
+      }
       const { user_id: _u, signal_date: _d, ...next } = row;
       const result = await saveDayLog(today, base, next);
 
@@ -334,9 +346,11 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         // No connection: keep it on the phone; PendingSync sends it when
         // she is back online (merged against the same base). Not an error
         // for her, but she is told.
-        queueUpsert(localStorage, user.id, {
+        const queue = queueUpsert(localStorage, user.id, {
           key: dailyLogKey(today), table: 'daily_health_signals', row, onConflict: 'user_id,signal_date', base: base as Record<string, unknown> | null,
         });
+        const mine = queue.find(e => e.key === dailyLogKey(today));
+        queuedRef.current = mine ? { day: today, queuedAt: mine.queuedAt, row } : null;
         setSaved(true);
         toast({ title: 'Saved on this phone', description: "No connection right now. It will sync when you're back online." });
         return;
@@ -345,6 +359,7 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
       // Saved: a log queued offline for today is in it now (it was the
       // form's starting point), so it must not be sent again later.
       try { dropUpsert(localStorage, user.id, dailyLogKey(today)); } catch { /* storage unavailable */ }
+      queuedRef.current = null;
       baseRef.current = { day: today, fields: result.row };
       // Show the day as saved, with anything merged in from elsewhere.
       setData(prev => ({ ...prev, ...formFromRow(result.row) }));

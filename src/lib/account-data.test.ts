@@ -265,3 +265,31 @@ describe('merge base', () => {
     expect(base).toBeUndefined();
   });
 });
+
+// Review F5: an edit made before this page load's sync worked (offline
+// start, or before the sync finished) is marked '2'.
+describe('edits made before a sync worked', () => {
+  it('on a device that synced before (has a base): sent as a merge on the next load', async () => {
+    const store = memoryStore({
+      [BAG_LOCAL]: '["a","offline"]', [`${BAG_LOCAL}__unsynced`]: '2', [baseKeyFor(BAG_LOCAL)]: '["a"]',
+    });
+    const acct = fakeAccount({ hospital_bag: ['a'] });
+    let sent: unknown;
+    acct.backend.save = async (_k, v, b) => { sent = { v, b }; return { value: v }; };
+    const r = await syncAccountItems(UID, [BAG], store, acct.backend);
+    expect(r.pushed).toEqual([BAG_LOCAL]);
+    expect(sent).toEqual({ v: ['a', 'offline'], b: ['a'] });
+    expect(store.getItem(`${BAG_LOCAL}__unsynced`)).toBe('');
+  });
+
+  it('on a device that never synced (a default written on a new phone): the account wins, as before', async () => {
+    const store = memoryStore({ [BAG_LOCAL]: '["default"]', [`${BAG_LOCAL}__unsynced`]: '2' });
+    const acct = fakeAccount({ hospital_bag: ['hers'] });
+    const r = await syncAccountItems(UID, [BAG], store, acct.backend);
+    expect(acct.calls.save).toEqual([]);
+    expect(r.refreshed).toEqual([BAG_LOCAL]);
+    expect(store.getItem(BAG_LOCAL)).toBe('["hers"]');
+    expect(store.getItem(backupKeyFor(BAG_LOCAL))).toBe('["default"]');
+    expect(store.getItem(`${BAG_LOCAL}__unsynced`)).toBe('');
+  });
+});

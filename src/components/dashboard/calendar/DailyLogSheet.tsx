@@ -7,10 +7,12 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { scrollBehavior } from '@/lib/motion';
 
+const newEntryId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+
 interface DaySignal {
   date: string;
   symptoms: string[];
-  intercourse: { protected: boolean; timestamp?: string }[];
+  intercourse: { protected: boolean; timestamp?: string; id?: string }[];
   mood: string[];
   discharge: string;
   notes: string;
@@ -94,7 +96,8 @@ const DailyLogSheet = ({
 
   const addIntercourse = (isProtected: boolean) => {
     onUpdateSignal({
-      intercourse: [...signal.intercourse, { protected: isProtected }]
+      // An id makes the entry one entry: a save sent twice adds it once (lib/dayLog.ts).
+      intercourse: [...signal.intercourse, { protected: isProtected, id: newEntryId() }]
     });
   };
 

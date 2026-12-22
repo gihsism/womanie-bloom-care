@@ -111,6 +111,29 @@ describe("today's log offline", () => {
     expect(readUpserts(localStorage, 'u1')).toHaveLength(0);
   });
 
+  it('a queued log the queue sent after the form opened is what her save is merged against (review B3)', async () => {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const queuedRow = { user_id: 'u1', signal_date: today, mood: ['sad'], symptoms: null, discharge: null, notes: null };
+    queueUpsert(localStorage, 'u1', {
+      key: `daily_health_signals:${today}`, table: 'daily_health_signals', onConflict: 'user_id,signal_date',
+      row: queuedRow, base: null,
+    });
+    h.offline = false;
+    render(<DailyLogging selectedMode="menstrual-cycle" />);
+    const sad = await screen.findByRole('button', { name: /sad/i, pressed: true });
+    // PendingSync sends the queued log now (the server holds "sad").
+    const { readUpserts: read, writeUpserts } = await import('@/lib/pendingUpserts');
+    expect(read(localStorage, 'u1')).toHaveLength(1);
+    writeUpserts(localStorage, 'u1', []);
+    // She unticks "sad" and saves: the merge must remove it, so base = the sent row.
+    fireEvent.click(sad);
+    fireEvent.click(screen.getByRole('button', { name: /Save today's log/ }));
+    await waitFor(() => expect(h.upserts).toHaveLength(1));
+    const sent = h.upserts[0].row as { base: { mood: string[] | null }; mood: string[] | null };
+    expect(sent.base.mood).toEqual(['sad']);
+    expect(sent.mood).toBeNull();
+  });
+
   it('reopening the log shows what was saved on the phone', async () => {
     const today = format(new Date(), 'yyyy-MM-dd');
     queueUpsert(localStorage, 'u1', {

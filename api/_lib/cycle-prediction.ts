@@ -22,7 +22,7 @@ export interface PeriodRecord {
 export interface DaySignal {
   date: string;
   symptoms: string[];
-  intercourse: { protected: boolean; timestamp?: string }[];
+  intercourse: { protected: boolean; timestamp?: string; id?: string }[];
   mood: string[];
   discharge: string;
   notes: string;

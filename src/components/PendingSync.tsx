@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/integrations/db/client';
 import { emitHealthDataChange } from '@/lib/data-events';
-import { dayLogFields, saveDayLog } from '@/lib/dayLog';
+import { dayLogFields, isRetryable, saveDayLog } from '@/lib/dayLog';
 import { flushUpserts, isNetworkFailure, type PendingUpsert, type SendResult } from '@/lib/pendingUpserts';
 
 // Sends what was saved on the phone while offline (today's log) as soon as
@@ -19,7 +19,8 @@ export async function sendPendingUpsert(e: PendingUpsert): Promise<SendResult> {
     const { user_id: _u, signal_date: _d, ...next } = e.row;
     const r = await saveDayLog(day, dayLogFields(e.base ?? null), dayLogFields(next) ?? {});
     if (r.ok) return 'ok';
-    return r.network || isNetworkFailure(null) ? 'network' : 'rejected';
+    // Kept for later (not counted as a refusal) when it may work next time.
+    return isRetryable(r) || isNetworkFailure(null) ? 'network' : 'rejected';
   }
   const { error } = await db.from(e.table).upsert(e.row, { onConflict: e.onConflict });
   if (!error) return 'ok';

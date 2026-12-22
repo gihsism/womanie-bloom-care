@@ -121,13 +121,14 @@ export async function flushUpserts(
     else if (r === 'network') { offline = true; left.push(e); }
     else if (e.attempts + 1 < MAX_REJECTIONS) left.push({ ...e, attempts: e.attempts + 1 });
   }
-  // Re-read so a save made while we were sending is not overwritten.
-  const sentKeys = new Set(queue.map(q => q.key));
-  const fresh = readUpserts(store, userId).filter(q => {
-    const old = queue.find(o => o.key === q.key);
-    return !sentKeys.has(q.key) || (old && old.queuedAt !== q.queuedAt);
-  });
-  const merged = [...left.filter(l => !fresh.some(f => f.key === l.key)), ...fresh];
+  // Re-read so a save made while we were sending is not overwritten, and
+  // an entry taken off meanwhile (the form saved that day online, see
+  // dropUpsert) is not put back.
+  const now = readUpserts(store, userId);
+  const same = (a: PendingUpsert, b: PendingUpsert) => a.key === b.key && a.queuedAt === b.queuedAt;
+  const keptLeft = left.filter(l => now.some(q => same(q, l)));
+  const fresh = now.filter(q => !queue.some(o => same(o, q)));
+  const merged = [...keptLeft.filter(l => !fresh.some(f => f.key === l.key)), ...fresh];
   writeUpserts(store, userId, merged);
   return { sent, left: merged.length };
 }

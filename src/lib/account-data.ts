@@ -196,8 +196,15 @@ export async function syncAccountItems(
 
     // An edit made on this device that has not reached the account yet
     // (failed, or the tab closed first): send it now, merged into what
-    // the account holds.
-    if (safeGet(store, unsyncedKeyFor(localKey)) === '1' && localValue !== undefined) {
+    // the account holds. '2' = written before a sync of that page load
+    // had worked (offline start, or before the sync finished): sent only
+    // if this device knows what the account held (a base), so a merge
+    // keeps what is there; a device that never synced (a default written
+    // on a new phone) is refreshed from the account as before.
+    const flag = safeGet(store, unsyncedKeyFor(localKey));
+    const hasBase = (safeGet(store, baseKeyFor(localKey)) ?? '') !== '';
+    if (flag === '2' && !hasBase) safeSet(store, unsyncedKeyFor(localKey), '');
+    if ((flag === '1' || (flag === '2' && hasBase)) && localValue !== undefined) {
       const saved = await backend.save(key, localValue, readBase(store, localKey, item.format)).catch(() => false as const);
       if (saved) {
         clearUnsynced(store, localKey);
@@ -235,7 +242,8 @@ function readBase(store: KeyValueStore, localKey: string, format: AccountDataFor
 }
 
 function clearUnsynced(store: KeyValueStore, localKey: string) {
-  if (safeGet(store, unsyncedKeyFor(localKey)) === '1') safeSet(store, unsyncedKeyFor(localKey), '');
+  const f = safeGet(store, unsyncedKeyFor(localKey));
+  if (f === '1' || f === '2') safeSet(store, unsyncedKeyFor(localKey), '');
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -336,10 +344,14 @@ export function pushAccountData(userId: string | undefined | null, localKey: str
   if (!userId || typeof window === 'undefined') return;
   const item = ACCOUNT_ITEMS.find(i => localKeyFor(i.template, userId) === localKey);
   if (!item) return;
-  // Marked now, so an edit is not lost if the tab closes before it is sent.
-  // Only once this page load's sync has worked: before that, a value
-  // written on mount (a default) must not count as her edit.
-  if (syncedOk.has(userId)) safeSet(window.localStorage, unsyncedKeyFor(localKey), '1');
+  // Marked now, so an edit is not lost if the tab closes before it is sent
+  // or the account cannot be reached this session: '1' once this page
+  // load's sync has worked, else '2' (see syncAccountItems: sent on a later
+  // load only if this device has synced before, so a default written on
+  // mount of a new phone never replaces the account's data).
+  const flagKey = unsyncedKeyFor(localKey);
+  if (syncedOk.has(userId)) safeSet(window.localStorage, flagKey, '1');
+  else if (safeGet(window.localStorage, flagKey) !== '1') safeSet(window.localStorage, flagKey, '2');
   const prev = pending.get(localKey);
   if (prev) clearTimeout(prev);
   pending.set(localKey, setTimeout(() => {

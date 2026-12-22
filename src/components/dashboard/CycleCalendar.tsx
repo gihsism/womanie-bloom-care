@@ -144,7 +144,8 @@ const CycleCalendar = ({
           signalsMap[signal.signal_date] = {
             date: signal.signal_date,
             symptoms: signal.symptoms || [],
-            intercourse: (signal.intercourse as DaySignal['intercourse']) || [],
+            // Older saves can hold `{}` (not a list): no entries.
+            intercourse: Array.isArray(signal.intercourse) ? (signal.intercourse as DaySignal['intercourse']) : [],
             mood: signal.mood || [],
             discharge: signal.discharge || 'none',
             notes: signal.notes || '',
@@ -429,7 +430,7 @@ const CycleCalendar = ({
             ...signal,
             symptoms: r.row.symptoms ?? [],
             mood: r.row.mood ?? [],
-            intercourse: (r.row.intercourse as DaySignal['intercourse'] | undefined) ?? signal.intercourse,
+            intercourse: Array.isArray(r.row.intercourse) ? (r.row.intercourse as DaySignal['intercourse']) : signal.intercourse,
             discharge: (r.row.discharge as DaySignal['discharge'] | null | undefined) ?? signal.discharge,
             notes: r.row.notes ?? '',
           },
