@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
 import { differenceInDays, parseISO } from 'date-fns';
 import type { LifeStage } from './DashboardHeader';
+import { tipsForStage } from '@/lib/ttcLifestyle';
 
 // Phase-aware nutrition focus for cycle-tracking modes. The nutritional
 // "right" thing shifts somewhat across the cycle:
@@ -165,7 +166,7 @@ export default function CyclePhaseNutrition({ mode }: Props) {
       </p>
 
       <ul className="space-y-1.5 mb-3">
-        {g.focus.map((line, i) => (
+        {tipsForStage(g.focus, mode).map((line, i) => (
           <li key={i} className="text-xs text-foreground/90 flex items-start gap-1.5">
             <span className="text-primary mt-0.5">·</span>
             <span className="leading-snug">{line}</span>

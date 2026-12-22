@@ -16,6 +16,30 @@ import { localDay } from './localDay';
 // at MAX_LATE_DAYS like the row: beyond that the log is likely just stale.
 
 export const LATE_HELP_FROM_DAYS = 5;
+
+// Red flags when a period is late (QA 2026-12-22, trying to conceive).
+// The card used to end "With strong pain or heavy bleeding, get medical
+// help straight away": no number, no pregnancy-specific signs. A late
+// period can be an early pregnancy, and an ectopic pregnancy shows in
+// exactly these weeks. Sources (fetched 2026-12-22):
+// - NHS "Ectopic pregnancy": "a missed period and other signs of
+//   pregnancy", "tummy pain low down on one side", "vaginal bleeding or a
+//   brown watery discharge", "pain in the tip of your shoulder",
+//   "discomfort when peeing or pooing" -> "Contact your GP or call NHS 111
+//   if you have a combination of any of the above symptoms and you might
+//   be pregnant"; 999 for "a sharp, sudden and intense pain in your
+//   tummy", "feeling very dizzy or fainting".
+// - NHS "Miscarriage": 999 when pregnant with bleeding and "severe pain in
+//   your tummy", "pain in your shoulder", "you feel sick, faint, dizzy or
+//   lose consciousness", "the bleeding is heavy (soaking a period pad soon
+//   after putting it on)".
+// Triage: a late period is already one of the signs, so any one more is
+// "today". NHS lists the 999 signs as "a combination"; we send any one of
+// them to 144 (the Swiss emergency number), the safer reading.
+export const PERIOD_LATE_TODAY_LINE =
+  'If you could be pregnant and notice pain low down on one side of your tummy, pain in the tip of your shoulder, light bleeding or a brown watery discharge, or discomfort when you pee or poo, contact your doctor or gynaecologist today: these can be early signs of a pregnancy outside the womb (ectopic pregnancy) or a miscarriage.';
+export const PERIOD_LATE_144_LINE =
+  'Call 144 straight away with sudden or severe tummy pain, if you feel faint or very dizzy, or if you could be pregnant and are bleeding heavily (soaking a pad soon after putting it on) or have bleeding with shoulder pain.';
 const STAGES: readonly string[] = ['menstrual-cycle', 'conception'];
 
 export interface PeriodLateHelp {
@@ -34,7 +58,9 @@ export function periodLateHelp(mode: string | null | undefined, periodDaysUntil:
     lines: [
       'Predictions are estimates. Cycles often shift by several days, for example with stress, illness, travel, or changes in sleep, exercise or weight.',
       'If you could be pregnant, a home pregnancy test is one way to find out. Tests are most reliable from the day your period was due; if the result is negative and your period still has not come, you can repeat it after a few days.',
-      'Ask your doctor if your period stays away, if this keeps happening, or if you are unsure what a result means. With strong pain or heavy bleeding, get medical help straight away.',
+      'Ask your doctor if your period stays away, if this keeps happening, or if you are unsure what a result means.',
+      PERIOD_LATE_TODAY_LINE,
+      PERIOD_LATE_144_LINE,
     ],
   };
 }

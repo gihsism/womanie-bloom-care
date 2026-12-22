@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTtcStart } from '@/hooks/useTtcStart';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
-import { ttcDoctorAdvice, ttcDoctorText, parseYmd, isTtcStartInput, ttcStartMin } from '@/lib/ttc';
+import { ttcDoctorAdvice, ttcDoctorText, parseYmd, isTtcStartInput, ttcStartMin, TTC_SEE_SOONER } from '@/lib/ttc';
 import { CalendarHeart, FileText, Stethoscope } from 'lucide-react';
 
 // TTC stage: "When did you start trying?" and, once it has been 12 months
@@ -76,9 +76,8 @@ export default function TtcDoctorCard() {
         </p>
       )}
 
-      <p className="text-[10px] text-muted-foreground mt-2 leading-relaxed">
-        See a doctor sooner if your periods are very irregular or absent, if you have had pelvic infections,
-        endometriosis or surgery, or if you know of a fertility problem for you or your partner.
+      <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
+        {TTC_SEE_SOONER}
       </p>
     </Card>
   );

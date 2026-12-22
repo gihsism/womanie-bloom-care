@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
 import { addDays, differenceInCalendarDays, format, parseISO, startOfDay, subDays } from 'date-fns';
 import type { LifeStage } from './DashboardHeader';
+import { tipsForStage } from '@/lib/ttcLifestyle';
 
 // Forward-looking PMS-window forecast for cycle modes.
 //
@@ -218,7 +219,7 @@ export default function PMSForecastCard({ mode }: Props) {
         What helps in the next few days
       </p>
       <ul className="space-y-1">
-        {PREP_TIPS.map((t, i) => (
+        {tipsForStage(PREP_TIPS, mode).map((t, i) => (
           <li key={i} className="text-xs text-foreground/90 flex items-start gap-1.5">
             <span className="text-primary mt-0.5">·</span>
             <span className="leading-snug">{t}</span>
