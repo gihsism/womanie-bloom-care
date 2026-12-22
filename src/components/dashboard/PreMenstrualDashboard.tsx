@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import {
-  FIRST_PERIODS_144, FIRST_PERIODS_TODAY, FIRST_PERIODS_SEE_DOCTOR,
+  FIRST_PERIODS_144, FIRST_PERIODS_TSS_NOW, FIRST_PERIODS_TODAY, FIRST_PERIODS_SEE_DOCTOR,
   TAMPON_TIPS, TALK_TO_SOMEONE, YOUNG_DATA_PRIVACY,
 } from '@/lib/firstPeriods';
 
@@ -217,6 +217,15 @@ export default function PreMenstrualDashboard() {
             <p className="text-[11px] font-medium">Call 144 now if:</p>
             <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
               {FIRST_PERIODS_144.map(t => <li key={t}>{t}.</li>)}
+            </ul>
+            <p className="text-[11px] font-medium mt-1">If any 144 sign is there, call 144.</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium">
+              Get help straight away (your doctor or a hospital emergency department) if:
+            </p>
+            <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
+              <li>{FIRST_PERIODS_TSS_NOW}.</li>
             </ul>
           </div>
           <div>

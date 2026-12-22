@@ -294,7 +294,7 @@ The first point now adds that ibuprofen works best started early, when the perio
 
 **Severity:** Low
 
-- **Find a doctor.** "Recommended for your stage" ranked "reproductive" (fertility) doctors for a pre-menstrual user. It now ranks paediatric, adolescent, Kinder- and Jugend- doctors, then gynaecologists. Source: Paediatrica 2017 and 2026 (Kinder- und Jugendgynäkologie).
+- **Find a doctor.** "Recommended for your stage" ranked "reproductive" (fertility) doctors for a pre-menstrual user. It now marks paediatricians, paediatric / adolescent gynaecology and gynaecologists as recommended, all on one level (the ranking is yes/no; there is no "then gynaecologists" order). The keywords are in `lib/doctorStageKeywords.ts`; see review fix R4. Source: Paediatrica 2017 and 2026 (Kinder- und Jugendgynäkologie).
 - **Medicine log.** It offered the default quick-adds, Iron first, to a child. It now offers "Painkiller" only. Source: NHS Iron deficiency anaemia: "Keep iron supplement tablets out of the reach of children. An overdose of iron in a young child can be fatal."
 
 **Tests:** `firstPeriodsQa1222.test.ts` #11
@@ -334,6 +334,38 @@ The first point now adds that ibuprofen works best started early, when the perio
    - This is a legal and product decision, so I did not change the policy or its version. The new "Your data" card only restates what the policy already says.
 2. **"Soak a pad in an hour or less, hour after hour" is set to "same day".** No source gives this an urgency level (see fix 1). Please confirm, or move it to the appointment list.
 3. **Cycles under 21 or over 45 days in the first year after menarche.** ACOG lists them without a year qualifier. GYNÄKOLOGIE 5/2021 calls the first year irregular. The app keeps the ACOG wording as "appointment" (see fix 1).
-4. **The PeriodPainCard "unexpected bleeding" section** still counts "after sex" days if a pre-menstrual user logged them on another stage before switching. The young variant hides the wording, but the count line "Bleeding after sex: N times" can still show. It is an edge case: it needs a stage switch after logging. Not changed.
+4. ~~The PeriodPainCard "Bleeding after sex: N times" count on this stage~~: fixed after the medical review (R8).
 5. **ACOG CO 651 on acog.org** gave only the abstract (paywall / HTTP 402), so the full text came from the journal page and a reprint. Please spot-check Box 3 against your copy.
 6. **No SGGG or BAG patient leaflet on first periods was found.** The Swiss anchor is pädiatrie schweiz (Paediatrica 2017 and 2026) plus the Basel-Stadt products page. A Santé sexuelle Suisse or Kinderspital leaflet could replace the Basel-Stadt page as the Swiss tampon source.
+
+## Medical review of e54b08d5: PASS WITH FIXES (both urgency choices confirmed)
+
+The fixes below were made on the same branch. New tests: `firstPeriodsQa1222.test.tsx` #12 and #13, `firstPeriodsQa1222.test.ts` #14 to #16. Older assertions in #1 to #3 and #9 to #11 were updated to the new wording.
+
+- **R1. Missing evaluation sign "regular, then very irregular".**
+  - Added to the help box and to the guide's see-doctor list.
+  - Source: Popat VB, Prodanov T, Calis KA, Nelson LM, "The Menstrual Cycle: A Biological Marker of General Health in Adolescents", Ann N Y Acad Sci 2008;1135:43-51 (PMC2755071), Table 1 "Menstrual conditions that may require evaluation": "Menses are regular, occurring monthly, and then become markedly irregular". The table was adapted from ACOG Committee Opinion 349 (2006), the predecessor of CO 651. CO 651 Box 3 no longer lists it; kept as the safer reading.
+- **R2. Dizziness clash between the 144 list and the TSS list.**
+  - The 144 line now reads "you faint, or feel so dizzy or weak that you cannot stand up, or are short of breath, while you are bleeding".
+  - The help box adds "If any 144 sign is there, call 144."
+- **R3. TSS 144 list.** Added from the NHS 999 list: "a rash that does not fade when you press a glass on it", "pale", and "slurred speech or not making sense". NHS: "acting confused, slurred speech or not making sense; blue, grey, pale or blotchy skin, lips or tongue; a rash that does not fade when you roll a glass over it".
+- **R4. Find a doctor.**
+  - A bare `'kinder'` matched "Kinderwunsch" (fertility).
+  - The keywords are now `paediatr`, `pediatr`, `pädiat`, `pédiatr`, `adolescent`, `kinderarzt`, `kinderärzt`, `kinder- und jugend`, `kindergyn`, `jugendgyn` and gynaecology in English, German and French, in `lib/doctorStageKeywords.ts`.
+  - A test checks that a "Kinderwunsch" bio is not recommended.
+  - The "then gynaecologists" claim in fix 10 is corrected: it is one level.
+- **R5. Painkillers in the guide.**
+  - It now leads with "Ask a parent before you take a medicine."
+  - It adds "If the pack says it is not for your age, do not take it; ask a pharmacist."
+  - It names aspirin as "aspirin (acetylsalicylic acid, ASS)", the name on Swiss packs.
+  - It adds "Do not take ibuprofen if you are being sick or have diarrhoea, or if it has made your asthma worse before."
+- **R6. TSS flu-like signs.** They moved from "same day" to a new level, "Get help straight away (your doctor or a hospital emergency department)". This is the NHS 111 level, between 144 and same day.
+- **R7. Wording.**
+  - Self-harm: "If you think about hurting yourself, tell an adult you trust or call 147 now. If you are in danger right now, call 144."
+  - Hair: "hair growing on your face, chest or tummy, like a man's" (plain words for hirsutism).
+  - Soaking: "every hour for 2 hours or more in a row" (the reviewer's optional wording).
+  - Ask AI: 147 is "by phone any time; also WhatsApp, e-mail or chat at 147.ch". The standard-dose exception in the dose rule no longer applies to young users.
+- **R8. "Bleeding after sex" before a first period.**
+  - The period pain card no longer shows or counts "after sex" days on this stage, also not days logged on another stage before a switch.
+  - The "worth getting checked" nudge now rests only on repeated bleeding between periods.
+- **Skipped, as the reviewer asked:** item c, the health-insurance bill line (unverified). The 147 line "The call does not show on the phone bill" stays; 147.ch says "erscheint nicht auf der Telefonrechnung".

@@ -80,7 +80,12 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
   const bleeding = useMemo(() => summariseBleeding(signals, starts), [signals, starts]);
   // The bleeding part shows once she ticked a heavy-period sign; flow days alone stay on the calendar.
   const bleedingShown = bleeding.periods.some(p => p.soakedDays + p.clotDays > 0) || bleeding.heavyPeriods > 0;
-  const unexpected = useMemo(() => summariseUnexpected(signals, starts, format(new Date(), 'yyyy-MM-dd')), [signals, starts]);
+  const unexpected = useMemo(() => {
+    const u = summariseUnexpected(signals, starts, format(new Date(), 'yyyy-MM-dd'));
+    // Before a first period: no "bleeding after sex" count, also from days logged on
+    // another stage before she switched (medical review 2026-12-22).
+    return young ? { ...u, afterSexDays: [], raise: u.betweenEpisodes.length >= 2 } : u;
+  }, [signals, starts, young]);
   const unexpectedShown = unexpected.afterSexDays.length > 0 || unexpected.betweenEpisodes.length > 0;
   const questions = useMemo(
     () => [...(summary.hasData ? painQuestions(summary) : []), ...bleedingQuestions(bleeding), ...unexpectedQuestions(unexpected, { screening: !young })],

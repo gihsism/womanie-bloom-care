@@ -45,7 +45,7 @@ describe('#1 when to get help: the full ACOG CO 651 Box 3 list, with triage', ()
     const t = screen.getByTestId('first-periods-help').textContent!;
     expect(t).toMatch(/no period by 15 \(or 3 years after your breasts started to grow\)/);
     expect(t).toMatch(/breasts have not started to grow by 13/);
-    expect(t).toMatch(/no period by 14 and have a lot of hair growing on your face or body, or you are eating very little, losing weight/);
+    expect(t).toMatch(/no period by 14 and have a lot of hair growing on your face, chest or tummy, like a man's, or you are eating very little, losing weight/);
     expect(t).toMatch(/more often than every 21 days, or more than 45 days apart/);
     expect(t).toMatch(/more than 3 months \(90 days\) between two periods, even once/);
     expect(t).toMatch(/every 1 to 2 hours, bleed through at night, or pass clots bigger than about 2\.5 cm/);
@@ -67,7 +67,7 @@ describe('#1 when to get help: the full ACOG CO 651 Box 3 list, with triage', ()
     expect(a).toBeGreaterThanOrEqual(0);
     expect(a).toBeLessThan(b);
     expect(b).toBeLessThan(c);
-    expect(t).toMatch(/faint, or feel very dizzy or short of breath/);
+    expect(t).toMatch(/faint, or feel so dizzy or weak that you cannot stand up/);
     expect(t).toMatch(/period pain is very bad or worse than usual, and painkillers have not helped/);
     // The old one-line box called severe cramps "ask for help right away" with no number at all.
     expect(t).not.toMatch(/severe cramps you can.t stand/);
@@ -80,7 +80,7 @@ describe('#2 toxic shock syndrome: red flags and safe tampon use', () => {
     const t = screen.getByTestId('first-periods-help').textContent!;
     expect(t).toMatch(/tampon or cup and suddenly get a fever, feel hot or shivery, are sick \(vomiting\) or have diarrhoea, get a rash like sunburn, or feel dizzy\. Take the tampon or cup out first/);
     expect(t).toMatch(/toxic shock syndrome/);
-    expect(t).toMatch(/Call 144 now if:.*tampon or cup and feel confused, find it hard to breathe/);
+    expect(t).toMatch(/Call 144 now if:.*tampon or cup and feel confused, have slurred speech or are not making sense, find it hard to breathe/);
   });
 
   it('Period Prep has changing times (4 to 6 hours, never more than 8)', () => {
@@ -97,7 +97,7 @@ describe('#3 someone to talk to: 147, 144 and confidentiality', () => {
     const { container } = renderDash();
     const t = screen.getByTestId('first-periods-talk').textContent!;
     expect(t).toMatch(/147 \(Pro Juventute\) is for children and young people: free and confidential, by phone any time/);
-    expect(t).toMatch(/If you think about hurting yourself, or you are in danger right now, call 144/);
+    expect(t).toMatch(/If you are in danger right now, call 144/);
     expect(t).toMatch(/worried about food, your weight or your body\? You are not alone, and it is not your fault/);
     expect(t).toMatch(/they may not tell your parents without your OK, unless they are worried about your safety/);
     expect(container.querySelector('a[href="tel:147"]')).not.toBeNull();
@@ -176,5 +176,57 @@ describe('#7 no unsourced blood tests for a girl before her first period', () =>
     labState.labs = [{ title: 'Ferritin', value: '30', unit: 'µg/L', status: 'normal' }];
     render(<MemoryRouter><ModeLabInsights mode="contraception" /></MemoryRouter>);
     expect(document.body.textContent).toMatch(/Recommended tests/);
+  });
+});
+
+// Medical review of e54b08d5 (PASS WITH FIXES), on the same branch.
+describe('#12 review: help-box wording and triage', () => {
+  it('ACOG CO 349 / Popat 2008: regular, then very irregular', () => {
+    renderDash();
+    expect(screen.getByTestId('first-periods-help').textContent).toMatch(/your periods were regular and then become very irregular/);
+  });
+  it('144 dizziness is "cannot stand up", distinct from the TSS "feel dizzy"; "If any 144 sign is there, call 144."', () => {
+    renderDash();
+    const t = screen.getByTestId('first-periods-help').textContent!;
+    expect(t).toMatch(/you faint, or feel so dizzy or weak that you cannot stand up, or are short of breath, while you are bleeding/);
+    expect(t).toMatch(/If any 144 sign is there, call 144\./);
+  });
+  it('TSS 144 list has the non-fading rash, pale skin and slurred speech (NHS 999 list)', () => {
+    renderDash();
+    const t = screen.getByTestId('first-periods-help').textContent!;
+    expect(t).toMatch(/a rash that does not fade when you press a glass on it/);
+    expect(t).toMatch(/look pale, blue, grey or blotchy/);
+    expect(t).toMatch(/slurred speech or are not making sense/);
+  });
+  it('TSS flu-like signs: straight away, not "the same day"', () => {
+    renderDash();
+    const t = screen.getByTestId('first-periods-help').textContent!;
+    const now = t.indexOf('Get help straight away');
+    const tss = t.indexOf('suddenly get a fever');
+    const same = t.indexOf('Get help the same day');
+    expect(now).toBeGreaterThanOrEqual(0);
+    expect(now).toBeLessThan(tss);
+    expect(tss).toBeLessThan(same);
+  });
+  it('hair "like a man\'s", soaking "every hour for 2 hours or more in a row"', () => {
+    renderDash();
+    const t = screen.getByTestId('first-periods-help').textContent!;
+    expect(t).toMatch(/hair growing on your face, chest or tummy, like a man's/);
+    expect(t).toMatch(/every hour for 2 hours or more in a row/);
+  });
+  it('self-harm: tell an adult or call 147 now; 144 if in danger', () => {
+    renderDash();
+    expect(screen.getByTestId('first-periods-talk').textContent).toMatch(/If you think about hurting yourself, tell an adult you trust or call 147 now\. If you are in danger right now, call 144\./);
+  });
+});
+
+describe('#13 review: no "bleeding after sex" count before a first period', () => {
+  it('a day ticked "Bleeding after sex" on another stage is not shown or counted', async () => {
+    const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+    rows.period_tracking = [{ period_start_date: '2020-01-01' }];
+    rows.daily_health_signals = [{ signal_date: day(10), notes: 'Flow: spotting. Bleeding after sex' }];
+    const { container } = render(<PeriodPainCard mode="pre-menstrual" />);
+    await act(async () => {});
+    expect(container.textContent ?? '').not.toMatch(/after sex/i);
   });
 });
