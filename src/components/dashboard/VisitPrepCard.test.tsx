@@ -30,10 +30,26 @@ vi.mock('@/integrations/db/client', () => ({
 }));
 
 import VisitPrepCard from './VisitPrepCard';
+import { appendVisitQuestions, parseAppendRequest } from '../../../api/_lib/visit-questions-append';
+import { memoryVisitQuestionsStore } from '../../../api/_lib/visit-questions-memory-store';
 
+// Adding her own question and the first save go to POST
+// /api/me/visit-questions, served by the real server merge on an
+// in-memory copy of `rows` (made at the first save).
+let server: ReturnType<typeof memoryVisitQuestionsStore> | null = null;
 function mockAppointments(appointments: unknown[]) {
-  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ appointments }) }) as unknown as typeof fetch;
+  server = null;
+  global.fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+    if (url === '/api/me/visit-questions') {
+      server ??= memoryVisitQuestionsStore(Object.fromEntries(rows.map(r => [r.appointment_id, r.questions])), 'u1');
+      const req = parseAppendRequest(JSON.parse(String(init?.body)));
+      const r = req ? await appendVisitQuestions(server.store, 'u1', req) : { ok: false };
+      return { ok: r.ok, json: async () => r };
+    }
+    return { ok: true, json: async () => ({ appointments }) };
+  }) as unknown as typeof fetch;
 }
+const posted = () => vi.mocked(global.fetch).mock.calls.filter(c => c[0] === '/api/me/visit-questions');
 
 const lastSaved = () => {
   const row = upsert.mock.calls.at(-1)?.[0] as { appointment_id: string; questions: string };
@@ -50,8 +66,9 @@ describe('VisitPrepCard: questions to bring', () => {
     expect(screen.getByText(/saved to your account, ready for your next visit/)).toBeInTheDocument();
     fireEvent.change(box, { target: { value: 'Can I take ibuprofen for cramps?' } });
     fireEvent.click(screen.getByRole('button', { name: /Add/ }));
-    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1));
-    expect(lastSaved()).toEqual({ appointment_id: 'unscheduled', questions: [expect.objectContaining({ text: 'Can I take ibuprofen for cramps?', asked: false })] });
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    await waitFor(() => expect(server?.list('unscheduled')).toEqual([expect.objectContaining({ text: 'Can I take ibuprofen for cramps?', asked: false })]));
+    expect(upsert).not.toHaveBeenCalled();
     expect(await screen.findByText('Can I take ibuprofen for cramps?')).toBeInTheDocument();
   });
 
@@ -79,10 +96,24 @@ describe('VisitPrepCard: questions to bring', () => {
     expect(screen.getByText('Not asked last time')).toBeInTheDocument();
     expect(screen.queryByText('Do I need a smear test?')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Save for my visit/ }));
-    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1));
-    const saved = lastSaved();
-    expect(saved.appointment_id).toBe('next');
-    expect(saved.questions[0].text).toBe('Should I check vitamin D?');
+    await waitFor(() => expect(server?.list('next')).not.toBeNull());
+    expect(server?.list('next')?.[0].text).toBe('Should I check vitamin D?');
+  });
+
+  it("the first save to a visit moves her unscheduled questions, but not one another tab added meanwhile", async () => {
+    const day = 86_400_000;
+    mockAppointments([{ id: 'next', scheduled_at: new Date(Date.now() + 5 * day).toISOString(), status: 'scheduled', doctor_name: 'Dr. B' }]);
+    rows = [{ appointment_id: 'unscheduled', questions: [{ id: 'own:1', text: 'Is my iron ok?', asked: false }] }];
+    render(<VisitPrepCard mode="menstrual-cycle" />);
+    expect(await screen.findByText('Is my iron ok?')).toBeInTheDocument();
+    // Another tab adds to the unscheduled list after this card loaded.
+    server = memoryVisitQuestionsStore(Object.fromEntries(rows.map(r => [r.appointment_id, r.questions])), 'u1');
+    await appendVisitQuestions(server.store, 'u1', { appointmentId: 'unscheduled', items: [{ id: 'own:2', text: 'From my phone' }] });
+    fireEvent.click(screen.getByRole('button', { name: /Save for my visit/ }));
+    await waitFor(() => expect(server?.list('next')).not.toBeNull());
+    expect(server?.list('next')?.[0].text).toBe('Is my iron ok?');
+    expect(server?.list('unscheduled')?.map(q => q.text)).toEqual(['From my phone']);
+    expect(upsert).not.toHaveBeenCalled();
   });
 });
 

@@ -36,7 +36,7 @@ const SCAN_DAYS = 240;
 type SaveState =
   | { kind: 'idle' }
   | { kind: 'saving' }
-  | { kind: 'done'; added: number; visit: string | null }
+  | { kind: 'done'; added: number; visit: string | null; full?: number }
   | { kind: 'error'; message: string };
 
 export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
@@ -100,7 +100,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
     if (!user) return;
     setSave({ kind: 'saving' });
     const r = await addQuestionsToNextVisit(user.id, questions);
-    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit } : { kind: 'error', message: r.message });
+    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit, full: r.full } : { kind: 'error', message: r.message });
   };
 
   const { periods, otherPainDays, raise } = summary;
@@ -258,7 +258,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
       <div aria-live="polite">
         {save.kind === 'done' && (
           <p className="text-xs text-muted-foreground mt-2">
-            {addedLine(save.added, save.visit)}
+            {addedLine(save.added, save.visit, save.full)}
           </p>
         )}
         {save.kind === 'error' && <p className="text-xs text-destructive mt-2">{save.message}</p>}

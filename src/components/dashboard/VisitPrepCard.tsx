@@ -19,7 +19,8 @@ import type { LifeStage } from './DashboardHeader';
 import { getFriendlyName } from '@/lib/medical-utils';
 import { currentFlagged, flagRank } from '@/lib/labFlags';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
-import { UNSCHEDULED_VISIT_ID, addQuestion, fromSuggestions, parseQuestions, removeQuestion, toggleAsked, unaskedFromEarlierVisits, visitDaysAway, type VisitQuestion } from '@/lib/visitQuestions';
+import { appendToVisitList, LIST_FULL } from '@/lib/addVisitQuestions';
+import { MAX_QUESTIONS, UNSCHEDULED_VISIT_ID, addQuestion, fromSuggestions, parseQuestions, removeQuestion, toggleAsked, unaskedFromEarlierVisits, visitDaysAway, type VisitQuestion } from '@/lib/visitQuestions';
 
 // Generates a personalised "questions to bring to your doctor"
 // checklist from the user's recent data + mode. Patients
@@ -303,6 +304,24 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
     const prev = saved;
     setSaved(next);
     setSaving(true);
+    if (prev === null) {
+      // First save: created on the server together with taking her
+      // unscheduled questions off that list (only those, so one added from
+      // another tab meanwhile stays). If another tab saved this visit's list
+      // first, this one is merged into it instead of overwriting it.
+      const moveIds = unscheduled.map(q => q.id);
+      const r = await appendToVisitList({ appointmentId: String(upcomingApt.id), items: next, seed: next, saveSeed: true, moveIds, sameId: 'skip' });
+      setSaving(false);
+      if (!r) {
+        setSaved(prev);
+        toast({ variant: 'destructive', title: 'Could not save', description: 'Check your connection and try again.' });
+        return;
+      }
+      setSaved(r.list);
+      if (r.created && moveIds.length > 0) setUnscheduled(u => u.filter(q => !moveIds.includes(q.id)));
+      if (r.full > 0) toast({ title: 'Your list is full', description: LIST_FULL });
+      return;
+    }
     const { error } = await db.from('visit_questions').upsert(
       { user_id: user.id, appointment_id: String(upcomingApt.id), questions: JSON.stringify(next), updated_at: new Date().toISOString() },
       { onConflict: 'user_id,appointment_id' },
@@ -311,14 +330,24 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
     if (error) {
       setSaved(prev);
       toast({ variant: 'destructive', title: 'Could not save', description: 'Check your connection and try again.' });
+    }
+  };
+
+  // Her own new question on a list that is already saved (the visit's or
+  // the unscheduled one): appended on the server to the list as stored, so
+  // a save from another tab or device at the same moment is kept too.
+  const appendOwn = async (appointmentId: string, q: VisitQuestion, optimistic: () => void, rollback: () => void, done: (list: VisitQuestion[]) => void) => {
+    optimistic();
+    setSaving(true);
+    const r = await appendToVisitList({ appointmentId, items: [q] });
+    setSaving(false);
+    if (!r) {
+      rollback();
+      toast({ variant: 'destructive', title: 'Could not save', description: 'Check your connection and try again.' });
       return;
     }
-    // First save to this visit carried the unscheduled questions over: clear that list.
-    if (prev === null && unscheduled.length > 0) {
-      const { error: delErr } = await db.from('visit_questions').delete()
-        .eq('user_id', user.id).eq('appointment_id', UNSCHEDULED_VISIT_ID);
-      if (!delErr) setUnscheduled([]);
-    }
+    done(r.list);
+    if (r.full > 0) toast({ title: 'Your list is full', description: LIST_FULL });
   };
 
   // No visit booked: her own questions go to the "unscheduled" list,
@@ -357,23 +386,33 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
   const earlierIds = new Set(earlier.map(q => q.id));
 
   const addOwn = () => {
+    if (!user) return;
     if (!upcomingApt && visitsFailed) {
       toast({ variant: 'destructive', title: 'Could not save', description: 'Check your connection and try again.' });
       return;
     }
     if (!upcomingApt) {
       // Duplicate check against everything on the card, then saved to her own list.
-      if (addQuestion(list, draft) === list) return;
+      if (addQuestion(list, draft) === list) return fullNotice(list);
       const next = addQuestion(unscheduled, draft);
-      if (next === unscheduled) return;
+      if (next === unscheduled) return fullNotice(unscheduled);
+      const prev = unscheduled;
       setDraft('');
-      void storeUnscheduled(next);
+      void appendOwn(UNSCHEDULED_VISIT_ID, next[next.length - 1],
+        () => setUnscheduled(next), () => setUnscheduled(prev), l => setUnscheduled(l.filter(q => !q.asked)));
       return;
     }
     const next = addQuestion(list, draft);
-    if (next === list) return;
+    if (next === list) return fullNotice(list);
     setDraft('');
-    void store(next);
+    if (!isSaved) { void store(next); return; }
+    const prev = saved;
+    void appendOwn(String(upcomingApt.id), next[next.length - 1],
+      () => setSaved(next), () => setSaved(prev), l => setSaved(l));
+  };
+  // Nothing added because the list has no room: say so (a duplicate stays silent).
+  const fullNotice = (l: VisitQuestion[]) => {
+    if (draft.trim() && l.length >= MAX_QUESTIONS) toast({ title: 'Your list is full', description: LIST_FULL });
   };
 
   if (!loaded) return null;

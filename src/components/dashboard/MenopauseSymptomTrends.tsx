@@ -17,8 +17,8 @@ import {
   type MetricTrend,
   type SignalInput,
 } from '@/lib/menopauseInsights';
-import { mergeIntoVisitList, suggestHrtQuestions } from '@/lib/hrtQuestions';
-import { addQuestionsToNextVisit } from '@/lib/addVisitQuestions';
+import { suggestHrtQuestions } from '@/lib/hrtQuestions';
+import { addQuestionsToNextVisit, addedLine } from '@/lib/addVisitQuestions';
 import { daysBetween } from '@/lib/visitSummary';
 
 // Menopause / post-menopause: "Your symptoms over time" (hot flushes, night
@@ -34,7 +34,7 @@ interface Props {
 type SaveState =
   | { kind: 'idle' }
   | { kind: 'saving' }
-  | { kind: 'done'; added: number; visit: string | null }
+  | { kind: 'done'; added: number; visit: string | null; full?: number }
   | { kind: 'error'; message: string };
 
 function valueText(m: MetricTrend, v: number): string {
@@ -124,8 +124,8 @@ export default function MenopauseSymptomTrends({ mode }: Props) {
     setSave({ kind: 'saving' });
     // One shared path (lib/addVisitQuestions): the visit the Visits card
     // shows, her doctor there sees it; a failed read saves nothing.
-    const r = await addQuestionsToNextVisit(user.id, questions, mergeIntoVisitList);
-    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit } : { kind: 'error', message: r.message });
+    const r = await addQuestionsToNextVisit(user.id, questions, { sameId: 'skip' });
+    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit, full: r.full } : { kind: 'error', message: r.message });
   };
 
   const copy = async () => {
@@ -207,9 +207,7 @@ export default function MenopauseSymptomTrends({ mode }: Props) {
         {save.kind === 'done' ? (
           <p className="text-[11px] text-primary mb-2 inline-flex items-start gap-1.5">
             <Check className="h-3.5 w-3.5 mt-px flex-shrink-0" aria-hidden="true" />
-            {save.added === 0
-              ? 'These questions are already in your Questions to bring.'
-              : `Added ${save.added} ${save.added === 1 ? 'question' : 'questions'} to Questions to bring${save.visit ? ` for your visit on ${save.visit}` : ''}.`}
+            {addedLine(save.added, save.visit, save.full)}
           </p>
         ) : save.kind === 'error' ? (
           <p className="text-[11px] text-destructive mb-2">{save.message}</p>

@@ -27,6 +27,21 @@ function query(table: string) {
 vi.mock('@/integrations/db/client', () => ({ db: { from: (t: string) => query(t) } }));
 
 import PeriodPainCard from './PeriodPainCard';
+import { appendVisitQuestions, parseAppendRequest } from '../../../api/_lib/visit-questions-append';
+import { memoryVisitQuestionsStore } from '../../../api/_lib/visit-questions-memory-store';
+
+// No visit booked; the save (POST /api/me/visit-questions) runs the real
+// server merge on an empty store and is recorded as the row it wrote.
+async function api(url: string, init?: { body?: string }) {
+  if (url === '/api/me/visit-questions') {
+    const req = parseAppendRequest(JSON.parse(String(init?.body)));
+    const m = memoryVisitQuestionsStore();
+    const r = req ? await appendVisitQuestions(m.store, 'u1', req) : { ok: false as const };
+    if (r.ok && r.changed) upserts.push({ appointment_id: req!.appointmentId, questions: JSON.stringify(r.list) });
+    return { ok: r.ok, json: async () => r };
+  }
+  return { ok: true, json: async () => ({ appointments: [] }) };
+}
 
 describe('PeriodPainCard', () => {
   beforeEach(() => {
@@ -34,7 +49,7 @@ describe('PeriodPainCard', () => {
     periods = [];
     savedQuestions = null;
     upserts.length = 0;
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ appointments: [] }) })));
+    vi.stubGlobal('fetch', vi.fn(api));
   });
 
   it('hides until a pain score is logged', async () => {

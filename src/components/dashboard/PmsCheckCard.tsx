@@ -52,7 +52,7 @@ function readHistory(uid: string): CheckRecord[] {
   }
 }
 
-type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'done'; added: number; visit: string | null } | { kind: 'error'; message: string };
+type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'done'; added: number; visit: string | null; full?: number } | { kind: 'error'; message: string };
 
 export default function PmsCheckCard({ mode }: { mode: LifeStage }) {
   const { user } = useAuth();
@@ -112,7 +112,7 @@ export default function PmsCheckCard({ mode }: { mode: LifeStage }) {
   const addToVisit = async () => {
     setSave({ kind: 'saving' });
     const r = await addQuestionsToNextVisit(uid, questions);
-    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit } : { kind: 'error', message: r.message });
+    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit, full: r.full } : { kind: 'error', message: r.message });
   };
 
   const answered = Object.values(answers).filter(v => v !== undefined).length;
@@ -206,7 +206,7 @@ export default function PmsCheckCard({ mode }: { mode: LifeStage }) {
         </div>
       )}
       <div aria-live="polite">
-        {save.kind === 'done' && <p className="text-xs text-muted-foreground mt-2">{addedLine(save.added, save.visit)}</p>}
+        {save.kind === 'done' && <p className="text-xs text-muted-foreground mt-2">{addedLine(save.added, save.visit, save.full)}</p>}
         {save.kind === 'error' && <p className="text-xs text-destructive mt-2">{save.message}</p>}
       </div>
 
