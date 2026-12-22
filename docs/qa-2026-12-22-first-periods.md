@@ -369,3 +369,8 @@ The fixes below were made on the same branch. New tests: `firstPeriodsQa1222.tes
   - The period pain card no longer shows or counts "after sex" days on this stage, also not days logged on another stage before a switch.
   - The "worth getting checked" nudge now rests only on repeated bleeding between periods.
 - **Skipped, as the reviewer asked:** item c, the health-insurance bill line (unverified). The 147 line "The call does not show on the phone bill" stays; 147.ch says "erscheint nicht auf der Telefonrechnung".
+
+## Medical review of d2b25f96: PASS, plus one optional safer change (taken)
+
+- **R9. Sudden very strong pain, or pain with fever, cannot wait.** It moved from "Get help the same day" to "Get help straight away (your doctor or a hospital emergency department)". A twisted ovary or appendicitis cannot wait. That level now holds the toxic shock flu-like signs and this pain line (`FIRST_PERIODS_NOW`). Test: `firstPeriodsQa1222.test.tsx` #17.
+- **Housekeeping.** In `FindDoctor.tsx` the keyword import now sits below the `BookingDialog` line, so the "Loaded on first use" comment is directly above the line it describes.

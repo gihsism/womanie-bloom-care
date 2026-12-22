@@ -22,15 +22,18 @@ export const FIRST_PERIODS_144: string[] = [
   'you use a tampon or cup and feel confused, have slurred speech or are not making sense, find it hard to breathe, have a rash that does not fade when you press a glass on it, or your skin, lips or tongue look pale, blue, grey or blotchy. Take the tampon or cup out',
 ];
 
-/** Tampon or cup with flu-like signs: get help straight away (NHS 111 level), not just "today". */
-export const FIRST_PERIODS_TSS_NOW =
-  'you use a tampon or cup and suddenly get a fever, feel hot or shivery, are sick (vomiting) or have diarrhoea, get a rash like sunburn, or feel dizzy. Take the tampon or cup out first and say you were using one: this can be toxic shock syndrome, a rare but serious infection';
+/** Get help straight away (your doctor or an emergency department), between 144 and same day:
+ * tampon or cup with flu-like signs (NHS 111 level), and sudden very strong pain or pain with
+ * fever, which can be a twisted ovary or appendicitis (medical review 2026-12-22). */
+export const FIRST_PERIODS_NOW: string[] = [
+  'you use a tampon or cup and suddenly get a fever, feel hot or shivery, are sick (vomiting) or have diarrhoea, get a rash like sunburn, or feel dizzy. Take the tampon or cup out first and say you were using one: this can be toxic shock syndrome, a rare but serious infection',
+  'pain is sudden and very strong, or comes with a fever',
+];
 
 /** Get help the same day: your doctor, or an emergency department if you cannot reach them. */
 export const FIRST_PERIODS_TODAY: string[] = [
   'you soak through a pad in an hour or less, every hour for 2 hours or more in a row',
   'period pain is very bad or worse than usual, and painkillers have not helped',
-  'pain is sudden and very strong, or comes with a fever',
 ];
 
 /** Make an appointment with your doctor (not an emergency). */

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import {
-  FIRST_PERIODS_144, FIRST_PERIODS_TSS_NOW, FIRST_PERIODS_TODAY, FIRST_PERIODS_SEE_DOCTOR,
+  FIRST_PERIODS_144, FIRST_PERIODS_NOW, FIRST_PERIODS_TODAY, FIRST_PERIODS_SEE_DOCTOR,
   TAMPON_TIPS, TALK_TO_SOMEONE, YOUNG_DATA_PRIVACY,
 } from '@/lib/firstPeriods';
 
@@ -225,7 +225,7 @@ export default function PreMenstrualDashboard() {
               Get help straight away (your doctor or a hospital emergency department) if:
             </p>
             <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
-              <li>{FIRST_PERIODS_TSS_NOW}.</li>
+              {FIRST_PERIODS_NOW.map(t => <li key={t}>{t}.</li>)}
             </ul>
           </div>
           <div>

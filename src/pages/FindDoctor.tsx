@@ -16,8 +16,8 @@ import { ArrowLeft, Search, Star, Clock, Video, Calendar as CalendarIcon, CheckC
 import ShareWithDoctor from '@/components/dashboard/ShareWithDoctor';
 import { doctorDisplayName } from '@/lib/doctorName';
 // Loaded on first use: it carries the date picker, which the page itself never needs.
-import { PRE_MENSTRUAL_DOCTOR_KEYWORDS, matchesStageKeywords } from '@/lib/doctorStageKeywords';
 const BookingDialog = lazy(() => import('@/components/booking/BookingDialog'));
+import { PRE_MENSTRUAL_DOCTOR_KEYWORDS, matchesStageKeywords } from '@/lib/doctorStageKeywords';
 import { formatPrice } from '@/lib/booking';
 
 interface Doctor {

@@ -230,3 +230,16 @@ describe('#13 review: no "bleeding after sex" count before a first period', () =
     expect(container.textContent ?? '').not.toMatch(/after sex/i);
   });
 });
+
+describe('#17 review of d2b25f96: sudden strong pain or pain with fever cannot wait', () => {
+  it('is in "Get help straight away", before the same-day list', () => {
+    renderDash();
+    const t = screen.getByTestId('first-periods-help').textContent!;
+    const now = t.indexOf('Get help straight away');
+    const pain = t.indexOf('pain is sudden and very strong, or comes with a fever');
+    const same = t.indexOf('Get help the same day');
+    expect(now).toBeGreaterThanOrEqual(0);
+    expect(now).toBeLessThan(pain);
+    expect(pain).toBeLessThan(same);
+  });
+});
