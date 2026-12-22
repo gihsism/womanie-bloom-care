@@ -1,4 +1,3 @@
-import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
@@ -8,8 +7,8 @@ import { LoadFailed } from '@/components/LoadFailed';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useUserHealthContext } from '@/hooks/useUserHealthContext';
-import { emitHealthDataChange, onHealthDataChange } from '@/lib/data-events';
-import { format, parseISO, subDays } from 'date-fns';
+import { onHealthDataChange } from '@/lib/data-events';
+import { format, subDays } from 'date-fns';
 import { TrendingUp, ClipboardCheck, Check, Printer, Info } from 'lucide-react';
 import {
   computeMenopauseInsight,
@@ -18,8 +17,8 @@ import {
   type MetricTrend,
   type SignalInput,
 } from '@/lib/menopauseInsights';
-import { mergeIntoVisitList, suggestHrtQuestions, UNSCHEDULED_VISIT_ID } from '@/lib/hrtQuestions';
-import { parseQuestions } from '@/lib/visitQuestions';
+import { mergeIntoVisitList, suggestHrtQuestions } from '@/lib/hrtQuestions';
+import { addQuestionsToNextVisit } from '@/lib/addVisitQuestions';
 import { daysBetween } from '@/lib/visitSummary';
 
 // Menopause / post-menopause: "Your symptoms over time" (hot flushes, night
@@ -123,40 +122,10 @@ export default function MenopauseSymptomTrends({ mode }: Props) {
   const addToVisit = async () => {
     if (!user) return;
     setSave({ kind: 'saving' });
-    const resp = await fetch('/api/me/appointments?upcoming=true')
-      .then(r => (r.ok ? r.json() : { appointments: [] }))
-      .catch(() => ({ appointments: [] }));
-    const apts = Array.isArray(resp?.appointments) ? resp.appointments : [];
-    const next = apts.find((a: { scheduled_at: string }) => Date.parse(a.scheduled_at) > Date.now()) as
-      | { id: string | number; scheduled_at: string }
-      | undefined;
-    // With a booked visit the list goes to that visit (her doctor there sees
-    // it); without one it waits in an unscheduled list for the print summary.
-    const appointmentId = next ? String(next.id) : UNSCHEDULED_VISIT_ID;
-    const { data, error } = await db.from('visit_questions')
-      .select('questions')
-      .eq('user_id', user.id)
-      .eq('appointment_id', appointmentId)
-      .maybeSingle();
-    if (error) {
-      setSave({ kind: 'error', message: 'Saving questions is not available yet. You can copy them for now.' });
-      return;
-    }
-    const existing = parseQuestions((data as { questions?: unknown } | null)?.questions);
-    const { list, added } = mergeIntoVisitList(existing, questions);
-    const visit = next ? format(parseISO(next.scheduled_at), WEEKDAY_DAY_MONTH_FMT) : null;
-    if (added > 0) {
-      const { error: upErr } = await db.from('visit_questions').upsert(
-        { user_id: user.id, appointment_id: appointmentId, questions: JSON.stringify(list), updated_at: new Date().toISOString() },
-        { onConflict: 'user_id,appointment_id' },
-      );
-      if (upErr) {
-        setSave({ kind: 'error', message: 'Could not save. Check your connection and try again.' });
-        return;
-      }
-      emitHealthDataChange();
-    }
-    setSave({ kind: 'done', added, visit });
+    // One shared path (lib/addVisitQuestions): the visit the Visits card
+    // shows, her doctor there sees it; a failed read saves nothing.
+    const r = await addQuestionsToNextVisit(user.id, questions, mergeIntoVisitList);
+    setSave(r.ok ? { kind: 'done', added: r.added, visit: r.visit } : { kind: 'error', message: r.message });
   };
 
   const copy = async () => {

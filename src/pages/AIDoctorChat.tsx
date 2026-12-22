@@ -1,4 +1,3 @@
-import { formatWeekdayDayMonth } from '@/lib/dateFormat';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { deleteChatConfirm, deleteAllChatsConfirm } from '@/lib/confirmCopy';
 import { useState, useRef, useEffect } from 'react';
@@ -54,9 +53,9 @@ import type { RecordRef } from '@/lib/recordCitations';
 import { parseChatMeta, type ChatMeta } from '@/lib/chatMeta';
 import { flushPendingFeedback, newAnswerKey, readFeedback, saveFeedback, type FeedbackReason } from '@/lib/chatFeedback';
 import { AnswerFeedback, FollowUpChips, RecordChips } from '@/components/chat/AnswerExtras';
-import { addToVisitList, chatToMarkdown, questionFromAnswer } from '@/lib/chatExport';
-import { UNSCHEDULED_VISIT_ID } from '@/lib/visitQuestions';
-import { emitHealthDataChange } from '@/lib/data-events';
+import { chatToMarkdown, questionFromAnswer } from '@/lib/chatExport';
+import { addQuestion } from '@/lib/visitQuestions';
+import { addQuestionsToNextVisit } from '@/lib/addVisitQuestions';
 import { currentFlagged, latestPerTest } from '@/lib/labFlags';
 import { chatErrorText, type ChatErrorKind, type ChatErrorState } from '@/lib/chatErrors';
 import { citedSources, linkCitations, splitSourcesFooter, stripSourcesFooter, stripUnknownCitations, type ChatSource } from '@/lib/research-sources';
@@ -901,35 +900,16 @@ export default function AIDoctorChat() {
     if (!text) return;
     setAskedIdx(a => ({ ...a, [idx]: 'saving' }));
     try {
-      const resp = await fetch('/api/me/appointments?upcoming=true')
-        .then(r => (r.ok ? r.json() : { appointments: [] }))
-        .catch(() => ({ appointments: [] }));
-      const apts = Array.isArray(resp?.appointments) ? resp.appointments : [];
-      const next = apts.find((a: { scheduled_at: string }) => Date.parse(a.scheduled_at) > Date.now()) as
-        | { id: string | number; scheduled_at: string }
-        | undefined;
-      const appointmentId = next ? String(next.id) : UNSCHEDULED_VISIT_ID;
-      const ids = next ? [appointmentId, UNSCHEDULED_VISIT_ID] : [UNSCHEDULED_VISIT_ID];
-      const { data, error } = await db.from('visit_questions').select('appointment_id, questions')
-        .eq('user_id', user.id).in('appointment_id', ids);
-      if (error) throw error;
-      const rows = (Array.isArray(data) ? data : []) as Array<{ appointment_id: string; questions: unknown }>;
-      const visitRow = rows.find(r => r.appointment_id === appointmentId) ?? null;
-      const unschedRow = next ? rows.find(r => r.appointment_id === UNSCHEDULED_VISIT_ID) ?? null : null;
-      const { list, added, carried } = addToVisitList(visitRow ? visitRow.questions : null, unschedRow?.questions ?? null, text);
-      const where = next
-        ? `your visit on ${formatWeekdayDayMonth(next.scheduled_at)}`
-        : 'your next visit';
-      if (added) {
-        const { error: upErr } = await db.from('visit_questions').upsert(
-          { user_id: user.id, appointment_id: appointmentId, questions: JSON.stringify(list), updated_at: new Date().toISOString() },
-          { onConflict: 'user_id,appointment_id' },
-        );
-        if (upErr) throw upErr;
-        // Her earlier unscheduled questions now live on this visit.
-        if (carried) await db.from('visit_questions').delete().eq('user_id', user.id).eq('appointment_id', UNSCHEDULED_VISIT_ID);
-        emitHealthDataChange();
-      }
+      // One shared path (lib/addVisitQuestions): the visit the Visits card
+      // shows (her doctor there sees it), her earlier questions carried
+      // over, and nothing saved when her visits could not be read.
+      const r = await addQuestionsToNextVisit(user.id, [text], (existing, [t]) => {
+        const list = addQuestion(existing, t);
+        return { list, added: list === existing ? 0 : 1 };
+      });
+      if (!r.ok) throw new Error(r.message);
+      const added = r.added > 0;
+      const where = r.visit ? `your visit on ${r.visit}` : 'your next visit';
       setAskedIdx(a => ({ ...a, [idx]: 'saved' }));
       toast({
         title: added ? 'Added to Questions to bring' : 'Already on your list',

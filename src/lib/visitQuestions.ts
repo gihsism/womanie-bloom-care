@@ -138,16 +138,35 @@ export function questionsToBringCount(
   if (saved) return parseQuestions(saved.questions).filter(q => !q.asked).length;
   const next = nextVisitAhead(visits, now);
   if (!next || String(next.id) !== id) return 0;
+  return carriedOwnQuestions(rows, visits, id, now, checked).filter(q => !q.asked).length;
+}
+
+/**
+ * Her own questions the Visits card shows for her next visit while it has
+ * no saved list yet: the ones she wrote before booking ("unscheduled")
+ * first, then those not asked at an earlier visit (`earlier:<id>`), no
+ * duplicates, at most MAX_QUESTIONS, ticked from the card's device ticks
+ * (`checked`). When something saves the first list for that visit, these
+ * go in first, as the card's own first save does, so nothing she had on
+ * the card disappears behind the new list and her doctor sees them too.
+ */
+export function carriedOwnQuestions(
+  rows: ReadonlyArray<{ appointment_id: string; questions: unknown }>,
+  visits: ReadonlyArray<{ id: string | number; scheduled_at: string; status?: string | null; duration?: number | null }>,
+  nextVisitId: string,
+  now: number = Date.now(),
+  checked: Readonly<Record<string, boolean>> = {},
+): VisitQuestion[] {
   const unscheduled = parseQuestions(rows.find(r => String(r.appointment_id) === UNSCHEDULED_VISIT_ID)?.questions)
     .filter(q => !q.asked);
   // The card's order and de-duplication: her own first, then the carried ones, first id kept.
   const seen = new Set<string>();
   const own: VisitQuestion[] = [];
-  for (const q of [...unscheduled, ...unaskedFromEarlierVisits(rows, visits, id, now)]) {
+  for (const q of [...unscheduled, ...unaskedFromEarlierVisits(rows, visits, nextVisitId, now)]) {
     const key = q.text.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
     own.push(q);
   }
-  return own.slice(0, MAX_QUESTIONS).filter(q => !checked[q.id]).length;
+  return own.slice(0, MAX_QUESTIONS).map(q => ({ ...q, asked: !!checked[q.id] }));
 }

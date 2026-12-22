@@ -54,7 +54,7 @@ table; please check them against the figure.
 - STRAW+10 -2 is "persistent ≥7-day difference in length of consecutive cycles" (recurring within 10 cycles); the app uses SD ≥ 7 over all logged gaps, and gaps from any year count for -1 / -2. Closer: consecutive differences, last 10 cycles. A staging redesign, left for the medical reviewer.
 - (Done in the review round: contraception and age now change the 12-month texts; the coil is split from HRT.)
 - Protein "~1.0-1.2 g/kg/day" (nutrition card) has no source on the card; it is the PROT-AGE figure for 65+ (the IVF card had its g/kg target removed for the same reason).
-- `addQuestionsToNextVisit` / the trends card: a failed appointments fetch silently saves the questions to the unscheduled list (nothing lost; shared by the period, PMS and postpartum cards, so not changed here).
+- (Done 2026-12-22, branch feat-1222: one shared save path for every "add to Questions to bring" button and Ask AI; a failed visits read saves nothing and says so; the visit is the Visits card's next visit; a first list carries her own questions over.) `addQuestionsToNextVisit` / the trends card: a failed appointments fetch silently saves the questions to the unscheduled list (nothing lost; shared by the period, PMS and postpartum cards, so not changed here).
 - HRT evidence notes cite 2015 / 2017 guidelines (already noted in the 12-10 audit: Menopause Society 2022 HT statement at the next library round).
 
 ## Review round (medical review 2026-12-21)
