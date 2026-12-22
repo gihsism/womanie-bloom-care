@@ -3,6 +3,7 @@ import {
   ACCOUNT_ITEMS,
   accountKeyFor,
   backupKeyFor,
+  baseKeyFor,
   syncAccountItems,
   toAccountValue,
   toLocalString,
@@ -142,7 +143,10 @@ describe('syncAccountItems: copy-up', () => {
     const acct = fakeAccount({ hospital_bag: ['a'] });
     const r = await syncAccountItems(UID, [BAG], store, acct.backend);
     expect(r).toMatchObject({ copiedUp: [], refreshed: [], pushed: [] });
-    expect(store.data.size).toBe(1);
+    // Only the merge base is noted (what the account holds); the data is untouched.
+    expect(store.data.size).toBe(2);
+    expect(store.getItem(BAG_LOCAL)).toBe('["a"]');
+    expect(store.getItem(baseKeyFor(BAG_LOCAL))).toBe('["a"]');
   });
 
   it('changes nothing anywhere when the account cannot be read', async () => {
@@ -212,6 +216,80 @@ describe('syncAccountItems: copy-up', () => {
     const r = await syncAccountItems(UID, [BAG], store, acct.backend);
     expect(r.pushed).toEqual([BAG_LOCAL]);
     expect(acct.rows.get('hospital_bag')).toEqual(['edited-offline']);
+    expect(store.getItem(`${BAG_LOCAL}__unsynced`)).toBe('');
+  });
+});
+
+// QA 2026-12-22 lost updates: saves are merges against what the device last
+// saw in the account (`__account_base`), done by POST /api/me/app-data.
+describe('merge base', () => {
+  it('remembers what the account held after a sync, for the next save', async () => {
+    const store = memoryStore({ [BAG_LOCAL]: '["a"]' });
+    const acct = fakeAccount({ hospital_bag: ['a', 'b'] });
+    await syncAccountItems(UID, [BAG], store, acct.backend);
+    expect(store.getItem(baseKeyFor(BAG_LOCAL))).toBe('["a","b"]');
+    expect(store.getItem(BAG_LOCAL)).toBe('["a","b"]');
+  });
+
+  it('a copy-up becomes the base', async () => {
+    const store = memoryStore({ [BAG_LOCAL]: '["a"]' });
+    await syncAccountItems(UID, [BAG], store, fakeAccount().backend);
+    expect(store.getItem(baseKeyFor(BAG_LOCAL))).toBe('["a"]');
+  });
+
+  it('an unsynced edit is sent with its base, and the merged value becomes the local copy', async () => {
+    const store = memoryStore({
+      [BAG_LOCAL]: '["a","mine"]', [`${BAG_LOCAL}__unsynced`]: '1', [baseKeyFor(BAG_LOCAL)]: '["a"]',
+    });
+    const sent: Array<{ value: unknown; base: unknown }> = [];
+    const acct = fakeAccount({ hospital_bag: ['a', 'theirs'] });
+    acct.backend.save = async (_key, value, base) => {
+      sent.push({ value, base });
+      return { value: ['a', 'theirs', 'mine'] }; // what the server merge returns
+    };
+    const r = await syncAccountItems(UID, [BAG], store, acct.backend);
+    expect(sent).toEqual([{ value: ['a', 'mine'], base: ['a'] }]);
+    expect(r.pushed).toEqual([BAG_LOCAL]);
+    expect(r.refreshed).toEqual([BAG_LOCAL]);
+    expect(store.getItem(BAG_LOCAL)).toBe('["a","theirs","mine"]');
+    expect(store.getItem(baseKeyFor(BAG_LOCAL))).toBe('["a","theirs","mine"]');
+    expect(store.getItem(`${BAG_LOCAL}__unsynced`)).toBe('');
+  });
+
+  it('an unsynced edit with no known base is sent without one (the server only adds)', async () => {
+    const store = memoryStore({ [BAG_LOCAL]: '["mine"]', [`${BAG_LOCAL}__unsynced`]: '1' });
+    const acct = fakeAccount({ hospital_bag: ['theirs'] });
+    let base: unknown = 'not called';
+    acct.backend.save = async (_k, _v, b) => { base = b; return true; };
+    await syncAccountItems(UID, [BAG], store, acct.backend);
+    expect(base).toBeUndefined();
+  });
+});
+
+// Review F5: an edit made before this page load's sync worked (offline
+// start, or before the sync finished) is marked '2'.
+describe('edits made before a sync worked', () => {
+  it('on a device that synced before (has a base): sent as a merge on the next load', async () => {
+    const store = memoryStore({
+      [BAG_LOCAL]: '["a","offline"]', [`${BAG_LOCAL}__unsynced`]: '2', [baseKeyFor(BAG_LOCAL)]: '["a"]',
+    });
+    const acct = fakeAccount({ hospital_bag: ['a'] });
+    let sent: unknown;
+    acct.backend.save = async (_k, v, b) => { sent = { v, b }; return { value: v }; };
+    const r = await syncAccountItems(UID, [BAG], store, acct.backend);
+    expect(r.pushed).toEqual([BAG_LOCAL]);
+    expect(sent).toEqual({ v: ['a', 'offline'], b: ['a'] });
+    expect(store.getItem(`${BAG_LOCAL}__unsynced`)).toBe('');
+  });
+
+  it('on a device that never synced (a default written on a new phone): the account wins, as before', async () => {
+    const store = memoryStore({ [BAG_LOCAL]: '["default"]', [`${BAG_LOCAL}__unsynced`]: '2' });
+    const acct = fakeAccount({ hospital_bag: ['hers'] });
+    const r = await syncAccountItems(UID, [BAG], store, acct.backend);
+    expect(acct.calls.save).toEqual([]);
+    expect(r.refreshed).toEqual([BAG_LOCAL]);
+    expect(store.getItem(BAG_LOCAL)).toBe('["hers"]');
+    expect(store.getItem(backupKeyFor(BAG_LOCAL))).toBe('["default"]');
     expect(store.getItem(`${BAG_LOCAL}__unsynced`)).toBe('');
   });
 });

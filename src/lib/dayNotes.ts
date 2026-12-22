@@ -1,8 +1,10 @@
 import { db } from '@/integrations/db/client';
+import { saveDayLog } from '@/lib/dayLog';
 
 // One quick tick on a day's log (the contraceptive pill, an ovulation test,
 // a temperature) lives as a segment of daily_health_signals.notes, next to
-// everything else logged that day. Saving it is read -> change -> write.
+// everything else logged that day. Saving it is read -> change -> merge
+// (only the changed segment is applied on the server, see lib/dayLog.ts).
 //
 // The db client does not throw when the server says no: it returns
 // { error }. Before this helper, the pill and ovulation cards ignored that,
@@ -34,10 +36,12 @@ export async function updateDayNotes(
     .maybeSingle();
   if (readError) throw new DayNotesError('read', readError);
 
-  const notes = change(((existing as { notes?: string | null } | null)?.notes ?? null));
-  const { error: saveError } = await db
-    .from('daily_health_signals')
-    .upsert({ user_id: userId, signal_date: day, notes }, { onConflict: 'user_id,signal_date' });
-  if (saveError) throw new DayNotesError('save', saveError);
-  return notes;
+  const before = ((existing as { notes?: string | null } | null)?.notes ?? null);
+  const notes = change(before);
+  // Saved as a merge (lib/dayLog.ts): only this card's segment changes on
+  // the day as stored, so a log saved meanwhile (the daily log form,
+  // another device) between this read and this write is kept.
+  const saved = await saveDayLog(day, { notes: before }, { notes });
+  if (!saved.ok) throw new DayNotesError('save', new Error(saved.network ? 'network' : 'rejected'));
+  return saved.row.notes ?? null;
 }

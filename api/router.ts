@@ -39,10 +39,12 @@ import doctorsPatient from './_routes/doctors/patient.js';
 import doctorsPatientTrends from './_routes/doctors/patient-trends.js';
 import doctorsProfile from './_routes/doctors/profile.js';
 import doctorsSchedule from './_routes/doctors/schedule.js';
+import meAppData from './_routes/me/app-data.js';
 import meAppointments from './_routes/me/appointments.js';
 import meCalendarFeed from './_routes/me/calendar-feed.js';
 import meChartAccess from './_routes/me/chart-access.js';
 import meConsents from './_routes/me/consents.js';
+import meDayLog from './_routes/me/day-log.js';
 import meDeleteAccount from './_routes/me/delete-account.js';
 import meDoctorNotes from './_routes/me/doctor-notes.js';
 import meExport from './_routes/me/export.js';
@@ -112,10 +114,12 @@ export const ROUTES: Record<string, Handler> = {
   'doctors/patient-trends': doctorsPatientTrends,
   'doctors/profile': doctorsProfile,
   'doctors/schedule': doctorsSchedule,
+  'me/app-data': meAppData,
   'me/appointments': meAppointments,
   'me/calendar-feed': meCalendarFeed,
   'me/chart-access': meChartAccess,
   'me/consents': meConsents,
+  'me/day-log': meDayLog,
   'me/delete-account': meDeleteAccount,
   'me/doctor-notes': meDoctorNotes,
   'me/export': meExport,

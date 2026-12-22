@@ -5,9 +5,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useState, useEffect, useCallback, useId } from 'react';
+import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { isNetworkFailure, pendingRow, queueUpsert } from '@/lib/pendingUpserts';
+import { dropUpsert, isNetworkFailure, pendingEntry, queueUpsert, type PendingUpsert } from '@/lib/pendingUpserts';
+import { dayLogFields, saveDayLog, type DayLogFields } from '@/lib/dayLog';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { emitHealthDataChange } from '@/lib/data-events';
@@ -111,6 +112,80 @@ interface QuickLogData {
 
 const dailyLogKey = (day: string) => `daily_health_signals:${day}`;
 
+/** The form's fields from a saved day (the notes' encoded segments parsed back out). */
+function formFromRow(existing: { notes?: string | null; mood?: string[] | null; symptoms?: string[] | null; discharge?: string | null }): Partial<QuickLogData> {
+  // Parse the encoded segments out of `notes` so reopening the
+  // form mid-day repopulates BBT / LH / Pill / Medication / Hot
+  // flashes / Flow / Sleep. Without this, saving a second time
+  // (e.g. just to log mood) would clobber notes with whatever's
+  // in the form — silently dropping the rest of the day's
+  // structured logs.
+  const notes: string = existing.notes ?? '';
+  const flow = notes.match(/Flow:\s*(spotting|light|medium|heavy)/i)?.[1] ?? '';
+  const lhTest = notes.match(/LH test:\s*(not-tested|positive|negative|peak)/i)?.[1] ?? '';
+  const intercourse = notes.match(/Intercourse:\s*(no|yes-protected|yes-unprotected)/i)?.[1] ?? '';
+  const pillTaken = notes.match(/Pill:\s*(on-time|late|missed)/i)?.[1] ?? '';
+  const medication = notes.match(/Medication:\s*(all-on-time|late|missed)/i)?.[1] ?? '';
+  const hotFlashCount = notes.match(/Hot flashes:\s*(\d+)/i)?.[1] ?? '';
+  const bbt = notes.match(/BBT:\s*(\d+(?:\.\d+)?)/i)?.[1] ?? '';
+  const sleepHours = notes.match(/Sleep:\s*(\d+(?:\.\d+)?)\s*h/i)?.[1] ?? '';
+  const sleepQuality = notes.match(/Sleep quality:\s*([1-5])\/5/i)?.[1] ?? '';
+  const lochia = notes.match(/Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)/i)?.[1] ?? '';
+  const painEntry = parsePain(notes);
+  const bleedingEntry = parseBleeding(notes);
+  const afterSex = parseAfterSex(notes);
+  // What remains after stripping the encoded segments is the
+  // user's freeform note. Each segment is separated by `. ` per
+  // handleSave's join, so split on that, drop matches, rejoin.
+  // Split only on ". " (how handleSave joins parts) so decimals like
+  // "BBT: 36.6°C" or "Sleep: 7.5h" are not cut into stray fragments.
+  const freeform = notes
+    .split(/\.\s+|\.$/)
+    .map(s => s.trim())
+    .filter(s =>
+      s &&
+      !/^Flow:\s*(spotting|light|medium|heavy)$/i.test(s) &&
+      !/^LH test:\s*(not-tested|positive|negative|peak)$/i.test(s) &&
+      !/^Intercourse:\s*(no|yes-protected|yes-unprotected)$/i.test(s) &&
+      !/^Pill:\s*(on-time|late|missed)$/i.test(s) &&
+      !/^Medication:\s*(all-on-time|late|missed)$/i.test(s) &&
+      !/^Hot flashes:\s*\d+$/i.test(s) &&
+      !/^BBT:\s*\d+(?:\.\d+)?\s*°?\s*[CF]?$/i.test(s) &&
+      !/^Sleep:\s*\d+(?:\.\d+)?h$/i.test(s) &&
+      !/^Sleep quality:\s*[1-5]\/5$/i.test(s) &&
+      !/^Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)$/i.test(s) &&
+      !PAIN_SEGMENT.test(s) &&
+      !LIMITED_SEGMENT.test(s) &&
+      !SOAKED_SEGMENT.test(s) &&
+      !CLOTS_SEGMENT.test(s) &&
+      !AFTER_SEX_SEGMENT.test(s)
+    )
+    .join('. ');
+
+  return {
+    moods: existing.mood || [],
+    symptoms: existing.symptoms || [],
+    discharge: existing.discharge || 'none',
+    periodFlow: flow || 'none',
+    lhTest,
+    intercourse,
+    pillTaken,
+    medicationTaken: medication,
+    hotFlashCount,
+    basalTemp: bbt,
+    sleepHours,
+    sleepQuality,
+    lochia,
+    pain: painEntry.score === null ? '' : String(painEntry.score),
+    painLimited: painEntry.limited,
+    soaked: bleedingEntry.soaked,
+    clots: bleedingEntry.clots,
+    afterSex,
+    notes: freeform,
+  };
+}
+
+
 const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) => {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -121,6 +196,15 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
   });
   const [isLoading, setIsLoading] = useState(false);
   const [saved, setSaved] = useState(false);
+  // The day as this form loaded it (or last saved it): saves are merged
+  // against it on the server, so what another card or device saved to the
+  // day meanwhile is kept (QA 2026-12-22 lost updates).
+  const baseRef = useRef<{ day: string; fields: DayLogFields | null } | null>(null);
+  // The offline-queued log the form was filled from (or last queued). If
+  // PendingSync has sent it by the time she saves, the server holds it, so
+  // it is what her save is merged against: something she then removed
+  // must go, not come back.
+  const queuedRef = useRef<{ day: string; queuedAt: string; row: Record<string, unknown> } | null>(null);
   const flowLabelId = useId();
   const painLabelId = useId();
   // Screen readers: each set of choice buttons is a named group, and the
@@ -140,8 +224,9 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
       const today = format(new Date(), 'yyyy-MM-dd');
       // A log saved on this phone while offline and not sent yet is newer
       // than what the server has, so it is what the form shows.
-      let queued: Record<string, unknown> | null = null;
-      try { queued = pendingRow(localStorage, user.id, dailyLogKey(today)); } catch { queued = null; }
+      let queuedEntry: PendingUpsert | null = null;
+      try { queuedEntry = pendingEntry(localStorage, user.id, dailyLogKey(today)); } catch { queuedEntry = null; }
+      const queued = queuedEntry?.row ?? null;
       const { data: fromServer } = queued ? { data: null } : await db
         .from('daily_health_signals')
         .select('*')
@@ -150,78 +235,10 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         .maybeSingle();
       const existing = (queued ?? fromServer) as { notes?: string | null; mood?: string[] | null; symptoms?: string[] | null; discharge?: string | null } | null;
 
-      if (existing) {
-        // Parse the encoded segments out of `notes` so reopening the
-        // form mid-day repopulates BBT / LH / Pill / Medication / Hot
-        // flashes / Flow / Sleep. Without this, saving a second time
-        // (e.g. just to log mood) would clobber notes with whatever's
-        // in the form — silently dropping the rest of the day's
-        // structured logs.
-        const notes: string = existing.notes ?? '';
-        const flow = notes.match(/Flow:\s*(spotting|light|medium|heavy)/i)?.[1] ?? '';
-        const lhTest = notes.match(/LH test:\s*(not-tested|positive|negative|peak)/i)?.[1] ?? '';
-        const intercourse = notes.match(/Intercourse:\s*(no|yes-protected|yes-unprotected)/i)?.[1] ?? '';
-        const pillTaken = notes.match(/Pill:\s*(on-time|late|missed)/i)?.[1] ?? '';
-        const medication = notes.match(/Medication:\s*(all-on-time|late|missed)/i)?.[1] ?? '';
-        const hotFlashCount = notes.match(/Hot flashes:\s*(\d+)/i)?.[1] ?? '';
-        const bbt = notes.match(/BBT:\s*(\d+(?:\.\d+)?)/i)?.[1] ?? '';
-        const sleepHours = notes.match(/Sleep:\s*(\d+(?:\.\d+)?)\s*h/i)?.[1] ?? '';
-        const sleepQuality = notes.match(/Sleep quality:\s*([1-5])\/5/i)?.[1] ?? '';
-        const lochia = notes.match(/Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)/i)?.[1] ?? '';
-        const painEntry = parsePain(notes);
-        const bleedingEntry = parseBleeding(notes);
-        const afterSex = parseAfterSex(notes);
-        // What remains after stripping the encoded segments is the
-        // user's freeform note. Each segment is separated by `. ` per
-        // handleSave's join, so split on that, drop matches, rejoin.
-        // Split only on ". " (how handleSave joins parts) so decimals like
-        // "BBT: 36.6°C" or "Sleep: 7.5h" are not cut into stray fragments.
-        const freeform = notes
-          .split(/\.\s+|\.$/)
-          .map(s => s.trim())
-          .filter(s =>
-            s &&
-            !/^Flow:\s*(spotting|light|medium|heavy)$/i.test(s) &&
-            !/^LH test:\s*(not-tested|positive|negative|peak)$/i.test(s) &&
-            !/^Intercourse:\s*(no|yes-protected|yes-unprotected)$/i.test(s) &&
-            !/^Pill:\s*(on-time|late|missed)$/i.test(s) &&
-            !/^Medication:\s*(all-on-time|late|missed)$/i.test(s) &&
-            !/^Hot flashes:\s*\d+$/i.test(s) &&
-            !/^BBT:\s*\d+(?:\.\d+)?\s*°?\s*[CF]?$/i.test(s) &&
-            !/^Sleep:\s*\d+(?:\.\d+)?h$/i.test(s) &&
-            !/^Sleep quality:\s*[1-5]\/5$/i.test(s) &&
-            !/^Lochia:\s*(none|spotting|light-red|heavy-red|pink-brown|yellow-clear)$/i.test(s) &&
-            !PAIN_SEGMENT.test(s) &&
-            !LIMITED_SEGMENT.test(s) &&
-            !SOAKED_SEGMENT.test(s) &&
-            !CLOTS_SEGMENT.test(s) &&
-            !AFTER_SEX_SEGMENT.test(s)
-          )
-          .join('. ');
-
-        setData(prev => ({
-          ...prev,
-          moods: existing.mood || [],
-          symptoms: existing.symptoms || [],
-          discharge: existing.discharge || 'none',
-          periodFlow: flow || 'none',
-          lhTest,
-          intercourse,
-          pillTaken,
-          medicationTaken: medication,
-          hotFlashCount,
-          basalTemp: bbt,
-          sleepHours,
-          sleepQuality,
-          lochia,
-          pain: painEntry.score === null ? '' : String(painEntry.score),
-          painLimited: painEntry.limited,
-          soaked: bleedingEntry.soaked,
-          clots: bleedingEntry.clots,
-          afterSex,
-          notes: freeform,
-        }));
-      }
+      // What the form shows now is what a save is merged against (lib/dayLog.ts).
+      queuedRef.current = queuedEntry ? { day: today, queuedAt: queuedEntry.queuedAt, row: queuedEntry.row } : null;
+      baseRef.current = { day: today, fields: queuedEntry ? (queuedEntry.base as DayLogFields | null | undefined) ?? null : dayLogFields(fromServer as Record<string, unknown> | null) };
+      if (existing) setData(prev => ({ ...prev, ...formFromRow(existing) }));
     } catch (error) {
       console.error('Error loading today data:', error);
     }
@@ -315,21 +332,37 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
         symptoms: data.symptoms.length > 0 ? data.symptoms : null,
         notes: noteParts || null,
       };
-      const { error } = await db
-        .from('daily_health_signals')
-        .upsert(row, { onConflict: 'user_id,signal_date' });
+      let base = baseRef.current?.day === today ? baseRef.current.fields : null;
+      const q = queuedRef.current?.day === today ? queuedRef.current : null;
+      if (q) {
+        let still: PendingUpsert | null = null;
+        try { still = pendingEntry(localStorage, user.id, dailyLogKey(today)); } catch { still = null; }
+        if (!still || still.queuedAt !== q.queuedAt) base = dayLogFields(q.row); // sent meanwhile
+      }
+      const { user_id: _u, signal_date: _d, ...next } = row;
+      const result = await saveDayLog(today, base, next);
 
-      if (error && isNetworkFailure(error)) {
+      if (!result.ok && (result.network || isNetworkFailure(null))) {
         // No connection: keep it on the phone; PendingSync sends it when
-        // she is back online. Not an error for her, but she is told.
-        queueUpsert(localStorage, user.id, {
-          key: dailyLogKey(today), table: 'daily_health_signals', row, onConflict: 'user_id,signal_date',
+        // she is back online (merged against the same base). Not an error
+        // for her, but she is told.
+        const queue = queueUpsert(localStorage, user.id, {
+          key: dailyLogKey(today), table: 'daily_health_signals', row, onConflict: 'user_id,signal_date', base: base as Record<string, unknown> | null,
         });
+        const mine = queue.find(e => e.key === dailyLogKey(today));
+        queuedRef.current = mine ? { day: today, queuedAt: mine.queuedAt, row } : null;
         setSaved(true);
         toast({ title: 'Saved on this phone', description: "No connection right now. It will sync when you're back online." });
         return;
       }
-      if (error) throw error;
+      if (!result.ok) throw new Error('Failed to save');
+      // Saved: a log queued offline for today is in it now (it was the
+      // form's starting point), so it must not be sent again later.
+      try { dropUpsert(localStorage, user.id, dailyLogKey(today)); } catch { /* storage unavailable */ }
+      queuedRef.current = null;
+      baseRef.current = { day: today, fields: result.row };
+      // Show the day as saved, with anything merged in from elsewhere.
+      setData(prev => ({ ...prev, ...formFromRow(result.row) }));
       // A flow in the cycle stages starts a period today (lib/periodFromFlow):
       // Home's "Period late? Log it if it started" opens this log.
       const periodStarted = await logPeriodStartFromFlow(user.id, today);

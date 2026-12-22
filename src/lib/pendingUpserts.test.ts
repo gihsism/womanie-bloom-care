@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  flushUpserts, isNetworkFailure, MAX_REJECTIONS, pendingRow, queueUpsert, readUpserts, upsertQueueKey,
+  dropUpsert, flushUpserts, isNetworkFailure, MAX_REJECTIONS, pendingEntry, pendingRow, queueUpsert, readUpserts, upsertQueueKey,
   type PendingUpsert,
 } from './pendingUpserts';
 
@@ -81,5 +81,57 @@ describe('offline upsert queue', () => {
     expect(isNetworkFailure(new TypeError('Failed to fetch'), true)).toBe(true);
     expect(isNetworkFailure({ error: 'Invalid request.' }, false)).toBe(true);
     expect(isNetworkFailure({ error: 'Invalid request.' }, true)).toBe(false);
+  });
+});
+
+describe('merge base of a queued day log (QA 2026-12-22 lost updates)', () => {
+  it('a second offline save of the same day keeps the base from before the first', () => {
+    const s = memStore();
+    queueUpsert(s, 'u1', { ...day('2026-12-22'), base: { mood: null, notes: 'Pill: on-time' } });
+    queueUpsert(s, 'u1', { ...day('2026-12-22'), row: { signal_date: '2026-12-22', mood: ['sad'] }, base: { mood: ['calm'] } });
+    const e = pendingEntry(s, 'u1', 'daily_health_signals:2026-12-22');
+    expect(e?.row.mood).toEqual(['sad']);
+    expect(e?.base).toEqual({ mood: null, notes: 'Pill: on-time' });
+  });
+
+  it('a null base (the form showed an empty day) is kept as null', () => {
+    const s = memStore();
+    queueUpsert(s, 'u1', { ...day('2026-12-22'), base: null });
+    queueUpsert(s, 'u1', { ...day('2026-12-22'), base: { mood: ['x'] } });
+    expect(pendingEntry(s, 'u1', 'daily_health_signals:2026-12-22')?.base).toBeNull();
+  });
+
+  it('dropUpsert takes only that day off the queue (saved online meanwhile)', () => {
+    const s = memStore();
+    queueUpsert(s, 'u1', day('2026-12-21'));
+    queueUpsert(s, 'u1', day('2026-12-22'));
+    dropUpsert(s, 'u1', 'daily_health_signals:2026-12-22');
+    expect(readUpserts(s, 'u1').map(e => e.key)).toEqual(['daily_health_signals:2026-12-21']);
+  });
+});
+
+describe('flush while the form saves the same day online (review F3)', () => {
+  it('an entry taken off during a failed send is not put back', async () => {
+    const s = memStore();
+    queueUpsert(s, 'u1', day('2026-12-22'));
+    const r = await flushUpserts(s, 'u1', async () => {
+      // The form saved today online meanwhile and dropped the entry; then this send fails.
+      dropUpsert(s, 'u1', 'daily_health_signals:2026-12-22');
+      return 'network';
+    });
+    expect(r.left).toBe(0);
+    expect(readUpserts(s, 'u1')).toHaveLength(0);
+  });
+
+  it('an entry replaced during the send (a newer offline save) keeps the newer one', async () => {
+    const s = memStore();
+    queueUpsert(s, 'u1', day('2026-12-22'), new Date('2026-12-22T08:00:00Z'));
+    await flushUpserts(s, 'u1', async () => {
+      queueUpsert(s, 'u1', { ...day('2026-12-22'), row: { signal_date: '2026-12-22', mood: ['sad'] } }, new Date('2026-12-22T08:01:00Z'));
+      return 'network';
+    });
+    const q = readUpserts(s, 'u1');
+    expect(q).toHaveLength(1);
+    expect(q[0].row.mood).toEqual(['sad']);
   });
 });

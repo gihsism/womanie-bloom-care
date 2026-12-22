@@ -16,6 +16,13 @@ export interface PendingUpsert {
   onConflict: string;
   queuedAt: string;
   attempts: number;
+  /**
+   * The day as the form had loaded it before this offline save (today's
+   * log): the queued row is sent as a merge against it, so what was saved
+   * from another device meanwhile is kept (lib/dayLog.ts). null = the form
+   * showed an empty day; absent on entries queued by older versions.
+   */
+  base?: Record<string, unknown> | null;
 }
 
 /** After this many refusals by the server (not network failures) an entry is dropped. */
@@ -49,17 +56,34 @@ export function writeUpserts(store: QueueStore, userId: string, queue: PendingUp
 export function queueUpsert(
   store: QueueStore,
   userId: string,
-  e: { key: string; table: string; row: Record<string, unknown>; onConflict: string },
+  e: { key: string; table: string; row: Record<string, unknown>; onConflict: string; base?: Record<string, unknown> | null },
   now = new Date(),
 ): PendingUpsert[] {
-  const next = readUpserts(store, userId).filter(q => q.key !== e.key);
-  next.push({ ...e, queuedAt: now.toISOString(), attempts: 0 });
+  const all = readUpserts(store, userId);
+  const prev = all.find(q => q.key === e.key);
+  const next = all.filter(q => q.key !== e.key);
+  // A later save of the same day replaces the queued row, but the server
+  // has seen neither: the merge base stays the one from before the first.
+  const entry: PendingUpsert = { ...e, queuedAt: now.toISOString(), attempts: 0 };
+  if (prev && 'base' in prev) entry.base = prev.base;
+  else if (!('base' in e)) delete entry.base;
+  next.push(entry);
   writeUpserts(store, userId, next);
   return next;
 }
 
 export function pendingRow(store: QueueStore, userId: string, key: string): Record<string, unknown> | null {
-  return readUpserts(store, userId).find(q => q.key === key)?.row ?? null;
+  return pendingEntry(store, userId, key)?.row ?? null;
+}
+
+export function pendingEntry(store: QueueStore, userId: string, key: string): PendingUpsert | null {
+  return readUpserts(store, userId).find(q => q.key === key) ?? null;
+}
+
+/** Takes one entry off the queue (it was saved another way). */
+export function dropUpsert(store: QueueStore, userId: string, key: string): void {
+  const all = readUpserts(store, userId);
+  if (all.some(q => q.key === key)) writeUpserts(store, userId, all.filter(q => q.key !== key));
 }
 
 /**
@@ -97,13 +121,14 @@ export async function flushUpserts(
     else if (r === 'network') { offline = true; left.push(e); }
     else if (e.attempts + 1 < MAX_REJECTIONS) left.push({ ...e, attempts: e.attempts + 1 });
   }
-  // Re-read so a save made while we were sending is not overwritten.
-  const sentKeys = new Set(queue.map(q => q.key));
-  const fresh = readUpserts(store, userId).filter(q => {
-    const old = queue.find(o => o.key === q.key);
-    return !sentKeys.has(q.key) || (old && old.queuedAt !== q.queuedAt);
-  });
-  const merged = [...left.filter(l => !fresh.some(f => f.key === l.key)), ...fresh];
+  // Re-read so a save made while we were sending is not overwritten, and
+  // an entry taken off meanwhile (the form saved that day online, see
+  // dropUpsert) is not put back.
+  const now = readUpserts(store, userId);
+  const same = (a: PendingUpsert, b: PendingUpsert) => a.key === b.key && a.queuedAt === b.queuedAt;
+  const keptLeft = left.filter(l => now.some(q => same(q, l)));
+  const fresh = now.filter(q => !queue.some(o => same(o, q)));
+  const merged = [...keptLeft.filter(l => !fresh.some(f => f.key === l.key)), ...fresh];
   writeUpserts(store, userId, merged);
   return { sent, left: merged.length };
 }
