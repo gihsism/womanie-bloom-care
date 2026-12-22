@@ -17,6 +17,10 @@ import { swissSuffix } from './booking';
 // sheet targets ('sheet:log' opens today's log, 'sheet:medicines' opens the
 // sheet on the medicine ticks).
 
+
+/** Home row after a 144 sign was logged in the two-week wait (review 2026-12-22, MUST 1). */
+export const IVF_EMERGENCY_ROW = 'You logged an emergency sign: if it is still happening, call 144 now';
+
 export type Target = string;
 
 export const STAGE_PAGE = '/dashboard/stage';
@@ -43,6 +47,8 @@ export interface TodaySignals {
   urgentResults?: string[];
   /** IVF: a warning sign (OHSS / heavy bleeding) logged in the two-week-wait log in the last 2 days. */
   ivfWarningSign?: boolean;
+  /** IVF: which kind the latest warning sign was (a 144 sign gets the 144 row). */
+  ivfWarningKind?: 'emergency' | 'clinic' | null;
   /** Postpartum: red flags ticked in a recovery check-in saved today or yesterday (lib/postpartumRecovery.ts). */
   recoveryRedFlags?: string[];
   /** Start time of a (not yet finished) visit today. */
@@ -249,7 +255,11 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     items.push({ id: 'urgent-result', label: `${urgentResults.length} results marked urgent: call your doctor`, target: RECORDS });
   }
   if (mode === 'ivf' && s.ivfWarningSign) {
-    items.push({ id: 'ivf-warning', label: 'You logged a warning sign: call your clinic now', target: `${STAGE_PAGE}#ivf-tww` });
+    items.push({
+      id: 'ivf-warning',
+      label: s.ivfWarningKind === 'emergency' ? IVF_EMERGENCY_ROW : 'You logged a warning sign: call your clinic now',
+      target: `${STAGE_PAGE}#ivf-tww`,
+    });
   }
   const redFlags = mode === 'postpartum' ? s.recoveryRedFlags ?? [] : [];
   if (redFlags.length > 0) {

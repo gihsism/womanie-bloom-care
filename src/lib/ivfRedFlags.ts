@@ -21,7 +21,7 @@
 //   unerträglichen Bauchschmerzen", "Fieber oder Schüttelfrost", "starken
 //   plötzlichen Blutungen", "schwerem Schwindel"; "Bei akuten Beschwerden
 //   oder in Notfällen sollten Sie Sich auf einer Notfallstation ... melden."
-// - RCOG patient information "OHSS" (updated August 2026): severe OHSS
+// - RCOG patient information "OHSS" (last updated December 2026): severe OHSS
 //   "You may only pass small amounts of urine that is dark in colour
 //   and/or you may experience difficulty breathing"; clot: "a swollen,
 //   painful leg or pain in your chest, and breathlessness. You should seek
@@ -47,13 +47,36 @@
 import type { IvfPhaseKey } from './ivfJourney';
 
 export const IVF_144_LINE =
-  'Call 144 straight away if you are short of breath or find breathing hard, have chest pain, faint or feel very dizzy, have sudden severe tummy pain, bleed heavily (soaking a pad within an hour), or have a painful, swollen calf or leg.';
+  'Call 144 straight away if you are short of breath or find breathing hard, have chest pain, faint or feel very dizzy, have sudden severe tummy pain, bleed heavily (soaking a pad soon after putting it on), or have a painful, swollen calf or leg.';
 
 export const IVF_CLINIC_NOW_LINE =
-  'Call your clinic now, also at night on its emergency number, if your tummy swells or hurts more and more, you are sick or vomiting, you pass much less urine or it is dark, you gain weight quickly, you have a fever or chills after the egg retrieval, or you feel generally unwell. If you cannot reach anyone, go to a hospital emergency department.';
+  'Call your clinic now, also at night on its emergency number if it has one, if your tummy swells or hurts more and more, you are sick or vomiting, you pass much less urine or it is dark, you gain weight quickly, you have a fever or chills after the egg retrieval, or you feel generally unwell. If you cannot reach anyone, go to a hospital emergency department.';
 
 export const IVF_OHSS_WHY =
   'These can be signs of ovarian hyperstimulation (OHSS), bleeding, infection or a blood clot. OHSS starts after the trigger shot, is usually strongest about a week after the egg retrieval and can get worse in early pregnancy. You are never wasting the clinic\'s time.';
+
+/**
+ * Frozen embryo transfer (no stimulation, trigger or retrieval date in her
+ * plan): no OHSS. Review 2026-12-22 (g): keep clots, bleeding, infection
+ * and the early-pregnancy signs, drop the OHSS sentence.
+ */
+export const IVF_CLINIC_NOW_LINE_FROZEN =
+  'Call your clinic now, also at night on its emergency number if it has one, if you have strong or worsening tummy pain, a fever or chills, or you feel generally unwell. If you cannot reach anyone, go to a hospital emergency department.';
+export const IVF_WHY_FROZEN =
+  'These can be signs of bleeding, infection or a blood clot. After a positive test, also watch for the early-pregnancy signs on the hCG card. You are never wasting the clinic\'s time.';
+
+/**
+ * Pain relief (RCOG OHSS, last updated December 2026: "you can take
+ * paracetamol or codeine ... You will be advised to avoid anti-inflammatory
+ * drugs (aspirin or aspirin-like drugs such as ibuprofen)").
+ */
+export const IVF_PAIN_RELIEF_LINE =
+  'For pain, paracetamol is usually used; ask your clinic before taking ibuprofen.';
+
+/** True when her dates describe a frozen transfer: a transfer but no stimulation, trigger or retrieval. */
+export function isFrozenTransferPlan(p: { transfer: string | null; stimStart: string | null; triggerAt: string | null; retrieval: string | null }): boolean {
+  return !!p.transfer && !p.stimStart && !p.triggerAt && !p.retrieval;
+}
 
 /** Short form for a phase tip or a food tip. */
 export const IVF_OHSS_TIP =
@@ -66,7 +89,7 @@ export const showsIvfRedFlags = (phase: string | null | undefined): boolean => !
 
 /** Missed or late injection (Swissmedic Gonal-f leaflet: no double dose, contact the doctor). */
 export const IVF_MISSED_DOSE_LINE =
-  'If you miss or are late with an injection, call your clinic as soon as you notice. Do not take a double dose to make up for it unless they tell you to.';
+  'If you miss or are late with a dose (injection, tablet or pessary), call your clinic as soon as you notice. Do not take a double dose to make up for it unless they tell you to.';
 
 /**
  * QA 2026-12-22: the timer said nothing about a missed or doubtful trigger.

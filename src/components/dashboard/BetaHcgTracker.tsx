@@ -10,7 +10,7 @@ import { Droplet, Plus, X, TrendingUp, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { healthTone } from '@/lib/medical-utils';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
-import { change48, hoursBetween, readBeta, sortDraws, type BetaDraw } from '@/lib/betaHcg';
+import { BETA_HCG_BOOSTER_NOTE, change48, hoursBetween, readBeta, sortDraws, type BetaDraw } from '@/lib/betaHcg';
 import { EARLY_PREGNANCY_144_LINE, IVF_EARLY_PREGNANCY_TODAY_LINE } from '@/lib/earlyPregnancyFlags';
 import { Line143, With144 } from '@/components/HelpNumbers';
 
@@ -116,6 +116,7 @@ const BetaHcgTracker = ({ ivfPhase }: BetaHcgTrackerProps) => {
         Log each blood test your clinic does after the transfer. The card shows how much the value
         changed over 48 hours. It is not a diagnosis: how you feel counts for more than the numbers.
       </p>
+      <p className="text-xs text-muted-foreground" data-testid="beta-booster">{BETA_HCG_BOOSTER_NOTE}</p>
 
       {/* Add new draw */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end p-3 rounded-lg bg-muted/30">

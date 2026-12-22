@@ -177,3 +177,67 @@ describe('#5 caffeine, alcohol, smoking; no unsupported claims', () => {
     expect(src).not.toMatch(/Linked to IVF success rates/);
   });
 });
+
+// Medical review of f7ef51f9 (PASS WITH FIXES), 2026-12-22.
+import { recentWarningKind } from '@/lib/ivfJourney';
+import { todayItems, IVF_EMERGENCY_ROW } from '@/lib/todayItems';
+import { IVF_144_LINE, IVF_CLINIC_NOW_LINE, IVF_MISSED_DOSE_LINE } from '@/lib/ivfRedFlags';
+import { IVF_LIFESTYLE_TIP } from '@/lib/ivfLifestyle';
+import IvfWarningSignsCard from './IvfWarningSignsCard';
+
+describe('review fixes', () => {
+  const now = new Date('2026-12-20T10:00:00Z');
+  const e = (s: string) => ({ occurred_at: '2026-12-20T09:00:00Z', data: { symptoms: [s] } });
+
+  it('MUST 1: a 144 sign gives Home the 144 row, a clinic sign the clinic row', () => {
+    for (const s of ['Short of breath', 'Chest pain', 'Heavy bleeding', 'Heavy bleeding (soaking a pad)']) expect(recentWarningKind([e(s)], now)).toBe('emergency');
+    expect(recentWarningKind([e('Fever or chills'), e('Chest pain')], now)).toBe('emergency');
+    expect(recentWarningKind([e('Vomiting')], now)).toBe('clinic');
+    const row = (kind: 'emergency' | 'clinic') => todayItems('ivf', { ivfWarningSign: true, ivfWarningKind: kind } as never).find(i => i.id === 'ivf-warning')!.label;
+    expect(row('emergency')).toBe(IVF_EMERGENCY_ROW);
+    expect(IVF_EMERGENCY_ROW).toMatch(/if it is still happening, call 144 now/);
+    expect(row('clinic')).toBe('You logged a warning sign: call your clinic now');
+  });
+
+  it('MUST 2: smoking wording follows NG257 1.7.1-1.7.2', () => {
+    expect(IVF_LIFESTYLE_TIP).toMatch(/stop smoking: it is likely to lower your fertility, and breathing in other people's smoke can too\./);
+    expect(IVF_LIFESTYLE_TIP).not.toMatch(/chance of IVF working/);
+  });
+
+  it('MUST 3: heavy bleeding uses the NHS pad wording, still 144', () => {
+    expect(IVF_144_LINE).toMatch(/bleed heavily \(soaking a pad soon after putting it on\)/);
+    expect(IVF_144_LINE).toMatch(/^Call 144/);
+  });
+
+  it('MUST 4 + d: draws under about 40 h or over about 96 h apart are not compared', () => {
+    const d = (date: string, time: string, value: number) => ({ date, time, value });
+    const close = readBeta([d('2026-12-10', '08:00', 100), d('2026-12-11', '14:00', 200)])!;
+    expect(close.kind).toBe('tooClose');
+    expect(close.detail).toMatch(/less than about 2 days apart/);
+    expect(readBeta([d('2026-12-10', '08:00', 100), d('2026-12-15', '08:00', 400)])!.kind).toBe('tooFar');
+    expect(readBeta([d('2026-12-10', '08:00', 100), d('2026-12-12', '00:00', 200)])!.kind).toBe('rising');
+  });
+
+  it('e + f: booster note; a falling result names the 24-hour review if the later test is positive', () => {
+    seedBeta([{ date: '2026-12-10', time: '08:00', value: 120 }, { date: '2026-12-12', time: '08:00', value: 40 }]);
+    render(<BetaHcgTracker ivfPhase="beta" />);
+    expect(document.body.textContent).toMatch(/If that test is still positive, contact your clinic within 24 hours/);
+    expect(screen.getByTestId('beta-booster').textContent).toMatch(/hCG injections after the transfer/);
+  });
+
+  it('a + b + c: dose wording, "if it has one", paracetamol line', () => {
+    expect(IVF_MISSED_DOSE_LINE).toMatch(/a dose \(injection, tablet or pessary\)/);
+    expect(IVF_CLINIC_NOW_LINE).toMatch(/on its emergency number if it has one/);
+    render(<IvfWarningSignsCard phase="tww" />);
+    expect(screen.getByTestId('ivf-pain-relief').textContent).toMatch(/paracetamol is usually used; ask your clinic before taking ibuprofen/);
+  });
+
+  it('g: a frozen transfer keeps 144 and clots but drops the OHSS sentence', () => {
+    render(<IvfWarningSignsCard phase="tww" frozen />);
+    const card = screen.getByTestId('ivf-warning-signs');
+    expect(card.textContent).not.toMatch(/OHSS/);
+    expect(card.textContent).not.toMatch(/after the egg retrieval/);
+    expect(card.textContent).toMatch(/painful, swollen calf or leg/);
+    expect(card.textContent).toMatch(/early-pregnancy signs/);
+  });
+});
