@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { differenceInWeeks, format, isToday, subDays } from 'date-fns';
 import { practiceDaysBetween } from '@/lib/practiceTime';
 import { db } from '@/integrations/db/client';
@@ -55,6 +55,29 @@ type FlagRow = { id: string; title: string; status: string | null; data_type: st
 // GettingStarted).
 
 const NOTE_WINDOW_MS = 14 * 86_400_000;
+
+type LoadKey = 'core' | 'meds' | 'pill' | 'extras' | 'ivfLog';
+
+/**
+ * Home's Today list state from the reads' answers: 'loading' until every
+ * read this stage needs has answered once (for this stage), 'failed' when
+ * one of them failed (its rows may be missing), else 'ready'.
+ */
+export function todayLoadState(
+  mode: string | null | undefined,
+  status: Partial<Record<LoadKey, { mode: string | null; ok: boolean }>>,
+): 'loading' | 'ready' | 'failed' {
+  const need: Array<[LoadKey, boolean]> = [['core', false], ['meds', false], ['extras', true]];
+  if (mode === 'contraception') need.push(['pill', true]);
+  if (mode === 'ivf') need.push(['ivfLog', true]);
+  let loading = false;
+  for (const [key, perStage] of need) {
+    const e = status[key];
+    if (!e || (perStage && e.mode !== (mode ?? null))) loading = true;
+    else if (!e.ok) return 'failed';
+  }
+  return loading ? 'loading' : 'ready';
+}
 
 interface Appt { id?: string | number; scheduled_at: string; status: string | null; duration: number | null }
 type QuestionRow = { appointment_id: string; questions: unknown };
@@ -217,6 +240,21 @@ export function useTodaySignals(
   const [ivfLog, setIvfLog] = useState<SymptomEntry[]>([]);
   const { mode, pregnancyDueDate, ivfPhase } = stage;
   const uid = user?.id;
+  // Which reads have answered, and whether they worked (Home must not say
+  // "Nothing needs you today" before they have, or when one failed).
+  // Stage-dependent reads record the stage they answered for.
+  const [status, setStatus] = useState<Partial<Record<LoadKey, { mode: string | null; ok: boolean }>>>({});
+  const mark = useCallback((key: LoadKey, ok: boolean, forMode: string | null) => {
+    setStatus(st => (st[key]?.ok === ok && st[key]?.mode === forMode ? st : { ...st, [key]: { mode: forMode, ok } }));
+  }, []);
+  // For the 5-minute retry of a read that failed.
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  // The stage now on screen: a read started for an earlier stage drops its answer.
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  // The local day: memos below that read "today" are worked out again when it changes.
+  const today = format(new Date(), 'yyyy-MM-dd');
   // Device copies of account data (synced in lib/account-data.ts).
   const vaxKey = uid ? PREG_VACCINES_KEY(uid) : null;
   const epdsKey = uid ? `womanie_epds_history_${uid}` : null;
@@ -229,8 +267,10 @@ export function useTodaySignals(
     if (!user) return;
     try {
       const [apptResp, notesResp, critRes, docsRes, signalsRes, questionsRes] = await Promise.all([
-        fetch('/api/me/appointments').then(r => (r.ok ? r.json() : { appointments: [] })).catch(() => ({ appointments: [] })),
-        fetch('/api/me/doctor-notes').then(r => (r.ok ? r.json() : { notes: [] })).catch(() => ({ notes: [] })),
+        // null = the read failed: that part keeps its last known state
+        // (a failed refresh must not wipe a visit or an urgent result).
+        fetch('/api/me/appointments').then(r => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/me/doctor-notes').then(r => (r.ok ? r.json() : null)).catch(() => null),
         db.from('current_extracted_data').select('id, title, status, data_type, date_recorded').eq('user_id', user.id),
         db.from('health_documents').select('id').eq('user_id', user.id).limit(1),
         db.from('daily_health_signals').select('id').eq('user_id', user.id).limit(1),
@@ -239,32 +279,43 @@ export function useTodaySignals(
           .catch(() => ({ data: null, error: true })),
       ]);
       const now = Date.now();
-      const { allVisits: everyVisit, activeVisits: appts, questionRows: qRows } = visitStateFrom(apptResp, questionsRes);
-      setAllVisits(everyVisit);
-      setQuestionRows(qRows);
-      // Today / next visit are worked out at render time (visitRowsAt), so
-      // they follow the clock while Home stays open.
-      setVisits(appts);
-      setVisitTimes(appts.map(a => new Date(a.scheduled_at)));
-      const notes = (Array.isArray(notesResp?.notes) ? notesResp.notes : []) as Array<{ created_at: string | null }>;
+      const apptOk = !!apptResp && Array.isArray((apptResp as { appointments?: unknown }).appointments);
+      const notesOk = !!notesResp && Array.isArray((notesResp as { notes?: unknown }).notes);
+      const labsOk = !critRes?.error && Array.isArray(critRes?.data);
+      const setupOk = !docsRes?.error && !signalsRes?.error;
+      if (apptOk) {
+        const { allVisits: everyVisit, activeVisits: appts, questionRows: qRows } = visitStateFrom(apptResp, questionsRes);
+        setAllVisits(everyVisit);
+        setQuestionRows(qRows);
+        // Today / next visit are worked out at render time (visitRowsAt), so
+        // they follow the clock while Home stays open.
+        setVisits(appts);
+        setVisitTimes(appts.map(a => new Date(a.scheduled_at)));
+      }
+      const notes = (notesOk ? (notesResp as { notes: unknown[] }).notes : []) as Array<{ created_at: string | null }>;
       const hasDoc = Array.isArray(docsRes.data) && docsRes.data.length > 0;
       const hasLog = Array.isArray(signalsRes.data) && signalsRes.data.length > 0;
-      const current = Array.isArray(critRes.data) ? currentFlagged(critRes.data as FlagRow[]) : [];
-      setS({
-        newDoctorNotes: notes.filter(n => n.created_at && Date.parse(n.created_at) >= now - NOTE_WINDOW_MS).length,
+      const current = labsOk ? currentFlagged(critRes.data as FlagRow[]) : [];
+      setS(prev => ({
+        ...prev,
+        ...(notesOk ? { newDoctorNotes: notes.filter(n => n.created_at && Date.parse(n.created_at) >= now - NOTE_WINDOW_MS).length } : {}),
         // Same list as Records' "Talk to your doctor about": the latest
         // reading of each test, outside the range (shared rule, labFlags).
-        flaggedResults: current.length,
-        urgentResults: current.filter(r => labFlag(r.status) === 'urgent').map(r => r.title.trim()).filter(Boolean),
+        ...(labsOk ? {
+          flaggedResults: current.length,
+          urgentResults: current.filter(r => labFlag(r.status) === 'urgent').map(r => r.title.trim()).filter(Boolean),
+        } : {}),
         // The name part is added at render time from the CURRENT profile
         // name: an earlier load (before the profile arrived) finishing last
         // must not show "Add your name" to someone who has one.
-        setup: setupHidden(user.id) ? null : { done: Number(hasDoc) + Number(hasLog), total: 3, nextTarget: !hasDoc ? RECORDS : 'sheet:log' },
-      });
+        ...(setupOk ? { setup: setupHidden(user.id) ? null : { done: Number(hasDoc) + Number(hasLog), total: 3, nextTarget: !hasDoc ? RECORDS : 'sheet:log' } } : {}),
+      }));
+      mark('core', apptOk && notesOk && labsOk, null);
     } catch {
       // Today rows are a convenience; keep the last known state.
+      mark('core', false, null);
     }
-  }, [user]);
+  }, [user, mark]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => onHealthDataChange(load), [load]);
@@ -288,6 +339,9 @@ export function useTodaySignals(
         db.from('period_tracking').select('period_start_date').eq('user_id', uid)
           .order('period_start_date', { ascending: false }).limit(1),
       ]);
+      // A failed read keeps the last rows: without today's ticks every
+      // medicine would read as due, without the list none would.
+      if (medsRes?.error || dosesRes?.error || lastPeriodRes?.error) { mark('meds', false, null); return; }
       const lastStart = (Array.isArray(lastPeriodRes?.data) ? lastPeriodRes.data[0] as { period_start_date?: string } | undefined : undefined)?.period_start_date ?? null;
       const cycleDay = cycleDayOf(lastStart ? String(lastStart) : null, format(now, 'yyyy-MM-dd'));
       const taken = new Map<string, number>();
@@ -309,10 +363,12 @@ export function useTodaySignals(
       const medicinesRunningOut = supplyReminders((Array.isArray(medsRes.data) ? medsRes.data : []) as Med[], now)
         .map(r => ({ name: r.name, label: r.label }));
       setTasks(t => ({ ...t, medicinesDue, medicinesRunningOut }));
+      mark('meds', true, null);
     } catch {
       // Keep the last known state.
+      mark('meds', false, null);
     }
-  }, [uid]);
+  }, [uid, mark]);
 
   const loadPill = useCallback(async () => {
     if (!uid) return;
@@ -329,8 +385,15 @@ export function useTodaySignals(
         : [];
       const methodMissing = mode === 'contraception' && method == null;
       if (mode === 'contraception' && method === 'pill') {
-        const { data } = await db.from('daily_health_signals').select('signal_date, notes')
+        const { data, error } = await db.from('daily_health_signals').select('signal_date, notes')
           .eq('user_id', uid).gte('signal_date', format(subDays(now, 7), 'yyyy-MM-dd'));
+        if (modeRef.current !== mode) return;
+        // Ticks not loaded: no pill row (the card shows "—" then, not "Not logged").
+        if (error) {
+          setTasks(t => ({ ...t, pill: null, contraceptionDue, methodMissing }));
+          mark('pill', false, mode ?? null);
+          return;
+        }
         const rows = (Array.isArray(data) ? data : []) as Array<{ signal_date: string; notes: string | null }>;
         const status = (day: Date) => parsePillStatus(rows.find(r => String(r.signal_date).slice(0, 10) === format(day, 'yyyy-MM-dd'))?.notes);
         const today = status(now);
@@ -346,11 +409,14 @@ export function useTodaySignals(
           lastHormoneDay: lastHormonePillDay(readJSON<unknown>(`contraception:${uid}:pillType`)),
         };
       }
+      if (modeRef.current !== mode) return;
       setTasks(t => ({ ...t, pill, contraceptionDue, methodMissing }));
+      mark('pill', true, mode ?? null);
     } catch {
       // Keep the last known state.
+      mark('pill', false, mode ?? null);
     }
-  }, [uid, mode]);
+  }, [uid, mode, mark]);
 
   // Postpartum: babies at a common vaccination age. Other stages (not the
   // EPDS ones): the last mood ticked in the daily log, for the weekly row.
@@ -366,6 +432,9 @@ export function useTodaySignals(
           db.from('birth_records').select('birth_at').eq('user_id', uid)
             .order('created_at', { ascending: false }).limit(1),
         ]);
+        if (modeRef.current !== mode) return;
+        // A failed read keeps the last rows (no baby vaccine nudge from missing records).
+        if (babiesRes?.error || vaxRes?.error || birthRes?.error) { mark('extras', false, mode); return; }
         const last = new Map<string, Date>();
         for (const v of (Array.isArray(vaxRes.data) ? vaxRes.data : []) as Array<{ baby_id: string | null; occurred_at: string }>) {
           if (!v.baby_id) continue;
@@ -382,8 +451,10 @@ export function useTodaySignals(
         let deviceBirth: string | null = null;
         try { deviceBirth = localStorage.getItem(`womanie_postpartum_birth_${uid}`); } catch { /* storage blocked */ }
         setBirthDate(pickBirthDate(rec?.birth_at ?? null, babies.map(b => b.birth_date), deviceBirth));
+        mark('extras', true, mode);
       } else if (mode === 'pregnancy') {
         setTasks(t => ({ ...t, babyVaccines: [], lastMoodLog: undefined }));
+        mark('extras', true, mode);
       } else if (mode === 'conception') {
         // Same rows as the ovulation-test card: 200 days of tests and
         // temperatures (her luteal length is learned from earlier cycles)
@@ -393,6 +464,9 @@ export function useTodaySignals(
             .eq('user_id', uid).gte('signal_date', format(subDays(now, 200), 'yyyy-MM-dd')),
           db.from('period_tracking').select('period_start_date').eq('user_id', uid),
         ]);
+        if (modeRef.current !== mode) return;
+        // Tests not loaded: no "not logged yet" row from an empty log.
+        if (sigRes?.error || perRes?.error) { mark('extras', false, mode); return; }
         const rows = (Array.isArray(sigRes.data) ? sigRes.data : []) as Array<{ signal_date: string; mood?: unknown; notes: string | null; discharge: string | null }>;
         const signals: Record<string, SignalLike> = {};
         for (const r of rows) signals[String(r.signal_date).slice(0, 10)] = { notes: r.notes, discharge: r.discharge };
@@ -401,15 +475,20 @@ export function useTodaySignals(
         setTtcData({ signals, starts });
         const since = format(subDays(now, 35), 'yyyy-MM-dd');
         setTasks(t => ({ ...t, babyVaccines: [], lastMoodLog: lastMoodLogFrom(rows.filter(r => String(r.signal_date).slice(0, 10) >= since)) }));
+        mark('extras', true, mode);
       } else {
-        const { data } = await db.from('daily_health_signals').select('signal_date, mood')
+        const { data, error } = await db.from('daily_health_signals').select('signal_date, mood')
           .eq('user_id', uid).gte('signal_date', format(subDays(now, 35), 'yyyy-MM-dd'));
+        if (modeRef.current !== mode) return;
+        if (error) { mark('extras', false, mode); return; }
         setTasks(t => ({ ...t, babyVaccines: [], lastMoodLog: lastMoodLogFrom(data) }));
+        mark('extras', true, mode);
       }
     } catch {
       // Keep the last known state.
+      mark('extras', false, mode);
     }
-  }, [uid, mode]);
+  }, [uid, mode, mark]);
 
   // IVF: the clinic dates (same source as the stage page's timeline).
   const loadIvf = useCallback(async () => {
@@ -433,17 +512,22 @@ export function useTodaySignals(
     if (!uid || mode !== 'ivf') return;
     try {
       const since = new Date(Date.now() - WARNING_SIGN_HOURS * 3_600_000).toISOString();
-      const { data } = await db.from('life_events').select('data, occurred_at').eq('user_id', uid)
+      const { data, error } = await db.from('life_events').select('data, occurred_at').eq('user_id', uid)
         .eq('kind', 'tww_symptom').gte('occurred_at', since);
+      // A failed refresh keeps the warning signs already loaded (it must not
+      // take a "call 144 / your clinic now" row off Home).
+      if (error) { mark('ivfLog', false, mode); return; }
       setIvfLog(((Array.isArray(data) ? data : []) as Array<{ data: unknown; occurred_at: string }>).map(r => {
         let d = r.data;
         if (typeof d === 'string') { try { d = JSON.parse(d); } catch { d = null; } }
         return { occurred_at: r.occurred_at, data: (d && typeof d === 'object' ? d : {}) as SymptomEntry['data'] };
       }));
+      mark('ivfLog', true, mode);
     } catch {
       // Keep the last known state.
+      mark('ivfLog', false, mode);
     }
-  }, [uid, mode]);
+  }, [uid, mode, mark]);
   useEffect(() => { void loadIvfLog(); }, [loadIvfLog]);
   useEffect(() => onHealthDataChange(() => { void loadIvfLog(); }), [loadIvfLog]);
   useEffect(() => { void loadIvf(); }, [loadIvf]);
@@ -457,9 +541,15 @@ export function useTodaySignals(
   useEffect(() => onHealthDataChange(() => { void loadMeds(); void loadPill(); }), [loadMeds, loadPill]);
   // Reminder times pass while Home stays open.
   useEffect(() => {
-    const t = window.setInterval(() => { void loadMeds(); void loadPill(); }, 5 * 60_000);
+    const t = window.setInterval(() => {
+      void loadMeds(); void loadPill();
+      // A read that failed is tried again rather than waiting for new data.
+      if (statusRef.current.core?.ok === false) void load();
+      if (statusRef.current.extras?.ok === false) void loadStageExtras();
+      if (statusRef.current.ivfLog?.ok === false) void loadIvfLog();
+    }, 5 * 60_000);
     return () => window.clearInterval(t);
-  }, [loadMeds, loadPill]);
+  }, [loadMeds, loadPill, load, loadStageExtras, loadIvfLog]);
   // A visit ends, or midnight passes, while Home stays open.
   useEffect(() => {
     const t = window.setInterval(() => setMinute(m => m + 1), 60_000);
@@ -482,7 +572,7 @@ export function useTodaySignals(
     const state = readJSON<VaccineState>(vaxKey) ?? {};
     return vaccinesDueNow(state, gestationalWeek(pregnancyDueDate ?? null), pregnancyDueDate ?? null).map(v => v.label);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, vaxKey, pregnancyDueDate, accountVersion, s]);
+  }, [mode, vaxKey, pregnancyDueDate, accountVersion, s, today]);
   const lastMoodCheck = useMemo(() => {
     if ((mode !== 'pregnancy' && mode !== 'postpartum') || !epdsKey) return undefined;
     return lastMoodCheckFrom(readJSON<unknown>(epdsKey));
@@ -495,7 +585,7 @@ export function useTodaySignals(
     const ticked = readJSON<Record<string, boolean>>(`postpartum:${uid}:milestones`)?.[POSTNATAL_MILESTONE_ID] === true;
     return postnatalCheckDue({ birthDate, visits: visitTimes, ticked });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, uid, visitTimes, birthDate, accountVersion, s]);
+  }, [mode, uid, visitTimes, birthDate, accountVersion, s, today]);
 
   // Menopause stages: screenings she logged that are due again (the
   // account-synced key the "Preventive screening" card writes).
@@ -505,7 +595,7 @@ export function useTodaySignals(
       .map(({ name, overdue, nextDue }) => ({ name, overdue, nextDue }));
     // `s` changes on data refreshes, so a date passing while Home stays open is picked up.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, screeningsKey, accountVersion, s]);
+  }, [mode, screeningsKey, accountVersion, s, today]);
 
   // Before menopause: cervical screening due again (CervicalScreeningCard's
   // key), and the optional monthly breast-awareness reminder. Their rules
@@ -520,7 +610,7 @@ export function useTodaySignals(
       if (!cancelled) setScreeningRows(homeScreeningRows(uid, mode, lastStartIso, readJSON));
     }).catch(() => { /* no rows rather than a broken Home */ });
     return () => { cancelled = true; };
-  }, [uid, mode, lastStartIso, accountVersion, s]);
+  }, [uid, mode, lastStartIso, accountVersion, s, today]);
 
   // Postpartum: red flags in a recovery check-in saved today or yesterday
   // (account-synced device key, same list the recovery card shows).
@@ -534,13 +624,13 @@ export function useTodaySignals(
       .flatMap(e => assessCheckin(e).urgent)
       .filter((f, i, all) => all.indexOf(f) === i);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, recoveryKey, accountVersion, s]);
+  }, [mode, recoveryKey, accountVersion, s, today]);
 
   const ivfWarningKind = useMemo(
     () => (mode === 'ivf' ? recentWarningKind(ivfLog, new Date()) : null),
-    // `tasks` changes on the 5-minute refresh: let a 48-hour-old sign drop off.
+    // `minute` ticks every minute: let a 48-hour-old sign drop off.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode, ivfLog, tasks],
+    [mode, ivfLog, minute],
   );
 
   const ivf = useMemo(() => {
@@ -556,7 +646,7 @@ export function useTodaySignals(
     };
     // `s` / `tasks` change on the 5-minute refresh: re-evaluate today / tomorrow.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, ivfPlan, ivfPhase, s, tasks]);
+  }, [mode, ivfPlan, ivfPhase, s, tasks, today]);
 
   // Trying to conceive: today's test / temperature still to log. Worked
   // out at render time with the current cycle length; `tasks` changes on
@@ -571,7 +661,7 @@ export function useTodaySignals(
     });
     return ttcTodayTasks({ window: current?.window ?? null, signals: ttcData.signals });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, ttcData, period?.lastPeriodStart?.getTime(), period?.cycleLength, tasks]);
+  }, [mode, ttcData, period?.lastPeriodStart?.getTime(), period?.cycleLength, tasks, today]);
 
   const hasName = !!profileName?.trim();
   return {
@@ -597,6 +687,7 @@ export function useTodaySignals(
     nextVisit: prefs.appointmentReminders ? visitRows.nextVisit : null,
     ...visitQuestions,
     periodReminders: prefs.cycleReminders,
+    loadState: todayLoadState(mode, status),
     periodDaysUntil: periodDaysUntil(period),
   };
 }

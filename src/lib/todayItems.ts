@@ -142,6 +142,13 @@ export interface TodaySignals {
    * the stages without the EPDS check.
    */
   lastMoodLog?: Date | null;
+  /**
+   * Whether the reads behind these rows have answered (useTodaySignals):
+   * 'loading' before they all have, 'failed' when one of them failed.
+   * Omitted = 'ready'. Never a row itself: TodayList uses it so an empty
+   * list is not read as "Nothing needs you today" (todayListNote).
+   */
+  loadState?: 'loading' | 'ready' | 'failed';
   /** Getting-started progress; omitted or done === total hides the row. */
   setup?: { done: number; total: number; nameMissing?: boolean; nextTarget?: Target } | null;
 }
@@ -437,6 +444,20 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
 }
 
 export const NOTHING_TODAY = 'Nothing needs you today';
+export const TODAY_CHECKING = "Checking what's due today…";
+export const TODAY_LOAD_FAILED = "We couldn't check what's due today just now. Check your connection.";
+export const TODAY_PARTLY_LOADED = "Some of today's items couldn't be loaded just now.";
+
+/**
+ * The line under (or instead of) the Today rows. "Nothing needs you today"
+ * only once every read has answered: before that, or when one failed, an
+ * empty list says nothing about her day (QA 2026-12-22, Today rows).
+ */
+export function todayListNote(rowCount: number, loadState: TodaySignals['loadState']): string | null {
+  const state = loadState ?? 'ready';
+  if (rowCount === 0) return state === 'ready' ? NOTHING_TODAY : state === 'loading' ? TODAY_CHECKING : TODAY_LOAD_FAILED;
+  return state === 'failed' ? TODAY_PARTLY_LOADED : null;
+}
 
 export interface PrimaryAction {
   label: string;

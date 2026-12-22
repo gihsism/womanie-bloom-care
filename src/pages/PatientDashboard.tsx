@@ -157,7 +157,7 @@ const PatientDashboard = () => {
 
         {hero}
 
-        <TodayList items={rankedTodayItems(mode, signals)} go={go} />
+        <TodayList items={rankedTodayItems(mode, signals)} go={go} loadState={signals.loadState} />
 
         <PeriodLateCard
           userId={user.id}
