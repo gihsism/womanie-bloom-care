@@ -27,6 +27,7 @@ import { moodCheckEveryDays, moodCheckWindowOver } from '@/lib/postnatalCheck';
 import { youngestBirthDate } from '@/lib/babies';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { EPDS_HISTORY_KEY, latestEpdsDate, laterDay, onEpdsSaved } from '@/lib/epdsHistory';
+import { Line143, Tel144 } from '@/components/HelpNumbers';
 
 // Postpartum-mode dashboard.
 //
@@ -76,15 +77,33 @@ const RECOVERY: RecoveryItem[] = [
 const PPD_FLAGS = [
   'Mood low or hopeless most of the time for more than two weeks',
   'Crying often without a clear reason',
-  'Trouble bonding with the baby, or scary thoughts about the baby',
+  'Scary or unwanted thoughts about the baby',
   'Sleep problems beyond the obvious (can\'t sleep even when baby sleeps)',
   'Loss of interest in things you usually enjoy',
 ];
 
-// Not a "for more than two weeks" sign: shown on its own, with numbers
-// (EPDS: "Always look at item 10"; NHS lists thoughts of harming yourself
-// or your baby as a reason for urgent help). Same numbers as the EPDS card.
-const SELF_HARM_HELP = 'Thoughts of harming yourself or your baby, even once, are a reason to get help today, not to wait: talk to your doctor or midwife, or call Die Dargebotene Hand on 143, day and night. In an emergency, call 144.';
+// Not "for more than two weeks" signs: shown on their own, with tappable
+// numbers (components/HelpNumbers).
+// - Harm: EPDS "Always look at item 10"; NHS lists thoughts of harming
+//   yourself or your baby as a reason for urgent help. Same numbers as the
+//   EPDS card.
+// - Mental state (possible postpartum psychosis) and persistent
+//   estrangement from the baby: same-day help. NICE CG192 1.5.12
+//   (assessment within 4 hours); NHS: "a medical emergency ... request an
+//   urgent assessment on the same day"; MBRRACE-UK red flags. The same text
+//   is a red flag in the weekly recovery check-in (lib/postpartumRecovery).
+const SelfHarmHelp = () => (
+  <>
+    Thoughts of harming yourself or your baby, even once, are a reason to get help today, not to wait. You will not be judged for saying this, and help works.
+    {' '}Talk to your doctor or midwife, or call Die Dargebotene Hand on <Line143 />.
+    {' '}If you might act on these thoughts or feel unsafe now, call <Tel144 />.
+  </>
+);
+const MentalStateHelp = () => (
+  <>
+    A sudden change in how you think or feel, confusion, seeing or hearing things, feeling very high or not sleeping at all, or feeling cut off from your baby: get help today; call <Tel144 /> if severe.
+  </>
+);
 
 const WELLNESS_TIPS = [
   { icon: Apple, label: 'Eat regularly — your body needs more calories during recovery, especially while breastfeeding.', color: 'text-primary' },
@@ -426,7 +445,8 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
                   <li key={i} className="leading-snug">{f}</li>
                 ))}
               </ul>
-              <p className="mt-2 font-medium text-red-800 dark:text-red-200">{SELF_HARM_HELP}</p>
+              <p className="mt-2 font-medium text-red-800 dark:text-red-200"><MentalStateHelp /></p>
+              <p className="mt-2 font-medium text-red-800 dark:text-red-200"><SelfHarmHelp /></p>
               <p className="text-muted-foreground mt-2">
                 If any of those resonate, talk to your provider — PPD is highly treatable, and
                 you don't have to push through it.

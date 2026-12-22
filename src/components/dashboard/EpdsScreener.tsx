@@ -13,6 +13,9 @@ import EvidenceNote from '@/components/research/EvidenceNote';
 import { healthTone } from '@/lib/medical-utils';
 import { evidenceSpec } from '@/lib/evidenceTopics';
 import { scoreEpds } from '@/lib/epdsScore';
+import { Line143, Tel143, Tel143English, Tel144 } from '@/components/HelpNumbers';
+import { LINE_143_TEXT } from '@/lib/helpNumbers';
+import type { ReactNode } from 'react';
 
 // Edinburgh Postnatal Depression Scale (EPDS) — a 10-item validated
 // screening tool for postpartum and antenatal depression. Each item
@@ -107,14 +110,14 @@ const QUESTIONS: Question[] = [
 function interpretation(total: number, item10Flag: boolean): {
   band: 'low' | 'borderline' | 'possible' | 'likely';
   label: string;
-  message: string;
+  message: ReactNode;
   color: string;
 } {
   if (item10Flag) {
     return {
       band: 'likely',
       label: 'Question 10 · please reach out today',
-      message: 'You said thoughts of harming yourself have come up. That is always taken seriously, whatever the total. Please talk to your doctor or midwife today, or call Die Dargebotene Hand on 143, day and night. In an emergency, call 144.',
+      message: <>You said thoughts of harming yourself have come up. That is always taken seriously, whatever the total. Please talk to your doctor or midwife today, or call Die Dargebotene Hand on <Line143 />. In an emergency, call <Tel144 />.</>,
       color: `${healthTone.alert.badge} font-medium`,
     };
   }
@@ -197,7 +200,7 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
       // Item 10: the toast is the one thing a screen reader announces, so it
       // carries the help numbers, not only "consider reaching out".
       description: flaggedItem10
-        ? 'Saved. Please talk to your doctor or midwife today, or call Die Dargebotene Hand on 143, day and night. In an emergency, call 144.'
+        ? `Saved. Please talk to your doctor or midwife today, or call Die Dargebotene Hand on ${LINE_143_TEXT}. In an emergency, call 144.`
         : r.band === 'low' ? 'Saved. Check in again in a couple of weeks.' : 'Saved. Please review the result and consider reaching out.',
       variant: r.band === 'likely' ? 'destructive' : 'default',
     });
@@ -310,7 +313,7 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
 
       <p className="text-[10px] text-muted-foreground mt-3 leading-relaxed">
         Reference: Cox JL, Holden JM, Sagovsky R (1987). EPDS is a screening tool, not a diagnosis.
-        If you're in crisis, call your doctor, 143 (Die Dargebotene Hand) or 144.
+        If you're in crisis, call your doctor, <Tel143 /> (Die Dargebotene Hand; in English <Tel143English />, 6–11 pm) or <Tel144 />.
       </p>
     </Card>
   );

@@ -54,7 +54,8 @@ const NUTRIENTS_SUSTAINED: NutrientTip[] = [
     label: 'Vitamin D',
     amount: '600 IU/day (also when breastfeeding)',
     rationale: 'Swiss recommendation (BLV) for adults, including breastfeeding mothers. Your baby gets separate vitamin D drops: in Switzerland 400 IU a day in the first year for every baby, breastfed or not (Federal Commission for Nutrition, 2016); ask your paediatrician.',
-    food: 'Fatty fish, fortified milk; supplement is the most reliable path.',
+    // SGE/BLV: "Vitamin D Tropfen werden empfohlen (nach Rücksprache mit dem Arzt / der Ärztin)".
+    food: 'Fatty fish, fortified milk; food alone rarely covers it; ask your doctor or pharmacist whether you need a supplement.',
   },
   {
     key: 'omega-3',

@@ -29,6 +29,6 @@ describe('#2 EPDS: a positive item 10 toast carries the help numbers', () => {
     expect(arg.description).toMatch(/144/);
     expect(arg.description).not.toMatch(/consider reaching out/);
     // The result card on the page says the same.
-    expect(screen.getByText(/Die Dargebotene Hand on 143/)).toBeInTheDocument();
+    expect(screen.getByText(/thoughts of harming yourself have come up/).textContent).toMatch(/Die Dargebotene Hand on 143/);
   });
 });

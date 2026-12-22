@@ -105,25 +105,43 @@ export const CHECK_ITEMS: CheckItem[] = [
   },
 ];
 
-export type RedFlagId = 'heavy-bleeding' | 'fever' | 'leg' | 'chest' | 'headache' | 'self-harm';
+export type RedFlagId = 'heavy-bleeding' | 'fever' | 'leg' | 'chest' | 'headache' | 'self-harm' | 'mental-state' | 'breast';
 
 export interface RedFlag {
   id: RedFlagId;
   label: string;
+  /** 'now' = call your doctor or 144 now; 'today' = get help the same day. */
+  when: 'now' | 'today';
 }
 
 /** Asked every week as "Any of these right now?". */
 export const RED_FLAGS: RedFlag[] = [
-  { id: 'heavy-bleeding', label: 'Heavy bleeding: soaking a pad in an hour, or clots the size of an egg or bigger' },
-  { id: 'fever', label: 'Fever of 38 °C or more, or shivering and feeling very unwell' },
-  { id: 'leg', label: 'A painful, swollen, red or warm leg (often the calf)' },
-  { id: 'chest', label: 'Chest pain, or sudden difficulty breathing' },
-  { id: 'headache', label: 'A severe or persistent headache, blurred vision or swelling of face and hands' },
-  { id: 'self-harm', label: 'Thoughts of harming yourself or your baby' },
+  { id: 'heavy-bleeding', label: 'Heavy bleeding: soaking a pad in an hour, or clots the size of an egg or bigger', when: 'now' },
+  { id: 'fever', label: 'Fever of 38 °C or more, or shivering and feeling very unwell', when: 'now' },
+  { id: 'leg', label: 'A painful, swollen, red or warm leg (often the calf)', when: 'now' },
+  { id: 'chest', label: 'Chest pain, or sudden difficulty breathing', when: 'now' },
+  { id: 'headache', label: 'A severe or persistent headache, blurred vision or swelling of face and hands', when: 'now' },
+  { id: 'self-harm', label: 'Thoughts of harming yourself or your baby', when: 'now' },
+  // Possible postpartum psychosis, or persistent estrangement from the baby:
+  // NICE CG192 1.5.12 (assessment "within 4 hours of referral"); NHS
+  // "should be treated as a medical emergency ... urgent assessment on the
+  // same day"; MBRRACE-UK red flags (new feelings and thoughts never had
+  // before; feeling distanced or estranged from your baby, persistently).
+  { id: 'mental-state', label: 'A sudden change in how you think or feel, confusion, seeing or hearing things, feeling very high or not sleeping at all, or feeling cut off from your baby: get help today; call 144 if severe.', when: 'today' },
+  // Possible mastitis: NICE NG194 1.2.4, "worsening reddening and swelling of
+  // breasts persisting for more than 24 hours despite self-management".
+  { id: 'breast', label: 'Breast redness and swelling that is getting worse and has lasted more than 24 hours despite self-care (feeding, rest, cooling)', when: 'today' },
 ];
 
 export const URGENT_MESSAGE = 'Call your doctor or 144 now.';
-export const SELF_HARM_SUPPORT = 'You can also talk to Die Dargebotene Hand on 143, day and night.';
+/** Headline when every ticked flag is a same-day one. */
+export const TODAY_MESSAGE = 'Call your midwife or doctor today.';
+
+/** How soon a red flag needs help; unknown ids count as 'now'. */
+export function redFlagWhen(id: string): 'now' | 'today' {
+  return RED_FLAGS.find(f => f.id === id)?.when ?? 'now';
+}
+export const SELF_HARM_SUPPORT = 'You can also talk to Die Dargebotene Hand on 143, day and night (in English: 0800 143 000, 6–11 pm).';
 
 export interface CheckinEntry {
   /** Week after birth, 1-based (days 0-6 = week 1). */

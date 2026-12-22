@@ -66,3 +66,54 @@ describe('#7 Home mood-check nudge follows the stage page: every 2 weeks to week
     expect(todayItems('postpartum', { now: NOW, lastMoodCheck: ago(30), postpartumWeeks: 16 })[0].label).toBe('Mood check due (monthly)');
   });
 });
+
+// ---- Medical review round (2026-12-21) -------------------------------------
+import { assessCheckin, redFlagWhen } from './postpartumRecovery';
+
+describe('review #8 lochia window edges', () => {
+  it('persistent red: an entry 6 days ago counts, 7 days ago does not', () => {
+    // Day 20; red on days 14 (6 ago), 15, 16 -> 3 logged days in the window.
+    expect(lochiaAlerts([14, 15, 16].map(n => e(n, 'light-red')), dayN(20), BIRTH).persistentRed).toBe(true);
+    // Day 13 is 7 days ago: only 2 logged days left -> no alert.
+    expect(lochiaAlerts([13, 15, 16].map(n => e(n, 'light-red')), dayN(20), BIRTH).persistentRed).toBe(false);
+  });
+  it('re-bleed: an entry 9 days ago counts, 10 days ago does not', () => {
+    const red = e(23, 'heavy-red');
+    expect(lochiaAlerts([...[20, 21, 22].map(n => e(n, 'pink-brown')), red], dayN(29), BIRTH).reBleed).toBe(true);
+    expect(lochiaAlerts([...[19, 21, 22].map(n => e(n, 'pink-brown')), red], dayN(29), BIRTH).reBleed).toBe(false);
+  });
+  it('an entry dated before the birth is ignored', () => {
+    const entries = [e(-1, 'yellow-clear'), e(0, 'yellow-clear'), e(1, 'yellow-clear'), e(2, 'heavy-red')];
+    expect(lochiaAlerts(entries, dayN(3), BIRTH).reBleed).toBe(false);
+  });
+  it('the strip is capped at the card\'s last day: day 60 -> 57 cells (day 0 to 56)', () => {
+    expect(lochiaStripDays(60)).toBe(57);
+  });
+});
+
+describe('review #1 postpartum psychosis / estrangement: a same-day red flag', () => {
+  const PSYCHOSIS = 'A sudden change in how you think or feel, confusion, seeing or hearing things, feeling very high or not sleeping at all, or feeling cut off from your baby: get help today; call 144 if severe.';
+  it('is in the weekly check-in with the reviewed text, as a same-day flag', () => {
+    expect(RED_FLAGS.find(f => f.id === 'mental-state')?.label).toBe(PSYCHOSIS);
+    expect(redFlagWhen('mental-state')).toBe('today');
+    expect(assessCheckin({ answers: {}, redFlags: ['mental-state'] }).urgent).toEqual(['mental-state']);
+  });
+});
+
+describe('review #6 mastitis: same day, not 144', () => {
+  it('is in the weekly check-in as a same-day flag with the NICE wording', () => {
+    const f = RED_FLAGS.find(x => x.id === 'breast');
+    expect(f?.label).toMatch(/getting worse/);
+    expect(f?.label).toMatch(/24 hours/);
+    expect(f?.label).not.toMatch(/144/);
+    expect(redFlagWhen('breast')).toBe('today');
+    expect(redFlagWhen('heavy-bleeding')).toBe('now');
+  });
+  it('Home: only a same-day flag says "call your midwife or doctor today", not 144', () => {
+    const NOW = new Date(2026, 11, 21, 9, 0);
+    const row = todayItems('postpartum', { now: NOW, recoveryRedFlags: ['breast'] }).find(i => i.id === 'recovery-red-flag');
+    expect(row?.label).toBe('You logged a warning sign: call your midwife or doctor today');
+    const both = todayItems('postpartum', { now: NOW, recoveryRedFlags: ['breast', 'fever'] }).find(i => i.id === 'recovery-red-flag');
+    expect(both?.label).toMatch(/144 now/);
+  });
+});

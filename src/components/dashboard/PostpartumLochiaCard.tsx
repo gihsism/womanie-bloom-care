@@ -162,7 +162,7 @@ export default function PostpartumLochiaCard({ birthDate }: Props) {
             {persistentRed && (
               <p className="leading-snug">
                 Bleeding is still bright red past week 2 — this is later than the typical
-                fade. Worth calling your provider.
+                fade. Call your midwife or doctor today.
               </p>
             )}
             {reBleed && !persistentRed && (
