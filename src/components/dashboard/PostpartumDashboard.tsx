@@ -473,7 +473,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
             <Activity className="h-4 w-4 text-primary" />
             Recovery milestones
           </h3>
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-[0.625rem]">
             {doneCount}/{RECOVERY.length} done
           </Badge>
         </div>
@@ -481,7 +481,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
 
         {dueNow.length > 0 && (
           <div className="mb-3">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1.5">Due around now</p>
+            <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground mb-1.5">Due around now</p>
             <ul className="space-y-1.5">
               {dueNow.map(r => (
                 <RecoveryRow key={r.id} item={r} done={!!done[r.id]} onToggle={() => persistDone({ ...done, [r.id]: !done[r.id] })} />
@@ -492,7 +492,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
 
         {upcoming.length > 0 && (
           <div className="mb-3">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1.5">Coming up</p>
+            <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground mb-1.5">Coming up</p>
             <ul className="space-y-1.5">
               {upcoming.slice(0, 3).map(r => (
                 <RecoveryRow key={r.id} item={r} done={false} muted onToggle={() => persistDone({ ...done, [r.id]: true })} />
@@ -503,7 +503,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
 
         {past.length > 0 && (
           <details>
-            <summary className="text-[11px] uppercase tracking-wide text-muted-foreground cursor-pointer">
+            <summary className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground cursor-pointer">
               Already past / done ({past.length})
             </summary>
             <ul className="space-y-1.5 mt-2">
@@ -580,7 +580,7 @@ const RecoveryRow = ({ item, done, muted, onToggle }: RecoveryRowProps) => (
         <span className={`${CATEGORY_TONE[item.category]} mr-1`}>·</span>
         {item.label}
       </p>
-      <p className="text-[11px] text-muted-foreground leading-snug"><With144 text={item.why} /></p>
+      <p className="text-[0.6875rem] text-muted-foreground leading-snug"><With144 text={item.why} /></p>
     </div>
   </li>
 );

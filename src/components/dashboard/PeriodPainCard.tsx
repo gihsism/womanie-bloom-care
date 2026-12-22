@@ -116,7 +116,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
         <h3 aria-level={2} className="text-sm font-semibold">{title}</h3>
       </div>
       {summary.hasData && (<>
-      <p className="text-[11px] text-muted-foreground mb-3">
+      <p className="text-[0.6875rem] text-muted-foreground mb-3">
         The worst pain you logged around each period (from 2 days before to day 7), newest first.
       </p>
 
@@ -140,7 +140,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
                   />
                 </div>
                 {p.limitedDays > 0 && (
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                  <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
                     Kept you from your usual things on {p.limitedDays} day{p.limitedDays === 1 ? '' : 's'}
                   </p>
                 )}
@@ -264,7 +264,7 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
         {save.kind === 'error' && <p className="text-xs text-destructive mt-2">{save.message}</p>}
       </div>
 
-      <p className="text-[10px] text-muted-foreground mt-3 flex items-start gap-1.5 leading-relaxed">
+      <p className="text-[0.625rem] text-muted-foreground mt-3 flex items-start gap-1.5 leading-relaxed">
         <Info className="h-3 w-3 mt-0.5 flex-shrink-0" aria-hidden="true" />
         <span>
           <span className="block font-medium text-foreground/90" data-testid="period-pain-help">

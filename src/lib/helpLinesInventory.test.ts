@@ -99,9 +99,7 @@ describe('every help-number line is pinned to a shared source', () => {
           "{ number: '145', tel: '145', name: 'Tox Info Suisse', when: 'Poisoning or a medicine overdose, day and night' },",
           "{ number: '147', tel: '147', name: 'Pro Juventute', when: 'For children and young people: free and confidential, any time' };",
         ],
-        "src/components/HelpNumbers.tsx": [
-          "export const Tel143English = () => <a href="tel:+41800143000" className={LINK}>0800 143 000</a>;",
-        ],
+        "src/components/HelpNumbers.tsx": [],
         "src/lib/earlyPregnancyFlags.ts": [
           "'Call 144 straight away with sudden, severe tummy pain or tummy pain that gets worse, if you faint, if you feel very dizzy or faint with tummy pain or bleeding, or if you are bleeding heavily (soaking a pad soon after putting it on) or bleeding with shoulder pain.';",
           "'Call 144 straight away with sudden, severe tummy pain or tummy pain that gets worse, if you faint, if you feel very dizzy or faint with tummy pain or bleeding, or if you could be pregnant and are bleeding heavily (soaking a pad soon after putting it on) or bleeding with shoulder pain.';",

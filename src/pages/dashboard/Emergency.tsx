@@ -21,6 +21,7 @@ import { errorMessage } from '@/lib/errors';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { EMERGENCY_PAGE_147, EMERGENCY_PAGE_NUMBERS, shows147 } from '@/lib/helpNumbers';
 import { readAgeFromLocal } from '@/hooks/useUserHealthContext';
+import { callLabel } from '@/components/HelpNumbers';
 
 // Emergency contacts. Stored in localStorage keyed per user.id — no
 // schema changes needed. Shape matches what a future
@@ -122,14 +123,14 @@ export default function Emergency() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <main className="min-h-screen bg-background">
       <div className="border-b border-border bg-card sticky top-0 z-10">
         <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
           <Button aria-label="Back" variant="ghost" size="icon" className="tap-target h-8 w-8" onClick={() => navigate('/dashboard')}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="flex-1 flex items-center gap-2">
-            <Phone className="h-4 w-4 text-primary" />
+            <Phone className="h-4 w-4 text-primary" aria-hidden="true" />
             <h1 className="text-base font-bold">Emergency contacts</h1>
           </div>
           <UserMenu />
@@ -137,15 +138,15 @@ export default function Emergency() {
       </div>
 
       <div className="px-4 py-6 max-w-2xl mx-auto space-y-6">
-        <Card className="p-4 bg-gradient-to-br from-primary/10 via-secondary/10 to-accent/10" data-testid="emergency-numbers">
+        <Card className="p-4 bg-gradient-to-br from-primary/10 via-secondary/10 to-accent/10" data-testid="emergency-numbers" role="region" aria-labelledby="help-numbers-heading">
           <div className="flex items-start gap-3">
-            <Siren className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+            <Siren className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" aria-hidden="true" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold mb-2">Help numbers in Switzerland</p>
-              <ul className="space-y-1.5">
+              <h2 id="help-numbers-heading" className="text-sm font-semibold mb-2">Help numbers in Switzerland</h2>
+              <ul>
                 {helpNumbers.map(n => (
                   <li key={n.tel} className="text-xs flex flex-wrap items-baseline gap-x-2">
-                    <a href={`tel:${n.tel}`} className="font-semibold text-sm underline underline-offset-2 whitespace-nowrap">{n.number}</a>
+                    <a href={`tel:${n.tel}`} aria-label={callLabel(n)} className="inline-flex min-h-11 min-w-11 items-center font-semibold text-sm underline underline-offset-2 whitespace-nowrap">{n.number}</a>
                     <span className="font-medium">{n.name}</span>
                     <span className="text-muted-foreground">{n.when}</span>
                   </li>
@@ -159,7 +160,7 @@ export default function Emergency() {
         </Card>
 
         <Card className="p-4">
-          <p className="text-sm font-semibold mb-3">Your contacts</p>
+          <h2 className="text-sm font-semibold mb-3">Your contacts</h2>
           {contacts.length === 0 ? (
             <p className="text-xs text-muted-foreground">None saved yet. Add the people you'd want to call first.</p>
           ) : (
@@ -167,19 +168,19 @@ export default function Emergency() {
               {contacts.map(c => (
                 <li key={c.id} className="flex items-center gap-3 p-3 rounded-lg border bg-muted/20">
                   <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                    <Phone className="h-4 w-4 text-primary" />
+                    <Phone className="h-4 w-4 text-primary" aria-hidden="true" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">{c.name}</p>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[0.6875rem] text-muted-foreground">
                       {c.relationship ? `${c.relationship} · ` : ''}
-                      <a href={`tel:${c.phone}`} className="hover:text-primary hover:underline">{c.phone}</a>
+                      <a href={`tel:${c.phone}`} aria-label={callLabel({ number: c.phone, name: c.name })} className="tap-target hover:text-primary hover:underline">{c.phone}</a>
                     </p>
                   </div>
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                    className="tap-target h-8 w-8 p-0 text-destructive hover:text-destructive"
                     onClick={() => handleRemove(c.id)}
                     aria-label={`Remove ${c.name}`}
                   >
@@ -193,7 +194,7 @@ export default function Emergency() {
 
         {contacts.length < MAX_CONTACTS && (
           <Card className="p-4">
-            <p className="text-sm font-semibold mb-3">Add a contact</p>
+            <h2 className="text-sm font-semibold mb-3">Add a contact</h2>
             <div className="space-y-3">
               <div>
                 <Label htmlFor="contact-name" className="text-xs">Name</Label>
@@ -236,13 +237,13 @@ export default function Emergency() {
 
         <Card className="p-4 border-dashed">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+            <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
             <p className="text-xs text-muted-foreground">
               Contacts are saved to your account, so they are there on a new phone too.
             </p>
           </div>
         </Card>
       </div>
-    </div>
+    </main>
   );
 }

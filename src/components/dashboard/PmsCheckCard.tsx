@@ -130,7 +130,7 @@ export default function PmsCheckCard({ mode }: { mode: LifeStage }) {
             role="radio"
             aria-checked={answers[q.id] === l.value}
             onClick={() => setLevel(q.id, l.value)}
-            className={`min-w-0 px-0.5 py-1.5 rounded-lg border text-[11px] transition-all ${
+            className={`min-w-0 px-0.5 py-1.5 rounded-lg border text-[0.6875rem] transition-all ${
               answers[q.id] === l.value ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border hover:border-primary/30'
             }`}
           >
@@ -174,7 +174,7 @@ export default function PmsCheckCard({ mode }: { mode: LifeStage }) {
         <div className={`rounded-lg border p-3 mb-3 ${shownResult === 'none' ? 'border-border' : 'border-primary/30 bg-primary/5'}`} data-testid="pms-result" aria-live="polite">
           <p className="text-sm font-medium mb-1">{RESULT_TEXT[shownResult].title}</p>
           <p className="text-xs text-foreground/90 leading-relaxed">{RESULT_TEXT[shownResult].body}</p>
-          {!result && last && <p className="text-[11px] text-muted-foreground mt-1">Check taken on {format(parseISO(last.date), DATE_FMT)}.</p>}
+          {!result && last && <p className="text-[0.6875rem] text-muted-foreground mt-1">Check taken on {format(parseISO(last.date), DATE_FMT)}.</p>}
         </div>
       )}
 
@@ -189,7 +189,7 @@ export default function PmsCheckCard({ mode }: { mode: LifeStage }) {
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={submit} disabled={answered < total}>See my result</Button>
             <Button size="sm" variant="ghost" onClick={() => { setOpen(false); setAnswers({}); }}>Cancel</Button>
-            <span className="text-[11px] text-muted-foreground">{answered} of {total} answered</span>
+            <span className="text-[0.6875rem] text-muted-foreground">{answered} of {total} answered</span>
           </div>
         </div>
       ) : (
@@ -210,10 +210,10 @@ export default function PmsCheckCard({ mode }: { mode: LifeStage }) {
         {save.kind === 'error' && <p className="text-xs text-destructive mt-2">{save.message}</p>}
       </div>
 
-      <p className="text-[11px] text-foreground/90 mt-3 leading-relaxed">
+      <p className="text-[0.6875rem] text-foreground/90 mt-3 leading-relaxed">
         {selfHarmLead()} <SelfHarmSteps who="your doctor" />
       </p>
-      <p className="text-[10px] text-muted-foreground mt-2 flex items-start gap-1.5 leading-relaxed">
+      <p className="text-[0.625rem] text-muted-foreground mt-2 flex items-start gap-1.5 leading-relaxed">
         <Info className="h-3 w-3 mt-0.5 flex-shrink-0" aria-hidden="true" />
         Questions and scoring from the Premenstrual Symptoms Screening Tool (PSST; Steiner, Macdougall and Brown, 2003), a screening tool, not a diagnosis.
       </p>

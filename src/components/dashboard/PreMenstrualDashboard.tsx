@@ -168,7 +168,7 @@ export default function PreMenstrualDashboard() {
           </div>
           <div className="flex-1">
             <h3 className="text-sm font-bold">If your period starts today — here's what to do</h3>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[0.6875rem] text-muted-foreground">
               You've got this. Take it one step at a time.
             </p>
           </div>
@@ -213,39 +213,39 @@ export default function PreMenstrualDashboard() {
           ))}
         </ol>
         <div className="mt-4 pt-3 border-t border-pink-200/40 dark:border-pink-800/20 space-y-2.5" data-testid="first-periods-help">
-          <p className="text-xs font-semibold">When to get help</p>
+          <h4 className="text-xs font-semibold">When to get help</h4>
           <div>
-            <p className="text-[11px] font-medium">{FIRST_PERIODS_144_HEADING}</p>
-            <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
+            <p className="text-[0.6875rem] font-medium">{FIRST_PERIODS_144_HEADING}</p>
+            <ul className="list-disc pl-4 text-[0.6875rem] text-muted-foreground leading-relaxed">
               {FIRST_PERIODS_144.map(t => <li key={t}>{t}.</li>)}
             </ul>
-            <p className="text-[11px] font-medium mt-1"><With144 text={FIRST_PERIODS_144_REMINDER} /></p>
+            <p className="text-[0.6875rem] font-medium mt-1"><With144 text={FIRST_PERIODS_144_REMINDER} /></p>
           </div>
           <div>
-            <p className="text-[11px] font-medium">
+            <p className="text-[0.6875rem] font-medium">
               Get help straight away (your doctor or a hospital emergency department) if:
             </p>
-            <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
+            <ul className="list-disc pl-4 text-[0.6875rem] text-muted-foreground leading-relaxed">
               {FIRST_PERIODS_NOW.map(t => <li key={t}>{t}.</li>)}
             </ul>
           </div>
           <div>
-            <p className="text-[11px] font-medium">
+            <p className="text-[0.6875rem] font-medium">
               Get help the same day (your doctor, or a hospital emergency department if you cannot reach them) if:
             </p>
-            <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
+            <ul className="list-disc pl-4 text-[0.6875rem] text-muted-foreground leading-relaxed">
               {FIRST_PERIODS_TODAY.map(t => <li key={t}>{t}.</li>)}
             </ul>
           </div>
           <div>
-            <p className="text-[11px] font-medium">
+            <p className="text-[0.6875rem] font-medium">
               Make an appointment with your doctor (your paediatrician, family doctor or gynaecologist) if:
             </p>
-            <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
+            <ul className="list-disc pl-4 text-[0.6875rem] text-muted-foreground leading-relaxed">
               {FIRST_PERIODS_SEE_DOCTOR.map(t => <li key={t}>{t}.</li>)}
             </ul>
           </div>
-          <p className="text-[11px] text-muted-foreground leading-relaxed">
+          <p className="text-[0.6875rem] text-muted-foreground leading-relaxed">
             Tell a parent or another adult you trust. Based on ACOG Committee Opinion 651, pädiatrie schweiz,
             NICE NG88 and NHS guidance.
           </p>
@@ -288,7 +288,7 @@ export default function PreMenstrualDashboard() {
                   <div className="flex-1">
                     <div className="flex items-center justify-between mb-1">
                       <h4 className="text-sm font-semibold">{item.title}</h4>
-                      <Badge variant="outline" className="text-[10px] px-1.5">{item.ageRange}</Badge>
+                      <Badge variant="outline" className="text-[0.625rem] px-1.5">{item.ageRange}</Badge>
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed">{item.description}</p>
                   </div>
@@ -392,8 +392,8 @@ export default function PreMenstrualDashboard() {
           {TALK_TO_SOMEONE.map(t => <li key={t}>{t}</li>)}
         </ul>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button asChild size="sm" variant="outline"><a href="tel:147">Call 147</a></Button>
-          <Button asChild size="sm" variant="outline"><a href="tel:144">{FIRST_PERIODS_144_BUTTON}</a></Button>
+          <Button asChild size="sm" variant="outline" className="tap-target"><a href="tel:147">Call 147</a></Button>
+          <Button asChild size="sm" variant="outline" className="tap-target"><a href="tel:144">{FIRST_PERIODS_144_BUTTON}</a></Button>
         </div>
       </Card>
 

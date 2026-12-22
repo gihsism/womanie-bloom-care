@@ -5,13 +5,26 @@
 //        from 6-11 pm" (143.ch, checked 2026-12-21)
 //   144  ambulance / medical emergency
 
-import { SELF_HARM_143_PREFIX, SELF_HARM_144, selfHarmDoctorToday } from '@/lib/helpNumbers';
+import { EMERGENCY_PAGE_NUMBERS, SELF_HARM_143_PREFIX, SELF_HARM_144, selfHarmDoctorToday, type HelpNumber } from '@/lib/helpNumbers';
 
-const LINK = 'underline underline-offset-2 font-medium whitespace-nowrap';
+// Accessibility pass 2026-12-22: each number is a real link (tel:) whose
+// accessible name says what it calls ("Call 144, Ambulance"; the visible
+// digits stay in the name, WCAG 2.5.3), and `tap-target` (index.css) gives
+// it an invisible 44 x 44 px touch area without moving the sentence.
+const LINK = 'tap-target underline underline-offset-2 font-medium whitespace-nowrap';
 
-export const Tel143 = () => <a href="tel:143" className={LINK}>143</a>;
-export const Tel144 = () => <a href="tel:144" className={LINK}>144</a>;
-export const Tel143English = () => <a href="tel:+41800143000" className={LINK}>0800 143 000</a>;
+/** "Call 144, Ambulance": the names of the emergency page (help-lines.ts). */
+export const callLabel = (n: Pick<HelpNumber, 'number' | 'name'>): string => n.name ? `Call ${n.number}, ${n.name}` : `Call ${n.number}`;
+const byTel = (tel: string): HelpNumber => EMERGENCY_PAGE_NUMBERS.find(n => n.tel === tel) ?? { number: tel, tel, name: '', when: '' };
+
+const Tel = ({ href }: { href: `tel:${string}` }) => {
+  const n = byTel(href.slice(4));
+  return <a href={href} aria-label={callLabel(n)} className={LINK}>{n.number}</a>;
+};
+
+export const Tel143 = () => <Tel href="tel:143" />;
+export const Tel144 = () => <Tel href="tel:144" />;
+export const Tel143English = () => <Tel href="tel:+41800143000" />;
 
 /** "143, day and night (in English: 0800 143 000, 6–11 pm)" with both numbers tappable. */
 export const Line143 = () => (
