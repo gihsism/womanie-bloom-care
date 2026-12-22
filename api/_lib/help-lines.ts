@@ -122,11 +122,11 @@ export const EMERGENCY_PAGE_NUMBERS: HelpNumber[] = [
   { number: '0800 143 000', tel: '+41800143000', name: 'Die Dargebotene Hand in English', when: '6–11 pm' },
   { number: '145', tel: '145', name: 'Tox Info Suisse', when: 'Poisoning or a medicine overdose, day and night' },
 ];
-/** Shown to minors only (147.ch: for children and young people). */
+/** 147.ch: for children and young people. */
 export const EMERGENCY_PAGE_147: HelpNumber =
   { number: '147', tel: '147', name: 'Pro Juventute', when: 'For children and young people: free and confidential, any time' };
-/** Under 18 (age from her basic info); unknown age: not shown. */
-export const shows147 = (age: number | null): boolean => age !== null && age < 18;
+/** Shown unless her age is known to be 18 or over (final medical check: an unknown age may be a young reader). */
+export const shows147 = (age: number | null): boolean => age === null || age < 18;
 
 // ---- Ask AI --------------------------------------------------------------------
 /**

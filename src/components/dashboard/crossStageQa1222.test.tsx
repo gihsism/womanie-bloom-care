@@ -87,11 +87,19 @@ describe('recovery check-in: self-harm alone', () => {
 
 describe('Emergency contacts page', () => {
   it('shows tappable 144, 143, its English line and 145 above her contacts; no 147 for an adult', async () => {
+    localStorage.setItem('womanie_basic_info_u1', JSON.stringify({ dateOfBirth: '1990-01-01' }));
     const { default: Emergency } = await import('@/pages/dashboard/Emergency');
     render(<MemoryRouter><Emergency /></MemoryRouter>);
     const block = screen.getByTestId('emergency-numbers');
     for (const n of ['144', '143', '+41800143000', '145']) expect(tel(block, n), n).not.toBeNull();
     expect(tel(block, '147')).toBeNull();
+  });
+  it('147, for children and young people, when the age is unknown', async () => {
+    const { default: Emergency } = await import('@/pages/dashboard/Emergency');
+    render(<MemoryRouter><Emergency /></MemoryRouter>);
+    const block = screen.getByTestId('emergency-numbers');
+    expect(tel(block, '147')).not.toBeNull();
+    expect(block.textContent).toMatch(/147Pro JuventuteFor children and young people/);
   });
   it('147 for a minor', async () => {
     localStorage.setItem('womanie_basic_info_u1', JSON.stringify({ dateOfBirth: '2012-01-01' }));

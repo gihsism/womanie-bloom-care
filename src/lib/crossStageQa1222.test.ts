@@ -168,7 +168,7 @@ describe('the HELLP and cholestasis insights (medical review MUST 4)', () => {
     expect(src).not.toMatch(/needs immediate/);
     expect(src).toMatch(/needs checking today/);
     expect(src).toMatch(/This needs medical review today, not at your next visit\./);
-    expect(src).toMatch(/lo\(platelets, 100\) && \(hi\(alt, 70\) \|\| hi\(ast, 70\)\)/);
+    expect(src).toMatch(/platelets\.value < 100 && \(twiceUpper\(alt, 70\) \|\| twiceUpper\(ast, 70\)\)/);
     expect(src).toMatch(/call the maternity unit now/);
   });
   it('bile acids: moderate 40-99, severe 100 or more (RCOG GTG 43), and reduced movements to the maternity unit now', () => {
@@ -180,11 +180,12 @@ describe('the HELLP and cholestasis insights (medical review MUST 4)', () => {
 });
 
 describe('Emergency contacts page: fixed Swiss numbers', () => {
-  it('144, 143 with the English line, 145; 147 for minors only', () => {
+  it('144, 143 with the English line, 145; 147 unless she is known to be 18 or over, labelled for young people', () => {
     expect(EMERGENCY_PAGE_NUMBERS.map(n => n.tel)).toEqual(['144', '143', '+41800143000', '145']);
     expect(EMERGENCY_PAGE_147.tel).toBe('147');
     expect(shows147(15)).toBe(true);
     expect(shows147(18)).toBe(false);
-    expect(shows147(null)).toBe(false);
+    expect(shows147(null)).toBe(true);
+    expect(EMERGENCY_PAGE_147.when).toMatch(/^For children and young people/);
   });
 });

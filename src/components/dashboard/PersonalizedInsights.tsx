@@ -315,7 +315,10 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
     // checking today", not "immediate"; a stricter second threshold
     // (platelets < 100 and ALT or AST more than twice the upper limit, 2 x 35)
     // goes to the maternity unit now.
-    const severe = lo(platelets, 100) && (hi(alt, 70) || hi(ast, 70));
+    // Numbers, not the lab's flag: lo / hi return true for any lab-flagged
+    // value (lib/labRange isLowBy / isHighBy), which would send platelets
+    // 140 (L) + ALT 40 (H) here (final medical check of c5ca4555).
+    const severe = !!platelets && platelets.value < 100 && (twiceUpper(alt, 70) || twiceUpper(ast, 70));
     const symptomsNow = 'A severe headache, vision changes, pain under your ribs on the right, or nausea and vomiting: call the maternity unit now, day or night.';
     if (lowPlatelets && highLiver) {
       insights.push(severe ? {

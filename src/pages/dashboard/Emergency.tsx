@@ -69,7 +69,7 @@ function saveToStorage(key: string, contacts: Contact[]) {
 export default function Emergency() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  // 147 for minors only (age from her basic info on this device).
+  // 147 unless her age (basic info on this device) is known to be 18 or over.
   const helpNumbers = shows147(user ? readAgeFromLocal(user.id) : null) ? [...EMERGENCY_PAGE_NUMBERS, EMERGENCY_PAGE_147] : EMERGENCY_PAGE_NUMBERS;
   const { toast } = useToast();
   usePageTitle('Emergency contacts');

@@ -162,3 +162,8 @@ Existing tests updated to the reviewed texts:
 | Also 5 | `helpLinesInventory.test.ts` | Scans 143 / 144 / 145 / 147, "emergency services", 999 and 112 (SVG paths, number tables and placeholders are skipped). Every hit must be in a shared source (now including `HelpNumbers.tsx`), and each source's lines are pinned as a sorted inline snapshot instead of a count. | — |
 
 Open item 3 of the first round (postpartum pain) is done (Also 3). Item 2 (Emergency page) is done (Also 1).
+
+## Final medical check (c5ca4555: one must-fix)
+
+- **HELLP severe branch:** it compared with `lo` / `hi`, which return true for any lab-flagged value (`labRange.ts` isLowBy / isHighBy). So platelets 140 (L) with ALT 40 (H) gave "call the maternity unit now". It now compares the numbers: `platelets.value < 100 && (twiceUpper(alt, 70) || twiceUpper(ast, 70))`, where `twiceUpper` uses twice the lab's printed upper limit when there is one. `src/components/dashboard/hellpThreshold1222.test.tsx`: 2 of its 3 tests fail on c5ca4555 (the lab-flagged mild case and the lab-upper-limit case).
+- **Emergency page:** 147 now shows unless her age is known to be 18 or over, labelled "For children and young people" (`shows147(null)` is true).
