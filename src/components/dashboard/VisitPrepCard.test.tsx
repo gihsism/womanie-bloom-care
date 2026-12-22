@@ -85,3 +85,17 @@ describe('VisitPrepCard: questions to bring', () => {
     expect(saved.questions[0].text).toBe('Should I check vitamin D?');
   });
 });
+
+describe('VisitPrepCard: her visits could not be read', () => {
+  beforeEach(() => { rows = []; upsert.mockClear(); toast.mockClear(); localStorage.clear(); });
+
+  it('her own question is not saved to the unscheduled list as if no visit were booked', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new TypeError('offline')) as unknown as typeof fetch;
+    render(<VisitPrepCard mode="menstrual-cycle" />);
+    const box = await screen.findByRole('textbox', { name: 'Add your own question' });
+    fireEvent.change(box, { target: { value: 'Can I take ibuprofen for cramps?' } });
+    fireEvent.click(screen.getByRole('button', { name: /Add/ }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive', title: 'Could not save' })));
+    expect(upsert).not.toHaveBeenCalled();
+  });
+});

@@ -133,6 +133,10 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Her visits could not be read: "no visit booked" is then unknown, so her
+  // own question is not saved to the unscheduled list (where her doctor
+  // never sees it) as if none were booked.
+  const [visitsFailed, setVisitsFailed] = useState(false);
 
   const lsCheckedKey = user ? `womanie_visit_prep_checked_${user.id}` : null;
 
@@ -167,13 +171,14 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
       // All visits, not ?upcoming=true: that one drops a visit the moment it
       // starts, while Visits still shows it as "Your next visit".
       fetch('/api/me/appointments')
-        .then(r => (r.ok ? r.json() : { appointments: [] }))
-        .catch(() => ({ appointments: [] })),
+        .then(r => (r.ok ? r.json() : null))
+        .catch(() => null),
     ]);
     // Latest reading per test only (shared rule, labFlags): a TSH that was
     // high and has since been re-tested normal is no longer a question.
     setFlagged(currentFlagged((flaggedRes.data ?? []) as FlaggedRow[], { borderline: true }));
     setSignals((signalsRes.data ?? []) as SignalRow[]);
+    setVisitsFailed(!Array.isArray(aptResp?.appointments));
     const apts = Array.isArray(aptResp?.appointments) ? aptResp.appointments : [];
     const next = nextVisitAhead(apts as Array<{ id: string; scheduled_at: string; doctor_name: string | null; status?: string | null; duration?: number | null }>);
     setUpcomingApt(next ?? null);
@@ -352,6 +357,10 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
   const earlierIds = new Set(earlier.map(q => q.id));
 
   const addOwn = () => {
+    if (!upcomingApt && visitsFailed) {
+      toast({ variant: 'destructive', title: 'Could not save', description: 'Check your connection and try again.' });
+      return;
+    }
     if (!upcomingApt) {
       // Duplicate check against everything on the card, then saved to her own list.
       if (addQuestion(list, draft) === list) return;
