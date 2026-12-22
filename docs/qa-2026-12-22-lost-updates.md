@@ -23,9 +23,9 @@ Risk = how often she would edit the same thing from two places × how bad the lo
 |---|---|---|---|---|---|
 | 1 | **Day log** (`daily_health_signals`, one row per day) | Daily log form, cycle-calendar day sheet, pill card (`ContraceptionDashboard`), ovulation-test card, offline queue (`PendingSync`) | The form loaded at 8:00, the pill was ticked at 9:00 and the form was saved at 9:05: the pill tick was gone, and with it the pill reminder logic and the streak. Two quick taps on the calendar could land out of order, and the earlier tap won. A log queued offline replaced everything saved on another device since. | **High.** Daily, several cards in **one** tab write the same row | **Fixed** |
 | 2 | **Account-synced device data** (`user_app_data`: BP log, pregnancy weight log, EPDS history, PMS check, cervical screening, screenings, vaccinations, beta-hCG, hospital bag, visit-prep ticks, recovery check-ins, contraception dates, notification prefs, ... 30+ items) | Every card that calls `pushAccountData` | Each save upserted the device's whole copy. A phone left open since yesterday that added one reading wiped the laptop's readings from the account, and the laptop then took the shorter list on its next load. Closing the tab inside the 400 ms debounce lost the edit for good. | **High.** Medical readings in pregnancy (BP, weight), phone + laptop is the normal pattern, and the page syncs only once per load | **Fixed** |
-| 3 | Birth plan (`birth_plans.plan`, one JSON object) | `BirthPlanCard` (debounced upsert of the whole plan) | A second device with the plan open overwrites everything filled in elsewhere, wholesale | Medium. Edited over weeks, possibly with a partner on another device, but rarely at the same time | Open: recommendation below |
-| 4 | IVF plan (`ivf_plans.plan`) | `useIvfPlan.save` (whole-object upsert; `trigger_at` drives the trigger-shot push) | A stale tab saving a date overwrites a newer trigger time, which also moves the push reminder | Medium-low. Few edits, but a wrong trigger time is serious | Open |
-| 5 | Medicine edit (`medications` row) | `MedicineLog` edit form (sends every field of the form) | Two devices editing the same medicine: the last form wins field by field (dose and supply) | Low. Rare, and one row per medicine | Open |
+| 3 | Birth plan (`birth_plans.plan`, one JSON object) | `BirthPlanCard` (debounced upsert of the whole plan) | A second device with the plan open overwrites everything filled in elsewhere, wholesale | Medium. Edited over weeks, possibly with a partner on another device, but rarely at the same time | **Fixed** (Fix 3) |
+| 4 | IVF plan (`ivf_plans.plan`) | `useIvfPlan.save` (whole-object upsert; `trigger_at` drives the trigger-shot push) | A stale tab saving a date overwrites a newer trigger time, which also moves the push reminder | Medium-low. Few edits, but a wrong trigger time is serious | **Fixed** (Fix 3) |
+| 5 | Medicine edit (`medications` row) | `MedicineLog` edit form (sends every field of the form) | Two devices editing the same medicine: the last form wins field by field (dose and supply) | Low. Rare, and one row per medicine | **Fixed** (Fix 4) |
 | 6 | Birth record (`birth_records`, `babies`) | `BirthRecord` form (whole row) | The same pattern, but filled in once | Low | Open |
 | 7 | Life events (`life_events.data` per event: feeds, sleeps, nappies, kicks) | `useLifeEvents.update` (retime and edit of ONE event) | Insert-only per event; only a simultaneous edit of the same event | Very low | No action |
 | 8 | Profile columns (`profiles`), period rows (`period_tracking`), IVF events, appointments | Single-column updates or row-per-item | Last write per column, which is expected behaviour | None | No action |
@@ -64,6 +64,21 @@ Files: `api/_lib/merge3.ts` (generic three-way JSON merge), `api/_lib/app-data-m
 - The merged value comes back and becomes the local copy. The card is told to re-read (`onAccountDataRefresh`).
 - An edit is marked unsynced as soon as it is written, once this page load's first sync has worked. A tab closed inside the debounce is then sent on the next load, merged. It is not marked before that sync, so a default written on mount never counts as her edit.
 - The rules of `account-data.ts` still hold: copy-up stays insert-only, nothing is deleted, and an unreachable account changes nothing.
+
+## Fix 3: IVF plan and birth plan — `POST /api/me/plan`
+
+Files: `api/_lib/plan-merge.ts`, `api/_routes/me/plan.ts`, `router.ts`, `src/lib/planSave.ts`, `src/hooks/useIvfPlan.ts`, `TriggerShotTimer.tsx`, `BirthPlanCard.tsx`.
+
+- Body `{ table: 'ivf_plans' | 'birth_plans', base, value, shared?, baseShared? }`. The server merges `merge3(base, value, stored)` field by field (dates, scan days, ticked wishes, section notes), with the same `xmin` compare-and-swap, 5 retries and then 409. A first save uses `ON CONFLICT (user_id) DO NOTHING`, and the loser merges into the winner. `user_id` always comes from the session.
+- **IVF trigger time** (`triggerAt` + `triggerTz` together): if only she changed it, hers applies. If only the other side changed it, theirs applies. If both changed it, or the device has no base and a time is stored, **the stored time is kept** and the answer says `triggerKept`. The hook then returns `'conflict'`, shows the stored time, and the trigger card says "changed on another device". A stale tab can never move or clear a newer trigger time. `trigger_at` and `trigger_timezone` are derived on the server from the merged plan on every write.
+- Without a base, an empty field in hers never clears a field stored elsewhere.
+- **Birth plan sharing:** her `shared_with_doctor` applies only if she changed it, so a stale tab never re-shares. Without a base, only unsharing applies.
+- The card and hook advance their base only when the answer belongs to their latest edit or save. Otherwise the next save sends the newer edit against the old base, and the server merges both.
+- `useIvfPlan` no longer tells other cards to re-read after a failed save, because that re-read showed the older account copy over the dates she had just entered on the device.
+
+## Fix 4: Medicine edit — changed fields only
+
+`MedicineLog.tsx` sends only the columns that differ from the row the form opened with (name, dose, times, start date, supply and cycle columns). An unchanged form writes nothing. History (`med_change`) is unchanged.
 
 ---
 

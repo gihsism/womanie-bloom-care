@@ -32,6 +32,14 @@ type PushState =
   | { kind: 'off' }
   | { kind: 'on'; prefs: PushPrefs };
 
+// A save from a tab that had not seen the latest trigger time: the server
+// kept the stored (newer) time, and the card now shows it (QA 2026-12-22).
+const TRIGGER_CHANGED_ELSEWHERE = {
+  variant: 'destructive' as const,
+  title: 'Trigger time was changed on another device',
+  description: 'Your account kept the newer time, shown here. Please check it against your clinic\'s instructions before changing it again.',
+};
+
 const ALERT_TEXT = {
   hour: { title: 'Trigger shot in about 1 hour', description: 'A good moment to get everything ready.' },
   ten: { title: 'Trigger shot in 10 minutes', description: 'Take your time and follow your clinic\'s instructions.' },
@@ -107,6 +115,7 @@ export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) 
     if (!isDateStr(date) || !isTimeStr(time)) return;
     const at = zonedTimeToUtc(date, time, tz).toISOString();
     const stored = await onSave({ ...plan, triggerAt: at, triggerTz: tz });
+    if (stored === 'conflict') { toast(TRIGGER_CHANGED_ELSEWHERE); return; }
     const shown = localDateTime(new Date(at), tz);
     toast({
       title: 'Trigger time saved',
@@ -117,7 +126,7 @@ export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) 
   };
 
   const clear = async () => {
-    await onSave({ ...plan, triggerAt: null, triggerTz: null });
+    if ((await onSave({ ...plan, triggerAt: null, triggerTz: null })) === 'conflict') { toast(TRIGGER_CHANGED_ELSEWHERE); return; }
     setDate(''); setTime(''); setEditing(true);
   };
 

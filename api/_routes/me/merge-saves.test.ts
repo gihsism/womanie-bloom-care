@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-// POST /api/me/day-log and POST /api/me/app-data (QA 2026-12-22 lost updates).
+// POST /api/me/day-log, /api/me/app-data and /api/me/plan (QA 2026-12-22 lost updates).
 const query = vi.fn();
 vi.mock('@neondatabase/serverless', () => ({ neon: () => ({ query }) }));
 vi.mock('../../_lib/auth.js', () => ({ getAuthUser: vi.fn() }));
@@ -9,6 +9,7 @@ vi.mock('../../_lib/sentry.js', () => ({ withSentry: (h: unknown) => h }));
 
 import dayLog from './day-log';
 import appData from './app-data';
+import plan from './plan';
 import { getAuthUser } from '../../_lib/auth.js';
 import { ROUTES } from '../../router';
 
@@ -33,6 +34,7 @@ beforeEach(() => {
 describe.each([
   ['me/day-log', dayLog, { day: '2026-12-22', base: null, next: { mood: ['sad'] } }, { day: 'nope', next: {} }],
   ['me/app-data', appData, { key: 'bp_log', value: [1] }, { key: 'bp_log' }],
+  ['me/plan', plan, { table: 'ivf_plans', value: { v: 1, stimStart: '2026-12-10' } }, { table: 'profiles', value: {} }],
 ] as const)('POST /api/%s', (route, handler, good, bad) => {
   it('is dispatched through the router (no new serverless function)', () => {
     expect(ROUTES[route]).toBe(handler);

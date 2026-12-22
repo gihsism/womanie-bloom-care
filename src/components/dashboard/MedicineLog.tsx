@@ -215,24 +215,42 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
   const saveEdit = async (m: Medication, n: string, cleanTimes: string[]) => {
     const prevStart = m.started_on ? String(m.started_on).slice(0, 10) : null;
     const nextStart = validStart(startedOn);
-    const changes = {
+    // Only what she changed against the row the form opened with is sent
+    // (QA 2026-12-22 lost updates, item 5): a dose changed on another
+    // device meanwhile is not put back by a form that only touched the
+    // reminder time. Unchanged fields are left as stored.
+    const day = (v: unknown) => (v ? String(v).slice(0, 10) : null);
+    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const asStored: Record<string, unknown> = {
+      name: m.name, dose: m.dose ?? null, times_per_day: m.times_per_day ?? null, reminder_times: m.reminder_times ?? [],
+    };
+    const wanted: Record<string, unknown> = {
       name: n,
       dose: dose.trim() || null,
       times_per_day: cleanTimes.length || null,
       reminder_times: cleanTimes,
-      // Only a valid, changed date is written; clearing the box keeps the old one.
-      ...(nextStart && nextStart !== prevStart ? { started_on: nextStart } : {}),
     };
-    // Supply columns arrive with migration 027: send them once the row has
-    // them or she filled one in; without the columns, retry without them.
-    const supply = supplyFields();
-    const withSupply = SUPPLY_KEYS.some(k => k in m) || SUPPLY_KEYS.some(k => supply[k] != null);
-    // Cycle days (migration 030): same pattern as the supply columns.
-    const cyc = cycleFields();
-    const withCycle = CYCLE_KEYS.some(k => k in m) || CYCLE_KEYS.some(k => cyc[k] != null);
+    const changes: Record<string, unknown> = {};
+    for (const k of Object.keys(wanted)) if (!same(wanted[k], asStored[k])) changes[k] = wanted[k];
+    // Only a valid, changed date is written; clearing the box keeps the old one.
+    if (nextStart && nextStart !== prevStart) changes.started_on = nextStart;
+    // Supply columns arrive with migration 027, cycle days with 030: only
+    // the ones she changed are sent; without the columns, retry without them.
+    const supplyAll = supplyFields();
+    const supply: Record<string, unknown> = {};
+    for (const k of SUPPLY_KEYS) {
+      const was = k === 'pack_size' ? (m[k] == null ? null : Number(m[k])) : day(m[k]);
+      if (!same(supplyAll[k], was)) supply[k] = supplyAll[k];
+    }
+    const cycAll = cycleFields();
+    const cyc: Record<string, unknown> = {};
+    for (const k of CYCLE_KEYS) if (!same(cycAll[k], m[k] ?? null)) cyc[k] = cycAll[k];
+    const withSupply = Object.keys(supply).length > 0;
+    const withCycle = Object.keys(cyc).length > 0;
+    if (!Object.keys(changes).length && !withSupply && !withCycle) { closeForm(); setError(null); return; }
     const stamp = { updated_at: new Date().toISOString() };
     let { error: err } = await db.from('medications')
-      .update({ ...changes, ...(withSupply ? supply : {}), ...(withCycle ? cyc : {}), ...stamp }).eq('id', m.id).eq('user_id', userId);
+      .update({ ...changes, ...supply, ...cyc, ...stamp }).eq('id', m.id).eq('user_id', userId);
     let supplySaved = withSupply;
     let cycleSaved = withCycle;
     if (err && (withSupply || withCycle)) {
@@ -244,9 +262,9 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     setMeds(prev => prev.map(x => (x.id === m.id ? { ...x, ...changes, ...(supplySaved ? supply : {}), ...(cycleSaved ? cyc : {}) } : x)));
     // History: what it was before and after (doses keep their own name/dose).
     const before: Record<string, unknown> = { name: m.name, dose: m.dose, reminder_times: m.reminder_times ?? [] };
-    const after: Record<string, unknown> = { name: changes.name, dose: changes.dose, reminder_times: cleanTimes };
+    const after: Record<string, unknown> = { name: wanted.name, dose: wanted.dose, reminder_times: cleanTimes };
     if ('started_on' in changes) { before.started_on = prevStart; after.started_on = changes.started_on; }
-    if (cycleSaved && (scheduleLabel(m) ?? '') !== (scheduleLabel(cyc) ?? '')) { before.cycle_days = scheduleLabel(m); after.cycle_days = scheduleLabel(cyc); }
+    if (cycleSaved && (scheduleLabel(m) ?? '') !== (scheduleLabel(cycAll) ?? '')) { before.cycle_days = scheduleLabel(m); after.cycle_days = scheduleLabel(cycAll); }
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       void insertLifeEvent(userId, 'med_change', { occurred_at: new Date().toISOString(), data: { medication_id: m.id, before, after } });
     }
