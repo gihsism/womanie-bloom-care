@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Patient accepts or rejects a pending doctor_patient_connection.
 //
@@ -67,7 +68,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     }
     return res.status(200).json({ success: true });
   } catch (error) {
-    console.error('connections/respond error:', error);
+    console.error('connections/respond error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to update connection' });
   }
 }

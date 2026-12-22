@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Lists every doctor_patient_connections row for the calling doctor, joined
 // against profiles so the UI can show the patient's actual name instead of
@@ -65,7 +66,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ connections: rows });
   } catch (error) {
-    console.error('doctors/connections error:', error);
+    console.error('doctors/connections error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load patient connections' });
   }
 }

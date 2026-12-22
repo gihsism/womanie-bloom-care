@@ -166,6 +166,37 @@ export async function serverPushState(sub: PushSubscription): Promise<PushPrefs 
   }
 }
 
+function within<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([p.catch(() => fallback), new Promise<T>(res => setTimeout(() => res(fallback), ms))]);
+}
+
+/**
+ * "Delete my account", step 1 (before the server erases her data): this
+ * browser's push subscription, but only when it is registered to HER
+ * account. A browser has one subscription for every account used in it, so
+ * one saved by another account on a shared device is left alone.
+ * Bounded wait: never holds up the deletion more than ~2 x `ms`.
+ */
+export async function ownPushSubscription(
+  ms = 1500,
+  get: () => Promise<PushSubscription | null> = currentSubscription,
+  state: (s: PushSubscription) => Promise<PushPrefs | null> = serverPushState,
+): Promise<PushSubscription | null> {
+  const sub = await within(get(), ms, null);
+  if (!sub) return null;
+  return (await within(state(sub), ms, null)) ? sub : null;
+}
+
+/**
+ * "Delete my account", step 2 (after the server erased her data, including
+ * this device's subscription row): drop the browser's own subscription too,
+ * so the push service forgets this device. Never throws.
+ */
+export async function forgetPushSubscription(sub: PushSubscription | null, ms = 1500): Promise<boolean> {
+  if (!sub) return false;
+  return within(sub.unsubscribe(), ms, false);
+}
+
 export async function sendTestPush(): Promise<boolean> {
   try {
     const r = await fetch('/api/push/test', { method: 'POST' });

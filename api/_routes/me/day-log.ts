@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { neonDayLogStore, parseDayLogRequest, saveDayLog } from '../../_lib/day-log-merge.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Every save to a day's log (daily_health_signals): the daily log form, the
 // cycle calendar's day sheet, the pill and ovulation-test ticks, the
@@ -38,7 +39,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const { ok: _ok, ...out } = r;
     return res.status(200).json(out);
   } catch (error) {
-    console.error('me/day-log error:', error);
+    console.error('me/day-log error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to save' });
   }
 }

@@ -7,6 +7,7 @@ import { buildSourcesPrompt, toChatSources, type ChatSource, type ResearchItem }
 import { selectChatSourcesHybrid, type SemanticDeps } from './hybrid.js';
 import { bestPassages, formatPassagesForPrompt, fulltextAttribution, type Passage } from './fulltext.js';
 import { CHAT_AGE_UNKNOWN_147, CHAT_EMERGENCY_RULE, CHAT_YOUNG_HELP } from '../help-lines.js';
+import { errSummary } from '../log-safe.js';
 
 /** Full-text passages added to the prompt per question. */
 export const CHAT_PASSAGES = 3;
@@ -44,7 +45,7 @@ export async function selectChatEvidence(
   try {
     researchItems = await selectChatSourcesHybrid(question, lifeStage, deps);
   } catch (err) {
-    console.error('Research library unavailable:', err);
+    console.error('Research library unavailable:', errSummary(err));
   }
   const chatSources = toChatSources(researchItems);
 
@@ -60,7 +61,7 @@ export async function selectChatEvidence(
       if (a) s.fulltext = a.licence;
     }
   } catch (err) {
-    console.error('Full-text passages unavailable:', err);
+    console.error('Full-text passages unavailable:', errSummary(err));
   }
   const sourceNumber = (pmid: string) => chatSources.find((s) => s.pmid === pmid)?.n;
   const passagesBlock = passages.length ? `\n\n${formatPassagesForPrompt(passages, sourceNumber)}` : '';

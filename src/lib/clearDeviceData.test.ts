@@ -55,4 +55,20 @@ describe('clearDeviceDataFor (after account deletion)', () => {
     expect(clearDeviceDataFor(null)).toBe(0);
     expect(localStorage.length).toBe(1);
   });
+
+  it('removes her saved offline session, but not another account\'s', () => {
+    localStorage.setItem('womanie_session_cache', JSON.stringify({ id: UID, email: 'her@example.com', name: 'Her' }));
+    clearDeviceDataFor(UID);
+    expect(localStorage.getItem('womanie_session_cache')).toBeNull();
+    const other = JSON.stringify({ id: 'user_other999', email: 'other@example.com' });
+    localStorage.setItem('womanie_session_cache', other);
+    clearDeviceDataFor(UID);
+    expect(localStorage.getItem('womanie_session_cache')).toBe(other);
+  });
+
+  it('removes the chat history older app versions kept without an id (else the next account imports it)', () => {
+    localStorage.setItem('womanie_chat_history', JSON.stringify([{ role: 'user', content: 'my lab results' }]));
+    clearDeviceDataFor(UID);
+    expect(localStorage.getItem('womanie_chat_history')).toBeNull();
+  });
 });

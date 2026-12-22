@@ -5,6 +5,7 @@ import { withSentry } from './_lib/sentry.js';
 import { withMaintenance } from './_lib/maintenance.js';
 import { documentUploadAccess } from './_lib/blob-read.js';
 import { DOCUMENT_UPLOAD_TYPES, MAX_DOCUMENT_BYTES, hasApprovedDoctorAccess } from './_lib/doctor-documents.js';
+import { errSummary } from './_lib/log-safe.js';
 
 // A doctor sending a document into a patient's Records uploads into the
 // PATIENT's folder (<patient id>/...), because /api/docs/file and
@@ -144,7 +145,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
       return res.status(200).json({ url: blob.url, pathname: blob.pathname });
     } catch (error) {
-      console.error('PUT upload error:', error);
+      console.error('PUT upload error:', errSummary(error));
       return res.status(500).json({ error: 'Upload failed' });
     }
   }

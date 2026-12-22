@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { neonAppDataStore, parseAppDataRequest, saveAppData } from '../../_lib/app-data-merge.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Saves one item of her account-synced device data (user_app_data): her
 // edit is merged into the value as stored, so a reading or tick saved from
@@ -34,7 +35,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const { ok: _ok, ...out } = r;
     return res.status(200).json(out);
   } catch (error) {
-    console.error('me/app-data error:', error);
+    console.error('me/app-data error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to save' });
   }
 }

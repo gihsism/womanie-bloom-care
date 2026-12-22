@@ -4,6 +4,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { hashSubject } from '../../_lib/ratelimit.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // GDPR right-to-erasure.
 //
@@ -165,7 +166,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         console.warn('Blob cleanup after account delete skipped: BLOB_READ_WRITE_TOKEN is not set');
       }
     } catch (e) {
-      console.warn('Blob cleanup after account delete failed:', e);
+      console.warn('Blob cleanup after account delete failed:', errSummary(e));
     }
 
     // Clear the session cookie so the client can't keep acting on a
@@ -176,7 +177,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     );
     return res.status(200).json({ success: true, files_removed: filesRemoved });
   } catch (error) {
-    console.error('me/delete-account error:', error);
+    console.error('me/delete-account error:', errSummary(error));
     return res.status(500).json({ error: 'Delete failed. No data has been removed.' });
   }
 }

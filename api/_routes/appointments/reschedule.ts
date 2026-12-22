@@ -4,6 +4,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { fitsSchedule, type ScheduleWindow } from '../../_lib/practice-time.js';
 import { notifyDoctorOfBooking } from '../../_lib/doctor-notify.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // One-step reschedule for the patient's own appointment. Mirrors
 // /api/appointments/book: schedule windows are enforced by the slot
@@ -137,7 +138,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ appointment: updated[0] });
   } catch (error) {
-    console.error('appointments/reschedule error:', error);
+    console.error('appointments/reschedule error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to reschedule appointment' });
   }
 }

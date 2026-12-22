@@ -1,0 +1,50 @@
+// What a server log line may say about an error.
+//
+// Server logs (Vercel) and Sentry breadcrumbs must never carry health data
+// or secrets. Logging a raw error object can do both:
+//  - a Postgres error's message and detail echo the offending VALUES
+//    ('invalid input syntax for type numeric: "4,7"', 'Key (user_id,
+//    signal_date)=(...) already exists'), so a lab value, a date or an id
+//    lands in the log;
+//  - a JSON.parse SyntaxError quotes the start of the text it failed on,
+//    which for an AI analysis or a chat is her medical content;
+//  - an error thrown by fetch may carry the URL, a signed upload URL included.
+// errSummary keeps what is needed to debug (error name, SQLSTATE code,
+// constraint / table / column names) and drops the rest. Messages of other
+// errors are kept, cut to 160 characters, with emails, URLs and long
+// digit runs masked.
+
+const PG_CODE = /^[0-9A-Z]{5}$/;
+
+function field(err: object, key: string): string | undefined {
+  const v = (err as Record<string, unknown>)[key];
+  return typeof v === 'string' && v ? v.slice(0, 64) : undefined;
+}
+
+function mask(text: string): string {
+  return text
+    .replace(/[^\s@"'<>]+@[^\s@"'<>]+\.[a-z]{2,}/gi, '[email]')
+    .replace(/https?:\/\/[^\s"'<>]+/gi, '[url]')
+    .replace(/\d{4,}/g, '[n]')
+    .slice(0, 160);
+}
+
+export function errSummary(err: unknown): string {
+  if (err === null || err === undefined) return String(err);
+  if (typeof err !== 'object') return typeof err === 'string' ? mask(err) : typeof err;
+  const name = field(err, 'name') ?? 'Error';
+  const code = field(err, 'code');
+  if (code && PG_CODE.test(code)) {
+    const parts = [name, `code=${code}`];
+    for (const k of ['constraint', 'table', 'column', 'routine']) {
+      const v = field(err, k);
+      if (v) parts.push(`${k}=${v}`);
+    }
+    return parts.join(' ');
+  }
+  // JSON.parse failures quote the text that failed to parse.
+  if (name === 'SyntaxError') return 'SyntaxError';
+  const raw = (err as Record<string, unknown>).message;
+  const message = typeof raw === 'string' ? raw : undefined;
+  return [name, code ? `code=${code}` : '', message ? mask(message) : ''].filter(Boolean).join(' ');
+}

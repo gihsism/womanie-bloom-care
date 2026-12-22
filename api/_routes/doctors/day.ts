@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { outsideRangeSince } from '../../_lib/lab-flags.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // The doctor's day: her visits in a short window (the dashboard asks for
 // today + tomorrow in the doctor's local time), each with the few facts
@@ -159,7 +160,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           [doctor.id, approvedIds]
         );
       } catch (logErr) {
-        console.error('doctors/day: chart_access_log insert failed (non-fatal):', logErr);
+        console.error('doctors/day: chart_access_log insert failed (non-fatal):', errSummary(logErr));
       }
 
       const [profileRows, sinceRows, signalRows] = await Promise.all([
@@ -229,7 +230,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
               : 0);
           }
         } catch (labErr) {
-          console.error('doctors/day: results read failed (non-fatal):', labErr);
+          console.error('doctors/day: results read failed (non-fatal):', errSummary(labErr));
         }
       }
 
@@ -260,7 +261,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           questions.set(apptId, openQuestionCount(r.questions));
         }
       } catch (vqErr) {
-        console.error('doctors/day: visit_questions read failed (non-fatal):', vqErr);
+        console.error('doctors/day: visit_questions read failed (non-fatal):', errSummary(vqErr));
       }
     }
 
@@ -292,7 +293,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ visits });
   } catch (error) {
-    console.error('doctors/day error:', error);
+    console.error('doctors/day error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load your day' });
   }
 }

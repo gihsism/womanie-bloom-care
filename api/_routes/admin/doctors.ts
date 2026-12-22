@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAdminUser, auditLogInsert } from '../../_lib/admin.js';
 import { checkGln, MEDREG_URL } from '../../_lib/doctor-invite.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Admin-only: the doctor verification queue.
 //
@@ -72,7 +73,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       }
       return res.status(200).json({ pending, approved, rejected, log, medregUrl: MEDREG_URL });
     } catch (error) {
-      console.error('admin/doctors GET error:', error);
+      console.error('admin/doctors GET error:', errSummary(error));
       return res.status(500).json({ error: 'Failed to load doctors' });
     }
   }
@@ -158,7 +159,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       }
       return res.status(200).json({ success: true, email: target.email });
     } catch (error) {
-      console.error('admin/doctors POST error:', error);
+      console.error('admin/doctors POST error:', errSummary(error));
       return res.status(500).json({ error: 'Failed to update doctor' });
     }
   }

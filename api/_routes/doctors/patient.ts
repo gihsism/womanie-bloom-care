@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Scoped patient-data endpoint for doctors.
 //
@@ -53,7 +54,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       [doctor.id, patientId]
     );
   } catch (logErr) {
-    console.error('doctors/patient: chart_access_log insert failed (non-fatal):', logErr);
+    console.error('doctors/patient: chart_access_log insert failed (non-fatal):', errSummary(logErr));
   }
 
   const thirtyDaysAgo = new Date();
@@ -144,7 +145,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         [patientId, doctor.id]
       ) as unknown[];
     } catch (vqErr) {
-      console.error('doctors/patient: visit_questions read failed (non-fatal):', vqErr);
+      console.error('doctors/patient: visit_questions read failed (non-fatal):', errSummary(vqErr));
     }
 
     // Medicines she is currently taking (her own Medicine log, active rows
@@ -162,7 +163,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         [patientId]
       ) as unknown[];
     } catch (medErr) {
-      console.error('doctors/patient: medications read failed (non-fatal):', medErr);
+      console.error('doctors/patient: medications read failed (non-fatal):', errSummary(medErr));
     }
 
     // Her birth plan (migration 020), read-only, and only when she ticked
@@ -178,7 +179,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       ) as unknown[];
       birthPlan = bp[0] ?? null;
     } catch (bpErr) {
-      console.error('doctors/patient: birth_plans read failed (non-fatal):', bpErr);
+      console.error('doctors/patient: birth_plans read failed (non-fatal):', errSummary(bpErr));
     }
 
     return res.status(200).json({
@@ -194,7 +195,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       birthPlan,
     });
   } catch (error) {
-    console.error('doctors/patient error:', error);
+    console.error('doctors/patient error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load patient data' });
   }
 }

@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Patient-side appointments list. The patient can already book through
 // FindDoctor but had nowhere to see them after — this endpoint backs an
@@ -79,7 +80,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ appointments: rows });
   } catch (error) {
-    console.error('me/appointments error:', error);
+    console.error('me/appointments error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load appointments' });
   }
 }

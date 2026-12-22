@@ -1,6 +1,7 @@
 import { sendPush, vapidConfig } from './push-send.js';
 import { parsePrefs, type SubscriptionRow } from './push-schedule.js';
 import { formatPracticeDateTime } from './practice-time.js';
+import { errSummary } from './log-safe.js';
 
 // Tells a doctor, on her own phone, that a patient booked, moved or
 // cancelled a visit with her. Reuses the patient-reminder Web Push setup
@@ -60,7 +61,7 @@ export async function notifyDoctorOfBooking(
     return sent;
   } catch (err) {
     // Most likely migration 015 is not applied yet; never fail the caller.
-    console.error('doctor-notify failed:', (err as Error)?.message);
+    console.error('doctor-notify failed:', errSummary(err));
     return 0;
   }
 }

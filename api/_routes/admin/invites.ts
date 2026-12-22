@@ -9,6 +9,7 @@ import {
   INVITE_TTL_MS,
 } from '../../_lib/doctor-invite.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Admin-only: one-time doctor invitation links.
 //
@@ -55,7 +56,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       ) as Row[];
       return res.status(200).json({ invites: rows.map(r => ({ ...r, status: statusOf(r) })) });
     } catch (error) {
-      console.error('admin/invites GET error:', error);
+      console.error('admin/invites GET error:', errSummary(error));
       return res.status(503).json({ error: 'Invites are not available yet (migration 023).' });
     }
   }
@@ -82,7 +83,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       ]);
       return res.status(200).json({ success: true });
     } catch (error) {
-      console.error('admin/invites revoke error:', error);
+      console.error('admin/invites revoke error:', errSummary(error));
       return res.status(500).json({ error: 'Failed to revoke invite' });
     }
   }
@@ -121,7 +122,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     ]);
     return res.status(200).json({ link: inviteLink(token), email, expiresAt: expiresAt.toISOString() });
   } catch (error) {
-    console.error('admin/invites POST error:', error);
+    console.error('admin/invites POST error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to create invite' });
   }
 }

@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // audit #18 — recover document analyses whose fire-and-forget dispatch was lost.
 //
@@ -127,7 +128,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ retries });
   } catch (error) {
-    console.error('pending-retries error:', error);
+    console.error('pending-retries error:', errSummary(error));
     return res.status(500).json({ error: 'Internal error' });
   }
 }

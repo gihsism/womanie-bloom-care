@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // List of already-approved doctors for the session patient, with
 // public-surface doctor profile fields so the UI can name and picture
@@ -35,7 +36,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     );
     return res.status(200).json({ approved: rows });
   } catch (error) {
-    console.error('connections/approved error:', error);
+    console.error('connections/approved error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load connections' });
   }
 }

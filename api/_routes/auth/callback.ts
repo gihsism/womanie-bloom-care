@@ -4,6 +4,7 @@ import * as jose from 'jose';
 import { getAuthSecret } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { readCookie, safeEqual, clearStateCookie, STATE_COOKIE } from '../../_lib/oauth-state.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Fields read from Google's v2 userinfo response.
 interface GoogleUserInfo {
@@ -45,7 +46,8 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
     if (!tokenResp.ok) {
-      console.error('Token exchange failed:', await tokenResp.text());
+      // Status only: Google's error body is not needed to debug and is never logged.
+      console.error('Token exchange failed:', tokenResp.status);
       return res.redirect(302, '/auth/login?error=token_failed');
     }
 
@@ -148,7 +150,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     // Log full details server-side (also captured by Sentry); never leak
     // internal error messages to the client. Redirect to login with a
     // generic code, consistent with the other failure paths above.
-    console.error('Auth callback error:', error);
+    console.error('Auth callback error:', errSummary(error));
     return res.redirect(302, '/auth/login?error=auth_failed');
   }
 }

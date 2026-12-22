@@ -14,6 +14,7 @@ import { selectChatEvidenceForTurn } from './_lib/research/chat-prompt.js';
 import { checkCitations, evidenceTexts } from './_lib/research/citation-check.js';
 import { freshFollowUps, parseFollowUps, visibleWhileStreaming } from './_lib/chat-followups.js';
 import { recordsUsedInAnswer } from './_lib/record-citations.js';
+import { errSummary } from './_lib/log-safe.js';
 
 export const config = {
   maxDuration: 60,
@@ -294,7 +295,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         }
         cleanText = checked.text;
       } catch (err) {
-        console.error('citation-check failed:', err);
+        console.error('citation-check failed:', errSummary(err));
       }
       // The page showed the raw stream: hand it the text that is saved.
       if (cleanText !== assistantText) {
@@ -313,7 +314,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           model,
         });
       } catch (err) {
-        console.error('Chat persistence error:', err);
+        console.error('Chat persistence error:', errSummary(err));
       }
       // Structured extras for the page, never in the prose: follow-up
       // chips, the records of hers the answer used (row ids + labels, no
@@ -322,7 +323,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         const records = recordsUsedInAnswer(cleanText, personalSelection.candidates);
         res.write(`data: ${JSON.stringify({ meta: { followUps, records, messageId } })}\n\n`);
       } catch (err) {
-        console.error('chat meta failed:', err);
+        console.error('chat meta failed:', errSummary(err));
       }
     }
     res.write('data: [DONE]\n\n');

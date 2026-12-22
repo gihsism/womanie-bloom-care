@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Patient-side view of the chart access log: who opened my chart, and
 // when. Read-only, scoped to the session user's own rows. Doctor
@@ -34,7 +35,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     );
     return res.status(200).json({ accesses: rows });
   } catch (error) {
-    console.error('me/chart-access error:', error);
+    console.error('me/chart-access error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load access log' });
   }
 }

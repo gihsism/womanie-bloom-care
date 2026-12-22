@@ -9,6 +9,7 @@ import * as jose from 'jose';
 import { getAuthSecret } from '../../_lib/auth.js';
 import { auditLogInsert } from '../../_lib/admin.js';
 import { hashInviteToken, looksLikeInviteToken } from '../../_lib/doctor-invite.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Invited signup (body.inviteToken set, from /auth/doctor-signup?invite=...):
 // an admin created a one-time link for this exact email
@@ -235,7 +236,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if ((error as { code?: string }).code === '23505') {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
-    console.error('Doctor signup error:', error);
+    console.error('Doctor signup error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to create doctor account' });
   }
 }

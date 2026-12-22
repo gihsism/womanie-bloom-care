@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { dayWindowUtc } from '../../_lib/practice-time.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Doctor availability for a single date: returns the start times (ISO)
 // of every non-cancelled appointment that doctor has booked that day, so
@@ -55,7 +56,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ busy: rows });
   } catch (error) {
-    console.error('doctors/availability error:', error);
+    console.error('doctors/availability error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load availability' });
   }
 }

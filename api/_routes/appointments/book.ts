@@ -5,6 +5,7 @@ import { withSentry } from '../../_lib/sentry.js';
 import { fitsSchedule, type ScheduleWindow } from '../../_lib/practice-time.js';
 import { notifyDoctorOfBooking } from '../../_lib/doctor-notify.js';
 import { isTestAccountEmail, isTestOnlyDoctor } from '../../_lib/doctor-public.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Server-side booking with conflict check. The /api/db generic router
 // can insert into appointments, but it can't run a "WHERE NOT EXISTS
@@ -177,7 +178,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         [body.doctor_id, user.id]
       );
     } catch (connErr) {
-      console.error('appointments/book: pending-connection insert failed (non-fatal):', connErr);
+      console.error('appointments/book: pending-connection insert failed (non-fatal):', errSummary(connErr));
     }
 
     await notifyDoctorOfBooking(
@@ -187,7 +188,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ appointment: inserted[0] });
   } catch (error) {
-    console.error('appointments/book error:', error);
+    console.error('appointments/book error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to book appointment' });
   }
 }

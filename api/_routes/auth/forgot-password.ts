@@ -6,6 +6,7 @@ import { checkAndConsume } from '../../_lib/ratelimit.js';
 import { emailConfigured, passwordResetEmail, sendEmail } from '../../_lib/email.js';
 import { notifyAdmin } from '../../_lib/notify.js';
 import { RESET_TTL_MS, clientIp, isMissingTable, newResetToken, resetLink } from '../../_lib/password-reset.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // POST /api/auth/forgot-password  { email, doctor? }
 //
@@ -60,7 +61,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ ok: true, message: SENT_MESSAGE });
   } catch (error) {
     if (isMissingTable(error)) return res.status(503).json(UNAVAILABLE);
-    console.error('forgot-password error:', error);
+    console.error('forgot-password error:', errSummary(error));
     return res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 }

@@ -1,6 +1,7 @@
 import { useConfirm } from '@/components/ConfirmDialog';
 import { deleteAccountConfirm, deleteAccountDoneMessage } from '@/lib/confirmCopy';
 import { clearDeviceDataFor } from '@/lib/clearDeviceData';
+import { forgetPushSubscription, ownPushSubscription } from '@/lib/push';
 import { buildExportSummaryHtml, saveFile } from '@/lib/exportSummary';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -238,6 +239,9 @@ const Settings = () => {
     }
     setDeleting(true);
     try {
+      // Before the server forgets it: is this browser's phone-reminder
+      // subscription hers? (Then it is dropped from the browser too, below.)
+      const pushSub = await ownPushSubscription();
       const resp = await fetch('/api/me/delete-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -250,6 +254,7 @@ const Settings = () => {
       const result = await resp.json().catch(() => ({})) as { files_removed?: boolean };
       // The server copy is gone; remove the copies this browser keeps too.
       clearDeviceDataFor(user?.id);
+      await forgetPushSubscription(pushSub);
       const message = deleteAccountDoneMessage(result.files_removed !== false);
       toast(message);
       // Full reload so AuthContext drops the now-invalid cookie. If some

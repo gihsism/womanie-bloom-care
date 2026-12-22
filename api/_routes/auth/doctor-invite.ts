@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { hashInviteToken, looksLikeInviteToken } from '../../_lib/doctor-invite.js';
 import { checkAndConsume } from '../../_lib/ratelimit.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Public: is this doctor invitation link still good?
 //
@@ -49,7 +50,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       expiresAt: new Date(String(rows[0].expires_at)).toISOString(),
     });
   } catch (error) {
-    console.error('auth/doctor-invite error:', error);
+    console.error('auth/doctor-invite error:', errSummary(error));
     return res.status(410).json(gone);
   }
 }

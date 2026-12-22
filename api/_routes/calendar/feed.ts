@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { withSentry } from '../../_lib/sentry.js';
 import { FEED_TOKEN_RE, buildCalendarFeed, hashFeedToken, parseCalendarPrefs, type FeedAppointment } from '../../_lib/calendar-feed.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // The private calendar feed (migration 029), fetched by her calendar app:
 //   GET /api/calendar/feed?token=<secret>   -> text/calendar
@@ -50,7 +51,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     feed = rows[0];
   } catch (err) {
     // Before migration 029 is applied there is no feed to find.
-    if ((err as { code?: string })?.code !== '42P01') console.error('calendar/feed lookup failed:', (err as Error)?.message);
+    if ((err as { code?: string })?.code !== '42P01') console.error('calendar/feed lookup failed:', errSummary(err));
     return notFound(res);
   }
   if (!feed) return notFound(res);
@@ -127,7 +128,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === 'HEAD') return res.status(200).end();
     return res.status(200).send(body);
   } catch (error) {
-    console.error('calendar/feed build failed:', (error as Error)?.message);
+    console.error('calendar/feed build failed:', errSummary(error));
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.status(500).send('Calendar temporarily unavailable.');
   }

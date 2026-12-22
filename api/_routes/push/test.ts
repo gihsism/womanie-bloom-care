@@ -4,6 +4,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { sendPush, vapidConfig } from '../../_lib/push-send.js';
 import type { SubscriptionRow } from '../../_lib/push-schedule.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // "Send a test notification" in Me -> Reminders: one notification to the
 // signed-in user's OWN devices only.
@@ -35,7 +36,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     }
     return res.status(200).json({ sent, devices: subs.length });
   } catch (error) {
-    console.error('push/test error:', (error as Error)?.message);
+    console.error('push/test error:', errSummary(error));
     return res.status(503).json({ error: 'Phone notifications are not available yet' });
   }
 }

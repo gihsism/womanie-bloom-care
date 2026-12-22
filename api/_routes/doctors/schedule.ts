@@ -4,6 +4,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { parseScheduleDays } from '../../_lib/schedule-validation.js';
 import { hasDoctorRole } from '../../_lib/doctor-account.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Atomic replace of the signed-in doctor's weekly availability.
 //
@@ -49,7 +50,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     await sql.transaction(statements);
     return res.status(200).json({ success: true, days: days.length });
   } catch (error) {
-    console.error('doctors/schedule error:', error);
+    console.error('doctors/schedule error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to save schedule' });
   }
 }

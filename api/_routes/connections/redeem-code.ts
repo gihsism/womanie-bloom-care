@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { checkAndConsume } from '../../_lib/ratelimit.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Doctor-facing endpoint to redeem a patient's access code.
 //
@@ -78,7 +79,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (pgcode === '23505') {
       return res.status(409).json({ error: 'Already connected with this patient' });
     }
-    console.error('redeem-code error:', err);
+    console.error('redeem-code error:', errSummary(err));
     return res.status(500).json({ error: 'Failed to create connection' });
   }
 

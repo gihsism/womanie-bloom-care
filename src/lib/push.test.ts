@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pushSupport, syncPushTimeZone, urlBase64ToUint8Array, type PushEnv } from './push';
+import { forgetPushSubscription, ownPushSubscription, pushSupport, syncPushTimeZone, urlBase64ToUint8Array, type PushEnv } from './push';
 
 const env = (o: Partial<PushEnv> = {}): PushEnv => ({
   isNative: false, isIOS: false, standalone: false, hasPushApi: true, permission: 'default', ...o,
@@ -57,5 +57,39 @@ describe('syncPushTimeZone', () => {
     const off = fake({ subscribed: false });
     expect(await syncPushTimeZone(sub, 'America/New_York', off.f)).toBe('off');
     expect(off.calls.map(c => c.method)).toEqual(['GET']);
+  });
+});
+
+describe('push subscription on "Delete my account"', () => {
+  const makeSub = () => {
+    let unsubscribed = 0;
+    const sub = { endpoint: 'https://push.example/A', unsubscribe: async () => { unsubscribed++; return true; } } as unknown as PushSubscription;
+    return { sub, count: () => unsubscribed };
+  };
+
+  it('picks the browser subscription when it is registered to her account', async () => {
+    const { sub } = makeSub();
+    expect(await ownPushSubscription(50, async () => sub, async () => ({ period: true } as never))).toBe(sub);
+  });
+
+  it("leaves a subscription saved by another account on this browser alone", async () => {
+    const { sub } = makeSub();
+    expect(await ownPushSubscription(50, async () => sub, async () => null)).toBeNull();
+  });
+
+  it('never waits long: a hung service worker or request counts as "none"', async () => {
+    const hang = () => new Promise<never>(() => undefined);
+    expect(await ownPushSubscription(20, hang, async () => null)).toBeNull();
+    const { sub } = makeSub();
+    expect(await ownPushSubscription(20, async () => sub, hang)).toBeNull();
+  });
+
+  it('unsubscribes the browser after the deletion, and tolerates nothing to do', async () => {
+    const { sub, count } = makeSub();
+    expect(await forgetPushSubscription(sub, 50)).toBe(true);
+    expect(count()).toBe(1);
+    expect(await forgetPushSubscription(null)).toBe(false);
+    const broken = { unsubscribe: async () => { throw new Error('x'); } } as unknown as PushSubscription;
+    expect(await forgetPushSubscription(broken, 50)).toBe(false);
   });
 });

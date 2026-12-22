@@ -5,6 +5,7 @@ import { checkAndConsume } from '../_lib/ratelimit.js';
 import { withSentry } from '../_lib/sentry.js';
 import { withMaintenance } from '../_lib/maintenance.js';
 import { callAnthropicWithRetry, SONNET_MODEL, SONNET_NO_THINKING, replyText, type ClaudeReply } from '../_lib/anthropic.js';
+import { errSummary } from '../_lib/log-safe.js';
 
 // Per-panel narrative summary.
 //
@@ -180,7 +181,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
        ON CONFLICT (request_hash)
          DO UPDATE SET response_text = EXCLUDED.response_text, created_at = now()`,
       [cacheKey, summary, SONNET_MODEL]
-    ).catch((e: unknown) => console.error('Panel summary cache store error:', e));
+    ).catch((e: unknown) => console.error('Panel summary cache store error:', errSummary(e)));
 
     return res.status(200).json({
       summary,
@@ -188,7 +189,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       cached: false,
     });
   } catch (error) {
-    console.error('summary/panel error:', error);
+    console.error('summary/panel error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to generate panel summary' });
   }
 }

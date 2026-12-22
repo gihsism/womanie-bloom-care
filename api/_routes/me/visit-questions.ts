@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { appendVisitQuestions, neonVisitQuestionsStore, parseAppendRequest } from '../../_lib/visit-questions-append.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Every save to one of her "Questions to bring" lists: adding questions and
 // her edits by id (tick, untick, remove, reword), applied to the list as
@@ -37,7 +38,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const { ok: _ok, ...out } = r;
     return res.status(200).json(out);
   } catch (error) {
-    console.error('me/visit-questions error:', error);
+    console.error('me/visit-questions error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to save' });
   }
 }

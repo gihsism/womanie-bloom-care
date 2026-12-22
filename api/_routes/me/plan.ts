@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { neonPlanStore, parsePlanRequest, savePlan } from '../../_lib/plan-merge.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Saves her IVF plan or birth plan: her change is merged into the plan as
 // stored, so dates, a trigger time or wishes saved from another tab or
@@ -35,7 +36,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const { ok: _ok, ...out } = r;
     return res.status(200).json(out);
   } catch (error) {
-    console.error('me/plan error:', error);
+    console.error('me/plan error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to save' });
   }
 }

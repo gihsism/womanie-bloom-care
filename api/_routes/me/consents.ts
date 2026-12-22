@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { POLICY_VERSIONS, isConsentDocument } from '../../_lib/policy-versions.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Consent log (migration 024), shown in Me -> Privacy.
 //
@@ -62,7 +63,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ consent: rows[0] ?? null });
     } catch (err) {
       if (missingTable(err)) return res.status(503).json({ error: 'not available yet' });
-      console.error('me/consents insert failed:', (err as Error)?.message);
+      console.error('me/consents insert failed:', errSummary(err));
       return res.status(500).json({ error: 'Could not record your acceptance' });
     }
   }
@@ -76,7 +77,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ current: POLICY_VERSIONS, history, available: true });
   } catch (err) {
     if (missingTable(err)) return res.status(200).json({ current: POLICY_VERSIONS, history: [], available: false });
-    console.error('me/consents read failed:', (err as Error)?.message);
+    console.error('me/consents read failed:', errSummary(err));
     return res.status(500).json({ error: 'Failed to load consents' });
   }
 }
