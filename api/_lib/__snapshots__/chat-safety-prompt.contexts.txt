@@ -1,0 +1,217 @@
+=== pre-menstrual / adult ===
+Patient: Test, Life stage: pre-menstrual
+
+
+## Personal context
+Age: 34
+
+=== pre-menstrual / under-18 ===
+Patient: Test, Life stage: pre-menstrual
+
+
+## Personal context
+Age: 15
+
+=== pre-menstrual / unknown ===
+Patient: Test, Life stage: pre-menstrual
+
+=== menstrual-cycle / adult ===
+Patient: Test, Life stage: menstrual-cycle
+
+
+## Personal context
+Age: 34
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== menstrual-cycle / under-18 ===
+Patient: Test, Life stage: menstrual-cycle
+
+
+## Personal context
+Age: 15
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== menstrual-cycle / unknown ===
+Patient: Test, Life stage: menstrual-cycle
+
+
+## Personal context
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== contraception / adult ===
+Patient: Test, Life stage: contraception
+
+
+## Personal context
+Age: 34
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== contraception / under-18 ===
+Patient: Test, Life stage: contraception
+
+
+## Personal context
+Age: 15
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== contraception / unknown ===
+Patient: Test, Life stage: contraception
+
+
+## Personal context
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== conception / adult ===
+Patient: Test, Life stage: conception
+
+
+## Personal context
+Age: 34
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== conception / under-18 ===
+Patient: Test, Life stage: conception
+
+
+## Personal context
+Age: 15
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== conception / unknown ===
+Patient: Test, Life stage: conception
+
+
+## Personal context
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== ivf / adult ===
+Patient: Test, Life stage: ivf
+IVF phase: stimulation (day 9 of journey)
+
+
+## Personal context
+Age: 34
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== ivf / under-18 ===
+Patient: Test, Life stage: ivf
+IVF phase: stimulation (day 9 of journey)
+
+
+## Personal context
+Age: 15
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== ivf / unknown ===
+Patient: Test, Life stage: ivf
+IVF phase: stimulation (day 9 of journey)
+
+
+## Personal context
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== pregnancy / adult ===
+Patient: Test, Life stage: pregnancy
+Pregnancy: due 2027-03-28 (week 22 + 6d, 120 days to go)
+
+
+## Personal context
+Age: 34
+
+=== pregnancy / under-18 ===
+Patient: Test, Life stage: pregnancy
+Pregnancy: due 2027-03-28 (week 22 + 6d, 120 days to go)
+
+
+## Personal context
+Age: 15
+
+=== pregnancy / unknown ===
+Patient: Test, Life stage: pregnancy
+Pregnancy: due 2027-03-28 (week 22 + 6d, 120 days to go)
+
+=== postpartum / adult ===
+Patient: Test, Life stage: postpartum
+
+
+## Personal context
+Age: 34
+Postpartum week 6 (42 to 48 days since birth)
+
+=== postpartum / under-18 ===
+Patient: Test, Life stage: postpartum
+
+
+## Personal context
+Age: 15
+Postpartum week 6 (42 to 48 days since birth)
+
+=== postpartum / unknown ===
+Patient: Test, Life stage: postpartum
+
+
+## Personal context
+Postpartum week 6 (42 to 48 days since birth)
+
+=== menopause / adult ===
+Patient: Test, Life stage: menopause
+
+
+## Personal context
+Age: 34
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== menopause / under-18 ===
+Patient: Test, Life stage: menopause
+
+
+## Personal context
+Age: 15
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== menopause / unknown ===
+Patient: Test, Life stage: menopause
+
+
+## Personal context
+Cycle: late-luteal (cycle day 26 of ~28): PMS window, next period in ~2 days
+
+=== post-menopause / adult ===
+Patient: Test, Life stage: post-menopause
+
+
+## Personal context
+Age: 34
+
+=== post-menopause / under-18 ===
+Patient: Test, Life stage: post-menopause
+
+
+## Personal context
+Age: 15
+
+=== post-menopause / unknown ===
+Patient: Test, Life stage: post-menopause
+
+=== unknown stage / adult ===
+Patient: Test, Life stage: Not specified
+
+
+## Personal context
+Age: 34
+Postpartum week 6 (42 to 48 days since birth)
+
+=== unknown stage / under-18 ===
+Patient: Test, Life stage: Not specified
+
+
+## Personal context
+Age: 15
+Postpartum week 6 (42 to 48 days since birth)
+
+=== unknown stage / unknown ===
+Patient: Test, Life stage: Not specified
+
+
+## Personal context
+Postpartum week 6 (42 to 48 days since birth)

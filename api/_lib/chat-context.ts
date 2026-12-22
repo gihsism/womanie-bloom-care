@@ -36,6 +36,38 @@ export const STAGES_WITHOUT_CYCLE_PHASE = new Set(['pregnancy', 'postpartum', 'p
 export const STAGES_WITH_LATE_PERIOD = new Set(['menstrual-cycle', 'conception', 'regular-cycle', 'menstrual', 'cycle', 'trying-to-conceive', 'ttc']);
 const LATE_LINE = /has not been logged yet|^No period logged for/i;
 
+/**
+ * profiles.life_stage as the app's stage key (same map as
+ * src/lib/lifeStage.ts knownLifeStage; chat-safety-prompt.test.ts keeps
+ * the two equal), or '' when it is not a stage we know. Older rows hold
+ * aliases ("premenstrual", "pregnant", "postmenopause"): passed raw, the
+ * young-user rule (it reads "Life stage: pre-menstrual") did not apply to
+ * a child before her first period, and the stage gates above let a cycle
+ * phase through in pregnancy and after menopause.
+ */
+export const CHAT_STAGES = [
+  'pre-menstrual', 'menstrual-cycle', 'contraception', 'conception', 'ivf',
+  'pregnancy', 'postpartum', 'menopause', 'post-menopause',
+] as const;
+export const CHAT_STAGE_ALIASES: Record<string, (typeof CHAT_STAGES)[number]> = {
+  pregnant: 'pregnancy',
+  'trying-to-conceive': 'conception',
+  ttc: 'conception',
+  'regular-cycle': 'menstrual-cycle',
+  menstrual: 'menstrual-cycle',
+  cycle: 'menstrual-cycle',
+  premenstrual: 'pre-menstrual',
+  perimenopause: 'menopause',
+  'peri-menopause': 'menopause',
+  postmenopause: 'post-menopause',
+  post_menopause: 'post-menopause',
+};
+export function chatLifeStage(raw: unknown): string {
+  const v = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if ((CHAT_STAGES as readonly string[]).includes(v)) return v;
+  return CHAT_STAGE_ALIASES[v] ?? '';
+}
+
 export function allowedCycleLine(line: string, stage: string): boolean {
   if (!LATE_LINE.test(line)) return true;
   if (!STAGES_WITH_LATE_PERIOD.has(stage.trim().toLowerCase())) return false;
@@ -163,8 +195,10 @@ export function buildChatContext(input: ChatContextInput): ChatContext {
     .find((m) => m?.role === 'user' && typeof m.content === 'string')?.content as string | undefined;
 
   let medicalContext = '';
+  // Her stage as the app's key (aliases mapped, unknown text -> '').
+  const stage = chatLifeStage(profile?.life_stage);
   // Stage anchors ("what week am I?") only for the stage she is in now.
-  if (profile) medicalContext += buildProfileContext(profile, input.now, input.clientToday);
+  if (profile) medicalContext += buildProfileContext({ ...profile, life_stage: stage }, input.now, input.clientToday);
 
   // Question-aware personal records (see personal-retrieval.ts).
   const personalSelection = selectPersonalContext({
@@ -206,7 +240,7 @@ export function buildChatContext(input: ChatContextInput): ChatContext {
     babies: input.lifeBabies,
   });
 
-  medicalContext += buildPersonalContextBlock(input.personalContext, profile?.life_stage as string | undefined);
+  medicalContext += buildPersonalContextBlock(input.personalContext, stage);
 
   return { medicalContext, personalSelection, userTurnContent, previousUserTurn };
 }
