@@ -1,6 +1,6 @@
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
 import { POSTNATAL_LABEL, moodCheckEveryDays, moodCheckWindowOver } from './postnatalCheck';
-import { redFlagWhen } from './postpartumRecovery';
+import { mostUrgent } from './postpartumRecovery';
 import { formatPracticeTime, practiceDaysBetween, wallParts } from './practiceTime';
 import { viewerOutsidePracticeTz } from './timeSlots';
 import { swissSuffix } from './booking';
@@ -217,11 +217,13 @@ type Tier = (typeof TIER)[keyof typeof TIER];
 
 /**
  * "Heavy bleeding logged" when that is one of them; any other red flag is
- * "A warning sign". Only same-day flags (mental state, mastitis): "today".
+ * "A warning sign". Possible psychosis: "call your doctor now"; only same-day flags (mastitis, estrangement): "today".
  */
 function redFlagLabel(flags: string[]): string {
   if (flags.includes('heavy-bleeding')) return 'Heavy bleeding logged: call your doctor or 144 now';
-  return flags.every(f => redFlagWhen(f) === 'today')
+  const tier = mostUrgent(flags);
+  if (tier === 'doctor-now') return 'Warning sign logged: call your doctor now (144 if danger)';
+  return tier === 'today'
     ? 'You logged a warning sign: call your midwife or doctor today'
     : 'You logged a warning sign: call your doctor or 144 now';
 }

@@ -91,12 +91,24 @@ describe('review #8 lochia window edges', () => {
   });
 });
 
-describe('review #1 postpartum psychosis / estrangement: a same-day red flag', () => {
-  const PSYCHOSIS = 'A sudden change in how you think or feel, confusion, seeing or hearing things, feeling very high or not sleeping at all, or feeling cut off from your baby: get help today; call 144 if severe.';
-  it('is in the weekly check-in with the reviewed text, as a same-day flag', () => {
+describe('re-review: postpartum psychosis = call the doctor now (own tier); estrangement = same day', () => {
+  const PSYCHOSIS = 'A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144.';
+  it('is in the weekly check-in with the reviewed text, routed doctor-now', () => {
     expect(RED_FLAGS.find(f => f.id === 'mental-state')?.label).toBe(PSYCHOSIS);
-    expect(redFlagWhen('mental-state')).toBe('today');
+    expect(redFlagWhen('mental-state')).toBe('doctor-now');
     expect(assessCheckin({ answers: {}, redFlags: ['mental-state'] }).urgent).toEqual(['mental-state']);
+  });
+  it('feeling cut off from the baby is its own same-day box', () => {
+    expect(RED_FLAGS.find(f => f.id === 'estranged')?.label).toMatch(/cut off/);
+    expect(redFlagWhen('estranged')).toBe('today');
+  });
+  it('Home: psychosis alone says call your doctor now, not midwife-today; with a now flag it stays 144', () => {
+    const NOW = new Date(2026, 11, 21, 9, 0);
+    const row = (f: string[]) => todayItems('postpartum', { now: NOW, recoveryRedFlags: f }).find(i => i.id === 'recovery-red-flag')?.label;
+    expect(row(['mental-state'])).toBe('Warning sign logged: call your doctor now (144 if danger)');
+    expect(row(['mental-state', 'breast'])).toBe('Warning sign logged: call your doctor now (144 if danger)');
+    expect(row(['mental-state', 'fever'])).toMatch(/144 now/);
+    expect(row(['mental-state'])!.length).toBeLessThanOrEqual(60);
   });
 });
 

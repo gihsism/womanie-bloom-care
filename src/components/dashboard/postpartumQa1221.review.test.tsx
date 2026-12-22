@@ -54,11 +54,12 @@ describe('review #1-#4 Quick mood check-in', () => {
   it('a same-day line for a sudden change in mental state / feeling cut off from the baby; the two-week list keeps ordinary scary thoughts', async () => {
     const card = await open();
     const line = card.getByText(/A sudden change in how you think or feel/);
-    expect(line.textContent).toBe('A sudden change in how you think or feel, confusion, seeing or hearing things, feeling very high or not sleeping at all, or feeling cut off from your baby: get help today; call 144 if severe.');
+    expect(line.textContent).toBe('A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144.');
+    expect(card.getByText(/Feeling cut off or estranged from your baby/).textContent).toMatch(/midwife or doctor today/);
     expect(tel(line, '144')).toBeTruthy();
     const list = screen.getByRole('list', { name: 'Signs to watch for more than two weeks' });
     expect(within(list).queryByText(/bonding|cut off|estrang/i)).toBeNull();
-    expect(within(list).getByText(/Scary or unwanted thoughts about the baby/)).toBeInTheDocument();
+    expect(within(list).getByText('Scary or unwanted thoughts about the baby (if they are about harming your baby, see below)')).toBeInTheDocument();
   });
 });
 
@@ -91,6 +92,13 @@ describe('review #1/#6 weekly check-in: same-day flags', () => {
     const banner = screen.getByTestId('recovery-urgent');
     expect(banner).toHaveTextContent('Call your midwife or doctor today.');
     expect(banner).not.toHaveTextContent('Call your doctor or 144 now.');
+  });
+  it('psychosis alone: its own doctor-now headline, not the midwife-today one', () => {
+    render(<PostpartumRecoveryCheckin birthDate={birth} now={now} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /A sudden change in how you think or feel/ }));
+    const banner = screen.getByTestId('recovery-urgent');
+    expect(banner).toHaveTextContent('Call your doctor now for a same-day assessment; 144 if anyone may be in danger.');
+    expect(banner).not.toHaveTextContent('Call your midwife or doctor today.');
   });
   it('mental state + heavy bleeding: the call-now headline wins', () => {
     render(<PostpartumRecoveryCheckin birthDate={birth} now={now} />);

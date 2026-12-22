@@ -77,7 +77,7 @@ const RECOVERY: RecoveryItem[] = [
 const PPD_FLAGS = [
   'Mood low or hopeless most of the time for more than two weeks',
   'Crying often without a clear reason',
-  'Scary or unwanted thoughts about the baby',
+  'Scary or unwanted thoughts about the baby (if they are about harming your baby, see below)',
   'Sleep problems beyond the obvious (can\'t sleep even when baby sleeps)',
   'Loss of interest in things you usually enjoy',
 ];
@@ -101,9 +101,10 @@ const SelfHarmHelp = () => (
 );
 const MentalStateHelp = () => (
   <>
-    A sudden change in how you think or feel, confusion, seeing or hearing things, feeling very high or not sleeping at all, or feeling cut off from your baby: get help today; call <Tel144 /> if severe.
+    A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call <Tel144 />.
   </>
 );
+const EstrangedHelp = () => <>Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today.</>;
 
 const WELLNESS_TIPS = [
   { icon: Apple, label: 'Eat regularly — your body needs more calories during recovery, especially while breastfeeding.', color: 'text-primary' },
@@ -446,6 +447,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
                 ))}
               </ul>
               <p className="mt-2 font-medium text-red-800 dark:text-red-200"><MentalStateHelp /></p>
+              <p className="mt-2 font-medium text-red-800 dark:text-red-200"><EstrangedHelp /></p>
               <p className="mt-2 font-medium text-red-800 dark:text-red-200"><SelfHarmHelp /></p>
               <p className="text-muted-foreground mt-2">
                 If any of those resonate, talk to your provider — PPD is highly treatable, and

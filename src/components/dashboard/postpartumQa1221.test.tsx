@@ -35,7 +35,8 @@ describe('#1 Quick mood check-in: thoughts of harm are not a "for more than two 
     render(<PostpartumDashboard />);
     await screen.findByText('Quick mood check-in');
     const list = screen.getByRole('list', { name: 'Signs to watch for more than two weeks' });
-    expect(within(list).queryByText(/harming/i)).toBeNull();
+    // Only a pointer to the help line below stays in the list (re-review).
+    expect(within(list).queryByText(/Thoughts of harming/i)).toBeNull();
     const help = screen.getByText(/Thoughts of harming yourself or your baby/);
     expect(help.textContent).toMatch(/even once/);
     expect(help.textContent).toMatch(/143/);

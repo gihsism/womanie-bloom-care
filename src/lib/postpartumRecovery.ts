@@ -105,13 +105,14 @@ export const CHECK_ITEMS: CheckItem[] = [
   },
 ];
 
-export type RedFlagId = 'heavy-bleeding' | 'fever' | 'leg' | 'chest' | 'headache' | 'self-harm' | 'mental-state' | 'breast';
+export type RedFlagId = 'heavy-bleeding' | 'fever' | 'leg' | 'chest' | 'headache' | 'self-harm' | 'mental-state' | 'estranged' | 'breast';
+/** 'now' = call your doctor or 144 now; 'doctor-now' = call the doctor straight away for a same-day assessment; 'today' = get help the same day. */
+export type RedFlagWhen = 'now' | 'doctor-now' | 'today';
 
 export interface RedFlag {
   id: RedFlagId;
   label: string;
-  /** 'now' = call your doctor or 144 now; 'today' = get help the same day. */
-  when: 'now' | 'today';
+  when: RedFlagWhen;
 }
 
 /** Asked every week as "Any of these right now?". */
@@ -122,26 +123,35 @@ export const RED_FLAGS: RedFlag[] = [
   { id: 'chest', label: 'Chest pain, or sudden difficulty breathing', when: 'now' },
   { id: 'headache', label: 'A severe or persistent headache, blurred vision or swelling of face and hands', when: 'now' },
   { id: 'self-harm', label: 'Thoughts of harming yourself or your baby', when: 'now' },
-  // Possible postpartum psychosis, or persistent estrangement from the baby:
-  // NICE CG192 1.5.12 (assessment "within 4 hours of referral"); NHS
-  // "should be treated as a medical emergency ... urgent assessment on the
-  // same day"; MBRRACE-UK red flags (new feelings and thoughts never had
-  // before; feeling distanced or estranged from your baby, persistently).
-  { id: 'mental-state', label: 'A sudden change in how you think or feel, confusion, seeing or hearing things, feeling very high or not sleeping at all, or feeling cut off from your baby: get help today; call 144 if severe.', when: 'today' },
+  // Possible postpartum psychosis: NICE CG192 1.5.12 (assessment "within 4
+  // hours of referral"); NHS "should be treated as a medical emergency ...
+  // See a GP immediately ... urgent assessment on the same day"; MBRRACE-UK
+  // red flags ("new feelings and thoughts which you have never had before").
+  { id: 'mental-state', label: 'A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144.', when: 'doctor-now' },
+  // MBRRACE-UK: "feeling distanced or estranged from your baby? Are these
+  // feelings persistent?"
+  { id: 'estranged', label: 'Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today', when: 'today' },
   // Possible mastitis: NICE NG194 1.2.4, "worsening reddening and swelling of
   // breasts persisting for more than 24 hours despite self-management".
   { id: 'breast', label: 'Breast redness and swelling that is getting worse and has lasted more than 24 hours despite self-care (feeding, rest, cooling)', when: 'today' },
 ];
 
 export const URGENT_MESSAGE = 'Call your doctor or 144 now.';
-/** Headline when every ticked flag is a same-day one. */
+/** Headline for possible postpartum psychosis (no call-now flag ticked). */
+export const DOCTOR_NOW_MESSAGE = 'Call your doctor now for a same-day assessment; 144 if anyone may be in danger.';
+/** Headline when every ticked flag is a same-day one (mastitis, estrangement). */
 export const TODAY_MESSAGE = 'Call your midwife or doctor today.';
 
 /** How soon a red flag needs help; unknown ids count as 'now'. */
-export function redFlagWhen(id: string): 'now' | 'today' {
+export function redFlagWhen(id: string): RedFlagWhen {
   return RED_FLAGS.find(f => f.id === id)?.when ?? 'now';
 }
-export const SELF_HARM_SUPPORT = 'You can also talk to Die Dargebotene Hand on 143, day and night (in English: 0800 143 000, 6–11 pm).';
+
+/** The most urgent tier among the ticked flags (null when none). */
+export function mostUrgent(ids: readonly string[]): RedFlagWhen | null {
+  const tiers = ids.map(redFlagWhen);
+  return tiers.includes('now') ? 'now' : tiers.includes('doctor-now') ? 'doctor-now' : tiers.length ? 'today' : null;
+}
 
 export interface CheckinEntry {
   /** Week after birth, 1-based (days 0-6 = week 1). */

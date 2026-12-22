@@ -70,3 +70,16 @@ Gate: `npm run typecheck` (tsc -b + API) green; vitest 430 files / 4349 tests pa
 | R8 | tests | Lochia windows: 6 vs 7 days and 9 vs 10 days; an entry dated before the birth is ignored; `lochiaStripDays(60)=57`; the strip's first cell reads "Day 0 (". Plus tests for R1, R2 and R6. | - |
 
 Still follow-ups: the "Add an earlier sleep" form and age in months.
+
+## Medical re-review (PASS WITH FIXES, one must-fix)
+
+- **MUST (R1 corrected):** Possible postpartum psychosis had been sent down the "midwife or doctor today" route. It now has its own tier, `doctor-now`.
+  - Box text: "A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144."
+  - Check-in headline: "Call your doctor now for a same-day assessment; 144 if anyone may be in danger."
+  - Home: "Warning sign logged: call your doctor now (144 if danger)".
+  - Order: a call-now flag still wins (144). The mastitis "today" headline is never used for psychosis.
+  - The card's always-visible line now says: "A sudden change in how you think or feel: call your doctor straight away (144 if anyone may be in danger)."
+  - Sources: NHS Postpartum psychosis: "should be treated as a medical emergency ... See a GP immediately ... request an urgent assessment on the same day". NICE CG192 1.5.12: "immediate assessment (within 4 hours of referral)".
+- **Estrangement from the baby** is now its own same-day box: "Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today". MBRRACE-UK: "feeling distanced or estranged from your baby? Are these feelings persistent?"
+- **Two-week list:** now reads "Scary or unwanted thoughts about the baby (if they are about harming your baby, see below)".
+- **`SELF_HARM_SUPPORT`** was unused and has been deleted. The help numbers come from a single source, `src/components/HelpNumbers.tsx` (links) and `src/lib/helpNumbers.ts` (plain text).

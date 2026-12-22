@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, HeartPulse, Phone } from 'lucide-react';
 import {
-  CHECK_ITEMS, CHECKIN_WEEKS, RECOVERY_CHECKINS_KEY, RED_FLAGS, TODAY_MESSAGE, URGENT_MESSAGE, redFlagWhen,
+  CHECK_ITEMS, CHECKIN_WEEKS, RECOVERY_CHECKINS_KEY, RED_FLAGS, DOCTOR_NOW_MESSAGE, TODAY_MESSAGE, URGENT_MESSAGE, mostUrgent,
   assessCheckin, checkItemTitle, entryForWeek, isComplete, parseCheckins, recoveryTrend,
   redFlagLabel, upsertCheckin, weekPostpartum,
   type CheckinEntry, type ItemTrend, type RedFlagId, type Score,
@@ -38,13 +38,14 @@ const SCORE_WORD: Record<Score, string> = {
 
 function UrgentBanner({ flags }: { flags: RedFlagId[] }) {
   const selfHarm = flags.includes('self-harm');
-  // Same-day flags only (mental state, mastitis): "today", not "144 now".
-  const now = flags.some(f => redFlagWhen(f) === 'now');
+  // Call-now flags win; possible psychosis has its own "doctor now"
+  // headline; mastitis / estrangement alone: "today", not "144 now".
+  const tier = mostUrgent(flags);
   return (
     <div role="alert" className="rounded-lg border border-red-300 bg-red-50 dark:border-red-900/60 dark:bg-red-950/30 p-3 space-y-1.5" data-testid="recovery-urgent">
       <p className="text-sm font-semibold flex items-center gap-2 text-red-800 dark:text-red-200">
         <Phone className="h-4 w-4" />
-        {now ? URGENT_MESSAGE : TODAY_MESSAGE}
+        {tier === 'now' ? URGENT_MESSAGE : tier === 'doctor-now' ? DOCTOR_NOW_MESSAGE : TODAY_MESSAGE}
       </p>
       <ul className="text-xs text-red-900/90 dark:text-red-100/90 list-disc pl-5 space-y-0.5">
         {flags.map(f => <li key={f}>{redFlagLabel(f)}</li>)}
@@ -274,7 +275,8 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
       <p className="text-[11px] text-muted-foreground flex items-start gap-1.5">
         <Phone className="h-3 w-3 mt-0.5 flex-shrink-0" />
         Heavy bleeding, fever, a painful swollen leg, chest pain or thoughts of harming yourself: call your doctor or 144 now, any day of the week.
-        {' '}A sudden change in how you think or feel, or breast redness that keeps getting worse: call your midwife or doctor today.
+        {' '}A sudden change in how you think or feel: call your doctor straight away (144 if anyone may be in danger).
+        {' '}Breast redness that keeps getting worse, or feeling cut off from your baby: call your midwife or doctor today.
       </p>
     </Card>
   );
