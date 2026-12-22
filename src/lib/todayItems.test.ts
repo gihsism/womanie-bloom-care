@@ -178,19 +178,21 @@ describe('todayItems', () => {
     });
 
     it('mood check due: never taken, or 2 weeks since the last one; pregnancy and postpartum only', () => {
-      expect(todayItems('postpartum', { now: NOW, lastMoodCheck: null })[0])
-        .toEqual({ id: 'mood-check', label: 'Take the 2-minute mood check', target: `${STAGE_PAGE}#mood-check` });
+      expect(todayItems('postpartum', { now: NOW, lastMoodCheck: null, postpartumBirth: null })[0])
+        .toEqual({ id: 'mood-check', label: 'Take the 2-minute mood check', target: `${STAGE_PAGE}#mood-check`, note: "Add your baby's birth date for better timing" });
       expect(ids('pregnancy', { lastMoodCheck: at(-13) })).toEqual([]);
       expect(todayItems('pregnancy', { now: NOW, lastMoodCheck: at(-14) })[0].label).toBe('Mood check due (every 2 weeks)');
-      expect(ids('postpartum', { lastMoodCheck: undefined })).toEqual([]); // not loaded yet
+      expect(ids('postpartum', { lastMoodCheck: undefined, postpartumBirth: null })).toEqual([]); // not loaded yet
       expect(ids('menopause', { lastMoodCheck: null })).toEqual([]);
     });
 
-    it('mood check after the birth stops after week 26, like the stage page\'s mood card', () => {
+    it('mood check after the birth stops after week 52 (12 months, NICE CG192), like the stage page\'s mood card', () => {
       expect(ids('postpartum', { lastMoodCheck: null, postpartumWeeks: 26 })).toEqual(['mood-check']);
       expect(ids('postpartum', { lastMoodCheck: at(-30), postpartumWeeks: 26 })).toEqual(['mood-check']);
-      expect(ids('postpartum', { lastMoodCheck: null, postpartumWeeks: 27 })).toEqual([]);
-      expect(ids('postpartum', { lastMoodCheck: at(-30), postpartumWeeks: 40 })).toEqual([]);
+      expect(ids('postpartum', { lastMoodCheck: null, postpartumWeeks: 27 })).toEqual(['mood-check']);
+      expect(ids('postpartum', { lastMoodCheck: at(-30), postpartumWeeks: 40 })).toEqual(['mood-check']);
+      expect(ids('postpartum', { lastMoodCheck: null, postpartumWeeks: 53 })).toEqual([]);
+      expect(ids('postpartum', { lastMoodCheck: at(-30), postpartumWeeks: 53 })).toEqual([]);
       // Birth date unknown: keep the nudge.
       expect(ids('postpartum', { lastMoodCheck: null, postpartumWeeks: null })).toEqual(['mood-check']);
       // Pregnancy is unaffected.

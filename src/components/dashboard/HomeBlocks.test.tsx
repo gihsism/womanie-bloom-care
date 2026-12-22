@@ -37,3 +37,11 @@ describe('recentWarningSign (IVF two-week wait)', () => {
     expect(recentWarningSign([{ occurred_at: 'nonsense', data: { symptoms: ['Short of breath'] } }], now)).toBe(false);
   });
 });
+
+describe('TodayList row note', () => {
+  it('shows a row note under its label (mood check, birth date unknown)', () => {
+    render(<TodayList items={[{ id: 'mood-check', label: 'Take the 2-minute mood check', target: '/dashboard/stage#mood-check', note: "Add your baby's birth date for better timing" }]} go={() => {}} />);
+    expect(screen.getByTestId('today-row-label')).toHaveTextContent('Take the 2-minute mood check');
+    expect(screen.getByTestId('today-row-note')).toHaveTextContent("Add your baby's birth date for better timing");
+  });
+});

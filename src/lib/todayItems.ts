@@ -37,7 +37,12 @@ export interface TodayItem {
   id: string;
   label: string; // one line, ≤ 60 characters
   target: Target;
+  /** Optional quiet second line under the label (neutral, no medical wording). */
+  note?: string;
 }
+
+/** Mood-check row's note when the birth date is unknown (decision 2026-12-22). */
+export const MOOD_BIRTH_DATE_NOTE = "Add your baby's birth date for better timing";
 
 export interface TodaySignals {
   now?: Date;
@@ -131,7 +136,8 @@ export interface TodaySignals {
   /** Date of the last EPDS mood check; null = never taken; undefined = not known yet. */
   lastMoodCheck?: Date | null;
   /**
-   * Postpartum: the birth date (null/undefined = unknown). The mood check
+   * Postpartum: the birth date (null = none on file; undefined, with
+   * postpartumWeeks undefined too = the read has not answered: no mood row). The mood check
    * counts only EPDS checks taken after it; the first prompt comes 14 days
    * after the birth (NICE CG192; decision 2026-12-22).
    */
@@ -422,17 +428,27 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
   }
   // 5b. Nudges. The 2-weekly EPDS mood check (pregnancy, after the birth).
   tier = TIER.NUDGE;
-  // After the birth it stops after week 26, as the stage page's mood card.
+  // After the birth it stops after week 52 (12 months, NICE CG192), as the
+  // stage page's mood card.
   const moodOver = mode === 'postpartum' && moodCheckWindowOver(s.postpartumWeeks);
   const birth = mode === 'postpartum' ? s.postpartumBirth ?? null : null;
-  if (MOOD_STAGES.includes(mode) && s.lastMoodCheck !== undefined && !moodOver) {
+  // Postpartum with no birth date (the read answered: none on file): a
+  // check on file may be a pregnancy one, so none counts; the prompt shows
+  // with a note asking for the date, also after a check (a nudge to add it).
+  // Birth read not answered yet (loading / failed, both undefined): no row.
+  const birthPending = mode === 'postpartum' && s.postpartumBirth === undefined && s.postpartumWeeks === undefined;
+  const birthUnknown = mode === 'postpartum' && !birthPending && !birth && s.postpartumWeeks == null;
+  if (MOOD_STAGES.includes(mode) && s.lastMoodCheck !== undefined && !moodOver && !birthPending) {
     // After the birth only a check taken since the birth counts; before the
     // first one, the prompt waits until 14 days after the birth.
-    const last = birth && s.lastMoodCheck && startOfDay(s.lastMoodCheck) < startOfDay(birth) ? null : s.lastMoodCheck;
+    const last = birthUnknown || (birth && s.lastMoodCheck && startOfDay(s.lastMoodCheck) < startOfDay(birth)) ? null : s.lastMoodCheck;
     if (last === null && birth && daysBetween(birth, now) < MOOD_CHECK_EVERY_DAYS) {
       // Too early after the birth: no prompt yet.
     } else if (last === null) {
-      items.push({ id: 'mood-check', label: 'Take the 2-minute mood check', target: `${STAGE_PAGE}#mood-check` });
+      items.push({
+        id: 'mood-check', label: 'Take the 2-minute mood check', target: `${STAGE_PAGE}#mood-check`,
+        ...(birthUnknown ? { note: MOOD_BIRTH_DATE_NOTE } : {}),
+      });
     } else {
       // After the birth: monthly from week 13, as the stage page's mood card.
       const every = mode === 'postpartum' ? moodCheckEveryDays(s.postpartumWeeks) : MOOD_CHECK_EVERY_DAYS;
@@ -466,7 +482,7 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
   return ranked
     .map((r, i) => ({ r, i }))
     .sort((a, b) => a.r.tier - b.r.tier || a.i - b.i)
-    .map(({ r }) => ({ id: r.id, label: r.label, target: r.target }));
+    .map(({ r }) => ({ id: r.id, label: r.label, target: r.target, ...(r.note ? { note: r.note } : {}) }));
 }
 
 export const NOTHING_TODAY = 'Nothing needs you today';

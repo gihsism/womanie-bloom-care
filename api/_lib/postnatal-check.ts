@@ -55,10 +55,13 @@ export function pickBirthDate(birthRecordAt: string | null | undefined, babyBirt
 
 /**
  * The mood check (EPDS) is suggested every 2 weeks for the first 3 months,
- * then monthly to 6 months: the stage page's "Quick mood check-in" card
- * (PostpartumDashboard) and Home's Today row both stop after week 26.
+ * then monthly until 12 months after the birth: the stage page's "Quick
+ * mood check-in" card (PostpartumDashboard) and Home's Today row both stop
+ * after week 52. NICE CG192's postnatal period runs to 1 year after the
+ * birth (decision 2026-12-22; was week 26, which left months 7-12 with no
+ * prompt at all).
  */
-export const MOOD_CHECK_LAST_WEEK = 26;
+export const MOOD_CHECK_LAST_WEEK = 52;
 
 /**
  * Days between mood-check nudges: every 2 weeks up to week 12 (or when the
@@ -69,7 +72,7 @@ export function moodCheckEveryDays(weeksPostpartum: number | null | undefined): 
   return typeof weeksPostpartum === 'number' && Number.isFinite(weeksPostpartum) && weeksPostpartum > 12 ? 30 : 14;
 }
 
-/** Past week 26 after the birth: no more mood-check nudges. Whole weeks, as differenceInWeeks. */
+/** Past week 52 (12 months) after the birth: no more mood-check nudges. Whole weeks, as differenceInWeeks. */
 export function moodCheckWindowOver(weeksPostpartum: number | null | undefined): boolean {
   return typeof weeksPostpartum === 'number' && Number.isFinite(weeksPostpartum) && weeksPostpartum > MOOD_CHECK_LAST_WEEK;
 }
