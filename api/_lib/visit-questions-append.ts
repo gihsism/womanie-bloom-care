@@ -271,9 +271,13 @@ const MOVED_CTE = (after: string, p: { user: number; now: number; move: number; 
                SELECT jsonb_agg(e ORDER BY n)
                  FROM jsonb_array_elements(${ARRAY_OF('v.questions')}) WITH ORDINALITY AS t(e, n)
                 WHERE NOT (
-                  COALESCE(e->>'id', '') = ANY($${p.move}::text[])
-                  AND (COALESCE(e->>'id', '') = ANY($${p.ids}::text[])
-                       OR regexp_replace(lower(btrim(COALESCE(e->>'text', ''))), '\\s+', ' ', 'g') = ANY($${p.texts}::text[]))
+                  (COALESCE(e->>'id', '') = ANY($${p.move}::text[])
+                   AND (COALESCE(e->>'id', '') = ANY($${p.ids}::text[])
+                        OR regexp_replace(lower(btrim(COALESCE(e->>'text', ''))), '\\s+', ' ', 'g') = ANY($${p.texts}::text[])))
+                  -- Questions already asked don't travel to the visit; on a move they
+                  -- leave the unscheduled list too (as before this change), so hidden
+                  -- asked rows never count toward the 20 cap or the duplicate check.
+                  OR e->>'asked' = 'true'
                 )
              ), '[]'::jsonb),
              updated_at = $${p.now}

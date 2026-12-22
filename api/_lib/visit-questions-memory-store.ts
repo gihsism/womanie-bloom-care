@@ -21,11 +21,11 @@ export function memoryVisitQuestionsStore(initial: Record<string, unknown> = {},
     if (!un || moveIds.length === 0) return;
     const { ids, texts } = landedOn(list);
     const raw = typeof un.questions === 'string' ? JSON.parse(un.questions) as unknown : un.questions;
-    const all = Array.isArray(raw) ? raw as Array<{ id?: unknown; text?: unknown }> : [];
-    const gone = (e: { id?: unknown; text?: unknown }) => {
+    const all = Array.isArray(raw) ? raw as Array<{ id?: unknown; text?: unknown; asked?: unknown }> : [];
+    const gone = (e: { id?: unknown; text?: unknown; asked?: unknown }) => {
       const id = String(e?.id ?? '');
       const t = String(e?.text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
-      return moveIds.includes(id) && (ids.includes(id) || texts.includes(t));
+      return e?.asked === true || (moveIds.includes(id) && (ids.includes(id) || texts.includes(t)));
     };
     const kept = all.filter(e => !gone(e));
     if (kept.length === all.length) return;

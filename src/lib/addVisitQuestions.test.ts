@@ -124,8 +124,9 @@ describe('addQuestionsToNextVisit: the visit the Visits card shows', () => {
       { id: 'pain:1', text: 'Could my period pain be endometriosis?', asked: false },
     ]);
     expect(posts[0].moveIds).toEqual(['own:a', 'own:b']);
-    // Only what landed on the visit's list leaves: the one she ticked as asked stays (and is not shown).
-    expect(stored('unscheduled')).toEqual([{ id: 'own:b', text: 'Done one', asked: true }]);
+    // What landed leaves, and so does the one she ticked as asked (as before the server move),
+    // so the unscheduled list is gone and hidden asked rows never count toward the cap.
+    expect(stored('unscheduled')).toBeNull();
     expect(stored('past')).not.toBeNull();
   });
 

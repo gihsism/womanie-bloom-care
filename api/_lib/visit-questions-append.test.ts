@@ -87,6 +87,13 @@ describe('moving the unscheduled list to a visit', () => {
     expect(texts(m.list('unscheduled'))).toEqual(['Added in another tab']);
   });
 
+  it('on a move, questions already ticked as asked leave the unscheduled list too (they never count toward the cap)', async () => {
+    const m = memoryVisitQuestionsStore({ unscheduled: [q('own:a', 'Is my iron ok?'), q('own:old', 'Asked last time', true)] });
+    await appendVisitQuestions(m.store, 'u1', { appointmentId: 'v1', seed: [q('own:a', 'Is my iron ok?')], moveIds: ['own:a'], items: [{ id: 'p', text: 'New' }] }, NOW);
+    expect(texts(m.list('v1'))).toEqual(['Is my iron ok?', 'New']);
+    expect(m.list('unscheduled')).toBeNull();
+  });
+
   it('everything moved: the unscheduled list is gone; a visit that already has a list moves nothing', async () => {
     const m = memoryVisitQuestionsStore({ unscheduled: [q('own:a', 'Is my iron ok?')], v2: [q('x', 'Saved')] });
     await appendVisitQuestions(m.store, 'u1', { appointmentId: 'v2', seed: [q('own:a', 'Is my iron ok?')], moveIds: ['own:a'], items: [{ id: 'p', text: 'New' }] }, NOW);
