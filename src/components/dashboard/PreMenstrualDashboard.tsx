@@ -20,14 +20,18 @@ import {
   Activity,
 } from 'lucide-react';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import {
+  FIRST_PERIODS_144, FIRST_PERIODS_TODAY, FIRST_PERIODS_SEE_DOCTOR,
+  TAMPON_TIPS, TALK_TO_SOMEONE, YOUNG_DATA_PRIVACY,
+} from '@/lib/firstPeriods';
 
 const bodyChangesData = [
   { title: 'Breast Development', icon: '🌸', description: 'One of the first signs of puberty. Totally normal for one side to grow faster.', ageRange: '8–13 years' },
-  { title: 'Growth Spurt', icon: '📏', description: 'You may grow several inches quickly. Your body needs extra nutrition and sleep.', ageRange: '9–14 years' },
+  { title: 'Growth Spurt', icon: '📏', description: 'You may grow several centimetres quickly. Your body needs extra nutrition and sleep.', ageRange: '9–14 years' },
   { title: 'Body Hair', icon: '🌿', description: 'Hair appears under arms and in the pubic area. This is natural and healthy.', ageRange: '9–14 years' },
   { title: 'Skin Changes', icon: '✨', description: 'Oily skin and acne may appear due to hormones. A gentle skincare routine helps.', ageRange: '10–14 years' },
-  { title: 'Mood Changes', icon: '🎭', description: 'Feeling emotional is normal — hormones are fluctuating. Talking to someone helps.', ageRange: '10–14 years' },
-  { title: 'Vaginal Discharge', icon: '💧', description: 'White or clear discharge is a sign your first period may be coming in 6–12 months.', ageRange: '10–14 years' },
+  { title: 'Mood Changes', icon: '🎭', description: 'Feeling emotional is normal — hormones are changing. Talking to someone helps. If you feel down most days, see "Someone to talk to" below.', ageRange: '10–14 years' },
+  { title: 'Vaginal Discharge', icon: '💧', description: 'White or clear discharge is normal and often starts some time before your first period.', ageRange: '10–14 years' },
 ];
 
 const wellnessTips = [
@@ -50,7 +54,7 @@ const periodPrepChecklist = [
 
 const funFacts = [
   "Your first period is called 'menarche' (say: meh-NAR-kee).",
-  'Most people get their first period between ages 10 and 15; about 12 is typical (ACOG).',
+  'Most girls get their first period at about 12 or 13, and 98 out of 100 have had it by 15 (ACOG).',
   'In the first years, periods usually last up to 7 days and come every 21–45 days, and they are often irregular at first (ACOG).',
   'The uterus is about the size of your fist!',
   'Exercise can actually help reduce cramps when you get your period.',
@@ -178,7 +182,7 @@ export default function PreMenstrualDashboard() {
             {
               num: 2,
               title: 'Get to a bathroom when you can',
-              detail: 'No rush — periods don\'t flood. You have time to walk calmly. If you\'re at school, the nurse or any female teacher can help.',
+              detail: 'No rush — periods don\'t flood. You have time to walk calmly. If you\'re at school, a teacher, the school social worker or the school nurse can help.',
             },
             {
               num: 3,
@@ -207,12 +211,33 @@ export default function PreMenstrualDashboard() {
             </li>
           ))}
         </ol>
-        <div className="mt-4 pt-3 border-t border-pink-200/40 dark:border-pink-800/20">
+        <div className="mt-4 pt-3 border-t border-pink-200/40 dark:border-pink-800/20 space-y-2.5" data-testid="first-periods-help">
+          <p className="text-xs font-semibold">When to get help</p>
+          <div>
+            <p className="text-[11px] font-medium">Call 144 now if:</p>
+            <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
+              {FIRST_PERIODS_144.map(t => <li key={t}>{t}.</li>)}
+            </ul>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium">
+              Get help the same day (your doctor, or a hospital emergency department if you cannot reach them) if:
+            </p>
+            <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
+              {FIRST_PERIODS_TODAY.map(t => <li key={t}>{t}.</li>)}
+            </ul>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium">
+              Make an appointment with your doctor (your paediatrician, family doctor or gynaecologist) if:
+            </p>
+            <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
+              {FIRST_PERIODS_SEE_DOCTOR.map(t => <li key={t}>{t}.</li>)}
+            </ul>
+          </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">
-            <span className="font-medium">When to ask for help right away:</span> very heavy bleeding (soaking
-            a pad in under an hour) or severe cramps you can’t stand. See a doctor soon for bleeding before
-            age 8, a period that lasts more than 7 days, more than 3 months without a period, or no period
-            by 15 (or 3 years after your breasts started to grow). Tell a parent or call your doctor.
+            Tell a parent or another adult you trust. Based on ACOG Committee Opinion 651, pädiatrie schweiz,
+            NICE NG88 and NHS guidance.
           </p>
         </div>
       </Card>
@@ -337,8 +362,40 @@ export default function PreMenstrualDashboard() {
               </div>
             )}
           </Card>
+
+          <Card className="p-4" data-testid="tampon-tips">
+            <h4 className="text-sm font-semibold mb-2">Tampons and cups</h4>
+            <ul className="list-disc pl-4 space-y-1 text-xs text-muted-foreground leading-relaxed">
+              {TAMPON_TIPS.map(t => <li key={t}>{t}</li>)}
+            </ul>
+          </Card>
         </div>
       )}
+
+      {/* Someone to talk to (147, 144, confidentiality) and what happens to her data. */}
+      <Card className="p-4" data-testid="first-periods-talk">
+        <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
+          <Heart className="h-4 w-4" aria-hidden="true" />
+          Someone to talk to
+        </h3>
+        <ul className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+          {TALK_TO_SOMEONE.map(t => <li key={t}>{t}</li>)}
+        </ul>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline"><a href="tel:147">Call 147</a></Button>
+          <Button asChild size="sm" variant="outline"><a href="tel:144">Emergency 144</a></Button>
+        </div>
+      </Card>
+
+      <Card className="p-4" data-testid="first-periods-privacy">
+        <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
+          <Shield className="h-4 w-4" aria-hidden="true" />
+          Your data
+        </h3>
+        <ul className="list-disc pl-4 space-y-1 text-xs text-muted-foreground leading-relaxed">
+          {YOUNG_DATA_PRIVACY.map(t => <li key={t}>{t}</li>)}
+        </ul>
+      </Card>
 
       {/* Quick Resources */}
       <Card className="p-4">

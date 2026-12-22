@@ -192,7 +192,8 @@ const FindDoctor = () => {
       case 'post-menopause':
         return ['menopause', 'climacteric', 'hrt', 'hormone'];
       case 'pre-menstrual':
-        return ['gynecolog', 'gynaecolog', 'reproductive'];
+        // Children and teens: paediatrician or paediatric / adolescent gynaecology first (pädiatrie schweiz).
+        return ['paediatric', 'pediatric', 'adolescent', 'kinder', 'jugend', 'gynecolog', 'gynaecolog'];
       case 'contraception':
         return ['gynecolog', 'gynaecolog', 'family planning', 'contracept'];
       case 'menstrual-cycle':

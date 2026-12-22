@@ -58,7 +58,7 @@ const CONTRACEPTION_TESTS: TestDef[] = [
 ];
 
 const PRE_MENSTRUAL_TESTS: TestDef[] = [
-  { names: ['ferritin'], label: 'Iron Stores', note: 'Important before periods start' },
+  { names: ['ferritin'], label: 'Iron Stores', note: 'Heavy periods can lower it later' },
   { names: ['vitamin d', '25-oh'], label: 'Vitamin D', note: 'Growth & immunity' },
   { names: ['tsh'], label: 'Thyroid', note: 'Puberty development' },
   { names: ['hemoglobin', 'hb'], label: 'Hemoglobin', note: 'Blood health' },
@@ -133,7 +133,9 @@ export default function ModeLabInsights({ mode }: ModeLabInsightsProps) {
         })}
       </ul>
 
-      {missing.length > 0 && missing.length <= 6 && (
+      {/* Not before a first period (QA 2026-12-22): routine blood tests for a
+          healthy girl have no guideline behind them, so nothing is "recommended". */}
+      {mode !== 'pre-menstrual' && missing.length > 0 && missing.length <= 6 && (
         <LabMissingTests title="Recommended tests" labels={missing.map(m => m.label)} />
       )}
       {/* What the research says about her own tested markers (flagged first). */}

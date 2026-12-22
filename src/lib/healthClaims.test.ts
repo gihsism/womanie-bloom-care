@@ -183,7 +183,8 @@ describe('cycle screens: FIGO ranges everywhere, PMS evidence not overstated', (
 });
 
 describe('first-period screen: ACOG adolescent ranges', () => {
-  const s = read(`${D}PreMenstrualDashboard.tsx`);
+  // The when-to-get-help lists moved to lib/firstPeriods.ts (QA 2026-12-22).
+  const s = read(`${D}PreMenstrualDashboard.tsx`) + read('src/lib/firstPeriods.ts');
   it('teen cycles 21-45 days, periods up to 7 days', () => {
     expect(s).not.toMatch(/every 21–35 days/);
     expect(s).toMatch(/every 21–45 days/);
