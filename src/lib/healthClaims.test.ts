@@ -89,8 +89,9 @@ describe('postpartum screens', () => {
   it('heavy bleeding uses the CDC warning sign (pad in an hour, clots bigger than an egg) and asks for help now', () => {
     const dash = read(`${D}PostpartumDashboard.tsx`);
     expect(dash).not.toMatch(/golf/);
-    expect(dash).toMatch(/clots bigger than an\s+egg/);
-    expect(dash).toMatch(/get medical help now/);
+    // One shared line since the cross-stage QA (2026-12-22): lib/helpNumbers POSTPARTUM_HEAVY_BLEEDING_LINE.
+    expect(dash).toMatch(/POSTPARTUM_HEAVY_BLEEDING_LINE/);
+    expect(read('api/_lib/help-lines.ts')).toMatch(/clots the size of an egg or bigger\): call your doctor or 144 now/);
     expect(read(`${D}PostpartumLochiaCard.tsx`)).not.toMatch(/activity\s+overdone/);
   });
 

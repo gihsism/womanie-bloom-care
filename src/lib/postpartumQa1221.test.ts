@@ -92,7 +92,7 @@ describe('review #8 lochia window edges', () => {
 });
 
 describe('re-review: postpartum psychosis = call the doctor now (own tier); estrangement = same day', () => {
-  const PSYCHOSIS = 'A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144.';
+  const PSYCHOSIS = 'A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you cannot reach your doctor, go to a hospital emergency department. If you or your baby may be in danger, call 144.';
   it('is in the weekly check-in with the reviewed text, routed doctor-now', () => {
     expect(RED_FLAGS.find(f => f.id === 'mental-state')?.label).toBe(PSYCHOSIS);
     expect(redFlagWhen('mental-state')).toBe('doctor-now');

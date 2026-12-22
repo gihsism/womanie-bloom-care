@@ -3,7 +3,7 @@ import { CALL_NOW, SAME_DAY, cleanPhone, whoToCall } from './pregnancyWarnings';
 
 describe('pregnancyWarnings', () => {
   it('lists the NHS urgent signs', () => {
-    expect(CALL_NOW.map(s => s.id)).toEqual(['bleeding', 'movements', 'fluid', 'pre-eclampsia', 'pain', 'fever', 'breath']);
+    expect(CALL_NOW.map(s => s.id)).toEqual(['bleeding', 'movements', 'fluid', 'pre-eclampsia', 'pain', 'fever']);
     expect(SAME_DAY.map(s => s.id)).toEqual(['itching', 'vomiting']);
   });
   it('who to call depends on the week', () => {

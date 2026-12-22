@@ -8,6 +8,7 @@ import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { CALL_NOW, SAME_DAY, cleanPhone, maternityKey, whoToCall, type WarningSign } from '@/lib/pregnancyWarnings';
 import { EARLY_PREGNANCY_144_LINE, EARLY_PREGNANCY_TODAY_LINE, showsEarlyPregnancyFlags } from '@/lib/earlyPregnancyFlags';
 import { With144 } from '@/components/HelpNumbers';
+import { PREGNANCY_144_LINE } from '@/lib/helpNumbers';
 
 // "When to get help straight away" near the top of the pregnancy stage
 // page (lib/pregnancyWarnings.ts, NHS list, Swiss contacts), with her
@@ -54,6 +55,8 @@ export default function PregnancyWarningSignsCard({ week }: { week: number | nul
         <Siren className="h-4 w-4 text-primary" aria-hidden="true" />
         <h3 aria-level={2} className="text-sm font-semibold">When to get help straight away</h3>
       </div>
+      {/* 144 first (as the early-pregnancy and IVF cards). */}
+      <p className="text-sm font-medium" data-testid="pregnancy-144"><With144 text={PREGNANCY_144_LINE} /></p>
       <div>
         <p className="text-xs font-semibold mb-1">Call now, day or night, if you have:</p>
         {list(CALL_NOW)}
@@ -70,7 +73,6 @@ export default function PregnancyWarningSignsCard({ week }: { week: number | nul
         {list(SAME_DAY)}
       </div>
       <p className="text-xs text-muted-foreground">{whoToCall(week)} You are never a bother: they would rather check.</p>
-      <p className="text-sm font-medium">In an emergency, call 144.</p>
 
       <div className="rounded-lg border p-3 space-y-2">
         {phone && !editing ? (

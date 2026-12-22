@@ -1,3 +1,4 @@
+import { NO_REACH_TODAY, POSTPARTUM_CHEST_144 } from './helpNumbers';
 // Postpartum recovery check-in: a weekly one-minute check for the first
 // 12 weeks after birth (bleeding, pain, wound/stitches, pelvic floor,
 // sleep, mood). Red-flag guidance follows the NHS "your body after the
@@ -115,6 +116,23 @@ export interface RedFlag {
   when: RedFlagWhen;
 }
 
+/** Out-of-hours fallback when the doctor is needed now. */
+const NO_REACH_DOCTOR = 'If you cannot reach your doctor, go to a hospital emergency department.';
+/**
+ * Possible postpartum psychosis: the red-flag box and the mood card
+ * (PostpartumDashboard), one string (they were two copies).
+ */
+export const MENTAL_STATE_LINE =
+  `A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. ${NO_REACH_DOCTOR} If you or your baby may be in danger, call 144.`;
+/** Short forms for the check-in's always-visible line. */
+export const MENTAL_STATE_SHORT =
+  `A sudden change in how you think or feel: call your doctor straight away (144 if anyone may be in danger). ${NO_REACH_DOCTOR}`;
+export const SAME_DAY_SHORT =
+  `Breast redness that keeps getting worse, or feeling cut off from your baby: call your midwife or doctor today. ${NO_REACH_TODAY}`;
+/** Persistent estrangement from the baby: the red-flag box and the mood card. */
+export const ESTRANGED_LINE =
+  `Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today. ${NO_REACH_TODAY}`;
+
 /** Asked every week as "Any of these right now?". */
 export const RED_FLAGS: RedFlag[] = [
   { id: 'heavy-bleeding', label: 'Heavy bleeding: soaking a pad in an hour, or clots the size of an egg or bigger', when: 'now' },
@@ -127,10 +145,10 @@ export const RED_FLAGS: RedFlag[] = [
   // hours of referral"); NHS "should be treated as a medical emergency ...
   // See a GP immediately ... urgent assessment on the same day"; MBRRACE-UK
   // red flags ("new feelings and thoughts which you have never had before").
-  { id: 'mental-state', label: 'A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144.', when: 'doctor-now' },
+  { id: 'mental-state', label: MENTAL_STATE_LINE, when: 'doctor-now' },
   // MBRRACE-UK: "feeling distanced or estranged from your baby? Are these
   // feelings persistent?"
-  { id: 'estranged', label: 'Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today', when: 'today' },
+  { id: 'estranged', label: ESTRANGED_LINE, when: 'today' },
   // Possible mastitis: NICE NG194 1.2.4, "worsening reddening and swelling of
   // breasts persisting for more than 24 hours despite self-management".
   { id: 'breast', label: 'Breast redness and swelling that is getting worse and has lasted more than 24 hours despite self-care (feeding, rest, cooling)', when: 'today' },
@@ -138,9 +156,27 @@ export const RED_FLAGS: RedFlag[] = [
 
 export const URGENT_MESSAGE = 'Call your doctor or 144 now.';
 /** Headline for possible postpartum psychosis (no call-now flag ticked). */
-export const DOCTOR_NOW_MESSAGE = 'Call your doctor now for a same-day assessment; 144 if anyone may be in danger.';
+export const DOCTOR_NOW_MESSAGE = `Call your doctor now for a same-day assessment; 144 if anyone may be in danger. ${NO_REACH_DOCTOR}`;
 /** Headline when every ticked flag is a same-day one (mastitis, estrangement). */
-export const TODAY_MESSAGE = 'Call your midwife or doctor today.';
+export const TODAY_MESSAGE = `Call your midwife or doctor today. ${NO_REACH_TODAY}`;
+
+/**
+ * The banner headline for the ticked flags. Chest pain / sudden breathing
+ * trouble: 144 now, as for IVF and in pregnancy (NHS Pulmonary embolism:
+ * "Call 999 or go to A&E"; cross-stage QA 2026-12-22, stricter wins).
+ */
+export function urgentHeadline(ids: readonly string[]): string | null {
+  if (ids.includes('chest')) return POSTPARTUM_CHEST_144;
+  const tier = mostUrgent(ids);
+  return tier === 'now' ? URGENT_MESSAGE : tier === 'doctor-now' ? DOCTOR_NOW_MESSAGE : tier === 'today' ? TODAY_MESSAGE : null;
+}
+
+/** The banner's second line: "now" for a call-now flag, "today" otherwise (was "today" under a "now" headline). */
+export function urgentWhyLine(ids: readonly string[]): string {
+  return mostUrgent(ids) === 'now'
+    ? 'These can be signs of a problem that needs help now. You are not overreacting by calling.'
+    : 'These can be signs of a problem that needs to be seen today. You are not overreacting by calling.';
+}
 
 /** How soon a red flag needs help; unknown ids count as 'now'. */
 export function redFlagWhen(id: string): RedFlagWhen {

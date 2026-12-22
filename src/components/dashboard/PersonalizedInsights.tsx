@@ -7,6 +7,7 @@ import { isHighBy, isLowBy, labRangeWords, labSide, type LabSide } from '@/lib/l
 import { AMH_LOW_NG_ML, PROLACTIN_HIGH_NG_ML, TESTOSTERONE_HIGH_NG_DL } from '@/lib/labThresholds';
 import { lpaHigh, shownValue, toConventional, type LabMarker } from '@/lib/labUnits';
 import { fastingGlucoseHigh, hba1cPercent, homaIR as homaIRFrom, isHba1cIfcc, withUnit } from '@/lib/bloodSugar';
+import { PREGNANCY_NO_REACH_TODAY } from '@/lib/helpNumbers';
 
 interface LabResult {
   title: string;
@@ -316,7 +317,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
         emoji: '🚨',
         connectedTests: ['Platelets', ...(alt ? ['ALT'] : []), ...(ast ? ['AST'] : [])],
         explanation: 'The combination of low platelets and elevated liver enzymes during pregnancy can indicate HELLP syndrome, a serious pregnancy complication. This needs immediate medical evaluation.',
-        recommendation: 'Contact your doctor today. Do NOT wait for your next scheduled visit. Watch for symptoms: severe headache, vision changes, upper right abdominal pain, nausea.',
+        recommendation: `Contact your doctor today. Do NOT wait for your next scheduled visit. ${PREGNANCY_NO_REACH_TODAY} A severe headache, vision changes, pain under your ribs on the right, or nausea and vomiting: call the maternity unit now, day or night.`,
         severity: 'urgent',
       });
     }
@@ -638,7 +639,7 @@ function generateCrossInsights(data: LabResult[], lifeStage?: string | null): Cr
       connectedTests: ['Bile Acids', ...(alt ? ['ALT'] : []), ...(ast ? ['AST'] : [])],
       explanation: `Your bile acids are ${bileAcids.value} μmol/L. Together with itching, 10 or more is what US guidance (SMFM 2021) uses to diagnose intrahepatic cholestasis of pregnancy (ICP); UK guidance (RCOG 2022) uses 19. Only your doctor can diagnose it.${bileAcids.value >= 40 ? ' Values >=40 carry increased risk of adverse outcomes.' : ''}${bileAcids.value >= 100 ? ' Values >=100 are severe — birth is usually planned at 35-36 weeks.' : ''} ICP causes intense itching and can affect the baby.`,
       recommendation: bileAcids.value >= 40
-        ? 'Contact your doctor TODAY. You may need ursodeoxycholic acid (UDCA) treatment and increased fetal monitoring. Delivery timing will be discussed.'
+        ? `Contact your doctor TODAY. ${PREGNANCY_NO_REACH_TODAY} You may need ursodeoxycholic acid (UDCA) treatment and increased fetal monitoring. Delivery timing will be discussed.`
         // Research round 10: "monitored weekly from 32 weeks" removed (not in
         // SMFM 2021 or RCOG 2022 as a fixed rule; the doctor sets the checks).
         : 'Discuss with your doctor at your next visit. UDCA medication can help with the itching. Your doctor or midwife will tell you how often to repeat the blood test.',

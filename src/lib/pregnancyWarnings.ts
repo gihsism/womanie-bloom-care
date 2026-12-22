@@ -18,6 +18,11 @@
 
 export interface WarningSign { id: string; text: string; why?: string }
 
+// Sudden breathlessness and chest pain moved from this list to the 144
+// line above it (lib/helpNumbers PREGNANCY_144_LINE; cross-stage QA
+// 2026-12-22: IVF, early pregnancy and after the birth send them to 144,
+// NHS Pulmonary embolism "Call 999 or go to A&E").
+
 /** Call now, day or night: maternity unit (or gynaecologist / emergency department before ~12 weeks). */
 export const CALL_NOW: WarningSign[] = [
   { id: 'bleeding', text: 'Bleeding from the vagina' },
@@ -26,7 +31,6 @@ export const CALL_NOW: WarningSign[] = [
   { id: 'pre-eclampsia', text: 'A severe headache, blurred vision or flashing lights, or sudden swelling of your face, hands or feet', why: 'Possible signs of pre-eclampsia.' },
   { id: 'pain', text: 'Severe or lasting pain in your tummy, or under your ribs' },
   { id: 'fever', text: 'A temperature of 38°C or more, or shivering' },
-  { id: 'breath', text: 'Sudden breathlessness, or breathlessness with chest pain' },
 ];
 
 /** The same day: midwife, gynaecologist or maternity unit. */

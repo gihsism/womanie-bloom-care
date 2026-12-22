@@ -27,7 +27,9 @@ import { moodCheckEveryDays, moodCheckWindowOver } from '@/lib/postnatalCheck';
 import { youngestBirthDate } from '@/lib/babies';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { EPDS_HISTORY_KEY, latestEpdsDate, laterDay, onEpdsSaved } from '@/lib/epdsHistory';
-import { Line143, Tel144 } from '@/components/HelpNumbers';
+import { SelfHarmSteps, With144 } from '@/components/HelpNumbers';
+import { POSTPARTUM_HEAVY_BLEEDING_LINE, selfHarmLead } from '@/lib/helpNumbers';
+import { ESTRANGED_LINE, MENTAL_STATE_LINE } from '@/lib/postpartumRecovery';
 
 // Postpartum-mode dashboard.
 //
@@ -65,7 +67,7 @@ interface RecoveryItem {
 const RECOVERY: RecoveryItem[] = [
   { id: 'pediatrician-2-3-days', label: 'First baby check-up (first week)', weeksFrom: 0, weeksTo: 1, category: 'baby', why: 'Usually done in the hospital or birth centre before you go home (Pädiatrie Schweiz): weight, jaundice and a full check.' },
   { id: 'lactation-week-1', label: 'Breastfeeding / feeding help if you want it', weeksFrom: 0, weeksTo: 2, category: 'baby', why: 'Basic insurance pays for three breastfeeding counselling sessions (BAG); your midwife helps too. Early help is easiest if feeding is hard.' },
-  { id: 'lochia-resolves', label: 'Lochia (postpartum bleeding) gradually lightens', weeksFrom: 1, weeksTo: 6, category: 'physical', why: 'Soaking a pad in an hour or less, or clots bigger than an egg, is an urgent warning sign (CDC): get medical help now.' },
+  { id: 'lochia-resolves', label: 'Lochia (postpartum bleeding) gradually lightens', weeksFrom: 1, weeksTo: 6, category: 'physical', why: `An urgent warning sign (CDC). ${POSTPARTUM_HEAVY_BLEEDING_LINE}` },
   { id: 'pediatrician-1-2-weeks', label: "Midwife home visits: baby's weight", weeksFrom: 1, weeksTo: 3, category: 'baby', why: 'Basic insurance pays for midwife home visits up to 56 days after the birth: up to 16 after a first birth, a caesarean, a premature or multiple birth, otherwise 10 (BAG). Babies lose some weight at first; most are back to their birth weight by about 3 weeks (NHS).' },
   { id: 'mood-check-2-weeks', label: 'Baby-blues / mood self-check (~2 weeks)', weeksFrom: 1, weeksTo: 3, category: 'emotional', why: 'Brief sad/tearful days are common. If they persist past 2 weeks → screen for PPD.' },
   { id: 'six-week-visit', label: 'Postnatal check-up for you (weeks 6–10)', weeksFrom: 5, weeksTo: 10, category: 'visit', why: "Basic insurance pays for one check between weeks 6 and 10 (BAG): pelvic floor, mood, contraception, healing of any tear or incision. Baby's own check-ups are at 1, 2, 4, 6, 9 and 12 months (Pädiatrie Schweiz)." },
@@ -94,17 +96,12 @@ const PPD_FLAGS = [
 //   is a red flag in the weekly recovery check-in (lib/postpartumRecovery).
 const SelfHarmHelp = () => (
   <>
-    Thoughts of harming yourself or your baby, even once, are a reason to get help today, not to wait. You will not be judged for saying this, and help works.
-    {' '}Talk to your doctor or midwife, or call Die Dargebotene Hand on <Line143 />.
-    {' '}If you might act on these thoughts or feel unsafe now, call <Tel144 />.
+    {selfHarmLead(true)} You will not be judged for saying this, and help works.
+    {' '}<SelfHarmSteps who="your doctor or midwife" />
   </>
 );
-const MentalStateHelp = () => (
-  <>
-    A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call <Tel144 />.
-  </>
-);
-const EstrangedHelp = () => <>Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today.</>;
+const MentalStateHelp = () => <With144 text={MENTAL_STATE_LINE} />;
+const EstrangedHelp = () => <>{ESTRANGED_LINE}</>;
 
 const WELLNESS_TIPS = [
   { icon: Apple, label: 'Eat regularly — your body needs more calories during recovery, especially while breastfeeding.', color: 'text-primary' },
@@ -422,8 +419,8 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
               <p className="font-medium mb-1">Postpartum bleeding (lochia)</p>
               <p className="text-muted-foreground leading-relaxed">
                 Bleeding usually tapers from bright red → pink → brown → yellow over several weeks, often 4 to 6.
-                Heavy bleeding (soaking a pad in an hour) or passing clots bigger than an
-                egg is <span className="font-medium text-red-700 dark:text-red-300">not normal</span> — get medical help now (144 if very heavy or you feel faint).
+                Heavy bleeding is <span className="font-medium text-red-700 dark:text-red-300">not normal</span>.
+                {' '}<With144 text={POSTPARTUM_HEAVY_BLEEDING_LINE} />
               </p>
             </div>
           </div>
@@ -583,7 +580,7 @@ const RecoveryRow = ({ item, done, muted, onToggle }: RecoveryRowProps) => (
         <span className={`${CATEGORY_TONE[item.category]} mr-1`}>·</span>
         {item.label}
       </p>
-      <p className="text-[11px] text-muted-foreground leading-snug">{item.why}</p>
+      <p className="text-[11px] text-muted-foreground leading-snug"><With144 text={item.why} /></p>
     </div>
   </li>
 );

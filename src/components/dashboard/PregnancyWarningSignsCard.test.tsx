@@ -13,7 +13,7 @@ describe('PregnancyWarningSignsCard', () => {
     render(<PregnancyWarningSignsCard week={30} />);
     expect(screen.getByText('Bleeding from the vagina')).toBeInTheDocument();
     expect(screen.getByText(/Itching, especially on your hands and feet/)).toBeInTheDocument();
-    expect(screen.getByText('In an emergency, call 144.')).toBeInTheDocument();
+    expect(screen.getByTestId('pregnancy-144').textContent).toMatch(/^Call 144 straight away with chest pain, sudden difficulty breathing/);
     fireEvent.click(screen.getByRole('button', { name: /Save my maternity unit's number/ }));
     fireEvent.change(screen.getByLabelText('Maternity unit phone number'), { target: { value: '044 123 45 67' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

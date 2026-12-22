@@ -14,6 +14,8 @@ import {
 import { bleedingQuestions, summariseBleeding } from '@/lib/heavyPeriods';
 import { summariseUnexpected, unexpectedQuestions, type BleedingRow } from '@/lib/unexpectedBleeding';
 import type { LifeStage } from './DashboardHeader';
+import { With144 } from '@/components/HelpNumbers';
+import { PERIOD_PAIN_144, PERIOD_PAIN_NOW, PERIOD_PAIN_PREGNANT_144, PERIOD_PAIN_TODAY } from '@/lib/helpNumbers';
 
 // "Your period pain": the worst pain she logged around each of her last
 // periods (Today's log -> Period pain), whether it kept her from her usual
@@ -264,8 +266,14 @@ export default function PeriodPainCard({ mode }: { mode: LifeStage }) {
 
       <p className="text-[10px] text-muted-foreground mt-3 flex items-start gap-1.5 leading-relaxed">
         <Info className="h-3 w-3 mt-0.5 flex-shrink-0" aria-hidden="true" />
-        Sudden, very strong pain, or pain with fever, fainting or unusual bleeding: get help the same day
-        (your doctor, or 144 in an emergency). Based on NHS guidance on period pain, heavy periods and bleeding between periods{young ? '' : ' or after sex'}, and NICE guidelines NG73, NG88 and NG12.
+        <span>
+          <span className="block font-medium text-foreground/90" data-testid="period-pain-help">
+            <With144 text={PERIOD_PAIN_144} />
+            {!young && <> <With144 text={PERIOD_PAIN_PREGNANT_144} /></>}
+            {' '}{PERIOD_PAIN_NOW} {PERIOD_PAIN_TODAY}
+          </span>
+          Based on NHS guidance on period pain, heavy periods and bleeding between periods{young ? '' : ' or after sex'}, and NICE guidelines NG73, NG88 and NG12.
+        </span>
       </p>
     </Card>
   );

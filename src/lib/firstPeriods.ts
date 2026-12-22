@@ -1,3 +1,4 @@
+import { FAINT_WHILE_BLEEDING } from './helpNumbers';
 // "Before first period" stage (life stage 'pre-menstrual'): when to get
 // help, tampon safety, someone to talk to and what happens to her data.
 // Readers may be 10 to 16, so short sentences and everyday words.
@@ -16,9 +17,14 @@
 // - Kanton Basel-Stadt "Periodenprodukte" (tampon changing times)
 // - 147.ch (Pro Juventute), BAG "Berufs- oder Arztgeheimnis" (minors)
 
+/** The help box's 144 heading and reminder, and the emergency button label. */
+export const FIRST_PERIODS_144_HEADING = 'Call 144 now if:';
+export const FIRST_PERIODS_144_REMINDER = 'If any 144 sign is there, call 144.';
+export const FIRST_PERIODS_144_BUTTON = 'Emergency 144';
+
 /** Call 144 now. */
 export const FIRST_PERIODS_144: string[] = [
-  'you faint, or feel so dizzy or weak that you cannot stand up, or are short of breath, while you are bleeding',
+  FAINT_WHILE_BLEEDING,
   'you use a tampon or cup and feel confused, have slurred speech or are not making sense, find it hard to breathe, have a rash that does not fade when you press a glass on it, or your skin, lips or tongue look pale, blue, grey or blotchy. Take the tampon or cup out',
 ];
 

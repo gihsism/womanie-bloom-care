@@ -8,12 +8,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, HeartPulse, Phone } from 'lucide-react';
 import {
-  CHECK_ITEMS, CHECKIN_WEEKS, RECOVERY_CHECKINS_KEY, RED_FLAGS, DOCTOR_NOW_MESSAGE, TODAY_MESSAGE, URGENT_MESSAGE, mostUrgent,
+  CHECK_ITEMS, CHECKIN_WEEKS, RECOVERY_CHECKINS_KEY, RED_FLAGS, urgentHeadline, urgentWhyLine,
   assessCheckin, checkItemTitle, entryForWeek, isComplete, parseCheckins, recoveryTrend,
-  redFlagLabel, upsertCheckin, weekPostpartum,
+  MENTAL_STATE_SHORT, SAME_DAY_SHORT, redFlagLabel, upsertCheckin, weekPostpartum,
   type CheckinEntry, type ItemTrend, type RedFlagId, type Score,
 } from '@/lib/postpartumRecovery';
-import { Line143 } from '@/components/HelpNumbers';
+import { Line143, With144 } from '@/components/HelpNumbers';
+import { POSTPARTUM_CHEST_144, POSTPARTUM_NOW_LINE } from '@/lib/helpNumbers';
 import { scrollBehavior } from '@/lib/motion';
 
 // Weekly one-minute recovery check for the first 12 weeks after birth:
@@ -38,20 +39,21 @@ const SCORE_WORD: Record<Score, string> = {
 
 function UrgentBanner({ flags }: { flags: RedFlagId[] }) {
   const selfHarm = flags.includes('self-harm');
-  // Call-now flags win; possible psychosis has its own "doctor now"
-  // headline; mastitis / estrangement alone: "today", not "144 now".
-  const tier = mostUrgent(flags);
+  // Chest pain: 144 now; other call-now flags win next; possible psychosis
+  // has its own "doctor now" headline; mastitis / estrangement alone:
+  // "today", not "144 now" (lib/postpartumRecovery urgentHeadline).
+  const headline = urgentHeadline(flags) ?? '';
   return (
     <div role="alert" className="rounded-lg border border-red-300 bg-red-50 dark:border-red-900/60 dark:bg-red-950/30 p-3 space-y-1.5" data-testid="recovery-urgent">
       <p className="text-sm font-semibold flex items-center gap-2 text-red-800 dark:text-red-200">
         <Phone className="h-4 w-4" />
-        {tier === 'now' ? URGENT_MESSAGE : tier === 'doctor-now' ? DOCTOR_NOW_MESSAGE : TODAY_MESSAGE}
+        <span><With144 text={headline} /></span>
       </p>
       <ul className="text-xs text-red-900/90 dark:text-red-100/90 list-disc pl-5 space-y-0.5">
-        {flags.map(f => <li key={f}>{redFlagLabel(f)}</li>)}
+        {flags.map(f => <li key={f}><With144 text={redFlagLabel(f)} /></li>)}
       </ul>
       <p className="text-xs text-red-900/80 dark:text-red-100/80">
-        These can be signs of a problem that needs to be seen today. You are not overreacting by calling.
+        {urgentWhyLine(flags)}
       </p>
       {selfHarm && <p className="text-xs font-medium text-red-900 dark:text-red-100">You can also talk to Die Dargebotene Hand on <Line143 />.</p>}
     </div>
@@ -274,9 +276,12 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
       {/* Always visible, per NHS: these never wait for next week's check. */}
       <p className="text-[11px] text-muted-foreground flex items-start gap-1.5">
         <Phone className="h-3 w-3 mt-0.5 flex-shrink-0" />
-        Heavy bleeding, fever, a painful swollen leg, chest pain or thoughts of harming yourself: call your doctor or 144 now, any day of the week.
-        {' '}A sudden change in how you think or feel: call your doctor straight away (144 if anyone may be in danger).
-        {' '}Breast redness that keeps getting worse, or feeling cut off from your baby: call your midwife or doctor today.
+        <span>
+        <With144 text={POSTPARTUM_CHEST_144} />
+        {' '}<With144 text={POSTPARTUM_NOW_LINE} />
+        {' '}<With144 text={MENTAL_STATE_SHORT} />
+        {' '}{SAME_DAY_SHORT}
+        </span>
       </p>
     </Card>
   );

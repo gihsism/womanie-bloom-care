@@ -20,8 +20,9 @@ import {
   Activity,
 } from 'lucide-react';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { With144 } from '@/components/HelpNumbers';
 import {
-  FIRST_PERIODS_144, FIRST_PERIODS_NOW, FIRST_PERIODS_TODAY, FIRST_PERIODS_SEE_DOCTOR,
+  FIRST_PERIODS_144, FIRST_PERIODS_144_BUTTON, FIRST_PERIODS_144_HEADING, FIRST_PERIODS_144_REMINDER, FIRST_PERIODS_NOW, FIRST_PERIODS_TODAY, FIRST_PERIODS_SEE_DOCTOR,
   TAMPON_TIPS, TALK_TO_SOMEONE, YOUNG_DATA_PRIVACY,
 } from '@/lib/firstPeriods';
 
@@ -214,11 +215,11 @@ export default function PreMenstrualDashboard() {
         <div className="mt-4 pt-3 border-t border-pink-200/40 dark:border-pink-800/20 space-y-2.5" data-testid="first-periods-help">
           <p className="text-xs font-semibold">When to get help</p>
           <div>
-            <p className="text-[11px] font-medium">Call 144 now if:</p>
+            <p className="text-[11px] font-medium">{FIRST_PERIODS_144_HEADING}</p>
             <ul className="list-disc pl-4 text-[11px] text-muted-foreground leading-relaxed">
               {FIRST_PERIODS_144.map(t => <li key={t}>{t}.</li>)}
             </ul>
-            <p className="text-[11px] font-medium mt-1">If any 144 sign is there, call 144.</p>
+            <p className="text-[11px] font-medium mt-1"><With144 text={FIRST_PERIODS_144_REMINDER} /></p>
           </div>
           <div>
             <p className="text-[11px] font-medium">
@@ -392,7 +393,7 @@ export default function PreMenstrualDashboard() {
         </ul>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button asChild size="sm" variant="outline"><a href="tel:147">Call 147</a></Button>
-          <Button asChild size="sm" variant="outline"><a href="tel:144">Emergency 144</a></Button>
+          <Button asChild size="sm" variant="outline"><a href="tel:144">{FIRST_PERIODS_144_BUTTON}</a></Button>
         </div>
       </Card>
 

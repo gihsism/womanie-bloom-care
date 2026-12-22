@@ -54,7 +54,7 @@ describe('review #1-#4 Quick mood check-in', () => {
   it('a same-day line for a sudden change in mental state / feeling cut off from the baby; the two-week list keeps ordinary scary thoughts', async () => {
     const card = await open();
     const line = card.getByText(/A sudden change in how you think or feel/);
-    expect(line.textContent).toBe('A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144.');
+    expect(line.textContent).toBe('A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you cannot reach your doctor, go to a hospital emergency department. If you or your baby may be in danger, call 144.');
     expect(card.getByText(/Feeling cut off or estranged from your baby/).textContent).toMatch(/midwife or doctor today/);
     expect(tel(line, '144')).toBeTruthy();
     const list = screen.getByRole('list', { name: 'Signs to watch for more than two weeks' });

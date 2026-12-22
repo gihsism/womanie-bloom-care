@@ -3,6 +3,8 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Activity, Info, AlertCircle } from 'lucide-react';
 import { trimesterForWeek } from '@/lib/pregnancyWeeks';
+import { With144 } from '@/components/HelpNumbers';
+import { PREGNANCY_144_LINE } from '@/lib/helpNumbers';
 
 // Trimester-aware movement guidance for pregnancy mode.
 // Conservative — defers to clinician on the always-cleared question.
@@ -143,6 +145,7 @@ export default function PregnancyExercise({ weeksPregnant }: Props) {
             </li>
           ))}
         </ul>
+        <p className="mt-2 text-[11px] font-medium"><With144 text={PREGNANCY_144_LINE} /></p>
       </details>
 
       <p className="text-[10px] text-muted-foreground mt-3 leading-relaxed">

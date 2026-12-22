@@ -1,3 +1,4 @@
+import { NO_REACH_TODAY as NO_REACH } from './helpNumbers';
 // Early-pregnancy red flags (ectopic pregnancy, miscarriage), shared by
 // Home's period-late card (lib/periodLate.ts) and the pregnancy warning
 // signs card before about 12 weeks (lib/pregnancyWarnings.ts).
@@ -25,7 +26,6 @@
 // wording test).
 
 const ECTOPIC_OR_MISCARRIAGE = 'These can be early signs of a pregnancy outside the womb (ectopic pregnancy) or a miscarriage.';
-const NO_REACH = 'If you cannot reach them today, go to a hospital emergency department.';
 
 /** Late period, pregnancy possible. */
 export const LATE_PERIOD_144_LINE =
