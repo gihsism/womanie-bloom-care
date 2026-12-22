@@ -14,7 +14,7 @@
 // pregnancy nutrition card already uses.
 
 export const TTC_ALCOHOL_CAFFEINE_TIP =
-  'Trying to conceive: no alcohol is the safest choice, as you could already be pregnant in these days. Keep caffeine to 200 mg a day at most (about 1 to 2 cups of coffee) and avoid energy drinks (Swiss Federal Nutrition Commission)';
+  'Trying to conceive: no alcohol while trying is the safest choice; in these days you could already be pregnant. Keep caffeine to 200 mg a day at most (about 1 to 2 cups of coffee) and avoid energy drinks (Swiss Federal Nutrition Commission).';
 
 /** True for the general "reduce caffeine + alcohol" tip. */
 const isCaffeineAlcoholTip = (t: string) => /caffeine/i.test(t) && /alcohol/i.test(t);

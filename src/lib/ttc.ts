@@ -256,7 +256,7 @@ export function ttcTodayTasks(params: {
 // and sexual difficulties: TTC_SEE_SOONER names them all, with the
 // numbers. (ASRM defines recurrent pregnancy loss as two or more.)
 export const TTC_SEE_SOONER =
-  'See a doctor without waiting if your cycles are usually shorter than 25 or longer than 35 days, you bleed between periods or your periods have stopped, you have had two or more miscarriages, you have (or might have) endometriosis or had pelvic infections or surgery on your womb or tubes, you have had chemotherapy or radiotherapy, sex is difficult or painful, or you know of a fertility problem for you or your partner.';
+  'See a doctor without waiting if your periods are irregular, usually shorter than 25 or longer than 35 days, you bleed between periods or your periods have stopped, you have had two or more miscarriages, you have (or might have) endometriosis or had pelvic infections or surgery on your womb, tubes or ovaries, you have had chemotherapy or radiotherapy, sex is difficult or painful, or you know of a fertility problem for you or your partner.';
 
 export interface TtcDoctorAdvice {
   monthsTrying: number;

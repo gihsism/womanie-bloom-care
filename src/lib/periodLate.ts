@@ -1,6 +1,7 @@
 import { differenceInCalendarDays } from 'date-fns';
 import { MAX_LATE_DAYS } from './todayItems';
 import { localDay } from './localDay';
+import { LATE_PERIOD_144_LINE, LATE_PERIOD_TODAY_LINE } from './earlyPregnancyFlags';
 
 // Home's "Period late?" helper card: shown when the period is several days
 // past the predicted date (period tracking and trying to conceive). Pure,
@@ -17,29 +18,19 @@ import { localDay } from './localDay';
 
 export const LATE_HELP_FROM_DAYS = 5;
 
-// Red flags when a period is late (QA 2026-12-22, trying to conceive).
-// The card used to end "With strong pain or heavy bleeding, get medical
-// help straight away": no number, no pregnancy-specific signs. A late
-// period can be an early pregnancy, and an ectopic pregnancy shows in
-// exactly these weeks. Sources (fetched 2026-12-22):
-// - NHS "Ectopic pregnancy": "a missed period and other signs of
-//   pregnancy", "tummy pain low down on one side", "vaginal bleeding or a
-//   brown watery discharge", "pain in the tip of your shoulder",
-//   "discomfort when peeing or pooing" -> "Contact your GP or call NHS 111
-//   if you have a combination of any of the above symptoms and you might
-//   be pregnant"; 999 for "a sharp, sudden and intense pain in your
-//   tummy", "feeling very dizzy or fainting".
-// - NHS "Miscarriage": 999 when pregnant with bleeding and "severe pain in
-//   your tummy", "pain in your shoulder", "you feel sick, faint, dizzy or
-//   lose consciousness", "the bleeding is heavy (soaking a period pad soon
-//   after putting it on)".
-// Triage: a late period is already one of the signs, so any one more is
-// "today". NHS lists the 999 signs as "a combination"; we send any one of
-// them to 144 (the Swiss emergency number), the safer reading.
-export const PERIOD_LATE_TODAY_LINE =
-  'If you could be pregnant and notice pain low down on one side of your tummy, pain in the tip of your shoulder, light bleeding or a brown watery discharge, or discomfort when you pee or poo, contact your doctor or gynaecologist today: these can be early signs of a pregnancy outside the womb (ectopic pregnancy) or a miscarriage.';
-export const PERIOD_LATE_144_LINE =
-  'Call 144 straight away with sudden or severe tummy pain, if you feel faint or very dizzy, or if you could be pregnant and are bleeding heavily (soaking a pad soon after putting it on) or have bleeding with shoulder pain.';
+// Red flags when a period is late (QA 2026-12-22, trying to conceive):
+// the old closing line "With strong pain or heavy bleeding, get medical
+// help straight away" had no number and no early-pregnancy signs. The
+// lines and their sources live in lib/earlyPregnancyFlags.ts (shared with
+// the pregnancy warning signs card). 144 comes first.
+export { LATE_PERIOD_TODAY_LINE as PERIOD_LATE_TODAY_LINE, LATE_PERIOD_144_LINE as PERIOD_LATE_144_LINE } from './earlyPregnancyFlags';
+
+/**
+ * Trying to conceive: the card (with the red flags) from 1 day late, as
+ * any late period may be an early pregnancy (review open point 2). Period
+ * tracking keeps LATE_HELP_FROM_DAYS.
+ */
+export const CONCEPTION_LATE_HELP_FROM_DAYS = 1;
 const STAGES: readonly string[] = ['menstrual-cycle', 'conception'];
 
 export interface PeriodLateHelp {
@@ -51,16 +42,17 @@ export interface PeriodLateHelp {
 export function periodLateHelp(mode: string | null | undefined, periodDaysUntil: number | null | undefined): PeriodLateHelp | null {
   if (!mode || !STAGES.includes(mode) || periodDaysUntil == null) return null;
   const lateBy = -periodDaysUntil;
-  if (lateBy < LATE_HELP_FROM_DAYS || lateBy > MAX_LATE_DAYS) return null;
+  const from = mode === 'conception' ? CONCEPTION_LATE_HELP_FROM_DAYS : LATE_HELP_FROM_DAYS;
+  if (lateBy < from || lateBy > MAX_LATE_DAYS) return null;
   return {
     lateBy,
-    title: `Your period is ${lateBy} days later than predicted`,
+    title: `Your period is ${lateBy} ${lateBy === 1 ? 'day' : 'days'} later than predicted`,
     lines: [
       'Predictions are estimates. Cycles often shift by several days, for example with stress, illness, travel, or changes in sleep, exercise or weight.',
       'If you could be pregnant, a home pregnancy test is one way to find out. Tests are most reliable from the day your period was due; if the result is negative and your period still has not come, you can repeat it after a few days.',
+      LATE_PERIOD_144_LINE,
+      LATE_PERIOD_TODAY_LINE,
       'Ask your doctor if your period stays away, if this keeps happening, or if you are unsure what a result means.',
-      PERIOD_LATE_TODAY_LINE,
-      PERIOD_LATE_144_LINE,
     ],
   };
 }

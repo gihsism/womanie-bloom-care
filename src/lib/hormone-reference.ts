@@ -266,6 +266,17 @@ export function assessAmh(valueNgMl: number | null, age: number | null): AmhAsse
   };
 }
 
+/**
+ * The AMH note as shown on a stage. On trying to conceive, "discuss reserve
+ * testing with a fertility specialist if planning conception" reads as if
+ * AMH were a fertility test, which ASRM 2020 says it is not ("should not be
+ * used as a fertility test"): there it is only the fact (QA 2026-12-22,
+ * medical review C).
+ */
+export function amhNoteFor(a: Pick<AmhAssessment, 'reserveLabel' | 'note'>, mode: string | null | undefined): string {
+  return mode === 'conception' && a.reserveLabel === 'diminished' ? 'Below the 5th percentile for your age.' : a.note;
+}
+
 // Convenience: lookup a phase range for any hormone.
 export function getPhaseRange(key: HormoneKey, phase: CyclePhase): Range | null {
   const byPhase = PHASE_RANGES[key];

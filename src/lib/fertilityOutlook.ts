@@ -25,6 +25,8 @@
 //   of every cycle ever logged; it now uses her last 6 cycles and flags an
 //   average outside 25-35 days.
 
+import { amhNoteFor, type AmhAssessment } from './hormone-reference';
+
 export type SignalColor = 'green' | 'amber' | 'red' | 'muted';
 
 export interface OutlookSignal {
@@ -39,7 +41,7 @@ export interface OutlookSignal {
 }
 
 export const AMH_NOT_A_FERTILITY_TEST =
-  'AMH shows roughly how many eggs are left and helps plan IVF, but it does not predict your chance of getting pregnant naturally (ASRM).';
+  'AMH shows roughly how many eggs are left and helps plan IVF, but it does not reliably predict your chance of getting pregnant naturally (ASRM).';
 
 export function ageSignal(age: number | null): OutlookSignal {
   if (age == null) {
@@ -57,7 +59,7 @@ export function ageSignal(age: number | null): OutlookSignal {
   return { label: 'Age', value: `${age}`, color, detail, hasData: true, counts: true };
 }
 
-export function amhSignal(a: { reserveLabel: string; note: string } | null): OutlookSignal {
+export function amhSignal(a: { reserveLabel: AmhAssessment['reserveLabel']; note: string } | null): OutlookSignal {
   if (!a) {
     return {
       label: 'AMH (reserve)', value: 'no data', color: 'muted',
@@ -67,7 +69,7 @@ export function amhSignal(a: { reserveLabel: string; note: string } | null): Out
   }
   return {
     label: 'AMH (reserve)', value: a.reserveLabel.replace(/_/g, ' '), color: 'muted',
-    detail: `${a.note} ${AMH_NOT_A_FERTILITY_TEST}`,
+    detail: `${amhNoteFor(a, 'conception')} ${AMH_NOT_A_FERTILITY_TEST}`,
     hasData: true, counts: false,
   };
 }
@@ -84,32 +86,44 @@ export function cycleSignal(periodStarts: string[]): OutlookSignal {
   const recent = days.slice(-(OUTLOOK_CYCLES + 1));
   const utc = (s: string) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   const gaps: number[] = [];
+  let longest = 0;
   for (let i = 1; i < recent.length; i++) {
     const g = Math.round((utc(recent[i]) - utc(recent[i - 1])) / 86_400_000);
     if (g >= 18 && g <= 60) gaps.push(g);
+    else if (g > 60) longest = Math.max(longest, g);
+  }
+  if (gaps.length < 2 && longest > 0) {
+    return { label, value: 'gap', color: 'amber', detail: `One gap between periods was ${longest} days: if your period really stopped that long, see a doctor.`, hasData: true, counts: true };
   }
   if (gaps.length < 2) {
     return { label, value: 'unclear', color: 'muted', detail: 'Logged cycles look unusual: review the cycle history.', hasData: false, counts: false };
   }
+  // A gap over 60 days is left out of the average (often a missed log),
+  // but it must not end in "Very regular": it may be a real missed period
+  // (ASRM 2026 "amenorrhea"; medical review D). A red result stays red.
+  const gapNote = longest > 0 ? `One gap between periods was ${longest} days: if your period really stopped that long, see a doctor.` : null;
+  const withGap = (sig: OutlookSignal): OutlookSignal => (!gapNote ? sig
+    : sig.color === 'red' ? { ...sig, detail: `${sig.detail} ${gapNote}` }
+    : { ...sig, color: 'amber', detail: gapNote });
   const mean = gaps.reduce((s, v) => s + v, 0) / gaps.length;
   const sd = Math.sqrt(gaps.map(v => (v - mean) ** 2).reduce((s, v) => s + v, 0) / gaps.length);
   const avg = Math.round(mean);
   if (avg < 25 || avg > 35) {
-    return {
+    return withGap({
       label, value: `${avg} days`, color: 'red',
       detail: `Your recent cycles average ${avg} days. With cycles shorter than 25 or longer than 35 days, doctors suggest a check-up without waiting.`,
       hasData: true, counts: true,
-    };
+    });
   }
   let color: SignalColor;
   let detail: string;
   if (sd < 3) { color = 'green'; detail = `Very regular (±${sd.toFixed(1)}d); your fertile window is easier to estimate.`; }
   else if (sd < 7) { color = 'amber'; detail = `Some variability (±${sd.toFixed(1)}d); your fertile window may shift from cycle to cycle.`; }
   else { color = 'red'; detail = `High variability (±${sd.toFixed(1)}d); worth discussing with your doctor while trying to conceive.`; }
-  return { label, value: `±${sd.toFixed(0)}d`, color, detail, hasData: true, counts: true };
+  return withGap({ label, value: `±${sd.toFixed(0)}d`, color, detail, hasData: true, counts: true });
 }
 
-export function outlookSignals(age: number | null, amh: { reserveLabel: string; note: string } | null, periodStarts: string[]): OutlookSignal[] {
+export function outlookSignals(age: number | null, amh: { reserveLabel: AmhAssessment['reserveLabel']; note: string } | null, periodStarts: string[]): OutlookSignal[] {
   return [ageSignal(age), amhSignal(amh), cycleSignal(periodStarts)];
 }
 

@@ -224,9 +224,9 @@ ASRM defines recurrent pregnancy loss as two or more losses.
 
 ## Found, not changed (for the reviewer or a later round)
 
-**1. Pregnancy warning signs card** (`src/lib/pregnancyWarnings.ts`). It has "Severe or lasting pain in your tummy", but no early-pregnancy ectopic signs: one-sided pain, shoulder-tip pain, bleeding before about 12 weeks. That card belongs to the pregnancy stage, which was not in scope today. The same NHS ectopic quotes as #1 would apply. **Recommended next.**
+**1. (Done in the review follow-up below.) Pregnancy warning signs card** (`src/lib/pregnancyWarnings.ts`). It has "Severe or lasting pain in your tummy", but no early-pregnancy ectopic signs: one-sided pain, shoulder-tip pain, bleeding before about 12 weeks. That card belongs to the pregnancy stage, which was not in scope today. The same NHS ectopic quotes as #1 would apply. **Recommended next.**
 
-**2. The period-late card only appears from 5 days late** (`LATE_HELP_FROM_DAYS`). A woman with a positive test on day 1-4 sees only the "Period N days late?" row on Home. The red flags in #1 therefore reach her from day 5. Changing when the card shows also changes the period-tracking stage, so I left it for review.
+**2. (Done for trying to conceive in the review follow-up below.) The period-late card only appears from 5 days late** (`LATE_HELP_FROM_DAYS`). A woman with a positive test on day 1-4 sees only the "Period N days late?" row on Home. The red flags in #1 therefore reach her from day 5. Changing when the card shows also changes the period-tracking stage, so I left it for review.
 
 **3. `monthsBetween`** counts 31 January → 28 February as 0 months. An existing test asserts this, and Records and the lab recheck use it too. Effect: from age 35 the 6-month suggestion can come up to 3 days later at a month end. This is not medically relevant, so it is left as is.
 
@@ -235,3 +235,41 @@ ASRM defines recurrent pregnancy loss as two or more losses.
 **5. `ivfPhases.ts` "Reduce caffeine intake"** (IVF stage). This is the same topic as #2, but on another stage; it is left for the IVF round.
 
 **6. AMH notes in `hormone-reference.ts`** (the AmhAgeContext card), for example "reassuring for ovarian reserve". These describe the egg reserve, not fertility. The ASRM sentence from #4 could be added there as well.
+
+## Review follow-up (independent medical review of b01b841a: PASS WITH FIXES), same branch
+
+The reviewer checked the NICE NG126 PDF that I could not fetch. Their citations are below.
+
+The two red-flag lines now live in `src/lib/earlyPregnancyFlags.ts`. That file is shared by the period-late card and the pregnancy warning card. `periodLate.ts` still exports them under the old names.
+
+New tests:
+- additions to `src/components/dashboard/ttcQa1222.test.tsx` and `src/lib/ttcQa1222.test.ts`
+- a new file, `src/components/dashboard/pregnancyEarlySigns1222.test.tsx`
+
+Against b01b841a, 13 of the new or updated tests failed; on this commit all pass.
+
+Gate:
+- `npm run typecheck`: exit 0
+- vitest: 434 files / 4392 tests (3 skipped), exit 0 on the first run
+- `vite build`: exit 0
+- eslint on the changed files: clean
+
+| Item | Where | Before | After | Source |
+|---|---|---|---|---|
+| MUST 1 | "today" line (`earlyPregnancyFlags.ts`) | "contact your doctor or gynaecologist today: these can be …" | adds "If you cannot reach them today, go to a hospital emergency department." | NG126 1.3.4, 1.4.7 (reviewer) |
+| MUST 2 | "today" line | "pain low down on one side of your tummy" | "pain low down in your tummy (often on one side)"; adds "pink, grey or white lumps coming out of your vagina" | NHS "Miscarriage"; NG126 1.4.3, passage of tissue (reviewer) |
+| MUST 3 + E | `ttc.ts` `TTC_SEE_SOONER` | "if your cycles are usually shorter than 25 …"; "surgery on your womb or tubes" | "if your periods are irregular, usually shorter than 25 or longer than 35 days, …"; "surgery on your womb, tubes or ovaries" | ASRM 2026: "Irregular menstrual cycles, cycle length <25 or >35 days" |
+| A | 144 line | "with sudden or severe tummy pain, if you feel faint or very dizzy, …"; shown after the "today" line | "Call 144 straight away with sudden, severe tummy pain or tummy pain that gets worse, if you faint, if you feel very dizzy or faint with tummy pain or bleeding, or if you could be pregnant and are bleeding heavily (soaking a pad soon after putting it on) or bleeding with shoulder pain."; now shown first | NHS ectopic / miscarriage (reviewer wording) |
+| B | `fertilityOutlook.ts` `AMH_NOT_A_FERTILITY_TEST` | "does not predict" | "does not reliably predict" | ASRM 2020: "poor independent predictors" |
+| C | `hormone-reference.ts` new `amhNoteFor()`, used by `AmhAgeContext.tsx` and the outlook AMH chip | below the 5th percentile: "… discuss reserve testing with a fertility specialist if planning conception." | on the conception stage only: "Below the 5th percentile for your age." (other stages unchanged) | ASRM 2020: "should not be used as a fertility test" |
+| D | `fertilityOutlook.ts` `cycleSignal` | a gap of more than 60 days was dropped silently, so the chip could say "Very regular", or "unclear" when too few gaps remained | an amber chip, "One gap between periods was N days: if your period really stopped that long, see a doctor."; a red result stays red and gets the sentence added | ASRM 2026, "amenorrhea" |
+| F | `ttcLifestyle.ts` | "no alcohol is the safest choice, as you could already be pregnant in these days. … (Swiss Federal Nutrition Commission)" | "no alcohol while trying is the safest choice; in these days you could already be pregnant. … (Swiss Federal Nutrition Commission)." | EEK 2015 |
+| Open point 2 | `periodLate.ts` `CONCEPTION_LATE_HELP_FROM_DAYS = 1` | the card (with the red flags) appeared from 5 days late on both stages | trying to conceive: from 1 day late ("Your period is 1 day later than predicted", singular fixed); period tracking still waits for day 5 | reviewer |
+| Open point 1 | `PregnancyWarningSignsCard.tsx` + `earlyPregnancyFlags.ts` (`EARLY_PREGNANCY_*`, `showsEarlyPregnancyFlags`), referenced from `pregnancyWarnings.ts` | no early ectopic or miscarriage signs | new block "In early pregnancy (before about 12 weeks):" (details below) | NHS ectopic / miscarriage; NG126 (reviewer) |
+
+Details of the new early-pregnancy block (open point 1):
+- It shows the same two lines, 144 first and tap-to-call, then "contact your gynaecologist today. If you cannot reach them today, go to a hospital emergency department."
+- It appears when the pregnancy week is under 12, and also when the week is unknown (the safer choice). It is hidden from 12 weeks.
+- "Light bleeding" is left out of its "today" line. The card's own call-now list already sends any "Bleeding from the vagina" straight to a doctor, which is the stricter rule, so the card never gives two answers for bleeding.
+
+Still open (unchanged): items 3 to 6 under "Found, not changed" above.

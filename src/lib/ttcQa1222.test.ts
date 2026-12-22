@@ -82,3 +82,19 @@ describe('#4-#6 fertility outlook rules', () => {
     expect(outlookBottomLine(s)).toMatch(/favourable/);
   });
 });
+
+describe('review fixes (pure)', () => {
+  it('a single 90-day gap with too few other cycles: amber, not "unclear"', () => {
+    const s = cycleSignal(['2026-01-01', '2026-04-01', '2026-04-29']);
+    expect(s.color).toBe('amber');
+    expect(s.detail).toMatch(/90 days/);
+  });
+  it('a red result stays red with the gap note added', () => {
+    const s = cycleSignal(['2025-06-01', '2025-09-01', '2025-10-11', '2025-11-20', '2025-12-30']);
+    expect(s.color).toBe('red');
+    expect(s.detail).toMatch(/average 40 days.*One gap between periods was 92 days/);
+  });
+  it('tips end with a full stop', () => {
+    expect(tipsForStage(['Reduce caffeine + alcohol'], 'conception')[0]).toMatch(/\.$/);
+  });
+});
