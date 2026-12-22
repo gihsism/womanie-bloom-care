@@ -2,7 +2,15 @@
 // (.from(...).select(...).eq(...).order(...).single()) plus .functions.invoke()
 // and .auth helpers so page code can use one import.
 
+import { onClientOutdated } from '@/lib/clientOutdated';
+
 const API_BASE = '/api';
+
+// Marks this app version as one that saves visit questions, the day log,
+// account data and plans through the merge endpoints. /api/db refuses
+// whole-row writes to those tables without it (api/_lib/whole-row-retire.ts).
+// Keep in sync with CLIENT_HEADER / CLIENT_MARKER there.
+export const CLIENT_HEADERS = { 'X-Womanie-Client': 'merge-1' } as const;
 
 // Extends PromiseLike so `await db.from(...).select(...)...` resolves to a
 // typed { data, error } instead of `unknown` — without this the await operand
@@ -72,7 +80,7 @@ function createQueryBuilder(table: string): QueryBuilder {
     try {
       const resp = await fetch(`${API_BASE}/db`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...CLIENT_HEADERS },
         body: JSON.stringify({
           table, operation, selectColumns,
           insertData, updateData, upsertData, upsertOptions,
@@ -83,6 +91,7 @@ function createQueryBuilder(table: string): QueryBuilder {
 
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({ error: 'Request failed' }));
+        if (resp.status === 426) onClientOutdated();
         return { data: null, error: err };
       }
 

@@ -29,7 +29,8 @@ function mockRes() {
 function mockReq(b: unknown): VercelRequest {
   return {
     method: 'POST',
-    headers: { cookie: 'womanie_session=fake' },
+    // The current app marks every call (api/_lib/whole-row-retire.ts).
+    headers: { cookie: 'womanie_session=fake', 'x-womanie-client': 'merge-1' },
     body: b,
   } as unknown as VercelRequest;
 }

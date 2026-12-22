@@ -7,6 +7,7 @@ import { checkAppointmentUpdate } from '../_lib/appointment-update.js';
 import { DOCTOR_ONLY_WRITE_TABLES, hasDoctorRole } from '../_lib/doctor-account.js';
 import { notifyDoctorOfBooking } from '../_lib/doctor-notify.js';
 import { checkAccessCodeInsert } from '../_lib/access-code.js';
+import { checkWholeRowWrite, OUTDATED_BODY } from '../_lib/whole-row-retire.js';
 
 // Which column identifies "mine" for each table accessible via /api/db.
 // - string: single owner column; its value must equal the session user id.
@@ -146,7 +147,7 @@ function ownerCols(table: string): string[] | null {
 async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Womanie-Client');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
@@ -197,6 +198,12 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if (INSERT_BLOCKED.has(table) && (operation === 'insert' || operation === 'upsert')) {
       return res.status(403).json({ error: `Rows can't be created via /api/db: ${table}` });
+    }
+    // Whole-row saves from app versions before the merge endpoints
+    // (api/_lib/whole-row-retire.ts): refused from the cutoff on, with a
+    // reply that makes the app reload. Reads and deletes are untouched.
+    if (checkWholeRowWrite({ table, operation, headers: req.headers as Record<string, unknown> }) === 'refuse') {
+      return res.status(426).json(OUTDATED_BODY);
     }
     if (operation === 'insert' || operation === 'update' || operation === 'upsert') {
       const raw = operation === 'insert' ? insertData : operation === 'update' ? updateData : upsertData;
