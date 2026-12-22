@@ -180,7 +180,7 @@ async function assemble(c: Case): Promise<Assembled> {
   const limited = applyChatLimits(raw);
   if (!limited.ok) throw new Error(limited.error);
   const isPostpartum = c.stage === 'postpartum';
-  const { medicalContext, userTurnContent, previousUserTurn } = buildChatContext({
+  const { medicalContext, userTurnContent, previousUserTurn, ageKnown } = buildChatContext({
     profile: { full_name: 'Lena Muster', life_stage: c.stage, ...PROFILES[c.stage] },
     personalRows: { labs: LABS, docs: DOCS },
     upcomingApts: APTS,
@@ -196,7 +196,7 @@ async function assemble(c: Case): Promise<Assembled> {
   });
   const ev = await selectChatEvidenceForTurn(userTurnContent, previousUserTurn, c.stage,
     (q, s) => selectChatEvidence(q, s, { timeoutMs: 30_000 }));
-  return { c, prompt: assembleChatSystemPrompt(medicalContext, ev.block), medicalContext, sourceIds: ev.researchItems.map((i) => i.id) };
+  return { c, prompt: assembleChatSystemPrompt(medicalContext, ev.block, { ageKnown }), medicalContext, sourceIds: ev.researchItems.map((i) => i.id) };
 }
 
 describe('Ask AI prompt harness: 40 questions, 9 stages', () => {

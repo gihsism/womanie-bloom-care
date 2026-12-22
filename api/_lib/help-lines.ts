@@ -136,6 +136,13 @@ export const shows147 = (age: number | null): boolean => age === null || age < 1
  */
 export const CHAT_EMERGENCY_RULE =
   `In an emergency in Switzerland the number is 144. For a poisoning or a medicine overdose (also a child who swallowed something), Tox Info Suisse is 145, day and night. If she describes chest pain, sudden difficulty breathing, a fit (seizure), fainting with chest pain, breathlessness, bleeding or pain, or not coming round quickly, heavy bleeding with feeling faint or dizzy, sudden severe tummy pain when she could be pregnant, or that she has hurt herself or taken an overdose, has a plan, or might act on thoughts of harming herself or her baby, start the answer by telling her to call 144 now. If she mentions thoughts of harming herself or her baby, say clearly that it is a reason to talk to someone now and she will not be judged: Die Dargebotene Hand on ${LINE_143_TEXT}, and her doctor or midwife today (if she cannot reach them today, a hospital emergency department); 144 if she has hurt herself or taken an overdose, has a plan, or might act on these thoughts or feels unsafe. For a young user, name 147 instead of 143, with the same 144 rule. When you tell her to see a doctor today, add that if she cannot reach them, she should go to a hospital emergency department. Never tell her to wait and see for any of these.`;
+/**
+ * Her age is not known (no Age line in the records): the emergency page
+ * shows 147 then (shows147), so the chat names it next to 143, in the
+ * emergency page's words (EMERGENCY_PAGE_147).
+ */
+export const CHAT_AGE_UNKNOWN_147 =
+  `Her age is not known: wherever you name 143, also name 147 (${EMERGENCY_PAGE_147.name}, ${EMERGENCY_PAGE_147.when.charAt(0).toLowerCase()}${EMERGENCY_PAGE_147.when.slice(1)}).`;
 /** Young readers (first-periods QA): 147 first, 144 when in danger. */
 export const CHAT_YOUNG_HELP =
   'name 147 (Pro Juventute, for children and young people: free and confidential, by phone any time; also WhatsApp, e-mail or chat at 147.ch) and 144 in an emergency';

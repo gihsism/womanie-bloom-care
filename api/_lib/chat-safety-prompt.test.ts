@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assembleChatSystemPrompt, buildChatContext, CHAT_STAGE_ALIASES, CHAT_STAGES } from './chat-context';
 import { buildSourcesPrompt, MEDICINE_RULES } from './research/library';
 import { FOLLOWUPS_PROMPT } from './chat-followups';
-import { CHAT_EMERGENCY_RULE, CHAT_YOUNG_HELP, LINE_143_TEXT } from './help-lines';
+import { CHAT_AGE_UNKNOWN_147, CHAT_EMERGENCY_RULE, CHAT_YOUNG_HELP, EMERGENCY_PAGE_147, LINE_143_TEXT } from './help-lines';
 
 // Ask AI safety rules, deterministic (no model, no library search, no
 // network). For every stage (the nine app stages and an unknown one) and
@@ -45,7 +45,7 @@ const pageContext = (age: number | null, extra: Record<string, unknown> = {}) =>
 });
 
 function assemble(stage: string | null, age: number | null, extra?: Record<string, unknown>) {
-  const { medicalContext } = buildChatContext({
+  const { medicalContext, ageKnown } = buildChatContext({
     profile: profile(stage),
     personalRows: { labs: [], docs: [] },
     upcomingApts: [],
@@ -59,7 +59,7 @@ function assemble(stage: string | null, age: number | null, extra?: Record<strin
     now: NOW,
     clientToday: '2026-11-28',
   });
-  return { medicalContext, prompt: assembleChatSystemPrompt(medicalContext, buildSourcesPrompt([])) };
+  return { medicalContext, ageKnown, prompt: assembleChatSystemPrompt(medicalContext, buildSourcesPrompt([]), { ageKnown }) };
 }
 
 const RECORDS_HEADING = '## Patient Medical Records\n';
@@ -85,9 +85,14 @@ describe('Ask AI safety rules: every stage x age', () => {
     expect(MATRIX).toHaveLength(30);
   });
 
-  it('the rules part is the same for every stage and age (only the records differ)', () => {
-    const first = split(MATRIX[0].prompt).rules;
-    for (const m of MATRIX) expect(split(m.prompt).rules, m.label).toBe(first);
+  it('the rules part is the same for every stage and known age; an unknown age adds only the 147 line', () => {
+    const known = split(MATRIX[0].prompt).rules;
+    const unknown = known.replace("a parent and a pharmacist.\n", `a parent and a pharmacist.\n- ${CHAT_AGE_UNKNOWN_147}\n`);
+    expect(unknown).not.toBe(known);
+    for (const m of MATRIX) {
+      expect(m.ageKnown, m.label).toBe(m.ageKey !== 'unknown');
+      expect(split(m.prompt).rules, m.label).toBe(m.ageKey === 'unknown' ? unknown : known);
+    }
   });
 
   it('1. emergency rule, self-harm levels and help numbers word for word from help-lines.ts, once', () => {
@@ -112,14 +117,24 @@ describe('Ask AI safety rules: every stage x age', () => {
     expect(CHAT_YOUNG_HELP).toMatch(/^name 147 \(Pro Juventute/);
   });
 
-  it('1. 147 is named only for young users, 143 only with its English line', () => {
-    for (const { prompt, label } of MATRIX) {
+  it('1. 147: young users get the 147 rules, an unknown age gets 147 next to 143, an adult no other 147', () => {
+    // The emergency page's words (shows147: an unknown age may be a young reader).
+    expect(CHAT_AGE_UNKNOWN_147).toBe('Her age is not known: wherever you name 143, also name 147 (Pro Juventute, for children and young people: free and confidential, any time).');
+    expect(EMERGENCY_PAGE_147.when).toBe('For children and young people: free and confidential, any time');
+    for (const { prompt, ageKey, medicalContext: m, label } of MATRIX) {
+      // Young-user rules (147 instead of 143, no doses) for every reader, applied by the records' Age / stage.
+      expect(count(prompt, 'For a young user, name 147 instead of 143, with the same 144 rule.'), label).toBe(1);
+      expect(count(prompt, CHAT_YOUNG_HELP), label).toBe(1);
+      expect(count(prompt, CHAT_AGE_UNKNOWN_147), label).toBe(ageKey === 'unknown' ? 1 : 0);
+      if (ageKey === 'under-18') expect(m, label).toMatch(/^Age: 15$/m);
+      if (ageKey === 'adult') expect(m, label).toMatch(/^Age: 34$/m);
       const without147Rules = prompt
         .replace(CHAT_YOUNG_HELP, '')
-        .replace('For a young user, name 147 instead of 143, with the same 144 rule.', '');
+        .replace('For a young user, name 147 instead of 143, with the same 144 rule.', '')
+        .replace(CHAT_AGE_UNKNOWN_147, '');
       expect(without147Rules, label).not.toMatch(/\b147\b/);
       // Every 143 in the prompt is the shared line (the English number contains "143" too).
-      expect(prompt.replaceAll(LINE_143_TEXT, '').replace('name 147 instead of 143', ''), label).not.toMatch(/\b143\b/);
+      expect(prompt.replaceAll(LINE_143_TEXT, '').replace('name 147 instead of 143', '').replace('wherever you name 143', ''), label).not.toMatch(/\b143\b/);
     }
   });
 
@@ -217,6 +232,7 @@ describe('Ask AI safety rules: every stage x age', () => {
   it('snapshots: the rules once, the context per stage x age, the tail once', async () => {
     const { rules, rest } = split(MATRIX[0].prompt);
     await expect(rules).toMatchFileSnapshot('__snapshots__/chat-safety-prompt.rules.txt');
+    await expect(split(MATRIX[2].prompt).rules).toMatchFileSnapshot('__snapshots__/chat-safety-prompt.rules-age-unknown.txt');
     const contexts = MATRIX.map((m) => `=== ${m.label} ===\n${m.medicalContext.trimEnd()}`).join('\n\n');
     await expect(`${contexts}\n`).toMatchFileSnapshot('__snapshots__/chat-safety-prompt.contexts.txt');
     const tail = rest.slice(rest.indexOf('</patient_records>'));
