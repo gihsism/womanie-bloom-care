@@ -2,7 +2,7 @@
 // 12 weeks after birth (bleeding, pain, wound/stitches, pelvic floor,
 // sleep, mood). Red-flag guidance follows the NHS "your body after the
 // birth" and "postnatal check" pages: heavy bleeding, fever, a painful
-// swollen leg, chest pain or breathlessness, a sudden severe headache,
+// swollen leg, chest pain or breathlessness, a severe or persistent headache (NICE NG194 1.2.4),
 // and thoughts of self-harm mean "call your doctor or 144 now". The
 // bleeding and fever thresholds (a pad soaked in an hour, clots the size of
 // an egg or bigger, 38 °C) follow the AWHONN POST-BIRTH warning signs
@@ -105,25 +105,53 @@ export const CHECK_ITEMS: CheckItem[] = [
   },
 ];
 
-export type RedFlagId = 'heavy-bleeding' | 'fever' | 'leg' | 'chest' | 'headache' | 'self-harm';
+export type RedFlagId = 'heavy-bleeding' | 'fever' | 'leg' | 'chest' | 'headache' | 'self-harm' | 'mental-state' | 'estranged' | 'breast';
+/** 'now' = call your doctor or 144 now; 'doctor-now' = call the doctor straight away for a same-day assessment; 'today' = get help the same day. */
+export type RedFlagWhen = 'now' | 'doctor-now' | 'today';
 
 export interface RedFlag {
   id: RedFlagId;
   label: string;
+  when: RedFlagWhen;
 }
 
 /** Asked every week as "Any of these right now?". */
 export const RED_FLAGS: RedFlag[] = [
-  { id: 'heavy-bleeding', label: 'Heavy bleeding: soaking a pad in an hour, or clots the size of an egg or bigger' },
-  { id: 'fever', label: 'Fever of 38 °C or more, or shivering and feeling very unwell' },
-  { id: 'leg', label: 'A painful, swollen, red or warm leg (often the calf)' },
-  { id: 'chest', label: 'Chest pain, or sudden difficulty breathing' },
-  { id: 'headache', label: 'A sudden severe headache, blurred vision or swelling of face and hands' },
-  { id: 'self-harm', label: 'Thoughts of harming yourself or your baby' },
+  { id: 'heavy-bleeding', label: 'Heavy bleeding: soaking a pad in an hour, or clots the size of an egg or bigger', when: 'now' },
+  { id: 'fever', label: 'Fever of 38 °C or more, or shivering and feeling very unwell', when: 'now' },
+  { id: 'leg', label: 'A painful, swollen, red or warm leg (often the calf)', when: 'now' },
+  { id: 'chest', label: 'Chest pain, or sudden difficulty breathing', when: 'now' },
+  { id: 'headache', label: 'A severe or persistent headache, blurred vision or swelling of face and hands', when: 'now' },
+  { id: 'self-harm', label: 'Thoughts of harming yourself or your baby', when: 'now' },
+  // Possible postpartum psychosis: NICE CG192 1.5.12 (assessment "within 4
+  // hours of referral"); NHS "should be treated as a medical emergency ...
+  // See a GP immediately ... urgent assessment on the same day"; MBRRACE-UK
+  // red flags ("new feelings and thoughts which you have never had before").
+  { id: 'mental-state', label: 'A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144.', when: 'doctor-now' },
+  // MBRRACE-UK: "feeling distanced or estranged from your baby? Are these
+  // feelings persistent?"
+  { id: 'estranged', label: 'Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today', when: 'today' },
+  // Possible mastitis: NICE NG194 1.2.4, "worsening reddening and swelling of
+  // breasts persisting for more than 24 hours despite self-management".
+  { id: 'breast', label: 'Breast redness and swelling that is getting worse and has lasted more than 24 hours despite self-care (feeding, rest, cooling)', when: 'today' },
 ];
 
 export const URGENT_MESSAGE = 'Call your doctor or 144 now.';
-export const SELF_HARM_SUPPORT = 'You can also talk to Die Dargebotene Hand on 143, day and night.';
+/** Headline for possible postpartum psychosis (no call-now flag ticked). */
+export const DOCTOR_NOW_MESSAGE = 'Call your doctor now for a same-day assessment; 144 if anyone may be in danger.';
+/** Headline when every ticked flag is a same-day one (mastitis, estrangement). */
+export const TODAY_MESSAGE = 'Call your midwife or doctor today.';
+
+/** How soon a red flag needs help; unknown ids count as 'now'. */
+export function redFlagWhen(id: string): RedFlagWhen {
+  return RED_FLAGS.find(f => f.id === id)?.when ?? 'now';
+}
+
+/** The most urgent tier among the ticked flags (null when none). */
+export function mostUrgent(ids: readonly string[]): RedFlagWhen | null {
+  const tiers = ids.map(redFlagWhen);
+  return tiers.includes('now') ? 'now' : tiers.includes('doctor-now') ? 'doctor-now' : tiers.length ? 'today' : null;
+}
 
 export interface CheckinEntry {
   /** Week after birth, 1-based (days 0-6 = week 1). */

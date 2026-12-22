@@ -1,5 +1,6 @@
 import type { LifeStage } from '@/components/dashboard/DashboardHeader';
-import { POSTNATAL_LABEL, moodCheckWindowOver } from './postnatalCheck';
+import { POSTNATAL_LABEL, moodCheckEveryDays, moodCheckWindowOver } from './postnatalCheck';
+import { mostUrgent } from './postpartumRecovery';
 import { formatPracticeTime, practiceDaysBetween, wallParts } from './practiceTime';
 import { viewerOutsidePracticeTz } from './timeSlots';
 import { swissSuffix } from './booking';
@@ -214,10 +215,16 @@ const CYCLE_STAGES: readonly string[] = ['menstrual-cycle', 'conception'];
 export const TIER = { URGENT: 0, ACT: 1, HEADS_UP: 2, NUDGE: 3 } as const;
 type Tier = (typeof TIER)[keyof typeof TIER];
 
-/** "Heavy bleeding logged" when that is one of them; any other red flag is "A warning sign". */
+/**
+ * "Heavy bleeding logged" when that is one of them; any other red flag is
+ * "A warning sign". Possible psychosis: "call your doctor now"; only same-day flags (mastitis, estrangement): "today".
+ */
 function redFlagLabel(flags: string[]): string {
-  return flags.includes('heavy-bleeding')
-    ? 'Heavy bleeding logged: call your doctor or 144 now'
+  if (flags.includes('heavy-bleeding')) return 'Heavy bleeding logged: call your doctor or 144 now';
+  const tier = mostUrgent(flags);
+  if (tier === 'doctor-now') return 'Warning sign logged: call your doctor now (144 if danger)';
+  return tier === 'today'
+    ? 'You logged a warning sign: call your midwife or doctor today'
     : 'You logged a warning sign: call your doctor or 144 now';
 }
 
@@ -380,8 +387,12 @@ export function rankedTodayItems(mode: LifeStage, s: TodaySignals): TodayItem[] 
     const last = s.lastMoodCheck;
     if (last === null) {
       items.push({ id: 'mood-check', label: 'Take the 2-minute mood check', target: `${STAGE_PAGE}#mood-check` });
-    } else if (daysBetween(last, now) >= MOOD_CHECK_EVERY_DAYS) {
-      items.push({ id: 'mood-check', label: 'Mood check due (every 2 weeks)', target: `${STAGE_PAGE}#mood-check` });
+    } else {
+      // After the birth: monthly from week 13, as the stage page's mood card.
+      const every = mode === 'postpartum' ? moodCheckEveryDays(s.postpartumWeeks) : MOOD_CHECK_EVERY_DAYS;
+      if (daysBetween(last, now) >= every) {
+        items.push({ id: 'mood-check', label: every === 30 ? 'Mood check due (monthly)' : 'Mood check due (every 2 weeks)', target: `${STAGE_PAGE}#mood-check` });
+      }
     }
   }
   // Gentle weekly mood prompt for the stages without the EPDS check: a

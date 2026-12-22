@@ -60,6 +60,15 @@ export function pickBirthDate(birthRecordAt: string | null | undefined, babyBirt
  */
 export const MOOD_CHECK_LAST_WEEK = 26;
 
+/**
+ * Days between mood-check nudges: every 2 weeks up to week 12 (or when the
+ * birth date is unknown), then monthly. One rule for the stage page's card
+ * and Home's Today row (they disagreed from week 13: Home said every 2 weeks).
+ */
+export function moodCheckEveryDays(weeksPostpartum: number | null | undefined): 14 | 30 {
+  return typeof weeksPostpartum === 'number' && Number.isFinite(weeksPostpartum) && weeksPostpartum > 12 ? 30 : 14;
+}
+
 /** Past week 26 after the birth: no more mood-check nudges. Whole weeks, as differenceInWeeks. */
 export function moodCheckWindowOver(weeksPostpartum: number | null | undefined): boolean {
   return typeof weeksPostpartum === 'number' && Number.isFinite(weeksPostpartum) && weeksPostpartum > MOOD_CHECK_LAST_WEEK;

@@ -23,10 +23,11 @@ import PostpartumLochiaCard from './PostpartumLochiaCard';
 import PostpartumPelvicFloor from './PostpartumPelvicFloor';
 import PostpartumRecoveryCheckin from './PostpartumRecoveryCheckin';
 import PostpartumNutrition from './PostpartumNutrition';
-import { moodCheckWindowOver } from '@/lib/postnatalCheck';
+import { moodCheckEveryDays, moodCheckWindowOver } from '@/lib/postnatalCheck';
 import { youngestBirthDate } from '@/lib/babies';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
 import { EPDS_HISTORY_KEY, latestEpdsDate, laterDay, onEpdsSaved } from '@/lib/epdsHistory';
+import { Line143, Tel144 } from '@/components/HelpNumbers';
 
 // Postpartum-mode dashboard.
 //
@@ -76,11 +77,34 @@ const RECOVERY: RecoveryItem[] = [
 const PPD_FLAGS = [
   'Mood low or hopeless most of the time for more than two weeks',
   'Crying often without a clear reason',
-  'Trouble bonding with the baby, or scary thoughts about the baby',
+  'Scary or unwanted thoughts about the baby (if they are about harming your baby, see below)',
   'Sleep problems beyond the obvious (can\'t sleep even when baby sleeps)',
   'Loss of interest in things you usually enjoy',
-  'Thoughts of harming yourself or the baby — call your provider or a crisis line immediately',
 ];
+
+// Not "for more than two weeks" signs: shown on their own, with tappable
+// numbers (components/HelpNumbers).
+// - Harm: EPDS "Always look at item 10"; NHS lists thoughts of harming
+//   yourself or your baby as a reason for urgent help. Same numbers as the
+//   EPDS card.
+// - Mental state (possible postpartum psychosis) and persistent
+//   estrangement from the baby: same-day help. NICE CG192 1.5.12
+//   (assessment within 4 hours); NHS: "a medical emergency ... request an
+//   urgent assessment on the same day"; MBRRACE-UK red flags. The same text
+//   is a red flag in the weekly recovery check-in (lib/postpartumRecovery).
+const SelfHarmHelp = () => (
+  <>
+    Thoughts of harming yourself or your baby, even once, are a reason to get help today, not to wait. You will not be judged for saying this, and help works.
+    {' '}Talk to your doctor or midwife, or call Die Dargebotene Hand on <Line143 />.
+    {' '}If you might act on these thoughts or feel unsafe now, call <Tel144 />.
+  </>
+);
+const MentalStateHelp = () => (
+  <>
+    A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call <Tel144 />.
+  </>
+);
+const EstrangedHelp = () => <>Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today.</>;
 
 const WELLNESS_TIPS = [
   { icon: Apple, label: 'Eat regularly — your body needs more calories during recovery, especially while breastfeeding.', color: 'text-primary' },
@@ -335,7 +359,7 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
     if (!lastMoodCheck) return true;
     const last = parseISO(lastMoodCheck);
     const sinceCheck = differenceInDays(new Date(), last);
-    return weeksPp <= 12 ? sinceCheck >= 14 : sinceCheck >= 30;
+    return sinceCheck >= moodCheckEveryDays(weeksPp);
   })();
 
   return (
@@ -417,11 +441,14 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
                 Depression in pregnancy or after birth affects about 1 in 7 mothers (ACOG) and
                 can develop any time in the first year. Quick self-check — any of these for more than two weeks?
               </p>
-              <ul className="space-y-1 list-disc list-inside text-foreground/80">
+              <ul aria-label="Signs to watch for more than two weeks" className="space-y-1 list-disc list-inside text-foreground/80">
                 {PPD_FLAGS.map((f, i) => (
                   <li key={i} className="leading-snug">{f}</li>
                 ))}
               </ul>
+              <p className="mt-2 font-medium text-red-800 dark:text-red-200"><MentalStateHelp /></p>
+              <p className="mt-2 font-medium text-red-800 dark:text-red-200"><EstrangedHelp /></p>
+              <p className="mt-2 font-medium text-red-800 dark:text-red-200"><SelfHarmHelp /></p>
               <p className="text-muted-foreground mt-2">
                 If any of those resonate, talk to your provider — PPD is highly treatable, and
                 you don't have to push through it.
