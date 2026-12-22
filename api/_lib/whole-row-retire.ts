@@ -15,7 +15,7 @@
 // left open across a deploy must keep working; only versions from before
 // the merge saves lack it.
 //
-// From the cutoff (WHOLE_ROW_WRITES_CUTOFF, default 2027-01-19, 4 weeks
+// From the cutoff (WHOLE_ROW_WRITES_CUTOFF as YYYY-MM-DD, default 2027-01-19, 4 weeks
 // after the merge saves went out) an unmarked whole-row write to these
 // tables is refused with 426 Upgrade Required. Until then it still goes
 // through (so a phone that has not reloaded yet loses nothing) and is
@@ -56,7 +56,10 @@ export function hasCurrentMarker(headers: Record<string, unknown> | undefined): 
 
 /** Cutoff as epoch ms. An unreadable value falls back to the default, never to "no cutoff". */
 export function cutoffMs(raw: string | undefined = process.env.WHOLE_ROW_WRITES_CUTOFF): number {
-  const parsed = raw ? Date.parse(raw.trim()) : NaN;
+  // Strict YYYY-MM-DD (UTC midnight) only: Date.parse('1') is 2001, which
+  // would start refusing at once.
+  const v = raw?.trim() ?? '';
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(v) : NaN;
   return Number.isFinite(parsed) ? parsed : Date.parse(DEFAULT_CUTOFF);
 }
 

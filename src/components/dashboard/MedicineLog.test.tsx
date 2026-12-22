@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
   lifeEvents: [] as Array<{ kind: string; data: unknown }>,
   // Before migration 027: a write naming the supply columns fails.
   failSupply: false,
+  // The server's 426 for an out-of-date app (api/_lib/whole-row-retire.ts).
+  failOutdated: false,
 }));
 
 vi.mock('@/integrations/db/client', () => ({
@@ -23,7 +25,7 @@ vi.mock('@/integrations/db/client', () => ({
       chain.insert = (values: Record<string, unknown>) => { h.inserts.push({ table, values }); return chain; };
       chain.then = (ok: (v: unknown) => unknown) => {
         if (pending) h.updates.push({ table, values: pending.values, filters });
-        const error = h.failSupply && pending && ['pack_size', 'ends_on', 'pack_started_on'].some(k => k in pending!.values) ? { message: 'column "pack_size" does not exist' } : null;
+        const error = h.failOutdated && pending ? { error: 'out of date', code: 'client_outdated', reload: true } : h.failSupply && pending && ['pack_size', 'ends_on', 'pack_started_on'].some(k => k in pending!.values) ? { message: 'column "pack_size" does not exist' } : null;
         return Promise.resolve({ data: pending ? null : h.rows, error }).then(ok);
       };
       return chain;
@@ -45,6 +47,7 @@ beforeEach(() => {
   h.inserts = [];
   h.lifeEvents = [];
   h.failSupply = false;
+  h.failOutdated = false;
 });
 
 describe('MedicineLog add form', () => {
@@ -156,6 +159,17 @@ describe('MedicineLog edit', () => {
     expect(v.ends_on).toBeNull();
     expect(v).not.toHaveProperty('name');
     expect(v).not.toHaveProperty('reminder_times');
+  });
+
+  it('a save refused as out of date asks her to reload instead of "Could not save"', async () => {
+    h.rows = [IRON];
+    h.failOutdated = true;
+    render(<MedicineLog stage="pregnancy" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Iron' }));
+    fireEvent.change(screen.getByLabelText('Dose (optional)'), { target: { value: '50 mg' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('A newer version is ready — please reload')).toBeTruthy();
+    expect(screen.queryByText(/Could not save/)).toBeNull();
   });
 
   it('saving the form unchanged writes nothing', async () => {

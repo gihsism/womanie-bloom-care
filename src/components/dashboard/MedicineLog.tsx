@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { LoadFailed } from '@/components/LoadFailed';
 import { db } from '@/integrations/db/client';
+import { saveErrorMessage } from '@/lib/clientOutdated';
 import { useAuth } from '@/contexts/AuthContext';
 import { insertLifeEvent } from '@/hooks/useLifeEvents';
 import { useOfflineLifeEvents } from '@/hooks/useOfflineLifeEvents';
@@ -270,7 +271,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
       supplySaved = false;
       cycleSaved = false;
     }
-    if (err) { setError('Could not save. Check your connection and try again.'); return; }
+    if (err) { setError(saveErrorMessage(err, 'Could not save. Check your connection and try again.')); return; }
     setMeds(prev => prev.map(x => (x.id === m.id ? { ...x, ...changes, ...(supplySaved ? supply : {}), ...(cycleSaved ? cyc : {}) } : x)));
     // History: what it was before and after (doses keep their own name/dose).
     const before: Record<string, unknown> = { name: m.name, dose: m.dose, reminder_times: m.reminder_times ?? [] };
@@ -311,7 +312,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
       ({ data, error: err } = await db.from('medications').insert(base).select('*'));
       extrasSaved = false;
     }
-    if (err) { setError('Could not save. Check your connection and try again.'); return; }
+    if (err) { setError(saveErrorMessage(err, 'Could not save. Check your connection and try again.')); return; }
     const row = (Array.isArray(data) ? data[0] : data) as Medication | undefined;
     if (row) setMeds(prev => [...prev, row]);
     closeForm(); setError(extrasSaved ? null : withCycle ? CYCLE_NOT_SAVED : SUPPLY_NOT_SAVED);
@@ -327,7 +328,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     if (err) {
       ({ error: err } = await db.from('medications').update(base).eq('id', m.id).eq('user_id', userId));
     }
-    if (err) { setError('Could not update. Try again.'); return; }
+    if (err) { setError(saveErrorMessage(err, 'Could not update. Try again.')); return; }
     setMeds(prev => prev.filter(x => x.id !== m.id));
     emitHealthDataChange();
   };

@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { db } from './client';
-import { resetClientOutdated } from '@/lib/clientOutdated';
+import { onClientOutdated, resetClientOutdated, saveErrorMessage } from '@/lib/clientOutdated';
 
 describe('db client: the current-version marker and an outdated reply', () => {
   const update = vi.fn().mockResolvedValue(undefined);
@@ -44,5 +45,27 @@ describe('db client: the current-version marker and an outdated reply', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 500 })));
     await db.from('medications').select('*');
     expect(getRegistration).not.toHaveBeenCalled();
+  });
+
+  it('without a service worker (iOS web view), reloads on the next hide, not while visible', () => {
+    // @ts-expect-error test: no service worker
+    delete navigator.serviceWorker;
+    const reload = vi.fn();
+    resetClientOutdated(reload);
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    expect(onClientOutdated()).toBe(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reload).not.toHaveBeenCalled();
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reload).toHaveBeenCalledTimes(1);
+    hidden.mockRestore();
+    resetClientOutdated();
+  });
+
+  it('the save message names the reload only for the 426 reply', () => {
+    expect(saveErrorMessage({ code: 'client_outdated' }, 'Could not save.')).toBe('A newer version is ready — please reload');
+    expect(saveErrorMessage({ error: 'Database error' }, 'Could not save.')).toBe('Could not save.');
+    expect(saveErrorMessage(null, 'Could not save.')).toBe('Could not save.');
   });
 });

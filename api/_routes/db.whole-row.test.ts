@@ -158,6 +158,11 @@ describe('/api/db: whole-row writes from old app versions', () => {
 
   it('an unreadable cutoff falls back to the default, never to "no cutoff"', () => {
     expect(cutoffMs('soon')).toBe(Date.parse(DEFAULT_CUTOFF));
+    // Date.parse('1') is 2001: anything but strict YYYY-MM-DD is the default.
+    for (const bad of ['1', '2027', '2027-1-5', '2027-01-19T00:00', 'Jan 5 2027', '']) {
+      expect(cutoffMs(bad)).toBe(Date.parse(DEFAULT_CUTOFF));
+    }
+    expect(cutoffMs(' 2027-02-01 ')).toBe(Date.parse('2027-02-01'));
     expect(cutoffMs(undefined)).toBe(Date.parse('2027-01-19'));
   });
 
