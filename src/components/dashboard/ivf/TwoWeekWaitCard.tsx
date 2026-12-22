@@ -8,7 +8,7 @@ import { useLifeEvents } from '@/hooks/useLifeEvents';
 import { TWW_EMERGENCY_SIGNS, TWW_SYMPTOMS, TWW_WARNING_SIGNS, groupSymptomLog, twoWeekWait, type IvfPlan } from '@/lib/ivfJourney';
 import { fmtDay } from './ivfFormat';
 import { Line143, Tel144, With144 } from '@/components/HelpNumbers';
-import { IVF_144_LINE, IVF_CLINIC_NOW_LINE } from '@/lib/ivfRedFlags';
+import { IVF_144_LINE, IVF_144_SIGNS_HEADING, IVF_CLINIC_NOW_LINE } from '@/lib/ivfRedFlags';
 
 // Two-week wait (after the embryo transfer, until test day): a day
 // counter, a gentle note on early home tests, and a symptom log that only
@@ -105,8 +105,8 @@ export default function TwoWeekWaitCard({ plan, tz, now }: Props) {
         <div className="flex flex-wrap gap-2" role="group" aria-label="Signs to call your clinic about now">
           {TWW_WARNING_SIGNS.map(chip)}
         </div>
-        <p className="text-xs font-medium pt-1">Signs to call 144 for</p>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Signs to call 144 for">
+        <p className="text-xs font-medium pt-1">{IVF_144_SIGNS_HEADING}</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={IVF_144_SIGNS_HEADING}>
           {TWW_EMERGENCY_SIGNS.map(chip)}
         </div>
         {emergencyPicked ? (

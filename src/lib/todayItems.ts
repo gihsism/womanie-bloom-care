@@ -4,6 +4,7 @@ import { mostUrgent } from './postpartumRecovery';
 import { formatPracticeTime, practiceDaysBetween, wallParts } from './practiceTime';
 import { viewerOutsidePracticeTz } from './timeSlots';
 import { swissSuffix } from './booking';
+import { HOME_ROW } from './helpNumbers';
 
 // Home's three answers to "what do I do now?", as pure functions so they
 // can be unit-tested without a browser or database:
@@ -19,7 +20,7 @@ import { swissSuffix } from './booking';
 
 
 /** Home row after a 144 sign was logged in the two-week wait (review 2026-12-22, MUST 1). */
-export const IVF_EMERGENCY_ROW = 'You logged an emergency sign: if it is still happening, call 144 now';
+export const IVF_EMERGENCY_ROW = HOME_ROW.ivfEmergency;
 
 export type Target = string;
 
@@ -226,12 +227,14 @@ type Tier = (typeof TIER)[keyof typeof TIER];
  * "A warning sign". Possible psychosis: "call your doctor now"; only same-day flags (mastitis, estrangement): "today".
  */
 function redFlagLabel(flags: string[]): string {
-  if (flags.includes('heavy-bleeding')) return 'Heavy bleeding logged: call your doctor or 144 now';
+  // Chest pain / sudden breathing trouble: 144, as on the card and in
+  // every other stage (cross-stage QA 2026-12-22).
+  if (flags.includes('chest')) return HOME_ROW.postpartumChest;
+  if (flags.includes('heavy-bleeding')) return HOME_ROW.postpartumHeavyBleeding;
   const tier = mostUrgent(flags);
-  if (tier === 'doctor-now') return 'Warning sign logged: call your doctor now (144 if danger)';
-  return tier === 'today'
-    ? 'You logged a warning sign: call your midwife or doctor today'
-    : 'You logged a warning sign: call your doctor or 144 now';
+  if (tier === 'doctor-now') return HOME_ROW.postpartumDoctorNow;
+  if (tier === 'talk-now') return HOME_ROW.postpartumSelfHarm;
+  return tier === 'today' ? HOME_ROW.postpartumToday : HOME_ROW.postpartumNow;
 }
 
 export function todayItems(mode: LifeStage, s: TodaySignals): TodayItem[] {

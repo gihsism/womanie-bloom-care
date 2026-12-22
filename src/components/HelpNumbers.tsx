@@ -5,6 +5,8 @@
 //        from 6-11 pm" (143.ch, checked 2026-12-21)
 //   144  ambulance / medical emergency
 
+import { SELF_HARM_143_PREFIX, SELF_HARM_144, selfHarmDoctorToday } from '@/lib/helpNumbers';
+
 const LINK = 'underline underline-offset-2 font-medium whitespace-nowrap';
 
 export const Tel143 = () => <a href="tel:143" className={LINK}>143</a>;
@@ -18,8 +20,20 @@ export const Line143 = () => (
   </>
 );
 
-/** A sentence with its first "144" as a tap-to-call number (period-late card, early-pregnancy signs). */
+/**
+ * A sentence with its "144" as a tap-to-call number: the first one after
+ * "call " (so "If any 144 sign is there, call 144." links the number to
+ * call), else the first one. Text without 144 is returned as it is.
+ */
 export const With144 = ({ text }: { text: string }) => {
-  const i = text.indexOf('144');
+  const m = /call 144/i.exec(text);
+  const i = m ? m.index + 5 : text.indexOf('144');
   return i < 0 ? <>{text}</> : <>{text.slice(0, i)}<Tel144 />{text.slice(i + 3)}</>;
 };
+
+/** The shared self-harm steps (lib/helpNumbers selfHarmStepsText), with 143, its English line and 144 tappable. */
+export const SelfHarmSteps = ({ who }: { who: string }) => (
+  <>
+    {SELF_HARM_143_PREFIX} <Line143 />{selfHarmDoctorToday(who)} <With144 text={SELF_HARM_144} />
+  </>
+);

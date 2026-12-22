@@ -13,6 +13,7 @@ import { LoadFailed } from '@/components/LoadFailed';
 import EvidenceNote from '@/components/research/EvidenceNote';
 import { evidenceSpec } from '@/lib/evidenceTopics';
 import { healthTone } from '@/lib/medical-utils';
+import { BP_CRISIS_144 } from '@/lib/helpNumbers';
 
 // Blood pressure log + preeclampsia / hypertension screen for
 // pregnancy mode. Bands (AHA/ACC 2025 outside pregnancy):
@@ -191,7 +192,7 @@ export default function BloodPressureTracker({ mode }: BloodPressureTrackerProps
         title: 'Severe range — call your doctor',
         description: isPregnancy
           ? `${s}/${d} mmHg is in the severe range. ACOG advises contacting your doctor or maternity unit now.`
-          : `${s}/${d} mmHg is in the hypertensive-crisis range. Re-measure after 5 minutes of rest; if it stays this high, call your doctor now, or emergency services with chest pain, breathlessness or vision changes.`,
+          : `${s}/${d} mmHg is in the hypertensive-crisis range. Re-measure after 5 minutes of rest; if it stays this high, call your doctor now. ${BP_CRISIS_144}`,
       });
     } else {
       toast({ title: 'Reading logged', description: `${s}/${d} mmHg — ${c.label}` });

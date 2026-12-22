@@ -1,3 +1,4 @@
+import { NO_REACH_TODAY, POSTPARTUM_CHEST_144, selfHarmLead } from './helpNumbers';
 // Postpartum recovery check-in: a weekly one-minute check for the first
 // 12 weeks after birth (bleeding, pain, wound/stitches, pelvic floor,
 // sleep, mood). Red-flag guidance follows the NHS "your body after the
@@ -105,15 +106,42 @@ export const CHECK_ITEMS: CheckItem[] = [
   },
 ];
 
-export type RedFlagId = 'heavy-bleeding' | 'fever' | 'leg' | 'chest' | 'headache' | 'self-harm' | 'mental-state' | 'estranged' | 'breast';
-/** 'now' = call your doctor or 144 now; 'doctor-now' = call the doctor straight away for a same-day assessment; 'today' = get help the same day. */
-export type RedFlagWhen = 'now' | 'doctor-now' | 'today';
+export type RedFlagId = 'heavy-bleeding' | 'fever' | 'leg' | 'chest' | 'headache' | 'self-harm' | 'mental-state' | 'estranged' | 'breast' | 'pain-worse';
+/**
+ * 'now' = call your doctor or 144 now; 'doctor-now' = call the doctor
+ * straight away for a same-day assessment; 'talk-now' = thoughts of
+ * self-harm, the shared steps (143 now, doctor today, 144 if unsafe;
+ * lib/helpNumbers, medical review MUST 1-2); 'today' = get help the same day.
+ */
+export type RedFlagWhen = 'now' | 'doctor-now' | 'talk-now' | 'today';
 
 export interface RedFlag {
   id: RedFlagId;
   label: string;
   when: RedFlagWhen;
+  /** Set from a check-in answer only, not a box in "Any of these right now?". */
+  fromAnswer?: true;
 }
+
+/** Out-of-hours fallback when the doctor is needed now. */
+const NO_REACH_DOCTOR = 'If you cannot reach your doctor, go to a hospital emergency department.';
+/**
+ * Possible postpartum psychosis: the red-flag box and the mood card
+ * (PostpartumDashboard), one string (they were two copies).
+ */
+export const MENTAL_STATE_LINE =
+  `A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. ${NO_REACH_DOCTOR} If you or your baby may be in danger, call 144.`;
+/** Short forms for the check-in's always-visible line. */
+export const MENTAL_STATE_SHORT =
+  `A sudden change in how you think or feel: call your doctor straight away (144 if anyone may be in danger). ${NO_REACH_DOCTOR}`;
+export const SAME_DAY_SHORT =
+  `Breast redness that keeps getting worse, or feeling cut off from your baby: call your midwife or doctor today. ${NO_REACH_TODAY}`;
+/** Strong or worsening pain after the birth: same day. */
+export const PAIN_WORSE_LINE =
+  `Pain in your tummy, back, perineum or scar that is strong or getting worse: call your midwife or doctor today. ${NO_REACH_TODAY}`;
+/** Persistent estrangement from the baby: the red-flag box and the mood card. */
+export const ESTRANGED_LINE =
+  `Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today. ${NO_REACH_TODAY}`;
 
 /** Asked every week as "Any of these right now?". */
 export const RED_FLAGS: RedFlag[] = [
@@ -122,25 +150,57 @@ export const RED_FLAGS: RedFlag[] = [
   { id: 'leg', label: 'A painful, swollen, red or warm leg (often the calf)', when: 'now' },
   { id: 'chest', label: 'Chest pain, or sudden difficulty breathing', when: 'now' },
   { id: 'headache', label: 'A severe or persistent headache, blurred vision or swelling of face and hands', when: 'now' },
-  { id: 'self-harm', label: 'Thoughts of harming yourself or your baby', when: 'now' },
+  { id: 'self-harm', label: 'Thoughts of harming yourself or your baby', when: 'talk-now' },
   // Possible postpartum psychosis: NICE CG192 1.5.12 (assessment "within 4
   // hours of referral"); NHS "should be treated as a medical emergency ...
   // See a GP immediately ... urgent assessment on the same day"; MBRRACE-UK
   // red flags ("new feelings and thoughts which you have never had before").
-  { id: 'mental-state', label: 'A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144.', when: 'doctor-now' },
+  { id: 'mental-state', label: MENTAL_STATE_LINE, when: 'doctor-now' },
   // MBRRACE-UK: "feeling distanced or estranged from your baby? Are these
   // feelings persistent?"
-  { id: 'estranged', label: 'Feeling cut off or estranged from your baby, and the feeling does not go away: call your midwife or doctor today', when: 'today' },
+  { id: 'estranged', label: ESTRANGED_LINE, when: 'today' },
   // Possible mastitis: NICE NG194 1.2.4, "worsening reddening and swelling of
   // breasts persisting for more than 24 hours despite self-management".
   { id: 'breast', label: 'Breast redness and swelling that is getting worse and has lasted more than 24 hours despite self-care (feeding, rest, cooling)', when: 'today' },
+  // The pain answer "Strong, or getting worse" (medical review of the
+  // cross-stage QA): NICE NG194 1.2.4 lists "abdominal, pelvic or perineal
+  // pain that is increasing" among signs to seek advice without delay.
+  { id: 'pain-worse', label: PAIN_WORSE_LINE, when: 'today', fromAnswer: true },
 ];
 
 export const URGENT_MESSAGE = 'Call your doctor or 144 now.';
 /** Headline for possible postpartum psychosis (no call-now flag ticked). */
-export const DOCTOR_NOW_MESSAGE = 'Call your doctor now for a same-day assessment; 144 if anyone may be in danger.';
-/** Headline when every ticked flag is a same-day one (mastitis, estrangement). */
-export const TODAY_MESSAGE = 'Call your midwife or doctor today.';
+export const DOCTOR_NOW_MESSAGE = `Call your doctor now for a same-day assessment; 144 if anyone may be in danger. ${NO_REACH_DOCTOR}`;
+/** Headline when every ticked flag is a same-day one (mastitis, estrangement, worsening pain). */
+export const TODAY_MESSAGE = `Call your midwife or doctor today. ${NO_REACH_TODAY}`;
+
+/**
+ * The banner headline for the ticked flags. Chest pain / sudden breathing
+ * trouble: 144 now, as for IVF and in pregnancy (NHS Pulmonary embolism:
+ * "Call 999 or go to A&E"; cross-stage QA 2026-12-22, stricter wins).
+ */
+export function urgentHeadline(ids: readonly string[]): string | null {
+  if (ids.includes('chest')) return POSTPARTUM_CHEST_144;
+  const tier = mostUrgent(ids);
+  if (tier === 'now') return URGENT_MESSAGE;
+  if (tier === 'doctor-now') return DOCTOR_NOW_MESSAGE;
+  // Self-harm thoughts on their own: the shared lead; the banner adds the
+  // shared steps (not "Call your doctor or 144 now", medical review MUST 2).
+  if (tier === 'talk-now') return selfHarmLead(true);
+  return tier === 'today' ? TODAY_MESSAGE : null;
+}
+
+/**
+ * The banner's second line: "now" for a call-now flag, "today" for
+ * doctor-now / same-day flags (was "today" under a "now" headline), none
+ * for self-harm alone (the steps say it).
+ */
+export function urgentWhyLine(ids: readonly string[]): string | null {
+  const tier = mostUrgent(ids);
+  if (tier === 'now') return 'These can be signs of a problem that needs help now. You are not overreacting by calling.';
+  if (tier === 'talk-now') return null;
+  return 'These can be signs of a problem that needs to be seen today. You are not overreacting by calling.';
+}
 
 /** How soon a red flag needs help; unknown ids count as 'now'. */
 export function redFlagWhen(id: string): RedFlagWhen {
@@ -150,7 +210,7 @@ export function redFlagWhen(id: string): RedFlagWhen {
 /** The most urgent tier among the ticked flags (null when none). */
 export function mostUrgent(ids: readonly string[]): RedFlagWhen | null {
   const tiers = ids.map(redFlagWhen);
-  return tiers.includes('now') ? 'now' : tiers.includes('doctor-now') ? 'doctor-now' : tiers.length ? 'today' : null;
+  return tiers.includes('now') ? 'now' : tiers.includes('doctor-now') ? 'doctor-now' : tiers.includes('talk-now') ? 'talk-now' : tiers.length ? 'today' : null;
 }
 
 export interface CheckinEntry {
@@ -209,6 +269,7 @@ export function optionFor(item: CheckItemId, optionId: string | undefined): Chec
 const ANSWER_FLAGS: Array<{ item: CheckItemId; option: string; flag: RedFlagId }> = [
   { item: 'bleeding', option: 'heavy', flag: 'heavy-bleeding' },
   { item: 'mood', option: 'self-harm', flag: 'self-harm' },
+  { item: 'pain', option: 'worse', flag: 'pain-worse' },
 ];
 
 export interface Assessment {

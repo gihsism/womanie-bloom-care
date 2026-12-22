@@ -78,6 +78,9 @@ export function isFrozenTransferPlan(p: { transfer: string | null; stimStart: st
   return !!p.transfer && !p.stimStart && !p.triggerAt && !p.retrieval;
 }
 
+/** Heading over the two-week-wait 144 chips. */
+export const IVF_144_SIGNS_HEADING = 'Signs to call 144 for';
+
 /** Short form for a phase tip or a food tip. */
 export const IVF_OHSS_TIP =
   'Mild bloating and cramping are common. If your tummy swells or hurts more and more, you vomit or pass much less urine, call your clinic now. Short of breath, chest pain or a painful swollen leg: call 144 (see "Warning signs" on your IVF page).';

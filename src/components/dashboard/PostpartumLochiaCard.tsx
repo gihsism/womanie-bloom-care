@@ -8,6 +8,8 @@ import { onHealthDataChange } from '@/lib/data-events';
 import { attentionBanner } from '@/lib/medical-utils';
 import { differenceInDays, format, parseISO } from 'date-fns';
 import { LOCHIA_LAST_DAY, lochiaAlerts, lochiaStripDays, type LochiaLevel } from '@/lib/lochiaPattern';
+import { With144 } from '@/components/HelpNumbers';
+import { NO_REACH_TODAY, POSTPARTUM_HEAVY_BLEEDING_LINE } from '@/lib/helpNumbers';
 
 // Visualizes the lochia entries DailyLogging captures, mapped to the
 // expected postpartum trajectory (bright red → pink/brown → yellow
@@ -162,14 +164,14 @@ export default function PostpartumLochiaCard({ birthDate }: Props) {
             {persistentRed && (
               <p className="leading-snug">
                 Bleeding is still bright red past week 2 — this is later than the typical
-                fade. Call your midwife or doctor today.
+                fade. Call your midwife or doctor today. {NO_REACH_TODAY}
               </p>
             )}
             {reBleed && !persistentRed && (
               <p className="leading-snug">
                 New bright red after several days of fading. This can happen after a busier
                 day, but it can also mean retained tissue or an infection. Call your midwife or doctor.
-                Soaking a pad in an hour or clots bigger than an egg: get medical help now (144).
+                {' '}<With144 text={POSTPARTUM_HEAVY_BLEEDING_LINE} />
               </p>
             )}
           </div>

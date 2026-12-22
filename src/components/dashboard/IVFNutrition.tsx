@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui/card';
 import { IVF_OHSS_TIP } from '@/lib/ivfRedFlags';
+import { With144 } from '@/components/HelpNumbers';
 import { IVF_LIFESTYLE_TIP } from '@/lib/ivfLifestyle';
 import { FOLIC_HIGHER_DOSE } from '@/lib/preconception';
 import { Badge } from '@/components/ui/badge';
@@ -129,7 +130,7 @@ export default function IVFNutrition({ phase }: Props) {
             {PHASE_TIPS[phase].bullets.map((b, i) => (
               <li key={i} className="text-[11px] text-foreground/80 flex items-start gap-1.5">
                 <span className="text-primary mt-0.5">·</span>
-                <span className="leading-snug">{b}</span>
+                <span className="leading-snug"><With144 text={b} /></span>
               </li>
             ))}
           </ul>

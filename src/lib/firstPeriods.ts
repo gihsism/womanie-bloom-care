@@ -1,3 +1,4 @@
+import { FAINT_WHILE_BLEEDING } from './helpNumbers';
 // "Before first period" stage (life stage 'pre-menstrual'): when to get
 // help, tampon safety, someone to talk to and what happens to her data.
 // Readers may be 10 to 16, so short sentences and everyday words.
@@ -16,9 +17,14 @@
 // - Kanton Basel-Stadt "Periodenprodukte" (tampon changing times)
 // - 147.ch (Pro Juventute), BAG "Berufs- oder Arztgeheimnis" (minors)
 
+/** The help box's 144 heading and reminder, and the emergency button label. */
+export const FIRST_PERIODS_144_HEADING = 'Call 144 now if:';
+export const FIRST_PERIODS_144_REMINDER = 'If any 144 sign is there, call 144.';
+export const FIRST_PERIODS_144_BUTTON = 'Emergency 144';
+
 /** Call 144 now. */
 export const FIRST_PERIODS_144: string[] = [
-  'you faint, or feel so dizzy or weak that you cannot stand up, or are short of breath, while you are bleeding',
+  FAINT_WHILE_BLEEDING,
   'you use a tampon or cup and feel confused, have slurred speech or are not making sense, find it hard to breathe, have a rash that does not fade when you press a glass on it, or your skin, lips or tongue look pale, blue, grey or blotchy. Take the tampon or cup out',
 ];
 
@@ -66,7 +72,8 @@ export const TAMPON_TIPS: string[] = [
 export const TALK_TO_SOMEONE: string[] = [
   'Feeling down, worried or not like yourself most days, or worried about food, your weight or your body? You are not alone, and it is not your fault. Talk to someone you trust, your doctor, or 147.',
   '147 (Pro Juventute) is for children and young people: free and confidential, by phone any time, or by WhatsApp, e-mail or chat (147.ch). The call does not show on the phone bill.',
-  'If you think about hurting yourself, tell an adult you trust or call 147 now. If you are in danger right now, call 144.',
+  // Same 144 conditions as the adult steps (lib/helpNumbers SELF_HARM_144, medical review MUST 1), in words for a young reader.
+  'If you think about hurting yourself, tell an adult you trust or call 147 now. If you have hurt yourself or taken too many pills or medicines, if you have a plan, or if you are in danger right now, call 144.',
   'Doctors must keep what you tell them private. In Switzerland, once you are old enough to understand your situation and decide about it (often from about 10 to 15, it depends), they may not tell your parents without your OK, unless they are worried about your safety. Talking with a parent often helps, and the doctor can help you with that.',
 ];
 

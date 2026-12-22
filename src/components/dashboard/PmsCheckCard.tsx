@@ -16,6 +16,8 @@ import {
   type Answers, type CheckRecord, type Level, type PsstResult,
 } from '@/lib/pmsCheck';
 import type { LifeStage } from './DashboardHeader';
+import { SelfHarmSteps } from '@/components/HelpNumbers';
+import { selfHarmLead } from '@/lib/helpNumbers';
 
 // "Premenstrual symptoms check" on the stage page (cycle stages): her own
 // mood log compared week before vs week after the period, and the PSST
@@ -209,7 +211,7 @@ export default function PmsCheckCard({ mode }: { mode: LifeStage }) {
       </div>
 
       <p className="text-[11px] text-foreground/90 mt-3 leading-relaxed">
-        If you have thoughts of harming yourself, please talk to your doctor today or call Die Dargebotene Hand on 143, day and night. In an emergency, call 144.
+        {selfHarmLead()} <SelfHarmSteps who="your doctor" />
       </p>
       <p className="text-[10px] text-muted-foreground mt-2 flex items-start gap-1.5 leading-relaxed">
         <Info className="h-3 w-3 mt-0.5 flex-shrink-0" aria-hidden="true" />

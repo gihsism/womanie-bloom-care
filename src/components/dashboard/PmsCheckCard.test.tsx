@@ -61,7 +61,8 @@ describe('PmsCheckCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'See my result' }));
     expect(screen.getByText('Your answers match the PMDD pattern of this screening')).toBeInTheDocument();
     expect(screen.getByText(/A screening is not a diagnosis/)).toBeInTheDocument();
-    expect(screen.getByText(/Die Dargebotene Hand on 143/)).toBeInTheDocument();
+    expect(document.body.textContent).toMatch(/Die Dargebotene Hand on 143, day and night/);
+    expect(document.querySelector('a[href="tel:143"]')).not.toBeNull();
     expect(screen.getByRole('button', { name: /Add questions for my next visit/ })).toBeInTheDocument();
     const saved = JSON.parse(localStorage.getItem('womanie_pms_check_u1')!);
     expect(saved).toHaveLength(1);

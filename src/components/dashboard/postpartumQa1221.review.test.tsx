@@ -43,8 +43,8 @@ describe('review #1-#4 Quick mood check-in', () => {
   it('harm line: not judged, help works, unsafe now -> 144, English 143 line, all tappable', async () => {
     const card = await open();
     const help = card.getByText(/Thoughts of harming yourself or your baby/);
-    expect(help.textContent).toMatch(/You will not be judged for saying this, and help works\./);
-    expect(help.textContent).toMatch(/If you might act on these thoughts or feel unsafe now, call 144\./);
+    expect(help.textContent).toMatch(/You will not be judged\. Help works\./);
+    expect(help.textContent).toMatch(/if you have a plan, or if you might act on these thoughts or feel unsafe now, call 144\./);
     expect(help.textContent).toMatch(/0800 143 000/);
     expect(help.textContent).toMatch(/6.11 pm/);
     expect(tel(help, '143')).toBeTruthy();
@@ -54,7 +54,7 @@ describe('review #1-#4 Quick mood check-in', () => {
   it('a same-day line for a sudden change in mental state / feeling cut off from the baby; the two-week list keeps ordinary scary thoughts', async () => {
     const card = await open();
     const line = card.getByText(/A sudden change in how you think or feel/);
-    expect(line.textContent).toBe('A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you or your baby may be in danger, call 144.');
+    expect(line.textContent).toBe('A sudden change in how you think or feel, confusion, seeing or hearing things that are not there, feeling unusually high, excited or overactive, or not sleeping at all: get help now: call your doctor straight away and ask to be seen today. If you cannot reach your doctor, go to a hospital emergency department. If you or your baby may be in danger, call 144.');
     expect(card.getByText(/Feeling cut off or estranged from your baby/).textContent).toMatch(/midwife or doctor today/);
     expect(tel(line, '144')).toBeTruthy();
     const list = screen.getByRole('list', { name: 'Signs to watch for more than two weeks' });

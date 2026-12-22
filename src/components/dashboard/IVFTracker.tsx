@@ -28,6 +28,7 @@ import { isFrozenTransferPlan } from '@/lib/ivfRedFlags';
 
 // ─── IVF phases ───
 import { IVF_PHASES } from './ivfPhases';
+import { With144 } from '@/components/HelpNumbers';
 
 interface IVFTrackerProps {
   ivfStartDate: Date | null;
@@ -329,7 +330,7 @@ const IVFTracker = ({ ivfStartDate, ivfPhase, onSetIVFStart, onUpdatePhase, with
           {currentPhaseData.tips.map((tip, i) => (
             <div key={i} className="flex items-start gap-2 text-sm">
               <Heart className="h-3.5 w-3.5 text-secondary mt-0.5 flex-shrink-0" />
-              <span>{tip}</span>
+              <span><With144 text={tip} /></span>
             </div>
           ))}
         </div>

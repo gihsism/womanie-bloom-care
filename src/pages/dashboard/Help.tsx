@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import UserMenu from '@/components/UserMenu';
+import { With144 } from '@/components/HelpNumbers';
+import { HELP_FAQ_URGENT } from '@/lib/helpNumbers';
 
 // Static help / FAQ page. Covers the things a patient is most likely
 // to need to know: what Womanie does, what it doesn't (we're not your
@@ -75,7 +77,7 @@ const FAQS: Array<{ question: string; icon: typeof HelpCircle; answer: string | 
     answer: [
       'It can be wrong. It\'s trained to read medical documents carefully and to prefer the 2024–2026 clinical guidelines we\'ve included, but it\'s not infallible.',
       'If an extracted value looks wrong, tap the doc card and "Re-analyze" — re-runs are free and non-destructive. The prior analysis stays queryable as history.',
-      "If something seems urgent, don't wait for the AI. Contact your doctor, or call 144 in an emergency.",
+      HELP_FAQ_URGENT,
     ],
   },
   {
@@ -143,7 +145,7 @@ export default function Help() {
                       <ul className="space-y-1.5">
                         {faq.answer.map((line, i) => (
                           <li key={i} className="text-[13px] leading-relaxed text-muted-foreground">
-                            {line}
+                            <With144 text={line} />
                           </li>
                         ))}
                       </ul>

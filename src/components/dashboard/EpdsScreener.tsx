@@ -13,8 +13,11 @@ import EvidenceNote from '@/components/research/EvidenceNote';
 import { healthTone } from '@/lib/medical-utils';
 import { evidenceSpec } from '@/lib/evidenceTopics';
 import { scoreEpds } from '@/lib/epdsScore';
-import { Line143, Tel143, Tel143English, Tel144 } from '@/components/HelpNumbers';
-import { LINE_143_TEXT } from '@/lib/helpNumbers';
+import { SelfHarmSteps, Tel143, Tel143English, Tel144 } from '@/components/HelpNumbers';
+import { selfHarmStepsText } from '@/lib/helpNumbers';
+
+/** Who to call for thoughts of self-harm (shared steps: lib/helpNumbers). */
+const EPDS_WHO = 'your doctor or midwife';
 import type { ReactNode } from 'react';
 
 // Edinburgh Postnatal Depression Scale (EPDS) — a 10-item validated
@@ -116,8 +119,8 @@ function interpretation(total: number, item10Flag: boolean): {
   if (item10Flag) {
     return {
       band: 'likely',
-      label: 'Question 10 · please reach out today',
-      message: <>You said thoughts of harming yourself have come up. That is always taken seriously, whatever the total. Please talk to your doctor or midwife today, or call Die Dargebotene Hand on <Line143 />. In an emergency, call <Tel144 />.</>,
+      label: 'Question 10 · please reach out now',
+      message: <>You said thoughts of harming yourself have come up. That is always taken seriously, whatever the total. <SelfHarmSteps who={EPDS_WHO} /></>,
       color: `${healthTone.alert.badge} font-medium`,
     };
   }
@@ -200,7 +203,7 @@ export default function EpdsScreener({ mode }: EpdsScreenerProps) {
       // Item 10: the toast is the one thing a screen reader announces, so it
       // carries the help numbers, not only "consider reaching out".
       description: flaggedItem10
-        ? `Saved. Please talk to your doctor or midwife today, or call Die Dargebotene Hand on ${LINE_143_TEXT}. In an emergency, call 144.`
+        ? `Saved. ${selfHarmStepsText(EPDS_WHO)}`
         : r.band === 'low' ? 'Saved. Check in again in a couple of weeks.' : 'Saved. Please review the result and consider reaching out.',
       variant: r.band === 'likely' ? 'destructive' : 'default',
     });

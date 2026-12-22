@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { errorMessage } from '@/lib/errors';
 import { pushAccountData, useAccountDataVersion } from '@/lib/account-data';
+import { EMERGENCY_PAGE_147, EMERGENCY_PAGE_NUMBERS, shows147 } from '@/lib/helpNumbers';
+import { readAgeFromLocal } from '@/hooks/useUserHealthContext';
 
 // Emergency contacts. Stored in localStorage keyed per user.id — no
 // schema changes needed. Shape matches what a future
@@ -67,6 +69,8 @@ function saveToStorage(key: string, contacts: Contact[]) {
 export default function Emergency() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  // 147 unless her age (basic info on this device) is known to be 18 or over.
+  const helpNumbers = shows147(user ? readAgeFromLocal(user.id) : null) ? [...EMERGENCY_PAGE_NUMBERS, EMERGENCY_PAGE_147] : EMERGENCY_PAGE_NUMBERS;
   const { toast } = useToast();
   usePageTitle('Emergency contacts');
 
@@ -133,13 +137,22 @@ export default function Emergency() {
       </div>
 
       <div className="px-4 py-6 max-w-2xl mx-auto space-y-6">
-        <Card className="p-4 bg-gradient-to-br from-primary/10 via-secondary/10 to-accent/10">
+        <Card className="p-4 bg-gradient-to-br from-primary/10 via-secondary/10 to-accent/10" data-testid="emergency-numbers">
           <div className="flex items-start gap-3">
             <Siren className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold mb-1">In a real emergency, call your local emergency number.</p>
-              <p className="text-xs text-muted-foreground">
-                This list is a personal reminder of who to reach — Womanie does not place calls or notify them on your behalf. It's saved to your account.
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold mb-2">Help numbers in Switzerland</p>
+              <ul className="space-y-1.5">
+                {helpNumbers.map(n => (
+                  <li key={n.tel} className="text-xs flex flex-wrap items-baseline gap-x-2">
+                    <a href={`tel:${n.tel}`} className="font-semibold text-sm underline underline-offset-2 whitespace-nowrap">{n.number}</a>
+                    <span className="font-medium">{n.name}</span>
+                    <span className="text-muted-foreground">{n.when}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground mt-2">
+                The list below is a personal reminder of who to reach — Womanie does not place calls or notify them on your behalf. It's saved to your account.
               </p>
             </div>
           </div>
