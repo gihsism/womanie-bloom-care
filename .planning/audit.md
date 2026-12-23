@@ -199,6 +199,10 @@ The pipeline could be production-ready with 12–16 hours of focused work on aut
 
 ## Work log
 
+### 2026-12-23 — Fixed a time-zone-dependent test (no product change)
+
+The Home "today's visit stays when the visits read fails" test built its visit from the machine's local 23:50, but Home counts the Swiss day. On any UTC machine (CI, cloud) that visit fell on "tomorrow" and the test failed every run; it only passed in Swiss time. The test now pins the clock and the visit to fixed instants, so it passes in any time zone (checked UTC, Zurich, Auckland). App code unchanged.
+
 ### 2026-12-22 — No genuine work this run — verified healthy (tsc clean, 4488 tests pass; no open items worth a change)
 
 ### 2026-12-21 — No genuine work this run — verified healthy (tsc clean, 4052 tests pass; no open items worth a change)

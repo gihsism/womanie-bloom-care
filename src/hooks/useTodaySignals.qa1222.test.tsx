@@ -81,8 +81,10 @@ describe('a failed refresh keeps what Home already showed', () => {
   });
 
   it("today's visit stays when the visits read fails on a refresh", async () => {
-    const at = new Date(); at.setHours(23, 50, 0, 0);
-    ok('/api/me/appointments', { appointments: [{ id: 'a1', scheduled_at: at.toISOString(), status: 'scheduled', duration: 5 }] });
+    // Pinned so the Swiss day of "now" and of the visit agree in any machine time zone.
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-23T10:00:00Z'));
+    ok('/api/me/appointments', { appointments: [{ id: 'a1', scheduled_at: '2026-12-23T20:00:00Z', status: 'scheduled', duration: 5 }] });
     const { result } = hook('menopause');
     await waitFor(() => expect(result.current.appointmentToday).not.toBeNull());
     state.fetch['/api/me/appointments'] = { ok: false };
