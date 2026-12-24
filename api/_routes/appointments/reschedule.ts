@@ -48,19 +48,39 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Ownership + state check. Only the patient who booked it can move
     // it, and only while it's still an upcoming scheduled appointment.
-    const rows = await sql.query(
-      `SELECT a.id, a.doctor_id, a.duration, a.status,
-              (SELECT cs.is_available FROM consultation_settings cs
-                WHERE cs.doctor_id = a.doctor_id LIMIT 1) AS bookings_on,
-              (SELECT COALESCE(json_agg(json_build_object(
-                        'day_of_week', ds.day_of_week, 'start_time', ds.start_time,
-                        'end_time', ds.end_time, 'is_active', ds.is_active)), '[]'::json)
-                 FROM doctor_schedule ds
-                WHERE ds.doctor_id = a.doctor_id AND ds.is_active IS NOT FALSE) AS schedule
-         FROM appointments a
-        WHERE a.id = $1 AND a.patient_id = $2`,
-      [body.appointment_id, user.id]
-    ) as Array<{ id: string; doctor_id: string; duration: number | null; status: string | null; bookings_on?: boolean | null; schedule?: ScheduleWindow[] | string | null }>;
+    // A malformed id (not a uuid) makes Postgres throw 22P02; that is
+    // "no such visit" (404), not a server error.
+    if (body.appointment_id.length > 100) {
+      return res.status(404).json({ error: 'Appointment not found' });
+    }
+    let rows: Array<{
+      id: string; doctor_id: string; duration: number | null; status: string | null;
+      doctor_verified?: boolean | null; doctor_verification_status?: string | null;
+      bookings_on?: boolean | null; schedule?: ScheduleWindow[] | string | null;
+    }>;
+    try {
+      rows = await sql.query(
+        `SELECT a.id, a.doctor_id, a.duration, a.status,
+                dp.is_verified AS doctor_verified,
+                dp.verification_status AS doctor_verification_status,
+                (SELECT cs.is_available FROM consultation_settings cs
+                  WHERE cs.doctor_id = a.doctor_id LIMIT 1) AS bookings_on,
+                (SELECT COALESCE(json_agg(json_build_object(
+                          'day_of_week', ds.day_of_week, 'start_time', ds.start_time,
+                          'end_time', ds.end_time, 'is_active', ds.is_active)), '[]'::json)
+                   FROM doctor_schedule ds
+                  WHERE ds.doctor_id = a.doctor_id AND ds.is_active IS NOT FALSE) AS schedule
+           FROM appointments a
+           LEFT JOIN doctor_profiles dp ON dp.user_id = a.doctor_id
+          WHERE a.id = $1 AND a.patient_id = $2`,
+        [body.appointment_id, user.id]
+      ) as typeof rows;
+    } catch (err) {
+      if ((err as { code?: string })?.code === '22P02') {
+        return res.status(404).json({ error: 'Appointment not found' });
+      }
+      throw err;
+    }
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Appointment not found' });
     }
@@ -68,6 +88,17 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const status = (apt.status ?? 'scheduled').toLowerCase();
     if (status !== 'scheduled') {
       return res.status(400).json({ error: `Cannot reschedule a ${status} appointment` });
+    }
+    // Moving a visit takes a new slot, so the doctor must still be bookable
+    // the way /api/appointments/book checks it: verified and approved. A
+    // revoked or rejected doctor (or one whose profile is gone) cannot be
+    // given a new slot; the visit stays booked as it was.
+    const doctorStatus = (apt.doctor_verification_status ?? 'approved').toLowerCase();
+    if (apt.doctor_verified !== true || doctorStatus !== 'approved') {
+      return res.status(400).json({
+        error: 'This doctor is not currently taking bookings, so this visit cannot be moved. It is still booked at the original time.',
+        code: 'not_bookable',
+      });
     }
     // Moving a visit takes a new slot, so it follows the doctor's "Accept
     // new bookings" switch. The visit itself stays booked as it was.
