@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { installMockApi, type MockApi, type Row, type Tables } from './mock-api';
 
 // Fixture loading for the local suite. account.json / stages.json hold the
@@ -90,3 +90,14 @@ export const test = base.extend<{ consoleErrors: string[] }>({
 });
 
 export { expect };
+
+/**
+ * Home's Today rows by name, link or button: since 2026-12-22 a row that
+ * goes to a screen is a link and one that opens the Log sheet a button
+ * (src/components/dashboard/HomeBlocks.tsx). For "no such row" checks, so
+ * they cannot pass just because the row's role changed.
+ */
+export function anyTodayRow(page: Page, name: string | RegExp): Locator {
+  const today = page.getByRole('region', { name: 'Today', exact: true });
+  return today.getByRole('link', { name }).or(today.getByRole('button', { name }));
+}

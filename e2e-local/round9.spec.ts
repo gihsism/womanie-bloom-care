@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, mockAccount, accountFor } from './fixtures';
+import { test, expect, mockAccount, accountFor, anyTodayRow } from './fixtures';
 
 // Round 9 (2026-11-28): IVF clinic dates incl. monitoring scans, and the
 // dates for contraception methods other than the pill. Both start from a
@@ -22,7 +22,7 @@ test.describe('IVF: a brand-new account enters the clinic dates', () => {
     await page.goto('/dashboard');
 
     // Round 10: the hero asks; no second Today row saying the same.
-    await expect(today(page).getByRole('button', { name: /clinic/ })).toHaveCount(0);
+    await expect(anyTodayRow(page, /clinic/)).toHaveCount(0);
     await page.getByRole('link', { name: "Add your clinic's dates" }).click();
 
     const journey = page.getByTestId('ivf-journey');
@@ -41,7 +41,7 @@ test.describe('IVF: a brand-new account enters the clinic dates', () => {
     await page.waitForLoadState('networkidle');
 
     await page.goto('/dashboard');
-    await expect(today(page).getByRole('button', { name: 'Monitoring scan today' })).toBeVisible();
+    await expect(today(page).getByRole('link', { name: 'Monitoring scan today' })).toBeVisible();
 
     await page.goto('/dashboard/appointments/apt-1/prep');
     const section = page.getByTestId('visit-prep-sheet').locator('[data-section="ivf-dates"]');
@@ -61,7 +61,7 @@ test.describe('Contraception: a brand-new account picks a method and enters its 
     // No pill reminder for someone who has not said she takes one, and no
     // "Log today's pill" button either (round 10); the hero asks for the
     // method, with no second Today row saying the same.
-    await expect(today(page).getByRole('button', { name: /pill|method/i })).toHaveCount(0);
+    await expect(anyTodayRow(page, /pill|method/i)).toHaveCount(0);
     await expect(page.getByRole('button', { name: "Log today's pill" })).toHaveCount(0);
     await page.getByRole('link', { name: 'Choose your method' }).click();
 
@@ -79,7 +79,7 @@ test.describe('Contraception: a brand-new account picks a method and enters its 
     await page.waitForLoadState('networkidle');
 
     await page.goto('/dashboard');
-    await expect(today(page).getByRole('button', { name: /^Implant replacement due .*: book a visit$/ })).toBeVisible();
+    await expect(today(page).getByRole('link', { name: /^Implant replacement due .*: book a visit$/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Implant' })).toBeVisible();
 
     await page.goto('/dashboard/appointments/apt-1/prep');
@@ -98,7 +98,7 @@ test.describe('Contraception: a brand-new account picks a method and enters its 
       localStorage.setItem('contraception:e2e-user-1:methodDates', JSON.stringify({ ring: { cycleStart: start, schedule: 'usual' } }));
     }, [day(-21)]);
     await page.goto('/dashboard');
-    await expect(today(page).getByRole('button', { name: 'Ring out (ring-free week) today' })).toBeVisible();
+    await expect(today(page).getByRole('link', { name: 'Ring out (ring-free week) today' })).toBeVisible();
 
     expect(api.unhandled).toEqual([]);
     expect(consoleErrors).toEqual([]);

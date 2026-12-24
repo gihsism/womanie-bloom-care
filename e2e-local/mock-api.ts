@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { outsideRangeSince } from '../api/_lib/lab-flags';
+import { mergedSave } from './mock-saves';
 
 // In-browser fake of the Womanie API for the local end-to-end suite.
 // Every request to /api/** is answered here from fixture JSON; nothing
@@ -222,6 +223,8 @@ export async function installMockApi(page: Page, opts: MockOptions): Promise<Moc
           generatedAt: new Date().toISOString(), cached: true, weekBucket: 'e2e',
         });
     }
+    const saved = await mergedSave(tables, userId, path, method, body);
+    if (saved) return json(route, saved.body, saved.status);
     if (path.startsWith('/api/doctors/')) {
       const answer = doctorRoute(tables, userId, path, url);
       if (answer) return json(route, answer.body, answer.status);
