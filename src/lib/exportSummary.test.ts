@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildExportSummaryHtml, escapeHtml } from './exportSummary';
+import { buildExportSummaryHtml, escapeHtml, exportFailedMessage, exportFileDay } from './exportSummary';
 
 const sample = {
   exported_at: '2026-12-02T10:00:00.000Z',
@@ -20,7 +20,7 @@ describe('readable summary of the data export', () => {
     expect(html).toContain('<h2>Medicines, pills and supplements <span class="n">(0)</span></h2>');
     expect(html).toContain('<h2>AI assistant chats <span class="n">(1)</span></h2>');
     expect(html).toContain('<h2>Profile</h2>');
-    expect(html).toContain('2026-10-03');
+    expect(html).toContain('3 Oct 2026');
     expect(html).toContain('her@example.com');
   });
 
@@ -56,5 +56,32 @@ describe('readable summary of the data export', () => {
     const page = mod.buildExportSummaryHtml(Object.fromEntries(keys.map(k => [k, []])));
     const unlabeled = keys.filter(k => page.includes(`<h2>${k.replace(/_/g, ' ')} `));
     expect(unlabeled).toEqual([]);
+  });
+
+  it('shows dates and timestamps as she reads them in the app, not raw UTC (QA 2026-12-24)', () => {
+    // The expected time is computed on the test machine's own clock.
+    const local = new Date('2026-12-02T10:00:00.000Z');
+    const hh = String(local.getHours()).padStart(2, '0');
+    const mm = String(local.getMinutes()).padStart(2, '0');
+    expect(html).toContain(`Exported 2 Dec 2026, ${hh}:${mm}.`);
+    expect(html).not.toContain('2026-12-02T10:00:00.000Z');
+    expect(html).toContain('1 Nov 2026');
+    expect(html).not.toMatch(/\b(AM|PM)\b/);
+  });
+});
+
+describe('export download: file name and failure message (QA 2026-12-24)', () => {
+  it('names the file by her own calendar day, not the UTC one', () => {
+    // 00:30 local on 25 Dec: UTC may still be 24 Dec east of Greenwich.
+    expect(exportFileDay(new Date(2026, 11, 25, 0, 30))).toBe('2026-12-25');
+  });
+  it('says what went wrong in words, never "HTTP 500" or "Failed to fetch"', () => {
+    for (const s of [null, 401, 429, 500, 504, 0]) {
+      const m = exportFailedMessage(s);
+      expect(m).not.toMatch(/HTTP|\d{3}|fetch/i);
+      expect(m.length).toBeGreaterThan(20);
+    }
+    expect(exportFailedMessage(null)).toMatch(/connection/);
+    expect(exportFailedMessage(401)).toMatch(/Sign in again/);
   });
 });
