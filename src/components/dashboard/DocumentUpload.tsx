@@ -209,21 +209,23 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
         
         <div className="space-y-4 py-4">
           {/* File Upload */}
-          <div className="space-y-2">
+          {/* min-w-0 + break-all: a long file name (German lab reports) wraps
+              inside the dialog instead of widening it past a phone screen. */}
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="file">Select file</Label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <Input
                 id="file"
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.docx"
                 onChange={handleFileChange}
-                className="flex-1"
+                className="flex-1 min-w-0"
               />
             </div>
             {file && (
               <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
-                <File className="h-4 w-4 text-primary" />
-                <span className="text-sm flex-1">{file.name}</span>
+                <File className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                <span className="text-sm flex-1 min-w-0 break-all">{file.name}</span>
                 <Button aria-label="Remove selected file"
                   variant="ghost"
                   size="sm"

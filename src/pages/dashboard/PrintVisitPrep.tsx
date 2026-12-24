@@ -78,8 +78,10 @@ export function VisitPrepSheet({ data, now = new Date(), tz, outside = viewerOut
     ? summariseUnexpected((data.signals ?? []).map(s => ({ signal_date: s.signal_date, notes: s.notes ?? null, discharge: (s as { discharge?: string | null }).discharge ?? null })), data.periods.map(p => p.period_start_date), isoDay(now))
     : null;
 
+  // Wrap anywhere: a pasted link or long word in her question, or a long
+  // test name, stays on a phone screen (and on the printed page).
   return (
-    <article className="max-w-3xl mx-auto px-4 sm:px-8 py-6 sm:py-8 print:px-0 print:py-0" data-testid="visit-prep-sheet">
+    <article className="max-w-3xl mx-auto px-4 sm:px-8 py-6 sm:py-8 print:px-0 print:py-0 [overflow-wrap:anywhere]" data-testid="visit-prep-sheet">
       <header className="mb-4 pb-3 border-b border-gray-300">
         <p className="text-xs uppercase tracking-wide text-gray-500">Visit prep</p>
         <h1 className="text-xl font-bold">{data.name || 'Patient'}</h1>
