@@ -1,6 +1,9 @@
 import { createContext, startTransition, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { syncAccountData } from '@/lib/account-data';
-import { classifySessionResponse, clearCachedUser, readCachedUser, writeCachedUser, type SessionCheck } from '@/lib/sessionCache';
+import { classifySessionResponse, clearCachedUser, readCachedUser, writeCachedUser, SESSION_CACHE_KEY, type SessionCheck } from '@/lib/sessionCache';
+
+/** Coming back to a tab re-checks the session at most this often. */
+export const RECHECK_MIN_MS = 60_000;
 
 interface AuthUser {
   id: string;
@@ -51,6 +54,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     let cancelled = false;
+    // The server confirmed a session in this tab (not just a cached copy).
+    let signedInHere = false;
 
     const check = (request: Promise<Response>) =>
       request
@@ -90,20 +95,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           consentReason: data.consentReason ?? null,
           user_metadata: { full_name: data.name },
         };
-        setUser(next);
+        // A re-check (tab shown again, another tab) that finds the same
+        // user keeps the same object, so screens keyed on `user` do not
+        // reload or reset what she is typing.
+        setUser(u => (u && JSON.stringify(u) === JSON.stringify(next) ? u : next));
         setOffline(false);
         writeCachedUser(next);
+        const firstConfirm = !signedInHere;
+        signedInHere = true;
         // Bring device-only personal data into the account (only where
         // the account has nothing yet) and refresh the local copy from it.
         // Not before she accepted the privacy policy: copying health data
         // up to the server is processing she has not agreed to yet, so the
         // consent screen starts the sync once she ticks (markConsentAccepted).
-        if (data.consentRequired !== true) void syncAccountData(next.id);
+        if (data.consentRequired !== true && firstConfirm) void syncAccountData(next.id);
       } else if (result.kind === 'signed-out') {
         // Only the server signs her out.
         clearCachedUser();
         setUser(null);
         setOffline(false);
+        // Signed out while a page was open (another tab, expired session):
+        // many screens keep what they loaded when the user goes away, so
+        // leave for the login page with a full load that drops it all.
+        if (signedInHere && !/^\/auth\//.test(window.location.pathname)) {
+          window.location.assign('/auth/login');
+        }
+        signedInHere = false;
       } else {
         // Could not reach the server (offline, dead zone, server error):
         // keep the last confirmed session and show the offline banner.
@@ -124,11 +141,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     void check(early ?? fetch('/api/auth/me', { credentials: 'include' }));
 
     // Back online: confirm the saved session with the server.
-    const recheck = () => { void check(fetch('/api/auth/me', { credentials: 'include' })); };
+    let lastCheck = Date.now();
+    const recheck = () => {
+      lastCheck = Date.now();
+      void check(fetch('/api/auth/me', { credentials: 'include' }));
+    };
     window.addEventListener('online', recheck);
+    // Signed out in another tab, or the session ran out while this tab sat
+    // in the background (QA 2026-12-24): the tab kept showing her data and
+    // saves failed quietly with 401. Another tab's sign-out lands on a page
+    // whose session check clears the saved session (storage event here);
+    // coming back to the tab re-asks the server, at most once a minute.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SESSION_CACHE_KEY && e.newValue === null) recheck();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck > RECHECK_MIN_MS) recheck();
+    };
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
       window.removeEventListener('online', recheck);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
