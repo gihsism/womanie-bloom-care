@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { pickRows } from '../../_lib/row-shape.js';
 import { dayWindowUtc } from '../../_lib/practice-time.js';
 
 // Doctor availability for a single date: returns the start times (ISO)
@@ -53,7 +54,8 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       [doctorId, dayStart, dayEnd]
     );
 
-    return res.status(200).json({ busy: rows });
+    // Times only, never whose visit it is (exact keys: availability.test.ts).
+    return res.status(200).json({ busy: pickRows(rows, ['scheduled_at', 'duration']) });
   } catch (error) {
     console.error('doctors/availability error:', error);
     return res.status(500).json({ error: 'Failed to load availability' });
