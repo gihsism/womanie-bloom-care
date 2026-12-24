@@ -304,6 +304,13 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
     });
   };
 
+  /** "Today I take pill N": the pack started N - 1 days ago. */
+  const setPackDayToday = (v: string) => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 28) return;
+    setPackStartDate(format(subDays(todayDate, n - 1), 'yyyy-MM-dd'));
+  };
+
   const handleStartNewPack = () => {
     setPackStartDate(today);
     toast({ title: 'New pack started', description: 'Pack day reset to 1.' });
@@ -470,6 +477,24 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
               onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) setReminderTime(e.target.value); }}
             />
           </label>
+
+          {/* Pack day she can correct: the first tick starts the pack "today",
+              but she may be mid-pack when she starts using the app, and the
+              missed-pill steps depend on the week of the pack (QA 2026-12-24). */}
+          <div className="flex items-center justify-between gap-2 mt-3 text-xs text-muted-foreground">
+            <span id="pack-day-label" className="flex items-center gap-1.5">
+              <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Pill number in your pack today
+            </span>
+            <Select value={packDay != null ? String(packDay) : ''} onValueChange={setPackDayToday}>
+              <SelectTrigger className="h-8 w-28 text-xs" aria-labelledby="pack-day-label" data-testid="pack-day-select"><SelectValue placeholder="Not set" /></SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: 28 }, (_, i) => i + 1).map(n => (
+                  <SelectItem key={n} value={String(n)} className="text-xs">{`Pill ${n}`}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* Streak & Pack Progress */}
           <div className="grid grid-cols-2 gap-3 mt-4">

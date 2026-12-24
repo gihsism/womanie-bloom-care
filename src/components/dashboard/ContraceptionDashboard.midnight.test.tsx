@@ -59,4 +59,21 @@ describe('ContraceptionDashboard across midnight', () => {
     await act(async () => { vi.setSystemTime(new Date(2026, 11, 25, 0, 2)); vi.advanceTimersByTime(61_000); });
     expect(screen.getByText('6/28')).toBeTruthy();
   });
+
+  // QA 2026-12-24: the first tick started the pack "today"; mid-pack there
+  // was no way to say which pill she is on, and the missed-pill steps work
+  // from the pack week.
+  it('she can say which pill of the pack she takes today', async () => {
+    Element.prototype.scrollIntoView ??= () => {};
+    render(<ContraceptionDashboard />);
+    const trigger = await screen.findByTestId('pack-day-select');
+    expect(trigger).toHaveAccessibleName('Pill number in your pack today');
+    trigger.focus();
+    await act(async () => { fireEvent.keyDown(trigger, { key: 'Enter' }); });
+    await act(async () => { fireEvent.click(await screen.findByRole('option', { name: 'Pill 10' })); });
+    expect(await screen.findByText('10/28')).toBeTruthy();
+    const d = new Date(); d.setDate(d.getDate() - 9);
+    const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    expect(JSON.parse(localStorage.getItem('contraception:u1:packStartDate')!)).toBe(ymd);
+  });
 });
