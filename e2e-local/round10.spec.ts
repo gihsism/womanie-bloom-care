@@ -22,7 +22,7 @@ test('a critical result tops Today; Records lists the flagged results once, in p
   await page.goto('/dashboard');
   const first = today(page).getByRole('listitem').first();
   await expect(first).toHaveText('Potassium marked urgent by the lab: call your doctor');
-  await expect(today(page).getByRole('button', { name: '2 results to talk to your doctor about' })).toBeVisible();
+  await expect(today(page).getByRole('link', { name: '2 results to talk to your doctor about' })).toBeVisible();
 
   await page.goto('/dashboard/medical-history');
   await expect(page.getByText('Talk to your doctor about')).toBeVisible();
@@ -46,7 +46,7 @@ test('a visit that started a few minutes ago is still "Your next visit" on Visit
     ],
   });
   await page.goto('/dashboard');
-  await expect(today(page).getByRole('button', { name: /^Visit today at / })).toBeVisible();
+  await expect(today(page).getByRole('link', { name: /^Visit today at / })).toBeVisible();
 
   await page.goto('/dashboard/appointments');
   await expect(page.getByText('Your next visit', { exact: true })).toBeVisible();

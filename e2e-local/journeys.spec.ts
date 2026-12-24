@@ -57,12 +57,13 @@ for (const stage of STAGES) {
 
       const panel = page.getByRole('tabpanel', { name: 'Documents' });
       await panel.getByRole('button', { name: /Blood test - iron and vitamin D/ }).click();
-      await expect(panel.getByRole('button', { name: 'Ask about this' })).toBeVisible();
+      // A link since the 2026-12-22 accessibility pass (it opens Ask AI).
+      await expect(panel.getByRole('link', { name: 'Ask about this' })).toBeVisible();
       await expect(panel.getByText('Ferritin').first()).toBeVisible();
 
       // Print / PDF opens the document's print view in a new tab.
       const popup = page.waitForEvent('popup');
-      await panel.getByRole('button', { name: 'Print / PDF' }).click();
+      await panel.getByRole('link', { name: 'Print / PDF (opens in a new tab)' }).click();
       const print = await popup;
       await expect(print).toHaveURL(/\/dashboard\/doc\/doc-1\/print$/);
       await expect(print.getByText('Ferritin').first()).toBeVisible();
