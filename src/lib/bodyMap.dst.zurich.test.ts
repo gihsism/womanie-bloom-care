@@ -31,3 +31,10 @@ describe('pillRing across the 28 March 2027 clock change', () => {
     expect(r.pills[8]).toMatchObject({ date: '2027-03-30', today: true, mark: 'taken' });
   });
 });
+
+describe('cycleDial and pillRing across the 25 Oct 2026 clock change', () => {
+  it('period from 20 Oct: 23:30 on 1 Nov is day 13; pack from 22 Oct: 26 Oct is pill 5', () => {
+    expect(cycleDial(new Date(2026, 9, 20), 28, new Date(2026, 10, 1, 23, 30)).day).toBe(13);
+    expect(pillRing(new Map(), '2026-10-22', new Date(2026, 9, 26, 0, 30)).packDay).toBe(5);
+  });
+});

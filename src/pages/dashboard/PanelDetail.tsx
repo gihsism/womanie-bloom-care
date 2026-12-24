@@ -19,6 +19,7 @@ import { numberStylesByDocument, parseLabValue, labNumber } from '@/lib/labValue
 import { normLabUnit } from '@/lib/labFlags';
 import { resultDay } from '@/lib/resultTrends';
 import { isKnownPanelSlug, panelSlug } from '@/lib/labPanels';
+import { calendarDaysBetween } from '@/lib/calendarDays';
 
 // Panel deep-dive — every reading in one panel (CBC, Thyroid Panel,
 // Lipid Panel, …) across every document the user has uploaded,
@@ -171,7 +172,7 @@ export default function PanelDetail() {
       }
     }
     if (!cycleStart) return null;
-    const days = Math.floor((draw.getTime() - cycleStart.getTime()) / (1000 * 60 * 60 * 24));
+    const days = calendarDaysBetween(cycleStart, draw); // calendar days (lib/calendarDays)
     const cycleDay = days + 1;
     // Reject draws too far past the cycle start (the next period was
     // never recorded; this would otherwise label a draw from months

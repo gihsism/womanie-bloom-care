@@ -20,6 +20,7 @@ import type { LifeStage } from './DashboardHeader';
 import { AFTER_SEX_SEGMENT, afterSexNoteParts, parseAfterSex } from '@/lib/unexpectedBleeding';
 import { CLOTS_SEGMENT, SOAKED_SEGMENT, bleedingNoteParts, parseBleeding } from '@/lib/heavyPeriods';
 import { LIMITED_SEGMENT, PAIN_MAX, PAIN_SEGMENT, painNoteParts, painWord, parsePain } from '@/lib/periodPain';
+import { calendarDaysBetween } from '@/lib/calendarDays';
 
 interface DailyLoggingProps {
   selectedMode: LifeStage;
@@ -403,9 +404,8 @@ const DailyLogging = ({ selectedMode, hideTitle = false }: DailyLoggingProps) =>
     try {
       const raw = window.localStorage.getItem(`womanie_postpartum_birth_${user.id}`);
       if (!raw) return true; // show it anyway — better than burying it
-      const d = new Date(raw);
-      if (Number.isNaN(d.getTime())) return true;
-      const days = Math.floor((Date.now() - d.getTime()) / (24 * 60 * 60 * 1000));
+      const days = calendarDaysBetween(raw, new Date());
+      if (Number.isNaN(days)) return true;
       return days >= 0 && days <= 56; // 8 weeks gives a buffer past the 6-week clinical window
     } catch {
       return true;

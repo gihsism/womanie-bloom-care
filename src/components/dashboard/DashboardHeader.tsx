@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { stageLabel } from '@/lib/stageLabels';
 import { greetingFor } from '@/lib/greeting';
+import { addCalendarDays, calendarDaysBetween } from '@/lib/calendarDays';
 
 export type LifeStage =
   | 'pre-menstrual'
@@ -140,11 +141,12 @@ export const getModeStats = (mode: LifeStage, cycleDay: number = 14, pregnancyDu
         ];
       }
       const today = new Date();
-      const gestStart = new Date(pregnancyDueDate.getTime() - 280 * 24 * 60 * 60 * 1000);
-      const totalDays = Math.floor((today.getTime() - gestStart.getTime()) / (1000 * 60 * 60 * 24));
+      // Calendar days (lib/calendarDays), not 24-hour steps across clock changes.
+      const gestStart = addCalendarDays(pregnancyDueDate, -280);
+      const totalDays = calendarDaysBetween(gestStart, today);
       const weeks = Math.floor(totalDays / 7);
       const days = totalDays % 7;
-      const daysLeft = Math.max(0, Math.floor((pregnancyDueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)));
+      const daysLeft = Math.max(0, calendarDaysBetween(today, pregnancyDueDate));
       const trimester = weeks < 13 ? 1 : weeks < 27 ? 2 : 3;
       const trimesterLabel = trimester === 1 ? 'First trimester' : trimester === 2 ? 'Second trimester' : 'Third trimester';
 

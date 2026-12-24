@@ -6,6 +6,7 @@ import { differenceInMonths } from 'date-fns';
 import { babyAgeDays } from './babyAge';
 import { localDay } from './localDay';
 import { labNumber, parseLabRange, type LabParseContext } from './labValue';
+import { calendarDaysBetween } from './calendarDays';
 
 export interface LabLike {
   title: string;
@@ -280,9 +281,9 @@ export function cycleDial(lastStart: Date, cycleLength: number, now: Date, perio
   const length = Math.max(15, Math.min(60, Math.round(cycleLength)));
   const start = new Date(lastStart.getFullYear(), lastStart.getMonth(), lastStart.getDate());
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  // Both are local midnights: round, as a span over the March clock change
-  // is 23 hours short of whole days (floor counted every later day one short).
-  const elapsed = Math.round((today.getTime() - start.getTime()) / 86400000);
+  // Calendar days (lib/calendarDays): 24-hour steps counted every day after
+  // the March clock change one short.
+  const elapsed = calendarDaysBetween(start, today);
   const day = (((elapsed % length) + length) % length) + 1;
   // Her own ovulation day when the prediction knows it (LH / temperature /
   // learned luteal length); otherwise the textbook 14 days before the period.
@@ -335,7 +336,7 @@ export function pillRing(byDate: Map<string, 'taken' | 'late' | 'missed'>, packS
   let first: Date;
   if (packStart) {
     const ps = new Date(`${packStart.slice(0, 10)}T00:00:00`);
-    const days = Math.round((today.getTime() - ps.getTime()) / 86400000); // local midnights: see cycleDial
+    const days = calendarDaysBetween(ps, today);
     if (Number.isFinite(days) && days >= 0) {
       packDay = (days % 28) + 1;
       first = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (packDay - 1));

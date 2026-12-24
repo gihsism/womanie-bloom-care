@@ -1,3 +1,5 @@
+import { addCalendarDays } from './calendarDays';
+
 // Lab results that belong on the current Home page. In pregnancy only
 // results dated within this pregnancy count — a cholesterol test from two
 // years ago is not pregnancy information. Undated results are left out
@@ -15,5 +17,7 @@ export function withinWindow<T extends { date_recorded?: string | null }>(rows: 
 
 /** Start of the current pregnancy (due date − 280 days). */
 export function pregnancyStart(dueDate: Date | null | undefined): Date | null {
-  return dueDate ? new Date(dueDate.getTime() - 280 * 86400000) : null;
+  // Local midnight 280 calendar days before (24-hour steps landed at 01:00
+  // or 23:00 across a clock change).
+  return dueDate ? addCalendarDays(dueDate, -280) : null;
 }

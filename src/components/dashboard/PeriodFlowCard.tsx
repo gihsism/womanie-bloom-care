@@ -8,6 +8,7 @@ import { onHealthDataChange } from '@/lib/data-events';
 import { Droplet, AlertCircle } from 'lucide-react';
 import { attentionBanner } from '@/lib/medical-utils';
 import { format, parseISO, subMonths, differenceInDays } from 'date-fns';
+import { addCalendarDays } from '@/lib/calendarDays';
 
 // Period flow visualization for menstrual / conception modes. The
 // DailyLogging form has had a flow selector forever (spotting / light
@@ -120,9 +121,10 @@ const PeriodFlowCard = ({ lastPeriodStart }: PeriodFlowCardProps) => {
     for (const p of periods) {
       const start = parseISO(p.period_start_date);
       const end = p.period_end_date ? parseISO(p.period_end_date) : null;
-      const lastDay = end ?? new Date(start.getTime() + 9 * 86_400_000); // 10 days cap
+      const lastDay = end ?? addCalendarDays(start, 9); // 10 days cap
       const days: FlowDay[] = [];
-      for (let d = new Date(start); d <= lastDay; d = new Date(d.getTime() + 86_400_000)) {
+      // Local midnights: 24-hour steps listed 25 Oct twice (25-hour day).
+      for (let d = new Date(start); d <= lastDay; d = addCalendarDays(d, 1)) {
         const key = format(d, 'yyyy-MM-dd');
         days.push({
           date: key,
