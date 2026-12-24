@@ -8,6 +8,40 @@ There are two suites:
 - **Live smoke suite** (`e2e/`, `npm run e2e`): the deployed site with the
   real test account. Described from "Run" below.
 
+## What runs where
+
+| | Local suite (`e2e-local/`) | Live smoke suite (`e2e/`) |
+|---|---|---|
+| Run by hand | `npm run e2e:local` (builds first) | `npm run e2e` |
+| Against | `dist/` served by `vite preview`, fake API in the browser | https://womanie.info (or `E2E_BASE_URL`) |
+| GitHub Actions | `.github/workflows/e2e-local.yml`: every push to `main`, every pull request into `main`, and on demand | `.github/workflows/nightly-e2e.yml`: daily 05:30 UTC, and on demand |
+| Secrets | none | `E2E_EMAIL`, `E2E_PASSWORD`, `TG_BOT_TOKEN`, `TG_CHAT_ID` |
+| Type-checked by `npm run typecheck` | yes (`tsconfig.e2e.json`) | yes (`tsconfig.e2e.json`) |
+
+`npm run typecheck` compiles both suites and both Playwright configs
+(`tsconfig.e2e.json`, a separate step after `tsc -b`). It is deliberately
+not a `tsc -b` reference: `npm run build`, which the Vercel deploy runs,
+must not fail on a type error in a test. Run `npm run typecheck` after
+editing a spec; Playwright itself only strips types and never reports them.
+
+### The CI job (`e2e-local.yml`)
+
+One job on `ubuntu-24.04`, no secrets: `npm ci`, Chromium from the
+Actions cache (keyed on the `@playwright/test` version; on a miss
+`npx playwright install --with-deps chromium`), `npm run typecheck`, then
+`npm run e2e:local` (the full `npm run build` incl. the bundle-size budget,
+then both projects, `phone-390` and `desktop`, 2 workers, no retries).
+`TZ=Europe/Zurich` so the fixtures' "today" and the browser's today match
+what you get on a Swiss laptop. A newer push to the same branch or PR
+cancels a run still going. On failure the artifact
+`e2e-local-report-<run id>-<attempt>` (14 days) holds `e2e-local/.report`
+and `e2e-local/.results` (traces, screenshots); open it with
+`npx playwright show-report <unzipped folder>/.report`. The data in it is
+fixture data only.
+
+To reproduce a CI failure locally:
+`CI=true TZ=Europe/Zurich npm run e2e:local`.
+
 ## Local suite (no network, no live DB)
 
 ```sh
