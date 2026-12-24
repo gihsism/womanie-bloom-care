@@ -4,6 +4,8 @@ import CalendarGrid from './calendar/CalendarGrid';
 import { pmsForecast } from './PMSForecastCard';
 import { predictionsPaused } from '@/lib/periodLate';
 import type { CyclePrediction } from '@/hooks/useCyclePrediction';
+import { MAX_LATE_DAYS } from '@/lib/todayItems';
+import { FEED_MAX_LATE_DAYS } from '../../../api/_lib/calendar-feed';
 
 // QA 2026-12-24 (live, period tracking and trying to conceive): last
 // period 29 Oct with a 28-day cycle, seen on 24 Dec = 28 days late. Home's
@@ -49,6 +51,18 @@ describe('PMS forecast', () => {
     expect(before?.phase).toBe('pms');
     expect(before?.daysToNext).toBe(3);
     expect(pmsForecast(records, new Date(2026, 10, 26, 21))?.daysToNext).toBe(0);
+  });
+
+  it('a late ovulation found this cycle moves the period (as Home): not late, the PMS window counts to that day', () => {
+    // Stored length: due 26 Nov, so 29 Nov is 3 days late without it.
+    const at = new Date(2026, 10, 29, 9);
+    expect(pmsForecast(records, at)).toBeNull();
+    const moved = pmsForecast(records, at, new Date(2026, 11, 3));
+    expect(moved?.phase).toBe('pms');
+    expect(moved?.daysToNext).toBe(4);
+    expect(moved?.nextStart).toEqual(new Date(2026, 11, 3));
+    // Once that day has passed too, she is late: no card.
+    expect(pmsForecast(records, new Date(2026, 11, 5, 9), new Date(2026, 11, 3))).toBeNull();
   });
 });
 
@@ -105,5 +119,13 @@ describe('Cycle calendar when predictions are paused', () => {
     const l = labels();
     expect(l.some(x => /predicted period/.test(x))).toBe(true);
     expect(l.some(x => /fertile window/.test(x))).toBe(true);
+  });
+});
+
+describe('calendar feed late limit', () => {
+  // The server cannot import src/lib/todayItems (its @/ imports do not
+  // resolve in the API build), so it keeps its own copy: pinned here.
+  it('FEED_MAX_LATE_DAYS (api/_lib/calendar-feed.ts) is Home\'s MAX_LATE_DAYS', () => {
+    expect(FEED_MAX_LATE_DAYS).toBe(MAX_LATE_DAYS);
   });
 });
