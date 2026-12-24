@@ -58,8 +58,8 @@ export default function PatientTrends({ patientId, cached, onLoaded, onAccessDen
     (async () => {
       try {
         const resp = await fetch(`/api/doctors/patient-trends?id=${encodeURIComponent(patientId)}`);
-        if (resp.status === 403) {
-          if (alive) onAccessDenied?.();
+        if (resp.status === 403 && onAccessDenied) {
+          if (alive) onAccessDenied();
           return;
         }
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
