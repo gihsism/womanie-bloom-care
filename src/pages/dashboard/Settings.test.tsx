@@ -11,7 +11,7 @@ vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataV
 vi.mock('@/components/dashboard/MedicineLog', () => ({ default: () => <div>medicine-log</div> }));
 vi.mock('@/components/dashboard/ChartAccessLog', () => ({ default: () => <div>access-log</div> }));
 
-const update = vi.fn(() => ({ eq: () => Promise.resolve({ error: null }) }));
+const update = vi.fn((): { eq: () => Promise<{ error: { message: string } | null }> } => ({ eq: () => Promise.resolve({ error: null }) }));
 // The profile load; a test can swap in a promise it resolves itself.
 const profileLoad = { next: null as Promise<unknown> | null };
 vi.mock('@/integrations/db/client', () => ({
