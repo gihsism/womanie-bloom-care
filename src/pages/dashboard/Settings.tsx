@@ -1,7 +1,7 @@
 import { useConfirm } from '@/components/ConfirmDialog';
 import { deleteAccountConfirm, deleteAccountDoneMessage } from '@/lib/confirmCopy';
 import { clearDeviceDataFor } from '@/lib/clearDeviceData';
-import { buildExportSummaryHtml, saveFile } from '@/lib/exportSummary';
+import { buildExportSummaryHtml, exportFailedMessage, exportFileDay, saveFile } from '@/lib/exportSummary';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -270,9 +270,9 @@ const Settings = () => {
   const handleDownloadData = async (format: 'json' | 'summary' = 'json') => {
     setExporting(true);
     try {
-      const resp = await fetch('/api/me/export');
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const day = new Date().toISOString().split('T')[0];
+      const resp = await fetch('/api/me/export').catch(() => null);
+      if (!resp || !resp.ok) throw Object.assign(new Error(exportFailedMessage(resp ? resp.status : null)), { name: 'ExportFailed' });
+      const day = exportFileDay();
       if (format === 'summary') {
         const data = await resp.json() as Record<string, unknown>;
         saveFile(`womanie-summary-${day}.html`, new Blob([buildExportSummaryHtml(data)], { type: 'text/html' }));
@@ -289,7 +289,8 @@ const Settings = () => {
       toast({
         variant: 'destructive',
         title: 'Export failed',
-        description: error instanceof Error ? error.message : 'Please try again.',
+        // Our own message, or (a body cut off mid-download) the general one: never a raw browser error.
+        description: error instanceof Error && error.name === 'ExportFailed' ? error.message : exportFailedMessage(0),
       });
     } finally {
       setExporting(false);

@@ -28,6 +28,16 @@ export function localYmd(d: Date | string): string {
   return format(new Date(d), 'yyyy-MM-dd');
 }
 
+/**
+ * Weight in kg as Me > Profile shows it (one decimal). An answer in lbs was
+ * saved unrounded ("143 lbs" became 64.863656 kg in the Weight field) and a
+ * height in ft/in as e.g. 165.10000000000002 cm; height is kept in whole cm.
+ */
+export function kgFromAnswer(weight: number, unit: 'kg' | 'lbs'): number {
+  const kg = unit === 'lbs' ? weight * 0.453592 : weight;
+  return Math.round(kg * 10) / 10;
+}
+
 interface UserShape {
   id: string;
 }
@@ -85,8 +95,17 @@ export function trackedSymptomsFromConcerns(concerns: string[], scope: 'meno' | 
   return [...new Set(ids)];
 }
 
-export async function commitOnboarding(user: UserShape, data: OnboardingData): Promise<void> {
-  if (!user?.id) return;
+/**
+ * Saves the answers. Resolves true when her stage and last period reached
+ * the account, false when either write failed (offline, server error):
+ * the success page then says so and keeps the answers for Try again. It
+ * said "You're set up" whatever happened, because the db client reports a
+ * failed write in its result ({ error }), which nothing read (QA 2026-12-24).
+ * The other parts (device copies, account sync) keep their own retries.
+ */
+export async function commitOnboarding(user: UserShape, data: OnboardingData): Promise<boolean> {
+  if (!user?.id) return false;
+  let ok = true;
 
   // --- profiles upsert ---
   const profileUpdate: Record<string, unknown> = { id: user.id };
@@ -102,8 +121,10 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
 
   if (Object.keys(profileUpdate).length > 1) {
     try {
-      await db.from('profiles').upsert(profileUpdate, { onConflict: 'id' });
+      const res = await db.from('profiles').upsert(profileUpdate, { onConflict: 'id' }) as { error?: unknown } | undefined;
+      if (res?.error) { ok = false; console.error('onboarding: profile upsert failed', res.error); }
     } catch (e) {
+      ok = false;
       console.error('onboarding: profile upsert failed', e);
     }
   }
@@ -139,7 +160,7 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
     try {
       // Use the date as a natural dedupe key — re-running onboarding
       // for the same start date shouldn't create a second row.
-      await db.from('period_tracking').upsert(
+      const res = await db.from('period_tracking').upsert(
         {
           user_id: user.id,
           period_start_date: localYmd(lastPeriodStart),
@@ -147,8 +168,10 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
           period_end_date: null,
         },
         { onConflict: 'user_id,period_start_date' }
-      );
+      ) as { error?: unknown } | undefined;
+      if (res?.error) { ok = false; console.error('onboarding: period_tracking upsert failed', res.error); }
     } catch (e) {
+      ok = false;
       console.error('onboarding: period_tracking upsert failed', e);
     }
   }
@@ -194,8 +217,8 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
         `womanie_basic_info_${user.id}`,
         JSON.stringify({
           dateOfBirth: dobToSave,
-          heightCm: basic.height || null,
-          weightKg: basic.weightUnit === 'kg' ? basic.weight : basic.weight ? basic.weight * 0.453592 : null,
+          heightCm: basic.height ? Math.round(basic.height) : null,
+          weightKg: basic.weight ? kgFromAnswer(basic.weight, basic.weightUnit) : null,
           bloodType: basic.bloodType || null,
         })
       );
@@ -204,4 +227,5 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
       // Quota / private mode — silently ignore.
     }
   }
+  return ok;
 }

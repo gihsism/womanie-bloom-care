@@ -2,6 +2,7 @@ import { DATE_TIME_FMT } from '@/lib/dateFormat';
 import { format } from 'date-fns';
 import { ChevronRight, Loader2, Trash2 } from 'lucide-react';
 import { chatDeleteTarget, type PastChat } from '@/lib/chatSessions';
+import { LoadFailed } from '@/components/LoadFailed';
 
 // The "Past chats" list on Ask AI. Every stored message is still on the
 // server; this only lists them grouped into chats. Tapping one reopens it.
@@ -12,6 +13,8 @@ import { chatDeleteTarget, type PastChat } from '@/lib/chatSessions';
 export function PastChats<C extends PastChat>({
   chats,
   loading,
+  failed = false,
+  onRetry,
   hasMore,
   loadingEarlier,
   onOpen,
@@ -20,6 +23,9 @@ export function PastChats<C extends PastChat>({
 }: {
   chats: C[];
   loading: boolean;
+  /** Her saved chats could not be read: say so, never "No past chats yet". */
+  failed?: boolean;
+  onRetry?: () => void;
   hasMore: boolean;
   loadingEarlier: boolean;
   onOpen: (chat: C) => void;
@@ -35,7 +41,9 @@ export function PastChats<C extends PastChat>({
   }
   return (
     <div className="flex-1 overflow-y-auto px-4 py-4" data-testid="past-chats" data-hide-install-banner>
-      {chats.length === 0 ? (
+      {failed && chats.length === 0 ? (
+        <LoadFailed className="max-w-2xl mx-auto" message="We couldn't load your past chats just now. They are still saved. Check your connection and try again." onRetry={() => onRetry?.()} />
+      ) : chats.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-10">No past chats yet.</p>
       ) : (
         <div className="max-w-2xl mx-auto rounded-lg border border-border bg-card divide-y divide-border overflow-hidden">

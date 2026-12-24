@@ -4,6 +4,9 @@
 // or less than the JSON she downloads; the JSON stays the complete,
 // machine-readable copy (long texts are shortened here, never there).
 
+import { format, isValid, parseISO } from 'date-fns';
+import { DATE_FMT, DATE_TIME_FMT } from './dateFormat';
+
 type Json = unknown;
 
 const LABELS: Record<string, string> = {
@@ -55,9 +58,29 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// Dates as she reads them everywhere else in the app: "3 Oct 2026", and
+// timestamps "2 Dec 2026, 11:00" in 24-hour time on this device's clock.
+// The JSON keeps the raw machine values (UTC timestamps); before this the
+// "readable" page showed them raw too ("2026-12-02T10:00:00.000Z": UTC,
+// an hour behind Swiss time in winter). QA 2026-12-24.
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$/;
+
+export function readableValue(v: string): string {
+  if (DATE_ONLY.test(v)) {
+    const d = parseISO(v);
+    return isValid(d) ? format(d, DATE_FMT) : v;
+  }
+  if (TIMESTAMP.test(v)) {
+    const d = new Date(v.replace(' ', 'T'));
+    return isValid(d) ? format(d, DATE_TIME_FMT) : v;
+  }
+  return v;
+}
+
 function cell(v: Json): string {
   if (v === null || v === undefined || v === '') return '';
-  const text = typeof v === 'string' ? v : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const text = typeof v === 'string' ? readableValue(v) : typeof v === 'object' ? JSON.stringify(v) : String(v);
   const short = text.length > MAX_CELL ? `${text.slice(0, MAX_CELL)}… (full text in the JSON file)` : text;
   return escapeHtml(short);
 }
@@ -102,7 +125,7 @@ table{border-collapse:collapse;font-size:12px;min-width:100%}th,td{border:1px so
 th{background:#f6f6f6}table.kv th{width:30%}
 </style></head><body>
 <h1>Your Womanie data</h1>
-<p class="meta">Exported ${escapeHtml(exportedAt)}. This page is a readable copy of the JSON file from Me &rarr; Privacy &amp; your data &rarr; Download my data. The JSON file is the complete copy; very long texts are shortened here.</p>
+<p class="meta">Exported ${escapeHtml(readableValue(exportedAt))}. Dates and times are shown in this device's time zone, 24-hour clock. This page is a readable copy of the JSON file from Me &rarr; Privacy &amp; your data &rarr; Download my data. The JSON file is the complete copy; very long texts are shortened here.</p>
 ${notes.map(n => `<p class="meta">${escapeHtml(n)}</p>`).join('\n')}
 ${keys.map(k => section(k, data[k])).join('\n')}
 </body></html>
@@ -119,4 +142,20 @@ export function saveFile(name: string, content: Blob): void {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+/** File-name day: her own calendar day (UTC said "yesterday" after midnight in Zürich). */
+export function exportFileDay(now: Date = new Date()): string {
+  return format(now, 'yyyy-MM-dd');
+}
+
+/**
+ * What the "Export failed" toast says. It used to show the raw "HTTP 500"
+ * or "Failed to fetch"; she gets the reason in words and what to do.
+ */
+export function exportFailedMessage(status: number | null): string {
+  if (status === null) return 'Womanie could not be reached. Check your connection and try again.';
+  if (status === 401) return 'You were signed out. Sign in again, then download your data.';
+  if (status === 429) return 'Too many downloads in a short time. Please wait a few minutes and try again.';
+  return 'Womanie could not prepare your data just now. Nothing was lost; please try again in a few minutes.';
 }

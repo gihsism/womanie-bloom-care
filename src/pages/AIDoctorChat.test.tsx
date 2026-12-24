@@ -107,6 +107,26 @@ describe('Ask AI', () => {
     expect(screen.queryByText('Your TSH of 2.1 is in range.')).toBeNull();
   });
 
+  it('Past chats says the chats could not be loaded (server error), never "No past chats yet"; Try again loads them (QA 2026-12-24)', async () => {
+    let down = true;
+    fetchSpy.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/chat/messages') && (!init?.method || init.method === 'GET')) {
+        return down ? new Response('{"error":"Internal error"}', { status: 500 }) : json({ messages: stored, hasMore: false, earliestCursor: stored[0].created_at });
+      }
+      return json({});
+    });
+    renderChat();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/chat/messages', expect.anything()));
+    fireEvent.click(screen.getByRole('button', { name: /past chats/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load your past chats just now");
+    expect(screen.queryByText('No past chats yet.')).toBeNull();
+    down = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('What about iron?')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('never deletes stored chats on open, new chat or browsing history', async () => {
     renderChat();
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());

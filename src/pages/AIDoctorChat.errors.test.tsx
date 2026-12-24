@@ -76,6 +76,11 @@ describe('streamChat: failures end in exactly one onError with its kind', () => 
     expect(calls[0]).toMatch(/^error:timeout:/);
   });
 
+  it('401 (session ended): says she was signed out, never the bare "Unauthorized"', async () => {
+    const calls = await run(async () => json({ error: 'Unauthorized' }, 401));
+    expect(calls).toEqual(['error:server:You were signed out. Sign in again, then ask your question once more.']);
+  });
+
   it('503 / 500: server', async () => {
     expect((await run(async () => json({ error: 'Ask AI is busy or unavailable right now.' }, 503)))[0]).toBe('error:server:Ask AI is busy or unavailable right now.');
     expect((await run(async () => new Response('oops', { status: 500 })))[0]).toBe('error:server:Ask AI could not answer just now (error 500).');

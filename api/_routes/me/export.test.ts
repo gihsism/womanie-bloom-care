@@ -117,6 +117,8 @@ describe('me/export security invariants', () => {
     expect(Array.isArray(body.appointments)).toBe(true);
     // doctor sections present even for a patient (empty arrays)
     expect(Array.isArray(body.doctor_authored_notes)).toBe(true);
+    // Points to the button by the name the app shows (it said "Delete account action in Settings").
+    expect((body.notes as Record<string, string>).retention_note).toContain('Me → Privacy & your data → "Delete my account"');
   });
 
   it('exports chat conversation_id, visit_questions, user_roles and the newsletter row', async () => {

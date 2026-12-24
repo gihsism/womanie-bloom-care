@@ -38,3 +38,15 @@ describe('CycleCalendar when her periods cannot be loaded', () => {
     expect(screen.queryByText(/couldn't load your periods/)).toBeNull();
   });
 });
+
+describe('CycleCalendar while loading', () => {
+  it('reserves the screen in the cycle stages, so the cards below do not jump (layout shift, QA 2026-12-24)', () => {
+    h.offline = false;
+    const { unmount } = render(<MemoryRouter><CycleCalendar selectedMode="menstrual-cycle" /></MemoryRouter>);
+    expect(screen.getByTestId('cycle-calendar-loading').className).toMatch(/min-h-\[calc\(100svh-6rem\)\]/);
+    unmount();
+    // Pregnancy shows a short calendar: no reserved screen there.
+    render(<MemoryRouter><CycleCalendar selectedMode="pregnancy" pregnancyDueDate={new Date(2027, 4, 1)} /></MemoryRouter>);
+    expect(screen.getByTestId('cycle-calendar-loading').className).not.toMatch(/min-h-/);
+  });
+});

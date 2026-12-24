@@ -1,3 +1,4 @@
+import { LoadFailed } from '@/components/LoadFailed';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Activity, ChevronRight, Loader2 } from 'lucide-react';
@@ -116,6 +117,9 @@ export default function HealthOverview() {
   const [labs, setLabs] = useState<LabRow[]>([]);
   const [periodStarts, setPeriodStarts] = useState<unknown[]>([]);
   const [loaded, setLoaded] = useState(false);
+  // A failed read is not "Nothing to chart yet" (QA 2026-12-24: with the
+  // server down the page said exactly that, as if she had no results).
+  const [failed, setFailed] = useState(false);
 
   const uid = user?.id;
   const keys = uid ? [`womanie_preg_weight_log_${uid}`, `womanie_maternal_weight_${uid}`, `womanie_bp_log_${uid}`] : [];
@@ -132,6 +136,7 @@ export default function HealthOverview() {
         .eq('user_id', uid)
         .order('period_start_date', { ascending: true }),
     ]);
+    setFailed(Boolean(labRes.error || periodRes.error));
     setLabs(((labRes.data ?? []) as LabRow[]));
     setPeriodStarts(((periodRes.data ?? []) as Array<{ period_start_date: unknown }>).map(r => r.period_start_date));
     setLoaded(true);
@@ -139,6 +144,11 @@ export default function HealthOverview() {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => onHealthDataChange(() => { void load(); }), [load]);
+  useEffect(() => {
+    const again = () => { void load(); };
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [load]);
 
   const metrics = useMemo(() => {
     if (!uid) return [];
@@ -175,6 +185,8 @@ export default function HealthOverview() {
           <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
         ) : !uid ? (
           <Card className="p-4 text-sm text-muted-foreground">Log in to see your health overview.</Card>
+        ) : failed && metrics.length === 0 ? (
+          <LoadFailed message="We couldn't load your results and periods just now. Check your connection and try again." onRetry={() => { void load(); }} />
         ) : metrics.length === 0 ? (
           <Card className="p-5 space-y-2" data-testid="overview-empty">
             <p className="text-sm font-semibold">Nothing to chart yet</p>
@@ -186,6 +198,9 @@ export default function HealthOverview() {
           </Card>
         ) : (
           <>
+            {failed && (
+              <LoadFailed className="p-4" message="Some of your numbers could not be loaded just now, so this list may be incomplete." onRetry={() => { void load(); }} />
+            )}
             <p className="text-xs text-muted-foreground leading-relaxed">
               Your key numbers over time, each with the last reading and the range it is judged against (the lab's own
               reference range for lab tests).{' '}

@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import { ChatSources } from '@/components/chat/ChatSources';
 import { PastChats } from '@/components/chat/PastChats';
+import { appointmentContextLine, doctorNoteContextLine, type ContextAppointment, type ContextDoctorNote } from '@/lib/chatContextLines';
 import { chatDeleteTarget, groupIntoChats, newConversationId, type PastChat, type StoredChatMessage } from '@/lib/chatSessions';
 import { pickSuggestions, type FlaggedLab } from '@/lib/chatSuggestions';
 import { pregnancyWeek } from '@/lib/doctorPatient';
@@ -193,7 +194,9 @@ export async function streamChat({
   if (!resp.ok) {
     const body = await resp.json().catch(() => ({} as { error?: string }));
     const msg = typeof body?.error === 'string' && body.error ? body.error : '';
-    if (resp.status === 429) onError(msg || 'Ask AI is busy right now. Please wait a minute.', 'rate-limit');
+    // 401 carries the bare "Unauthorized": her session ended (QA 2026-12-24).
+    if (resp.status === 401) onError('You were signed out. Sign in again, then ask your question once more.', 'server');
+    else if (resp.status === 429) onError(msg || 'Ask AI is busy right now. Please wait a minute.', 'rate-limit');
     else if (resp.status === 504) onError(msg || 'Ask AI took too long to answer.', 'timeout');
     else onError(msg || `Ask AI could not answer just now (error ${resp.status}).`, 'server');
     return;
@@ -304,6 +307,9 @@ export default function AIDoctorChat() {
   // keeps separate chats apart. New chat = new id; reopening keeps its id.
   const [conversationId, setConversationId] = useState(() => newConversationId());
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  // Her saved chats could not be read (server error, offline): Past chats
+  // says so instead of "No past chats yet" (QA 2026-12-24).
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [hasMoreHistory, setHasMoreHistory] = useState(false);
   const [earliestCursor, setEarliestCursor] = useState<string | null>(null);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
@@ -452,17 +458,7 @@ export default function AIDoctorChat() {
         // should I prepare for Tuesday's visit?" can be grounded.
         const apts = Array.isArray(appointmentsResp?.appointments) ? appointmentsResp.appointments : [];
         if (apts.length > 0) {
-          const lines = apts.slice(0, 3).map((a: {
-            scheduled_at: string;
-            doctor_title: string | null;
-            doctor_name: string | null;
-            doctor_specialties: string[] | null;
-            consultation_type: string | null;
-          }) => {
-            const doc = [a.doctor_title, a.doctor_name].filter(Boolean).join(' ') || 'a doctor';
-            const spec = Array.isArray(a.doctor_specialties) && a.doctor_specialties.length > 0 ? `, ${a.doctor_specialties[0]}` : '';
-            return `${new Date(a.scheduled_at).toLocaleString()} with ${doc}${spec} (${a.consultation_type || 'consultation'})`;
-          }).join('; ');
+          const lines = apts.slice(0, 3).map((a: ContextAppointment) => appointmentContextLine(a)).join('; ');
           parts.push(`Upcoming appointments: ${lines}`);
         }
 
@@ -471,17 +467,7 @@ export default function AIDoctorChat() {
         // of re-deriving advice from labs alone.
         const notes = Array.isArray(notesResp?.notes) ? notesResp.notes : [];
         if (notes.length > 0) {
-          const noteLines = notes.slice(0, 3).map((n: {
-            created_at: string;
-            doctor_title: string | null;
-            doctor_name: string | null;
-            title: string;
-            content: string;
-            note_type: string | null;
-          }) => {
-            const doc = [n.doctor_title, n.doctor_name].filter(Boolean).join(' ') || 'doctor';
-            return `${new Date(n.created_at).toLocaleDateString()} — ${doc} (${n.note_type || 'note'}): ${n.title} — ${n.content.slice(0, 200)}`;
-          }).join('\n');
+          const noteLines = notes.slice(0, 3).map((n: ContextDoctorNote) => doctorNoteContextLine(n)).join('\n');
           parts.push(`Recent doctor notes:\n${noteLines}`);
         }
 
@@ -510,8 +496,9 @@ export default function AIDoctorChat() {
     (async () => {
       try {
         const resp = await fetch('/api/chat/messages', { credentials: 'include' });
-        if (!resp.ok) return;
+        if (!resp.ok) { setHistoryFailed(true); return; }
         const data = await resp.json();
+        setHistoryFailed(false);
         const serverMessages: StoredChatMessage[] = (data.messages || []).map((m: { id?: string | null; role: string; content: string; created_at?: string | null; conversation_id?: string | null }) => ({
           id: m.id ?? null,
           role: m.role as 'user' | 'assistant',
@@ -548,6 +535,7 @@ export default function AIDoctorChat() {
         }
       } catch (error) {
         console.error('Chat history load failed:', error);
+        setHistoryFailed(true);
       } finally {
         setHistoryLoaded(true);
       }
@@ -1060,6 +1048,8 @@ export default function AIDoctorChat() {
         <PastChats
           chats={pastChats}
           loading={!historyLoaded}
+          failed={historyFailed}
+          onRetry={() => { setHistoryFailed(false); setHistoryLoaded(false); }}
           hasMore={hasMoreHistory && Boolean(earliestCursor)}
           loadingEarlier={loadingEarlier}
           onOpen={openPastChat}
