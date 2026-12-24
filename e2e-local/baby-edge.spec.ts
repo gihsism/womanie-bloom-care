@@ -86,8 +86,11 @@ test.describe('Baby tracker edge cases', () => {
 
   test('"Last feed … ago" moves on while the Feed tab stays open', async ({ page, consoleErrors }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone-390', 'once');
-    await page.clock.install();
-    await mockAccount(page, 'postpartum', { tables: tables([ev('f-1', 'feed', new Date(Date.now() - 5 * 60000).toISOString(), { method: 'bottle', ml: 90 })]) });
+    // The page's clock starts at the runner's now (as without a time, and
+    // also under E2E_NOW, fake-now.mjs), the feed 5 minutes before it.
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await mockAccount(page, 'postpartum', { tables: tables([ev('f-1', 'feed', new Date(now - 5 * 60000).toISOString(), { method: 'bottle', ml: 90 })]) });
     await page.goto('/dashboard/baby?tab=feed');
     await expect(page.getByRole('tabpanel')).toContainText('Last feed5m ago');
     await page.clock.runFor(10 * 60000);

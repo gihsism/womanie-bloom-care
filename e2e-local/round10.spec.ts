@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, mockAccount, accountFor, resolveTokens } from './fixtures';
+import { test, expect, mockAccount, accountFor, resolveTokens, todayAt } from './fixtures';
 
 // Round 10 (2026-11-28): polish. A result the lab marked critical is the
 // first Today row; the rest of a long list sits behind "N more"; Records
@@ -39,10 +39,14 @@ test('a critical result tops Today; Records lists the flagged results once, in p
 });
 
 test('a visit that started a few minutes ago is still "Your next visit" on Visits', async ({ page, consoleErrors }) => {
+  // At noon: from the wall clock, a visit 5 minutes before 00:02 was
+  // yesterday's, not "Visit today" (CI, 25 Dec 00:01).
+  const noon = todayAt(12);
+  await page.clock.install({ time: noon });
   const { appointments } = accountFor('menstrual-cycle');
   const api = await mockAccount(page, 'menstrual-cycle', {
     appointments: [
-      { ...appointments[0], id: 'apt-now', scheduled_at: new Date(Date.now() - 5 * 60_000).toISOString(), duration: 30 },
+      { ...appointments[0], id: 'apt-now', scheduled_at: new Date(noon - 5 * 60_000).toISOString(), duration: 30 },
     ],
   });
   await page.goto('/dashboard');

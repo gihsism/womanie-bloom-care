@@ -18,6 +18,19 @@ function localDay(offset: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/**
+ * Today at h:mm on the suite's clock (Node and the page share the zone,
+ * playwright.config.ts). For specs whose fixtures say "2 h ago" or
+ * "today": pin the page there with page.clock.install({ time }) and build
+ * the rows from the same instant, so the suite reads the same at 00:10 as
+ * at noon.
+ */
+export function todayAt(h: number, m = 0): number {
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  return d.getTime();
+}
+
 export function resolveTokens<T>(value: T): T {
   const text = JSON.stringify(value)
     .replace(/\{\{day:(-?\d+)\}\}/g, (_, n) => localDay(Number(n)))
@@ -79,6 +92,13 @@ const IGNORED_CONSOLE = [/Download the React DevTools/i, /favicon/i];
 
 /** `consoleErrors`: console.error / uncaught page errors seen during the test. */
 export const test = base.extend<{ consoleErrors: string[] }>({
+  // E2E_NOW (see fake-now.mjs): the page's clock starts at the shifted
+  // Node time, so fixture "today" and the page's today agree. A spec that
+  // pins its own clock installs it again over this one.
+  page: async ({ page }, provide) => {
+    if (process.env.E2E_NOW) await page.clock.install({ time: Date.now() });
+    await provide(page);
+  },
   consoleErrors: async ({ page }, provide) => {
     const errors: string[] = [];
     page.on('console', (m) => {
