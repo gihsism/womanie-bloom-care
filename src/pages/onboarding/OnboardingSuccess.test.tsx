@@ -14,7 +14,6 @@ const h = vi.hoisted(() => ({
 vi.mock('@/lib/onboarding-commit', () => ({ commitOnboarding: vi.fn(async () => h.results.shift() ?? true) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => h.auth }));
 vi.mock('@/contexts/OnboardingContext', () => ({ useOnboarding: () => ({ data: { lifeStage: { stage: 'regular-cycle' } }, resetOnboarding: h.reset }) }));
-vi.mock('@/hooks/usePageTitle', () => ({ usePageTitle: () => {} }));
 
 import OnboardingSuccess from './OnboardingSuccess';
 
@@ -27,8 +26,11 @@ describe('Onboarding: last step', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't save your answers just now");
     expect(screen.getByRole('heading')).toHaveTextContent("Your answers aren't saved yet");
     expect(screen.queryByRole('button', { name: /Go to Home/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show me around first' }));
-    expect(h.reset).not.toHaveBeenCalled(); // her answers stay for another try
+    // No way off this page while unsaved: Try again stays reachable, her answers stay.
+    expect(screen.queryByRole('button', { name: 'Show me around first' })).toBeNull();
+    expect(h.reset).not.toHaveBeenCalled();
+    expect(document.title).toMatch(/^Answers not saved yet/);
+    expect(document.title).not.toMatch(/set up/);
   });
 
   it('Try again saves again', async () => {
@@ -38,6 +40,8 @@ describe('Onboarding: last step', () => {
     expect(await screen.findByRole('button', { name: /Go to Home/ })).toBeInTheDocument();
     expect(screen.getByRole('heading')).toHaveTextContent("You're set up");
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.title).toMatch(/^You're set up/);
+    expect(screen.getByRole('button', { name: 'Show me around first' })).toBeInTheDocument();
   });
 
   it('signed out: nothing can be saved, so it asks her to sign in instead of "You\'re set up"', () => {
@@ -45,5 +49,7 @@ describe('Onboarding: last step', () => {
     render(<MemoryRouter><OnboardingSuccess /></MemoryRouter>);
     expect(screen.getByRole('alert')).toHaveTextContent('You are signed out');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show me around first' })).toBeNull();
+    expect(document.title).toMatch(/^Answers not saved yet/);
   });
 });

@@ -8,7 +8,6 @@ import { commitOnboarding } from '@/lib/onboarding-commit';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const OnboardingSuccess = () => {
-  usePageTitle("You're set up");
   const navigate = useNavigate();
   const { data, resetOnboarding } = useOnboarding();
   const { user, loading } = useAuth();
@@ -38,6 +37,8 @@ const OnboardingSuccess = () => {
   // answers stay on this device until she signs in again.
   const signedOut = !loading && !user;
   const failed = saved === false || signedOut;
+  // The tab title follows the page: never "You're set up" while unsaved.
+  usePageTitle(failed ? 'Answers not saved yet' : committing || saved === null ? 'Saving your answers' : "You're set up");
 
   const handleStartExploring = () => {
     resetOnboarding();
@@ -108,13 +109,16 @@ const OnboardingSuccess = () => {
             )}
           </Button>
           )}
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={() => { if (!failed) resetOnboarding(); navigate('/welcome', { replace: true }); }}
-          >
-            Show me around first
-          </Button>
+          {/* Hidden while unsaved: leaving here would lose Try again. */}
+          {!failed && (
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => { resetOnboarding(); navigate('/welcome', { replace: true }); }}
+            >
+              Show me around first
+            </Button>
+          )}
         </div>
       </div>
       </div>

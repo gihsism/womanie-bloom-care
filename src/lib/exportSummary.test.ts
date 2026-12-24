@@ -72,8 +72,18 @@ describe('readable summary of the data export', () => {
 
 describe('export download: file name and failure message (QA 2026-12-24)', () => {
   it('names the file by her own calendar day, not the UTC one', () => {
-    // 00:30 local on 25 Dec: UTC may still be 24 Dec east of Greenwich.
-    expect(exportFileDay(new Date(2026, 11, 25, 0, 30))).toBe('2026-12-25');
+    // Pinned to Zürich, so a UTC-based name (the old toISOString code) fails
+    // here whatever zone the test machine or CI runs in.
+    const tz = process.env.TZ;
+    process.env.TZ = 'Europe/Zurich';
+    try {
+      // 23:30 UTC on 24 Dec = 00:30 on 25 Dec in Zürich.
+      const justAfterMidnight = new Date('2026-12-24T23:30:00.000Z');
+      expect(justAfterMidnight.toISOString().slice(0, 10)).toBe('2026-12-24'); // what the old code named it
+      expect(exportFileDay(justAfterMidnight)).toBe('2026-12-25');
+    } finally {
+      if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+    }
   });
   it('says what went wrong in words, never "HTTP 500" or "Failed to fetch"', () => {
     for (const s of [null, 401, 429, 500, 504, 0]) {
