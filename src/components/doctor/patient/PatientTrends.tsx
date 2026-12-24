@@ -45,9 +45,11 @@ interface PatientTrendsProps {
   patientId: string;
   cached: TrendsPayload | null;
   onLoaded: (data: TrendsPayload) => void;
+  /** The server answered 403: the patient no longer shares her chart. */
+  onAccessDenied?: () => void;
 }
 
-export default function PatientTrends({ patientId, cached, onLoaded }: PatientTrendsProps) {
+export default function PatientTrends({ patientId, cached, onLoaded, onAccessDenied }: PatientTrendsProps) {
   const [state, setState] = useState<LoadState>(cached ? { kind: 'ready', data: cached } : { kind: 'loading' });
 
   useEffect(() => {
@@ -56,6 +58,10 @@ export default function PatientTrends({ patientId, cached, onLoaded }: PatientTr
     (async () => {
       try {
         const resp = await fetch(`/api/doctors/patient-trends?id=${encodeURIComponent(patientId)}`);
+        if (resp.status === 403) {
+          if (alive) onAccessDenied?.();
+          return;
+        }
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = (await resp.json()) as TrendsPayload;
         if (!alive) return;
