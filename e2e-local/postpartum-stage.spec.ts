@@ -80,8 +80,10 @@ test.describe('After birth: the mother\'s page', () => {
     });
     await page.goto('/dashboard/stage');
     await expect(page.getByRole('heading', { name: 'Lochia progression' })).toBeVisible();
-    await expect(page.getByRole('img', { name: /^Day 2 \(.+\): Light red$/ })).toBeVisible();
-    await expect(page.getByRole('img', { name: /^Day 1 \(.+\): no log$/ })).toBeVisible();
+    // Born 10 days ago, logged 9 days ago: the birth day is day 0 since
+    // d2af87dd (lib/lochiaPattern.ts), so the log is day 1.
+    await expect(page.getByRole('img', { name: /^Day 1 \(.+\): Light red$/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /^Day 0 \(.+\): no log$/ })).toBeVisible();
     expect(api.unhandled).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
