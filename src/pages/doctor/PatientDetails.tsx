@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState, useCallback } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { Button } from '@/components/ui/button';
+import { LoadFailed } from '@/components/LoadFailed';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -78,6 +79,11 @@ const PatientDetails = () => {
   // keeps the page in place.
   const [hasLoaded, setHasLoaded] = useState(false);
   const [hasAccess, setHasAccess] = useState(false);
+  // The chart could not be loaded (server error, no connection). Distinct
+  // from "no access" (403): a doctor with an approved patient must not be
+  // told the patient has yet to approve her (QA 2026-12-24).
+  const [loadFailed, setLoadFailed] = useState(false);
+  const chartShownRef = useRef(false);
   const [activeTab, setActiveTab] = useState<PatientTab>('summary');
   // A row on the Summary tab ("3 results out of range", "New since...") switches
   // tabs. The row that had focus disappears with its tab, so focus goes to the
@@ -131,11 +137,14 @@ const PatientDetails = () => {
       const resp = await fetch(`/api/doctors/patient?id=${encodeURIComponent(patientId)}`);
       if (resp.status === 403) {
         setHasAccess(false);
+        setLoadFailed(false);
         return;
       }
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const payload = await resp.json();
       setHasAccess(true);
+      setLoadFailed(false);
+      chartShownRef.current = true;
       setPatient(payload.profile);
       setHealthSignals(payload.healthSignals || []);
       setDocuments(payload.documents || []);
@@ -148,7 +157,12 @@ const PatientDetails = () => {
       setBirthPlan(payload.birthPlan && typeof payload.birthPlan === 'object' ? payload.birthPlan : null);
     } catch (error) {
       console.error('Error loading patient data:', error);
-      toast({ variant: 'destructive', title: 'Could not load this chart', description: 'Please try again.' });
+      setLoadFailed(true);
+      // A refresh that fails over a chart already on screen keeps the chart
+      // and says so; a first load shows the "couldn't load" card below.
+      if (chartShownRef.current) {
+        toast({ variant: 'destructive', title: 'Could not load this chart', description: 'Please try again.' });
+      }
     } finally {
       setHasLoaded(true);
     }
@@ -169,6 +183,24 @@ const PatientDetails = () => {
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-56 rounded-xl" />
         </div>
+      </div>
+    );
+  }
+
+  if (loadFailed && !hasAccess) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4">
+        <LoadFailed
+          className="max-w-md w-full"
+          message="We couldn't load this chart. Check your connection and try again."
+          onRetry={() => { setHasLoaded(false); void loadChart(); }}
+        />
+        <Button asChild variant="ghost">
+          <Link to="/doctor/dashboard">
+            <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
+            Back to patients
+          </Link>
+        </Button>
       </div>
     );
   }

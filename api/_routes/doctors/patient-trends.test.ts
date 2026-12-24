@@ -174,3 +174,26 @@ describe('patient-trends parsers', () => {
     expect(bp.map(b => b.date)).toEqual(['2026-06-01', '2026-06-02']);
   });
 });
+
+// period_start_date and signal_date are TEXT columns in the live database:
+// a NOW() comparison failed every call with 42883 and the Trends tab showed
+// nothing (QA 2026-12-24). The cut-off must be a 'YYYY-MM-DD' parameter.
+describe('doctors/patient-trends text date cut-offs', () => {
+  beforeEach(() => {
+    vi.mocked(getAuthUser).mockResolvedValue(DOCTOR);
+    query.mockReset();
+    routeQueries({ approved: true });
+  });
+
+  it('passes YYYY-MM-DD cut-offs for periods and day logs, never NOW()', async () => {
+    const res = mockRes();
+    await handler(mockReq(PATIENT_ID), res);
+    expect(res._status).toBe(200);
+    for (const table of ['period_tracking', 'daily_health_signals']) {
+      const call = query.mock.calls.find(([sql]) => new RegExp(table).test(sql as string));
+      expect(call, table).toBeTruthy();
+      expect(call![0]).not.toMatch(/NOW\(\)/i);
+      expect(call![1]).toEqual([PATIENT_ID, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)]);
+    }
+  });
+});

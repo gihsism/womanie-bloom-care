@@ -78,24 +78,21 @@ function createQueryBuilder(table: string): QueryBuilder {
 
   async function execute(): Promise<DbResult> {
     try {
-      const resp = await fetch(`${API_BASE}/db`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...CLIENT_HEADERS },
-        body: JSON.stringify({
-          table, operation, selectColumns,
-          insertData, updateData, upsertData, upsertOptions,
-          filters, orderBy, limitCount,
-          isSingle, isMaybeSingle,
-        }),
+      const body = JSON.stringify({
+        table, operation, selectColumns,
+        insertData, updateData, upsertData, upsertOptions,
+        filters, orderBy, limitCount,
+        isSingle, isMaybeSingle,
       });
+      const reply = await send(operation, body);
 
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({ error: 'Request failed' }));
-        if (resp.status === 426) onClientOutdated();
+      if (!reply.ok) {
+        const err = reply.json ?? { error: 'Request failed' };
+        if (reply.status === 426) onClientOutdated();
         return { data: null, error: err };
       }
 
-      const result = await resp.json();
+      const result = reply.json as { rows?: unknown[] };
 
       if (isSingle || isMaybeSingle) {
         return { data: result.rows?.[0] || null, error: null };
@@ -107,6 +104,47 @@ function createQueryBuilder(table: string): QueryBuilder {
   }
 
   return builder;
+}
+
+// Identical reads in flight at the same moment share one request. The Stage
+// tab mounts many cards at once and several ask for exactly the same rows
+// (QA 2026-12-24: the same lab-results read 4 times, the period list and
+// day logs twice each, in the same millisecond). Each caller still gets its
+// own copy of the rows, so one card sorting or changing its array cannot
+// touch another's. Only reads are shared, only while in flight (nothing is
+// cached), and any write starts a fresh round, so a read issued after a
+// save never gets an answer from before it.
+type Reply = { ok: boolean; status: number; json: unknown };
+const inflightReads = new Map<string, Promise<Reply>>();
+
+function post(body: string): Promise<Reply> {
+  return fetch(`${API_BASE}/db`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...CLIENT_HEADERS },
+    body,
+  }).then(async resp => ({
+    ok: resp.ok,
+    status: resp.status,
+    json: await resp.json().catch(() => (resp.ok ? Promise.reject(new Error('Invalid JSON')) : null)),
+  }));
+}
+
+const copy = <T,>(v: T): T => (v === null || typeof v !== 'object' ? v : structuredClone(v));
+
+async function send(operation: string, body: string): Promise<Reply> {
+  if (operation !== 'select') {
+    inflightReads.clear();
+    return post(body);
+  }
+  let shared = inflightReads.get(body);
+  if (!shared) {
+    shared = post(body);
+    inflightReads.set(body, shared);
+    const done = () => { if (inflightReads.get(body) === shared) inflightReads.delete(body); };
+    shared.then(done, done);
+  }
+  const reply = await shared;
+  return { ...reply, json: copy(reply.json) };
 }
 
 // DB client facade that routes queries to our /api/db endpoint (Neon)
