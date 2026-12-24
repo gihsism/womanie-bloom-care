@@ -307,7 +307,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         documents_note:
           'The file_url field on each document downloads the original upload from Womanie while you are signed in (open https://womanie.info followed by that path).',
         retention_note:
-          'To delete your account and erase this data from Womanie, use the Delete account action in Settings.',
+          'To delete your account and erase this data from Womanie, go to Me → Privacy & your data → "Delete my account".',
       },
     };
 
