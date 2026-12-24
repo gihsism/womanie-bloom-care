@@ -8,13 +8,14 @@ import { DOCTOR_ONLY_WRITE_TABLES, hasDoctorRole } from '../_lib/doctor-account.
 import { notifyDoctorOfBooking } from '../_lib/doctor-notify.js';
 import { checkAccessCodeInsert } from '../_lib/access-code.js';
 import { checkWholeRowWrite, OUTDATED_BODY } from '../_lib/whole-row-retire.js';
+import { isReadableColumn, shapeRows } from '../_lib/db-columns.js';
 
 // Which column identifies "mine" for each table accessible via /api/db.
 // - string: single owner column; its value must equal the session user id.
 // - string[]: relational table where the session user may appear as any of
 //   the listed columns (OR'd together in the filter).
 // Any table not listed here is rejected.
-const OWNER_COLUMN: Record<string, string | string[]> = {
+export const OWNER_COLUMN: Readonly<Record<string, string | string[]>> = {
   health_documents: 'user_id',
   medical_extracted_data: 'user_id',
   current_extracted_data: 'user_id',
@@ -112,28 +113,20 @@ const PROTECTED_COLUMNS: Record<string, string[]> = {
   // "From Dr X": set only by /api/docs/from-doctor after its consent check,
   // so a patient can't label her own upload as coming from a doctor.
   health_documents: ['uploaded_by_doctor_id'],
+  // Payment setup belongs to the server; the settings form never sends it.
+  consultation_settings: ['stripe_account_id'],
 };
 
-// Columns the client may set when CREATING a row but never read back or
-// change later. health_documents.file_path is the document's Blob URL: the
-// browser writes it once right after uploading, and from then on every read
-// goes through /api/docs/file by document id. Masking it here keeps the URL
-// off every /api/db response (select *, RETURNING *), and refusing updates
-// stops a row being re-pointed at someone else's file.
+// Columns the client may set when CREATING a row but never change later.
+// health_documents.file_path is the document's Blob URL: the browser writes
+// it once right after uploading, and from then on every read goes through
+// /api/docs/file by document id. Refusing updates stops a row being
+// re-pointed at someone else's file. (It is also never READ back: it is not
+// in READABLE_COLUMNS, api/_lib/db-columns.ts, which shapes every row this
+// route returns.)
 const SERVER_ONLY_READ_COLUMNS: Record<string, string[]> = {
   health_documents: ['file_path'],
 };
-
-function maskRows(table: string, rows: unknown[]): unknown[] {
-  const hidden = SERVER_ONLY_READ_COLUMNS[table];
-  if (!hidden) return rows;
-  return rows.map(r => {
-    if (!r || typeof r !== 'object') return r;
-    const copy = { ...(r as Record<string, unknown>) };
-    for (const c of hidden) delete copy[c];
-    return copy;
-  });
-}
 
 function ownerCols(table: string): string[] | null {
   // Own keys only: 'constructor', '__proto__' etc. must not resolve
@@ -189,6 +182,17 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     const cols = ownerCols(table);
     if (!cols) return res.status(403).json({ error: `Table not accessible: ${table}` });
+
+    // A read may filter and sort only on columns it could also read back.
+    // Otherwise a hidden column (a Blob URL, a payment id) could be guessed
+    // character by character from which rows match.
+    if (operation === 'select') {
+      const hidden = filters.find(f => !isReadableColumn(table, f[0]));
+      if (hidden) return res.status(400).json({ error: 'Invalid filter column' });
+      if (orderBy && typeof orderBy === 'object' && !isReadableColumn(table, (orderBy as { column?: unknown }).column as string)) {
+        return res.status(400).json({ error: 'Invalid orderBy column' });
+      }
+    }
 
     if (
       WRITE_BLOCKED.has(table) &&
@@ -507,7 +511,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       query += ` LIMIT ${selectLimit(limitCount)}`;
     }
 
-    const rows = maskRows(table, await sql.query(query, params));
+    // Server logic below sees the whole row; the client gets only the
+    // readable columns (api/_lib/db-columns.ts).
+    const rows = await sql.query(query, params) as unknown[];
 
     // A patient cancelled her visit (or undid her cancellation): tell the
     // doctor on her phone if she switched Booking alerts on. Only when the
@@ -527,7 +533,8 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    return res.status(200).json({ rows, rowCount: rows.length });
+    const shaped = shapeRows(table, rows);
+    return res.status(200).json({ rows: shaped, rowCount: shaped.length });
   } catch (error) {
     // Postgres error text echoes the offending values ("Key (email)=(...)",
     // 'invalid input syntax for type uuid: "..."') and leaks schema detail,
