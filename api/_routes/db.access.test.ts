@@ -201,6 +201,13 @@ describe('patient: only her own rows', () => {
     expect(db.current_extracted_data.some(r => r.id === 'lab-carol')).toBe(true);
   });
 
+  it('refuses update and delete filtered on a column it cannot read back', async () => {
+    const upd = await call(ALICE, { table: 'appointments', operation: 'update', updateData: { notes: 'x' }, filters: [['meeting_url', 'gte', 'a']] });
+    expect(upd.status).toBe(400);
+    const del = await call(ALICE, { table: 'appointments', operation: 'delete', filters: [['meeting_url', 'gte', 'a']] });
+    expect(del.status).toBe(400);
+  });
+
   it('sees only her own appointments and connections, without payment fields', async () => {
     const apts = await call(ALICE, { table: 'appointments', operation: 'select' });
     expect(ids(apts.rows)).toEqual(['apt-alice-dr1']);

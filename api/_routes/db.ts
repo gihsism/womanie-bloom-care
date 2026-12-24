@@ -186,9 +186,12 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     // A read may filter and sort only on columns it could also read back.
     // Otherwise a hidden column (a Blob URL, a payment id) could be guessed
     // character by character from which rows match.
+    // Updates and deletes too: a row count would otherwise answer the same guess.
+    const hiddenFilter = filters.find(f => !isReadableColumn(table, f[0]));
+    if (hiddenFilter && (operation === 'select' || operation === 'update' || operation === 'delete')) {
+      return res.status(400).json({ error: 'Invalid filter column' });
+    }
     if (operation === 'select') {
-      const hidden = filters.find(f => !isReadableColumn(table, f[0]));
-      if (hidden) return res.status(400).json({ error: 'Invalid filter column' });
       if (orderBy && typeof orderBy === 'object' && !isReadableColumn(table, (orderBy as { column?: unknown }).column as string)) {
         return res.status(400).json({ error: 'Invalid orderBy column' });
       }
