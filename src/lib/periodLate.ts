@@ -143,3 +143,23 @@ export const LATE_PERIOD_STAGES: readonly string[] = ['menstrual-cycle', 'concep
  * periods, and past that an old log says nothing about today.
  */
 export const NO_PERIOD_LINE_MAX_DAYS = 90;
+
+/**
+ * More than MAX_LATE_DAYS past the expected start: Home's hero says "No
+ * period logged for N days" and shows no predictions. The calendar, the
+ * "Next 3 cycles" forecast and the PMS card read the prediction, which has
+ * rolled on by whole cycles, so they still painted a fertile window and a
+ * "period in 0 days" next to it (QA 2026-12-24). They ask this instead.
+ * Same inputs as Home: newest logged start, its stored cycle length, and an
+ * ovulation found this cycle (which moves the expected start).
+ */
+export function predictionsPaused(
+  records: ReadonlyArray<{ period_start_date: string; cycle_length?: unknown }>,
+  ovulationBasedStart: Date | null = null,
+  now = new Date(),
+): boolean {
+  if (records.length === 0) return false;
+  const newest = records.reduce((a, b) => (String(b.period_start_date).slice(0, 10) > String(a.period_start_date).slice(0, 10) ? b : a));
+  const start = String(newest.period_start_date).slice(0, 10);
+  return periodTiming(start, storedCycleLength(newest.cycle_length), now, ovulationBasedStart)?.stale ?? false;
+}
