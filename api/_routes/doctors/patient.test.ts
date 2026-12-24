@@ -149,6 +149,17 @@ describe('doctors/patient security invariants', () => {
     expect(body).toHaveProperty('visitQuestions');
   });
 
+  // Data minimisation: the daily-log read names its columns. SELECT * also
+  // sent her intercourse log to the doctor's browser (QA 2026-12-24).
+  it('daily logs: only the columns the chart shows, never the intercourse log', async () => {
+    const res = mockRes();
+    await handler(mockReq(PATIENT_ID), res);
+    const call = query.mock.calls.find(([sql]) => /FROM daily_health_signals/i.test(sql)) as [string, unknown[]];
+    expect(call[0]).not.toMatch(/SELECT\s+\*/i);
+    expect(call[0]).not.toMatch(/intercourse/i);
+    expect(call[0]).toMatch(/SELECT id, signal_date, symptoms, mood, discharge, notes FROM daily_health_signals/);
+  });
+
   // Questions to bring: only after the consent gate, only for this doctor's
   // own visits with this patient, read-only.
   it('visit questions are read after the consent gate, scoped to this doctor and patient', async () => {
