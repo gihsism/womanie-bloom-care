@@ -39,7 +39,7 @@ function mockReq(b: unknown): VercelRequest {
   } as unknown as VercelRequest;
 }
 
-const SCHEDULED_APT = [{ id: 'apt_1', doctor_id: 'doc_1', duration: 30, status: 'scheduled', schedule: SCHEDULE }];
+const SCHEDULED_APT = [{ id: 'apt_1', doctor_id: 'doc_1', duration: 30, status: 'scheduled', doctor_verified: true, doctor_verification_status: 'approved', schedule: SCHEDULE }];
 const UPDATED_APT = [{ id: 'apt_1', scheduled_at: FUTURE, duration: 30, consultation_type: 'in_person', status: 'scheduled' }];
 
 describe('appointments/reschedule security invariants', () => {
@@ -170,5 +170,57 @@ describe('appointments/reschedule security invariants', () => {
     const res = mockRes();
     await handler(mockReq({ appointment_id: 'apt_1', scheduled_at: FUTURE }), res);
     expect(res._status).toBe(409);
+  });
+
+  // QA 6b: moving a visit re-checks the doctor the way booking does.
+  for (const [label, patch] of [
+    ['revoked', { doctor_verified: true, doctor_verification_status: 'revoked' }],
+    ['rejected', { doctor_verified: false, doctor_verification_status: 'rejected' }],
+    ['pending verification', { doctor_verified: false, doctor_verification_status: 'pending' }],
+    ['no longer has a profile', { doctor_verified: null, doctor_verification_status: null }],
+  ] as const) {
+    it(`refuses to move a visit when the doctor is ${label}, and changes nothing`, async () => {
+      query.mockReset();
+      query.mockResolvedValueOnce([{ ...SCHEDULED_APT[0], ...patch }]);
+      const res = mockRes();
+      await handler(mockReq({ appointment_id: 'apt_1', scheduled_at: FUTURE }), res);
+      expect(res._status).toBe(400);
+      expect((res._body as Record<string, string>).code).toBe('not_bookable');
+      expect(query).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('reads the doctor\'s verification in the same ownership query', async () => {
+    const res = mockRes();
+    await handler(mockReq({ appointment_id: 'apt_1', scheduled_at: FUTURE }), res);
+    const sel = query.mock.calls[0][0] as string;
+    expect(sel).toMatch(/LEFT JOIN doctor_profiles dp ON dp\.user_id = a\.doctor_id/);
+    expect(sel).toMatch(/dp\.is_verified/);
+    expect(sel).toMatch(/dp\.verification_status/);
+  });
+
+  it('a malformed visit id (Postgres 22P02) is a 404, not a 500', async () => {
+    query.mockReset();
+    query.mockRejectedValueOnce(Object.assign(new Error('invalid input syntax for type uuid'), { code: '22P02' }));
+    const res = mockRes();
+    await handler(mockReq({ appointment_id: 'not-a-uuid', scheduled_at: FUTURE }), res);
+    expect(res._status).toBe(404);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('an absurdly long visit id is a 404 without touching the database', async () => {
+    query.mockReset();
+    const res = mockRes();
+    await handler(mockReq({ appointment_id: 'x'.repeat(500), scheduled_at: FUTURE }), res);
+    expect(res._status).toBe(404);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('any other database error is still a 500', async () => {
+    query.mockReset();
+    query.mockRejectedValueOnce(Object.assign(new Error('boom'), { code: '57P01' }));
+    const res = mockRes();
+    await handler(mockReq({ appointment_id: 'apt_1', scheduled_at: FUTURE }), res);
+    expect(res._status).toBe(500);
   });
 });
