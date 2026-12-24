@@ -689,6 +689,12 @@ export default function MedicalHistory() {
       toast({ title: 'Document deleted' });
       await fetchData();
       emitHealthDataChange();
+      // The Delete button she pressed is gone with its card: keep keyboard
+      // and screen-reader focus on the list (or, if it was the last one,
+      // the Upload button) instead of dropping it to the top of the page.
+      requestAnimationFrame(() => {
+        (document.getElementById('my-documents-heading') ?? document.getElementById('records-upload'))?.focus();
+      });
     } catch (error) {
       console.error('Delete error:', error);
       toast({ variant: 'destructive', title: 'Error', description: 'Failed to delete document.' });
@@ -995,7 +1001,7 @@ export default function MedicalHistory() {
             ))}
           </div>
           {hasDocuments && (
-            <Button size="sm" className="gap-1.5 flex-shrink-0" onClick={() => setUploadOpen(true)}>
+            <Button id="records-upload" size="sm" className="gap-1.5 flex-shrink-0" onClick={() => setUploadOpen(true)}>
               <Upload aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Upload a document</span>
               <span className="sm:hidden">Upload</span>
@@ -1039,7 +1045,7 @@ export default function MedicalHistory() {
         {segment === 'documents' && hasDocuments && (
           <Card className="overflow-hidden">
             <div className="p-4 pb-3 flex items-center justify-between">
-              <h2 className="text-sm font-medium">My Documents ({documents.length})</h2>
+              <h2 id="my-documents-heading" tabIndex={-1} className="text-sm font-medium focus:outline-none">My Documents ({documents.length})</h2>
             </div>
             {/* Filter chips — quick scoping when the doc list grows
                 past a screenful. Counts show inline so the user

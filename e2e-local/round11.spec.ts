@@ -84,3 +84,28 @@ test('Help, Privacy, Connected devices, Compare and Find a doctor have one main 
   expect(api.unhandled).toEqual([]);
   expect(consoleErrors).toEqual([]);
 });
+
+test('Keyboard: after deleting a document, focus stays on the document list (was dropped to the page top)', async ({ page, consoleErrors }) => {
+  const [doc] = accountFor('menstrual-cycle').tables.health_documents;
+  const api = await mockAccount(page, 'menstrual-cycle', { tables: { health_documents: [
+    doc, { ...doc, id: 'doc-2', ai_suggested_name: 'QA test document', uploaded_at: doc.uploaded_at },
+  ] } });
+  await page.context().route((u) => u.pathname === '/api/docs/delete', async (route) => {
+    const { documentId } = route.request().postDataJSON() as { documentId: string };
+    api.tables.health_documents = api.tables.health_documents.filter((d) => d.id !== documentId);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+  });
+  await page.goto('/dashboard/medical-history');
+  await page.getByRole('tab', { name: 'Documents' }).click();
+  await page.getByRole('tabpanel', { name: 'Documents' }).getByRole('button', { name: 'QA test document' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const confirm = page.getByRole('alertdialog');
+  await confirm.getByRole('button', { name: 'Delete document' }).focus();
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'My Documents (1)' });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+  expect(api.unhandled).toEqual([]);
+  expect(consoleErrors).toEqual([]);
+});
