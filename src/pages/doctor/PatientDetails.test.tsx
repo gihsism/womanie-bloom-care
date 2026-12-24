@@ -46,13 +46,16 @@ describe('PatientDetails', () => {
   });
 
   it('a server error is not shown as "no access": the doctor gets a retry (QA 2026-12-24)', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce({ status: 500, ok: false, json: async () => ({ error: 'Failed to load patient data' }) })
-      .mockResolvedValue({ status: 200, ok: true, json: async () => chart });
+    let serverDown = true;
+    const fetchMock = vi.fn().mockImplementation(async (url: string) =>
+      serverDown && String(url).startsWith('/api/doctors/patient?')
+        ? { status: 500, ok: false, json: async () => ({ error: 'Failed to load patient data' }) }
+        : { status: 200, ok: true, json: async () => chart });
     global.fetch = fetchMock as unknown as typeof fetch;
     renderAt('/doctor/patient/p1');
     expect(await screen.findByText(/couldn't load this chart/i)).toBeTruthy();
     expect(screen.queryByText(/don't have access to this chart/i)).toBeNull();
+    serverDown = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Anna Muster')).toBeTruthy();
   });
