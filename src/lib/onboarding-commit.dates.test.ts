@@ -58,4 +58,15 @@ describe('onboarding saves the calendar day that was picked', () => {
     await commitOnboarding({ id: 'u3' }, { ...base, basicInfo: { dateOfBirth: future, height: 0, heightUnit: 'cm', weight: 0, weightUnit: 'kg', bloodType: '' } } as unknown as OnboardingData);
     expect(store.has('womanie_basic_info_u3')).toBe(false);
   });
+
+  it('height in ft/in and weight in lbs are saved as Me > Profile shows them: whole cm, kg to one decimal (QA 2026-12-24)', async () => {
+    store.clear();
+    // What BasicInformation hands over for 5 ft 5 in and 143 lbs.
+    const height = 5 * 30.48 + 5 * 2.54;
+    await commitOnboarding({ id: 'u4' }, { lifeStage: { stage: '' }, currentStep: 4, basicInfo: { dateOfBirth: undefined, height, heightUnit: 'ft', heightFeet: 5, heightInches: 5, weight: 143, weightUnit: 'lbs', bloodType: '' } } as unknown as OnboardingData);
+    const saved = JSON.parse(store.get('womanie_basic_info_u4')!);
+    expect(saved.heightCm).toBe(165);
+    expect(saved.weightKg).toBe(64.9);
+  });
 });
+

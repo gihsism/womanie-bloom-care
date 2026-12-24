@@ -28,6 +28,16 @@ export function localYmd(d: Date | string): string {
   return format(new Date(d), 'yyyy-MM-dd');
 }
 
+/**
+ * Weight in kg as Me > Profile shows it (one decimal). An answer in lbs was
+ * saved unrounded ("143 lbs" became 64.863656 kg in the Weight field) and a
+ * height in ft/in as e.g. 165.10000000000002 cm; height is kept in whole cm.
+ */
+export function kgFromAnswer(weight: number, unit: 'kg' | 'lbs'): number {
+  const kg = unit === 'lbs' ? weight * 0.453592 : weight;
+  return Math.round(kg * 10) / 10;
+}
+
 interface UserShape {
   id: string;
 }
@@ -194,8 +204,8 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
         `womanie_basic_info_${user.id}`,
         JSON.stringify({
           dateOfBirth: dobToSave,
-          heightCm: basic.height || null,
-          weightKg: basic.weightUnit === 'kg' ? basic.weight : basic.weight ? basic.weight * 0.453592 : null,
+          heightCm: basic.height ? Math.round(basic.height) : null,
+          weightKg: basic.weight ? kgFromAnswer(basic.weight, basic.weightUnit) : null,
           bloodType: basic.bloodType || null,
         })
       );
