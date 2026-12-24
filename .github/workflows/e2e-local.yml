@@ -1,0 +1,66 @@
+name: Local browser suite (e2e-local)
+# On every push to main and every pull request into main: type-check
+# (app, api, both Playwright suites), build, and run the local browser
+# suite (npm run e2e:local, docs/e2e.md "Local suite") against that build.
+# Every /api request is answered in the browser by e2e-local/mock-api.ts:
+# no network, no database, no test account, so this workflow uses NO
+# secrets. (The live smoke suite against womanie.info is nightly-e2e.yml.)
+# On failure the HTML report + traces are uploaded as an artifact.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  # A newer push to the same branch / PR replaces a run still going.
+  group: e2e-local-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  e2e-local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      # The fixtures' "today" and the page's today must be the same zone;
+      # the config gives the browser the runner's zone, pinned here.
+      TZ: Europe/Zurich
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright's Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Chromium's system libraries (browser came from the cache)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Type-check (app, api, e2e suites)
+        run: npm run typecheck
+      - name: Build and run the local browser suite
+        run: npm run e2e:local
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-local-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            e2e-local/.report/
+            e2e-local/.results/
+          retention-days: 14
+          if-no-files-found: ignore
