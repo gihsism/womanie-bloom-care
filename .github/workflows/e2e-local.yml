@@ -17,7 +17,7 @@ permissions:
 concurrency:
   # A newer push to the same branch / PR replaces a run still going.
   group: e2e-local-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   e2e-local:
     runs-on: ubuntu-24.04
@@ -29,6 +29,8 @@ jobs:
       TZ: Europe/Zurich
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
