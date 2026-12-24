@@ -64,8 +64,12 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const [profileRows, signalRows, docRows, extractedRows, noteRows, apptRows, periodRows] = await Promise.all([
       sql.query('SELECT id, full_name, life_stage, pregnancy_due_date, ivf_phase FROM profiles WHERE id = $1', [patientId]),
+      // Only the fields the chart shows (date, symptoms, mood, discharge,
+      // her note). Not SELECT *: that also sent her intercourse log
+      // (daily_health_signals.intercourse) to the doctor's browser, which
+      // no chart screen shows and the approve screen does not mention.
       sql.query(
-        `SELECT * FROM daily_health_signals
+        `SELECT id, signal_date, symptoms, mood, discharge, notes FROM daily_health_signals
            WHERE user_id = $1 AND signal_date >= $2
            ORDER BY signal_date DESC
            LIMIT 200`,

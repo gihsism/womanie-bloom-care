@@ -102,4 +102,85 @@ describe('PatientDetails', () => {
     const title = (await screen.findByLabelText('Title')) as HTMLInputElement;
     expect(title.value).toMatch(/^Visit on /);
   });
+
+  // Revoking takes effect on the server at once, but an open chart kept
+  // everything on screen until the doctor reloaded (QA 2026-12-24).
+  describe('access ends while the chart is open', () => {
+    const approved = (yes: boolean) => ({ connections: yes ? [{ patient_id: 'p1', status: 'approved' }] : [] });
+
+    it('coming back to the tab after she revoked clears the chart', async () => {
+      let shared = true;
+      global.fetch = vi.fn().mockImplementation(async (url: string) =>
+        String(url) === '/api/doctors/connections'
+          ? { status: 200, ok: true, json: async () => approved(shared) }
+          : shared ? { status: 200, ok: true, json: async () => chart } : { status: 403, ok: false, json: async () => ({}) }) as unknown as typeof fetch;
+      renderAt('/doctor/patient/p1');
+      expect(await screen.findByText('Anna Muster')).toBeTruthy();
+      shared = false;
+      fireEvent(window, new Event('focus'));
+      expect(await screen.findByText(/no longer shares her chart with you/i)).toBeTruthy();
+      expect(screen.queryByText('Anna Muster')).toBeNull();
+      expect(screen.queryByText(/TSH/)).toBeNull();
+      expect(screen.queryByRole('button', { name: /Write a note/ })).toBeNull();
+    });
+
+    it('a still-approved connection, a server error or no network keep the chart', async () => {
+      let mode: 'ok' | 'error' | 'offline' = 'ok';
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (String(url) !== '/api/doctors/connections') return { status: 200, ok: true, json: async () => chart };
+        if (mode === 'offline') throw new TypeError('Failed to fetch');
+        return mode === 'error'
+          ? { status: 500, ok: false, json: async () => ({}) }
+          : { status: 200, ok: true, json: async () => approved(true) };
+      }) as unknown as typeof fetch;
+      renderAt('/doctor/patient/p1');
+      expect(await screen.findByText('Anna Muster')).toBeTruthy();
+      for (const m of ['ok', 'error', 'offline'] as const) {
+        mode = m;
+        fireEvent(window, new Event('focus'));
+        await waitFor(() => expect((global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls
+          .filter(([u]) => u === '/api/doctors/connections').length).toBeGreaterThan(0));
+      }
+      await new Promise(r => setTimeout(r, 0));
+      expect(screen.getByText('Anna Muster')).toBeTruthy();
+      expect(screen.queryByText(/no longer shares/i)).toBeNull();
+    });
+
+    it('asks again every 30 seconds while the tab is open', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        let shared = true;
+        global.fetch = vi.fn().mockImplementation(async (url: string) =>
+          String(url) === '/api/doctors/connections'
+            ? { status: 200, ok: true, json: async () => approved(shared) }
+            : shared ? { status: 200, ok: true, json: async () => chart } : { status: 403, ok: false, json: async () => ({}) }) as unknown as typeof fetch;
+        renderAt('/doctor/patient/p1');
+        expect(await screen.findByText('Anna Muster')).toBeTruthy();
+        shared = false;
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(await screen.findByText(/no longer shares her chart with you/i)).toBeTruthy();
+        expect(screen.queryByText('Anna Muster')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a 403 on reload after she revoked says access ended, not "approve first"', async () => {
+      let shared = true;
+      global.fetch = vi.fn().mockImplementation(async (url: string) =>
+        String(url).startsWith('/api/doctors/patient?') && !shared
+          ? { status: 403, ok: false, json: async () => ({}) }
+          : String(url) === '/api/doctors/connections'
+            ? { status: 200, ok: true, json: async () => approved(true) }
+            : { status: 200, ok: true, json: async () => chart }) as unknown as typeof fetch;
+      renderAt('/doctor/patient/p1');
+      expect(await screen.findByText('Anna Muster')).toBeTruthy();
+      shared = false;
+      // The Trends tab reads its own endpoint, which now answers 403 too.
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Trends' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Trends' }));
+      expect(await screen.findByText(/no longer shares her chart with you/i)).toBeTruthy();
+      expect(screen.queryByText('Anna Muster')).toBeNull();
+    });
+  });
 });

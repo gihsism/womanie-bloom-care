@@ -4,6 +4,8 @@
 
 import { isFlagged, pregnancyWeekFor } from './doctorPatient';
 import { latestPerTest } from './labFlags';
+import { localDay } from './localDay';
+import { format } from 'date-fns';
 import { patientName, stageLabel, type DoctorAppointment, type DoctorPatientConnection } from './doctorDashboard';
 
 /** One visit as /api/doctors/day returns it. Health fields only when approved. */
@@ -206,10 +208,16 @@ export function newSinceLastVisit(input: {
     const at = t(n.created_at);
     if (Number.isFinite(at) && at > last) items.push({ key: `note-${n.id}`, kind: 'note', title: n.title, detail: 'Your note', at });
   }
+  // A daily log is dated by day (signal_date is a 'YYYY-MM-DD' text): it
+  // counts when that day is after the visit's day on this device. Comparing
+  // the day's UTC midnight with the visit's timestamp dropped the next
+  // day's log after an evening visit west of UTC, and counted the visit
+  // day's own log after a visit just past local midnight (QA 2026-12-24).
+  const lastDay = format(new Date(last), 'yyyy-MM-dd');
   for (const s of signals) {
-    // A daily log is dated by day: it counts when that day is after the visit day.
-    const at = t(s.signal_date);
-    if (!s.notes?.trim() || !Number.isFinite(at) || at <= last) continue;
+    const day = /^\d{4}-\d{2}-\d{2}/.test(s.signal_date ?? '') ? s.signal_date.slice(0, 10) : null;
+    if (!s.notes?.trim() || !day || day <= lastDay) continue;
+    const at = localDay(day)!.getTime();
     const text = s.notes.trim();
     items.push({ key: `log-${s.id}`, kind: 'log', title: text.length > 80 ? `${text.slice(0, 79)}…` : text, detail: 'Her daily log', at });
   }
