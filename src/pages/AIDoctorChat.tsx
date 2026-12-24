@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import { ChatSources } from '@/components/chat/ChatSources';
 import { PastChats } from '@/components/chat/PastChats';
+import { appointmentContextLine, doctorNoteContextLine, type ContextAppointment, type ContextDoctorNote } from '@/lib/chatContextLines';
 import { chatDeleteTarget, groupIntoChats, newConversationId, type PastChat, type StoredChatMessage } from '@/lib/chatSessions';
 import { pickSuggestions, type FlaggedLab } from '@/lib/chatSuggestions';
 import { pregnancyWeek } from '@/lib/doctorPatient';
@@ -452,17 +453,7 @@ export default function AIDoctorChat() {
         // should I prepare for Tuesday's visit?" can be grounded.
         const apts = Array.isArray(appointmentsResp?.appointments) ? appointmentsResp.appointments : [];
         if (apts.length > 0) {
-          const lines = apts.slice(0, 3).map((a: {
-            scheduled_at: string;
-            doctor_title: string | null;
-            doctor_name: string | null;
-            doctor_specialties: string[] | null;
-            consultation_type: string | null;
-          }) => {
-            const doc = [a.doctor_title, a.doctor_name].filter(Boolean).join(' ') || 'a doctor';
-            const spec = Array.isArray(a.doctor_specialties) && a.doctor_specialties.length > 0 ? `, ${a.doctor_specialties[0]}` : '';
-            return `${new Date(a.scheduled_at).toLocaleString()} with ${doc}${spec} (${a.consultation_type || 'consultation'})`;
-          }).join('; ');
+          const lines = apts.slice(0, 3).map((a: ContextAppointment) => appointmentContextLine(a)).join('; ');
           parts.push(`Upcoming appointments: ${lines}`);
         }
 
@@ -471,17 +462,7 @@ export default function AIDoctorChat() {
         // of re-deriving advice from labs alone.
         const notes = Array.isArray(notesResp?.notes) ? notesResp.notes : [];
         if (notes.length > 0) {
-          const noteLines = notes.slice(0, 3).map((n: {
-            created_at: string;
-            doctor_title: string | null;
-            doctor_name: string | null;
-            title: string;
-            content: string;
-            note_type: string | null;
-          }) => {
-            const doc = [n.doctor_title, n.doctor_name].filter(Boolean).join(' ') || 'doctor';
-            return `${new Date(n.created_at).toLocaleDateString()} — ${doc} (${n.note_type || 'note'}): ${n.title} — ${n.content.slice(0, 200)}`;
-          }).join('\n');
+          const noteLines = notes.slice(0, 3).map((n: ContextDoctorNote) => doctorNoteContextLine(n)).join('\n');
           parts.push(`Recent doctor notes:\n${noteLines}`);
         }
 
