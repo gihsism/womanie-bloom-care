@@ -7,7 +7,8 @@ import { Progress } from '@/components/ui/progress';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { format, differenceInDays, parseISO, subDays } from 'date-fns';
+import { format, subDays } from 'date-fns';
+import { useLocalToday } from '@/hooks/useLocalToday';
 import { onHealthDataChange, emitHealthDataChange } from '@/lib/data-events';
 import { updateDayNotes } from '@/lib/dayNotes';
 import {
@@ -225,8 +226,13 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
   // have change days instead (MethodDatesCard).
   const isPillBased = methodChosen && selectedMethod === 'pill';
 
-  // Compute "today logged" + streak from real DB rows.
-  const today = format(new Date(), 'yyyy-MM-dd');
+  // Compute "today logged" + streak from real DB rows. `today` moves on at
+  // midnight while the page stays open (a tick then goes to the new day).
+  const today = useLocalToday();
+  const todayDate = useMemo(() => {
+    const [y, m, d] = today.split('-').map(Number);
+    return new Date(y, m - 1, d, 12);
+  }, [today]);
   const todayStatus = useMemo(() => {
     const row = signals.find((s) => s.signal_date === today);
     return parsePillStatus(row?.notes ?? null);
@@ -241,7 +247,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
       if (status) map.set(s.signal_date, status);
     });
     let streak = 0;
-    let cursor = new Date();
+    let cursor = todayDate;
     while (true) {
       const key = format(cursor, 'yyyy-MM-dd');
       const status = map.get(key);
@@ -251,25 +257,17 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
       if (streak > 365) break; // sanity cap
     }
     return streak;
-  }, [signals]);
+  }, [signals, todayDate]);
 
   // Pack day from packStartDate; default to "not started" until user marks it.
-  const packDay = useMemo(() => {
-    if (!packStartDate) return null;
-    try {
-      const days = differenceInDays(new Date(), parseISO(packStartDate)) + 1;
-      // Cycle through 28-day packs.
-      return ((days - 1) % 28) + 1;
-    } catch {
-      return null;
-    }
-  }, [packStartDate]);
+  // Cycles through 28-day packs; the same count Home uses (lib/pillLog.ts).
+  const packDay = useMemo(() => pillPackDay(packStartDate, todayDate), [packStartDate, todayDate]);
 
   // Home asks "Yesterday's pill not ticked. Missed it?"; answer it here.
-  const yesterday = format(subDays(new Date(), 1), 'yyyy-MM-dd');
+  const yesterday = format(subDays(todayDate, 1), 'yyyy-MM-dd');
   // Hormone-pill days of her pack (21/7: 21; 24/4: 24; mini-pills taken every day: 28).
   const activeDays = ACTIVE_DAYS[pillType];
-  const yesterdayUnanswered = useMemo(() => !signalsFailed && yesterdayPillUnanswered(signals, packDay, new Date(), activeDays), [signals, packDay, signalsFailed, activeDays]);
+  const yesterdayUnanswered = useMemo(() => !signalsFailed && yesterdayPillUnanswered(signals, packDay, todayDate, activeDays), [signals, packDay, signalsFailed, activeDays, todayDate]);
 
   const handleTakePill = async (status: PillStatus = 'on-time', day: string = today) => {
     if (!userId) return;
@@ -526,7 +524,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
             const days: { date: string; status: PillStatus | null; isToday: boolean }[] = [];
             const todayKey = today;
             for (let i = 29; i >= 0; i--) {
-              const d = format(subDays(new Date(), i), 'yyyy-MM-dd');
+              const d = format(subDays(todayDate, i), 'yyyy-MM-dd');
               const row = signals.find(s => s.signal_date === d);
               const status = parsePillStatus(row?.notes ?? null);
               days.push({ date: d, status, isToday: d === todayKey });
