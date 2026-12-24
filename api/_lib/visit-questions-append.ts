@@ -150,6 +150,43 @@ export function landedOn(list: StoredQuestion[]): { ids: string[]; texts: string
   return { ids: list.map(q => q.id), texts: list.map(q => q.text.trim().toLowerCase()) };
 }
 
+/**
+ * What stays on her unscheduled list once `list` (a visit's new list) was
+ * written with `moveIds`: the JavaScript twin of the WHERE in MOVED_CTE
+ * below, for the in-memory stores (visit-questions-memory-store.ts for the
+ * unit tests, e2e-local/mock-saves.ts for the local browser suite). The SQL
+ * cannot call this, so keep the two in step: the test "MOVED_CTE and
+ * unscheduledAfterMove agree" fails when the SQL predicate changes.
+ * A moved id leaves when it landed on `list` (same id, or same text ignoring
+ * case and spacing); an asked question leaves on any move.
+ */
+export function unscheduledAfterMove(unscheduled: unknown, list: StoredQuestion[], moveIds: string[]): unknown[] {
+  if (moveIds.length === 0) return asArray(unscheduled);
+  const { ids, texts } = landedOn(list);
+  const field = (e: unknown, k: string): string | null => {
+    // As Postgres e->>'k': NULL for a missing key or a non-object element.
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+    const v = (e as Record<string, unknown>)[k];
+    if (v === undefined || v === null) return null;
+    return typeof v === 'string' ? v : JSON.stringify(v);
+  };
+  return asArray(unscheduled).filter((e) => {
+    const id = field(e, 'id') ?? '';
+    const text = (field(e, 'text') ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const moved = moveIds.includes(id) && (ids.includes(id) || texts.includes(text));
+    return !(moved || field(e, 'asked') === 'true');
+  });
+}
+
+// As ARRAY_OF below: the stored array, also when it was stored as a JSON string.
+function asArray(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string' && raw.startsWith('[')) {
+    try { const v: unknown = JSON.parse(raw); return Array.isArray(v) ? v : []; } catch { return []; }
+  }
+  return [];
+}
+
 export interface AppendRequest {
   appointmentId: string;
   items: IncomingQuestion[];

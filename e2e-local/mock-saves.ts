@@ -2,7 +2,7 @@ import { saveAppData, parseAppDataRequest, type AppDataStore } from '../api/_lib
 import { saveDayLog, parseDayLogRequest, type DayLogStore, type DayFields } from '../api/_lib/day-log-merge';
 import { savePlan, parsePlanRequest, type PlanStore } from '../api/_lib/plan-merge';
 import {
-  appendVisitQuestions, parseAppendRequest, landedOn, UNSCHEDULED_VISIT_ID,
+  appendVisitQuestions, parseAppendRequest, unscheduledAfterMove, UNSCHEDULED_VISIT_ID,
   type VisitQuestionsStore, type StoredQuestion,
 } from '../api/_lib/visit-questions-append';
 import type { Row, Tables } from './mock-api';
@@ -115,21 +115,14 @@ function visitQuestionsStore(tables: Tables): VisitQuestionsStore {
   const rows = () => (tables.visit_questions ??= []);
   const find = (userId: string, appointmentId: string) =>
     rows().find((r) => r.user_id === userId && String(r.appointment_id) === appointmentId);
-  const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
-  // As the server's MOVED_CTE: the moved questions that landed on `list`
-  // (by id or same text), and asked ones, leave the unscheduled list; an
-  // emptied unscheduled list is dropped.
+  // As the server's MOVED_CTE (its JS twin unscheduledAfterMove): the moved
+  // questions that landed on `list` (by id or same text), and asked ones,
+  // leave the unscheduled list; an emptied unscheduled list is dropped.
   const takeOffUnscheduled = (userId: string, list: StoredQuestion[], moveIds: string[], nowIso: string) => {
     if (moveIds.length === 0) return;
     const un = find(userId, UNSCHEDULED_VISIT_ID);
     if (!un) return;
-    const { ids, texts } = landedOn(list);
-    const raw = typeof un.questions === 'string' ? JSON.parse(un.questions) : un.questions;
-    const kept = (Array.isArray(raw) ? raw : []).filter((e: { id?: string; text?: string; asked?: unknown }) => {
-      const id = e?.id ?? '';
-      const moved = moveIds.includes(id) && (ids.includes(id) || texts.includes(norm(e?.text ?? '')));
-      return !(moved || e?.asked === true);
-    });
+    const kept = unscheduledAfterMove(un.questions, list, moveIds);
     un.questions = JSON.stringify(kept);
     un.updated_at = nowIso;
     bump(un);
