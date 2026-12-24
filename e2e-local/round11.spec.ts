@@ -72,3 +72,15 @@ test('Visits and the prep sheet: a question with a pasted link stays on a phone 
   expect(api.unhandled).toEqual([]);
   expect(consoleErrors).toEqual([]);
 });
+
+test('Help, Privacy, Connected devices, Compare and Find a doctor have one main landmark and a heading', async ({ page, consoleErrors }) => {
+  const api = await mockAccount(page, 'menstrual-cycle', { json: { '/api/doctors/list': { doctors: [] } } });
+  // Screen-reader users jump to "main"; these pages had none (axe: landmark-one-main).
+  for (const path of ['/dashboard/help', '/dashboard/privacy', '/dashboard/devices', '/dashboard/compare', '/find-doctor']) {
+    await page.goto(path);
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCount(1);
+  }
+  expect(api.unhandled).toEqual([]);
+  expect(consoleErrors).toEqual([]);
+});
