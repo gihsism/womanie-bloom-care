@@ -7,6 +7,7 @@ import { flaggedResults } from '@/lib/doctorPatient';
 import { labFlag } from '@/lib/labFlags';
 import { withoutRepeatUploads } from '@/lib/resultTrends';
 import type { HealthDocument, MedicalDataRow, PeriodRecord } from './types';
+import { calendarDaysBetween } from '@/lib/calendarDays';
 
 // Results tab of the doctor's patient chart: search, flagged values
 // (newest reading per test), then everything grouped by panel.
@@ -65,7 +66,7 @@ const LabResultsView = ({
       }
     }
     if (!cycleStart) return null;
-    const days = Math.floor((draw.getTime() - cycleStart.getTime()) / (1000 * 60 * 60 * 24));
+    const days = calendarDaysBetween(cycleStart, draw); // calendar days (lib/calendarDays)
     const cycleDay = days + 1;
     if (cycleDay < 1 || cycleDay > cycleLen + 7) return null;
     const ovulation = cycleLen - 14;

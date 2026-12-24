@@ -110,13 +110,16 @@ export function cycleDay(
   now: number,
 ): number | null {
   if (lifeStage && !CYCLE_STAGES.has(lifeStage)) return null;
-  let latest = -Infinity;
+  // Calendar days on the doctor's device: "2026-12-10" parsed as UTC
+  // midnight made it day 1 again from 00:00 to 01:00/02:00 Swiss time.
+  const today = new Date(now);
+  let latest: Date | null = null;
   for (const p of periods) {
-    const t = Date.parse(p.period_start_date);
-    if (Number.isFinite(t) && t <= now && t > latest) latest = t;
+    const d = localDay(p.period_start_date);
+    if (d && differenceInCalendarDays(today, d) >= 0 && (!latest || d > latest)) latest = d;
   }
-  if (!Number.isFinite(latest)) return null;
-  const day = Math.floor((now - latest) / 86_400_000) + 1;
+  if (!latest) return null;
+  const day = differenceInCalendarDays(today, latest) + 1;
   return day >= 1 && day <= 60 ? day : null;
 }
 

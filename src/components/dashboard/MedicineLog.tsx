@@ -108,6 +108,7 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
   // the current cycle length, which may have changed (or loaded) since, and
   // must not move a stored start day she never touched (review 2026-12-22).
   const openedCycle = useRef<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [lastPeriod, setLastPeriod] = useState<{ start: string; cycleLength: number | null } | null>(null);
@@ -331,6 +332,8 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     if (err) { setError(saveErrorMessage(err, 'Could not update. Try again.')); return; }
     setMeds(prev => prev.filter(x => x.id !== m.id));
     emitHealthDataChange();
+    // Its row (and the button she pressed) is gone: keep her place in the card.
+    requestAnimationFrame(() => headingRef.current?.focus());
   };
 
   // Home's "Today" list re-reads which medicines are due after each tick.
@@ -353,8 +356,8 @@ export default function MedicineLog({ stage }: { stage?: string | null }) {
     <Card className="p-4 space-y-3">
     {confirmDialog}
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold flex items-center gap-2">
-          <Pill className="h-4 w-4 text-primary" />
+        <h3 ref={headingRef} tabIndex={-1} className="font-semibold flex items-center gap-2 focus:outline-none">
+          <Pill className="h-4 w-4 text-primary" aria-hidden="true" />
           Medicines & supplements
         </h3>
         {!adding && !editing && (

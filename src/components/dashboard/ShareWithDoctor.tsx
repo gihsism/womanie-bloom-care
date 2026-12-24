@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { db } from '@/integrations/db/client';
@@ -54,6 +54,7 @@ export default function ShareWithDoctor({ trigger }: { trigger?: ReactElement } 
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
+  const generateRef = useRef<HTMLButtonElement>(null);
   const [codes, setCodes] = useState<AccessCode[]>([]);
   const [loading, setLoading] = useState(false);
   // The code list could not be read (offline...): never "No active codes".
@@ -127,6 +128,8 @@ export default function ShareWithDoctor({ trigger }: { trigger?: ReactElement } 
       if (error) throw error;
       toast({ title: 'Code cancelled', description: 'That code can no longer be redeemed.' });
       await loadActiveCodes();
+      // Its Cancel button is gone: keep focus in the dialog, not on the page behind.
+      requestAnimationFrame(() => generateRef.current?.focus());
     } catch (error) {
       toast({
         variant: 'destructive',
@@ -166,7 +169,7 @@ export default function ShareWithDoctor({ trigger }: { trigger?: ReactElement } 
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <Button onClick={handleGenerate} disabled={generating} className="w-full">
+          <Button ref={generateRef} onClick={handleGenerate} disabled={generating} className="w-full">
             {generating ? (
               <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Generating…</>
             ) : (

@@ -234,3 +234,21 @@ describe('MedicineLog pack and course end (migration 027)', () => {
     expect(await screen.findByText(/could not be stored yet/)).toBeInTheDocument();
   });
 });
+
+// QA round 4 (2026-12-24): after "Stop tracking", focus fell to the top of
+// the page (its row and button are gone); a keyboard or screen-reader user
+// lost her place on the Stage page.
+describe('MedicineLog stop tracking', () => {
+  it('focus moves to the "Medicines & supplements" heading', async () => {
+    h.rows = [{ id: 'med-1', name: 'Iron', dose: '100 mg', times_per_day: 1, reminder_times: ['08:00'], stage: 'pregnancy', notes: null, active: true }];
+    render(<MedicineLog stage="pregnancy" />);
+    const stop = await screen.findByRole('button', { name: 'Stop tracking Iron' });
+    stop.focus();
+    fireEvent.click(stop);
+    const yes = await screen.findByRole('button', { name: 'Stop tracking' });
+    yes.focus();
+    fireEvent.click(yes);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop tracking Iron' })).toBeNull());
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Medicines & supplements/ })).toHaveFocus());
+  });
+});
