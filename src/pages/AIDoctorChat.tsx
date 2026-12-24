@@ -194,7 +194,9 @@ export async function streamChat({
   if (!resp.ok) {
     const body = await resp.json().catch(() => ({} as { error?: string }));
     const msg = typeof body?.error === 'string' && body.error ? body.error : '';
-    if (resp.status === 429) onError(msg || 'Ask AI is busy right now. Please wait a minute.', 'rate-limit');
+    // 401 carries the bare "Unauthorized": her session ended (QA 2026-12-24).
+    if (resp.status === 401) onError('You were signed out. Sign in again, then ask your question once more.', 'server');
+    else if (resp.status === 429) onError(msg || 'Ask AI is busy right now. Please wait a minute.', 'rate-limit');
     else if (resp.status === 504) onError(msg || 'Ask AI took too long to answer.', 'timeout');
     else onError(msg || `Ask AI could not answer just now (error ${resp.status}).`, 'server');
     return;
