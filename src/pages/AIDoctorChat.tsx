@@ -305,6 +305,9 @@ export default function AIDoctorChat() {
   // keeps separate chats apart. New chat = new id; reopening keeps its id.
   const [conversationId, setConversationId] = useState(() => newConversationId());
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  // Her saved chats could not be read (server error, offline): Past chats
+  // says so instead of "No past chats yet" (QA 2026-12-24).
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [hasMoreHistory, setHasMoreHistory] = useState(false);
   const [earliestCursor, setEarliestCursor] = useState<string | null>(null);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
@@ -491,8 +494,9 @@ export default function AIDoctorChat() {
     (async () => {
       try {
         const resp = await fetch('/api/chat/messages', { credentials: 'include' });
-        if (!resp.ok) return;
+        if (!resp.ok) { setHistoryFailed(true); return; }
         const data = await resp.json();
+        setHistoryFailed(false);
         const serverMessages: StoredChatMessage[] = (data.messages || []).map((m: { id?: string | null; role: string; content: string; created_at?: string | null; conversation_id?: string | null }) => ({
           id: m.id ?? null,
           role: m.role as 'user' | 'assistant',
@@ -529,6 +533,7 @@ export default function AIDoctorChat() {
         }
       } catch (error) {
         console.error('Chat history load failed:', error);
+        setHistoryFailed(true);
       } finally {
         setHistoryLoaded(true);
       }
@@ -1041,6 +1046,8 @@ export default function AIDoctorChat() {
         <PastChats
           chats={pastChats}
           loading={!historyLoaded}
+          failed={historyFailed}
+          onRetry={() => { setHistoryFailed(false); setHistoryLoaded(false); }}
           hasMore={hasMoreHistory && Boolean(earliestCursor)}
           loadingEarlier={loadingEarlier}
           onOpen={openPastChat}
