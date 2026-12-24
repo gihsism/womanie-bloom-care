@@ -79,6 +79,41 @@ function classifyDay(daysToPeriod: number): Phase {
   return 'other';
 }
 
+/** The next period and PMS phase from her newest logged period; null when there is nothing to forecast (no period, odd length, or late). */
+export function pmsForecast(periods: PeriodRow[], now = new Date()) {
+  if (periods.length === 0) return null;
+  const sorted = [...periods].sort(
+    (a, b) => Date.parse(b.period_start_date) - Date.parse(a.period_start_date)
+  );
+  const lastStart = parseISO(sorted[0].period_start_date);
+  const cycleLength = sorted[0].cycle_length ?? 28;
+  if (cycleLength < MIN_VALID_CYCLE || cycleLength > MAX_VALID_CYCLE) return null;
+
+  // Whole calendar days from the start of today: comparing against the
+  // current time made the predicted day itself roll over to the next
+  // cycle, and counted one day short every afternoon/evening.
+  const today = startOfDay(now);
+  const nextStart = addDays(lastStart, cycleLength);
+  // Once the predicted day has passed her period is late (Home: "Period
+  // N days late?" / "No period logged for N days"). Rolling on to the
+  // next cycle said "You are in the PMS window, period predicted 24 Dec"
+  // next to "Your period is 28 days late" (QA 2026-12-24): no forecast.
+  if (nextStart < today) return null;
+
+  const daysToNext = differenceInCalendarDays(nextStart, today);
+  const pmsStart = addDays(nextStart, -PMS_WINDOW_LEN);
+  const phase = classifyDay(daysToNext);
+
+  return {
+    lastStart,
+    nextStart,
+    cycleLength,
+    daysToNext,
+    pmsStart,
+    phase,
+  };
+}
+
 export default function PMSForecastCard({ mode }: Props) {
   const { user } = useAuth();
   const [periods, setPeriods] = useState<PeriodRow[]>([]);
@@ -107,36 +142,7 @@ export default function PMSForecastCard({ mode }: Props) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => onHealthDataChange(load), [load]);
 
-  const forecast = useMemo(() => {
-    if (periods.length === 0) return null;
-    const sorted = [...periods].sort(
-      (a, b) => Date.parse(b.period_start_date) - Date.parse(a.period_start_date)
-    );
-    const lastStart = parseISO(sorted[0].period_start_date);
-    const cycleLength = sorted[0].cycle_length ?? 28;
-    if (cycleLength < MIN_VALID_CYCLE || cycleLength > MAX_VALID_CYCLE) return null;
-
-    // Whole calendar days from the start of today: comparing against the
-    // current time made the predicted day itself roll over to the next
-    // cycle, and counted one day short every afternoon/evening.
-    const today = startOfDay(new Date());
-    let nextStart = addDays(lastStart, cycleLength);
-    // Roll forward only once the predicted day is in the past.
-    while (nextStart < today) nextStart = addDays(nextStart, cycleLength);
-
-    const daysToNext = differenceInCalendarDays(nextStart, today);
-    const pmsStart = addDays(nextStart, -PMS_WINDOW_LEN);
-    const phase = classifyDay(daysToNext);
-
-    return {
-      lastStart,
-      nextStart,
-      cycleLength,
-      daysToNext,
-      pmsStart,
-      phase,
-    };
-  }, [periods]);
+  const forecast = useMemo(() => pmsForecast(periods), [periods]);
 
   // Build the user's late-luteal symptom profile from the last 4 cycles.
   // Each signal day classified by days-before-next-period (using cycle
