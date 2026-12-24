@@ -24,7 +24,7 @@ function tables(events: Row[] = []): Record<string, Row[]> {
   };
 }
 const rowsOf = (t: Record<string, Row[]>, kind: string) =>
-  (t.life_events ?? []).filter(r => r.kind === kind).map(r => ({ ...r, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data }));
+  (t.life_events ?? []).filter(r => r.kind === kind).map((r): Row => ({ ...r, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data }));
 const noSideScroll = async (page: import('@playwright/test').Page) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
