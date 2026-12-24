@@ -37,7 +37,10 @@ export interface Range {
 
 // AMH by age — Seifer 2011 (Fertil Steril 95:747; 17,120 women aged
 // 24-50 tested at US fertility centres, first-generation DSL assay;
-// the 20-24 row is extrapolated). Percentile bands are approximate.
+// the 20-24 row is extrapolated). Percentile bands are approximate:
+// Seifer reports single-year medians, means and SDs (abstract, PMID
+// 21074758), not p5 / p95, so the p5-p95 columns are not from the paper
+// (citation check 2026-12-24, founder question R2-6).
 // Each entry: median ng/mL ± p5–p95 band. Used both as a reference
 // range and to compute a rough percentile bucket.
 //
@@ -132,6 +135,18 @@ export function deriveLabFlags(
 // Cycle-phase-adjusted ranges for estradiol, LH, progesterone. Pulled
 // from Mayo / LabCorp reference tables. Picking the right phase
 // requires knowing where the user is in her cycle.
+//
+// Citation check 2026-12-24 (docs/qa-2026-12-24-citations-round2.md): the
+// LH, estradiol and progesterone rows were labelled "Mayo" but are not the
+// Mayo Clinic Laboratories catalog values (read 2026-12-24): LH (test LH,
+// 602752) follicular 1.9-14.6, midcycle 12.2-118.0, luteal 0.7-12.9,
+// postmenopausal 5.3-65.4 IU/L; estradiol (EEST, LC-MS/MS) premenopausal
+// 15-350 pg/mL with no phase split, postmenopausal < 10; progesterone
+// (PGSN) follicular <= 0.89, ovulation <= 12, luteal 1.8-24,
+// postmenopausal <= 0.20 ng/mL. The numbers are unchanged (founder
+// question R2-6); the labels below now say where they do not come from.
+// Prolactin 4-23 matches Mayo PRL (females >= 18 y: 4.8-23.3 ng/mL).
+const NOT_MAYO = 'Unverified: labelled Mayo before 2026-12-24, does not match the current Mayo Clinic Labs catalog';
 export const PHASE_RANGES: Record<HormoneKey, Partial<Record<CyclePhase, Range>>> = {
   amh: {
     any: { low: 1.0, high: 4.0, unit: 'ng/mL', source: 'see AMH_BY_AGE' },
@@ -143,22 +158,22 @@ export const PHASE_RANGES: Record<HormoneKey, Partial<Record<CyclePhase, Range>>
     postmenopausal: { low: 26, high: 135, unit: 'IU/L', source: 'Commercial lab reference (LabCorp-style)' },
   },
   lh: {
-    follicular: { low: 2, high: 10, unit: 'IU/L', source: 'Mayo' },
-    midcycle: { low: 14, high: 96, unit: 'IU/L', source: 'Mayo', note: 'LH surge — ovulation imminent' },
-    luteal: { low: 1, high: 11, unit: 'IU/L', source: 'Mayo' },
-    postmenopausal: { low: 8, high: 33, unit: 'IU/L', source: 'Mayo' },
+    follicular: { low: 2, high: 10, unit: 'IU/L', source: NOT_MAYO },
+    midcycle: { low: 14, high: 96, unit: 'IU/L', source: NOT_MAYO, note: 'LH surge — ovulation imminent' },
+    luteal: { low: 1, high: 11, unit: 'IU/L', source: NOT_MAYO },
+    postmenopausal: { low: 8, high: 33, unit: 'IU/L', source: NOT_MAYO },
   },
   estradiol: {
-    follicular: { low: 19, high: 144, unit: 'pg/mL', source: 'Mayo' },
-    midcycle: { low: 64, high: 357, unit: 'pg/mL', source: 'Mayo' },
-    luteal: { low: 56, high: 214, unit: 'pg/mL', source: 'Mayo' },
-    postmenopausal: { low: 0, high: 20, unit: 'pg/mL', source: 'Mayo' },
+    follicular: { low: 19, high: 144, unit: 'pg/mL', source: NOT_MAYO },
+    midcycle: { low: 64, high: 357, unit: 'pg/mL', source: NOT_MAYO },
+    luteal: { low: 56, high: 214, unit: 'pg/mL', source: NOT_MAYO },
+    postmenopausal: { low: 0, high: 20, unit: 'pg/mL', source: NOT_MAYO },
   },
   progesterone: {
-    follicular: { low: 0.1, high: 0.7, unit: 'ng/mL', source: 'Mayo' },
-    midcycle: { low: 0.1, high: 1.5, unit: 'ng/mL', source: 'Mayo' },
-    luteal: { low: 1.7, high: 27.0, unit: 'ng/mL', source: 'Mayo', note: 'Day-21 ≥ 3 ng/mL suggests ovulation' },
-    postmenopausal: { low: 0, high: 0.5, unit: 'ng/mL', source: 'Mayo' },
+    follicular: { low: 0.1, high: 0.7, unit: 'ng/mL', source: NOT_MAYO },
+    midcycle: { low: 0.1, high: 1.5, unit: 'ng/mL', source: NOT_MAYO },
+    luteal: { low: 1.7, high: 27.0, unit: 'ng/mL', source: NOT_MAYO, note: 'Day-21 ≥ 3 ng/mL suggests ovulation' },
+    postmenopausal: { low: 0, high: 0.5, unit: 'ng/mL', source: NOT_MAYO },
   },
   tsh: {
     any: { low: 0.4, high: 4.0, unit: 'mIU/L', source: 'NACB/AACE' },
