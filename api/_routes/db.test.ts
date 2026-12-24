@@ -571,11 +571,11 @@ describe('health_documents.file_path never reaches the client', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it('leaves other tables untouched', async () => {
-    query.mockResolvedValueOnce([{ id: 'p1', file_path: 'kept' }]);
+  it('other tables return only their own readable columns (api/_lib/db-columns.ts)', async () => {
+    query.mockResolvedValueOnce([{ id: 'p1', name: 'Folic acid', file_path: 'not a medications column' }]);
     const res = mockRes();
     await handler(mockReq({ table: 'medications', operation: 'select' }), res);
-    expect((res._body as { rows: Record<string, unknown>[] }).rows[0].file_path).toBe('kept');
+    expect((res._body as { rows: Record<string, unknown>[] }).rows[0]).toEqual({ id: 'p1', name: 'Folic acid' });
   });
 });
 
