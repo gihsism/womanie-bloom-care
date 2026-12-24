@@ -95,8 +95,17 @@ export function trackedSymptomsFromConcerns(concerns: string[], scope: 'meno' | 
   return [...new Set(ids)];
 }
 
-export async function commitOnboarding(user: UserShape, data: OnboardingData): Promise<void> {
-  if (!user?.id) return;
+/**
+ * Saves the answers. Resolves true when her stage and last period reached
+ * the account, false when either write failed (offline, server error):
+ * the success page then says so and keeps the answers for Try again. It
+ * said "You're set up" whatever happened, because the db client reports a
+ * failed write in its result ({ error }), which nothing read (QA 2026-12-24).
+ * The other parts (device copies, account sync) keep their own retries.
+ */
+export async function commitOnboarding(user: UserShape, data: OnboardingData): Promise<boolean> {
+  if (!user?.id) return false;
+  let ok = true;
 
   // --- profiles upsert ---
   const profileUpdate: Record<string, unknown> = { id: user.id };
@@ -112,8 +121,10 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
 
   if (Object.keys(profileUpdate).length > 1) {
     try {
-      await db.from('profiles').upsert(profileUpdate, { onConflict: 'id' });
+      const res = await db.from('profiles').upsert(profileUpdate, { onConflict: 'id' }) as { error?: unknown } | undefined;
+      if (res?.error) { ok = false; console.error('onboarding: profile upsert failed', res.error); }
     } catch (e) {
+      ok = false;
       console.error('onboarding: profile upsert failed', e);
     }
   }
@@ -149,7 +160,7 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
     try {
       // Use the date as a natural dedupe key — re-running onboarding
       // for the same start date shouldn't create a second row.
-      await db.from('period_tracking').upsert(
+      const res = await db.from('period_tracking').upsert(
         {
           user_id: user.id,
           period_start_date: localYmd(lastPeriodStart),
@@ -157,8 +168,10 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
           period_end_date: null,
         },
         { onConflict: 'user_id,period_start_date' }
-      );
+      ) as { error?: unknown } | undefined;
+      if (res?.error) { ok = false; console.error('onboarding: period_tracking upsert failed', res.error); }
     } catch (e) {
+      ok = false;
       console.error('onboarding: period_tracking upsert failed', e);
     }
   }
@@ -214,4 +227,5 @@ export async function commitOnboarding(user: UserShape, data: OnboardingData): P
       // Quota / private mode — silently ignore.
     }
   }
+  return ok;
 }

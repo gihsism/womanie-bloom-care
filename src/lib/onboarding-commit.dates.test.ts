@@ -4,8 +4,9 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 // toISOString() stored the day before for anyone east of UTC (Zürich):
 // a last period on 20 Nov became 19 Nov in period_tracking.
 const upserts: { table: string; row: Record<string, unknown> }[] = [];
+const failing = new Set<string>();
 vi.mock('@/integrations/db/client', () => ({
-  db: { from: (table: string) => ({ upsert: async (row: Record<string, unknown>) => { upserts.push({ table, row }); return { error: null }; } }) },
+  db: { from: (table: string) => ({ upsert: async (row: Record<string, unknown>) => { upserts.push({ table, row }); return { error: failing.has(table) ? new Error('HTTP 500') : null }; } }) },
 }));
 vi.mock('@/lib/account-data', () => ({ pushAccountData: () => {} }));
 
@@ -68,5 +69,14 @@ describe('onboarding saves the calendar day that was picked', () => {
     expect(saved.heightCm).toBe(165);
     expect(saved.weightKg).toBe(64.9);
   });
-});
 
+  it('reports a failed save of her stage or last period (the db client returns { error }, it does not throw)', async () => {
+    const data = { basicInfo: { dateOfBirth: undefined, height: 0, heightUnit: 'cm', weight: 0, weightUnit: 'kg', bloodType: '' }, lifeStage: { stage: 'regular-cycle' }, regularCycle: { lastPeriodStart: new Date(2026, 10, 20), averageCycleLength: 29, mainFocus: 'general' }, currentStep: 4 } as unknown as OnboardingData;
+    expect(await commitOnboarding({ id: 'u5' }, data)).toBe(true);
+    failing.add('profiles');
+    expect(await commitOnboarding({ id: 'u5' }, data)).toBe(false);
+    failing.clear(); failing.add('period_tracking');
+    expect(await commitOnboarding({ id: 'u5' }, data)).toBe(false);
+    failing.clear();
+  });
+});
