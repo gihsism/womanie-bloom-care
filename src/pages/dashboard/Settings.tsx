@@ -342,6 +342,10 @@ const Settings = () => {
   };
 
   const stagePicked = useRef(false);
+  // The stage the database holds (last loaded or saved), and the latest tap:
+  // a save that fails puts the picker back on the saved stage.
+  const savedStage = useRef<LifeStage | null>(null);
+  const latestPick = useRef<LifeStage | null>(null);
   const loadSettings = useCallback(async () => {
     if (!user) return;
     
@@ -355,6 +359,7 @@ const Settings = () => {
       if (error) throw error;
       // A stage tapped while this load was in flight wins: the late reply
       // holds the old value and used to snap the picker back to it.
+      if (data?.life_stage && savedStage.current === null) savedStage.current = normalizeLifeStage(data.life_stage);
       if (data?.life_stage && !stagePicked.current) {
         setSelectedStage(normalizeLifeStage(data.life_stage));
       }
@@ -398,6 +403,7 @@ const Settings = () => {
     savingStage.current = value;
     stagePicked.current = true;
     const stage = value as LifeStage;
+    latestPick.current = stage;
     setSelectedStage(stage);
     setSaving(true);
     
@@ -408,6 +414,7 @@ const Settings = () => {
         .eq('id', user?.id);
 
       if (error) throw error;
+      savedStage.current = stage;
       
       toast({
         title: 'Settings saved',
@@ -415,6 +422,10 @@ const Settings = () => {
       });
     } catch (error) {
       console.error('Error saving life stage:', error);
+      // Not saved (offline...): the picker and the Me row showed the new
+      // stage as if it were hers. Back to the saved one, unless she has
+      // tapped another stage since.
+      if (latestPick.current === stage && savedStage.current) setSelectedStage(savedStage.current);
       toast({
         title: 'Error',
         description: 'Failed to save settings. Please try again.',

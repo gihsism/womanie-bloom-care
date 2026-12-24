@@ -122,6 +122,18 @@ describe('Me (Settings as a list of rows)', () => {
     expect(screen.getByRole('radio', { name: 'Trying to conceive' })).not.toBeChecked();
   });
 
+  // QA 2026-12-24: offline, the save failed with "Failed to save settings"
+  // but the picker (and the Me row) kept showing the new stage.
+  it('a stage that fails to save goes back to the saved stage', async () => {
+    update.mockImplementationOnce(() => ({ eq: () => Promise.resolve({ error: { message: 'Failed to fetch' } }) }));
+    renderAt('/dashboard/settings#life-stage');
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Trying to conceive' })).toBeChecked());
+    fireEvent.click(screen.getByLabelText('Pregnancy'));
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ life_stage: 'pregnancy' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Trying to conceive' })).toBeChecked());
+    expect(screen.getByRole('radio', { name: 'Pregnancy' })).not.toBeChecked();
+  });
+
   it('old section names still open the right sub-page', () => {
     renderAt('/dashboard/settings#notifications');
     expect(screen.getByRole('heading', { name: 'Reminders' })).toBeInTheDocument();
