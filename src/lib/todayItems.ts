@@ -139,7 +139,8 @@ export interface TodaySignals {
    * Postpartum: the birth date (null = none on file; undefined, with
    * postpartumWeeks undefined too = the read has not answered: no mood row). The mood check
    * counts only EPDS checks taken after it; the first prompt comes 14 days
-   * after the birth (NICE CG192; decision 2026-12-22).
+   * after the birth (decision 2026-12-22; the 14 days are the app's own
+   * cadence, NICE CG192 covers the year after the birth but names no interval).
    */
   postpartumBirth?: Date | null;
   /** Postpartum: whole weeks since the birth; null/undefined = birth date unknown. */
