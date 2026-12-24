@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { ymdMonthsAgo } from '../../_lib/text-date.js';
 
 // Scoped patient-data endpoint for doctors.
 //
@@ -118,10 +119,12 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       // mapping recent labs and keeps the payload tight.
       sql.query(
         `SELECT period_start_date, cycle_length FROM period_tracking
-          WHERE user_id = $1 AND period_start_date >= NOW() - INTERVAL '2 years'
+          WHERE user_id = $1 AND period_start_date >= $2
           ORDER BY period_start_date ASC
           LIMIT 100`,
-        [patientId]
+        // A text column: compared with a 'YYYY-MM-DD' cut-off, never NOW()
+        // (api/_lib/text-date.ts).
+        [patientId, ymdMonthsAgo(24)]
       ),
     ]) as [unknown[], unknown[], unknown[], unknown[], unknown[], unknown[], unknown[]];
 

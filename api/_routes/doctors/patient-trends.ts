@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { ymdDaysAgo, ymdMonthsAgo } from '../../_lib/text-date.js';
 
 // Trends tab of the doctor's patient chart (read-only).
 //
@@ -122,15 +123,16 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const [periodRows, signalRows] = await Promise.all([
       sql.query(
         `SELECT period_start_date, period_end_date FROM period_tracking
-          WHERE user_id = $1 AND period_start_date >= NOW() - INTERVAL '13 months'
+          WHERE user_id = $1 AND period_start_date >= $2
           ORDER BY period_start_date ASC`,
-        [patientId]
+        // Text date columns: a 'YYYY-MM-DD' cut-off, never NOW() (api/_lib/text-date.ts).
+        [patientId, ymdMonthsAgo(13)]
       ),
       sql.query(
         `SELECT signal_date, symptoms, notes FROM daily_health_signals
-          WHERE user_id = $1 AND signal_date >= NOW() - INTERVAL '90 days'
+          WHERE user_id = $1 AND signal_date >= $2
           ORDER BY signal_date ASC`,
-        [patientId]
+        [patientId, ymdDaysAgo(90)]
       ),
     ]) as [Array<Record<string, unknown>>, Array<Record<string, unknown>>];
 

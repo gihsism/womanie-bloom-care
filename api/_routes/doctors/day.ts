@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { outsideRangeSince } from '../../_lib/lab-flags.js';
+import { ymdDaysAgo } from '../../_lib/text-date.js';
 
 // The doctor's day: her visits in a short window (the dashboard asks for
 // today + tomorrow in the doctor's local time), each with the few facts
@@ -185,8 +186,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         ),
         sql.query(
           `SELECT user_id, signal_date, mood FROM daily_health_signals
-            WHERE user_id = ANY($1) AND signal_date >= NOW() - INTERVAL '14 days'`,
-          [approvedIds]
+            WHERE user_id = ANY($1) AND signal_date >= $2`,
+          // signal_date is text: a 'YYYY-MM-DD' cut-off, never NOW() (api/_lib/text-date.ts).
+          [approvedIds, ymdDaysAgo(14)]
         ),
       ]) as [Row[], Row[], Row[]];
 
