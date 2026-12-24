@@ -110,8 +110,9 @@ async function firstUnselected(buttons: Locator): Promise<{ index: number; name:
 }
 
 async function save(page: Page, sheet: Locator) {
-  const saved = page.waitForResponse((r) => r.url().includes('/api/db')
-    && (r.request().postData() ?? '').includes('"operation":"upsert"'));
+  // Since 2026-12-22 the day log saves through POST /api/me/day-log (merged on the server).
+  const saved = page.waitForResponse((r) => r.url().includes('/api/me/day-log')
+    && r.request().method() === 'POST');
   await sheet.getByRole('button', { name: /^Save today's log$|^Saved — tap to update$/ }).click();
   expect((await saved).ok()).toBeTruthy();
   await expect(sheet.getByRole('button', { name: 'Saved — tap to update' })).toBeVisible();
