@@ -95,14 +95,19 @@ id to show the row: the doctor's lists are keyed by `patient_id`, and a
 visit names its doctor. Once the payment fields are hidden, nothing else
 in these rows belongs to one side only.
 
-**What a doctor reaches here.** On the dashboard (`DoctorDashboard.tsx`)
-a doctor reads the appointments booked with her and her connection rows.
-That includes **pending** ones, which is how "Waiting for the patient to
-approve" is shown. These rows hold only the visit and the link: no health
-data, and since this change no payment ids. The patient's name, stage and
-uploads come only from `/api/doctors/connections`, and only for
-connections the patient approved. Her chart comes only from
-`/api/doctors/patient`, also only when approved.
+**What a doctor reaches here.** Since 2026-12-25 the current dashboard
+(`DoctorDashboard.tsx`) no longer reads these two tables through
+`/api/db`. Her visits come from `GET /api/doctors/appointments` (her own
+rows only, none once her doctor role is revoked; keys `id, patient_id,
+scheduled_at, duration, consultation_type, status, notes`, with `notes`
+sent only on cancelled visits and cut to the cancel reason). Her patient
+links, **pending** ones included ("Waiting for the patient to approve"),
+come from `/api/doctors/connections`, which also gives the patient's name,
+and her stage and uploads only for connections the patient approved. Her
+chart comes only from `/api/doctors/patient`, also only when approved.
+The `/api/db` reads above stay allowed so older app copies keep working;
+the doctor's status/notes updates (cancel, close out a visit) still go
+through `/api/db`.
 
 ## What was leaking before this change
 

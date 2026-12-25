@@ -268,6 +268,17 @@ function doctorRoute(tables: Tables, doctorId: string, path: string, url: URL): 
           recent_doc_count: ok ? docs.filter((d) => Date.parse(String(d.uploaded_at)) > Date.now() - 14 * 86_400_000).length : 0,
         };
       }) } };
+    // Her own visits, the route's exact keys; notes only on cancelled rows
+    // (the server also cuts them to the cancel reason).
+    case '/api/doctors/appointments':
+      return { status: 200, body: { appointments: (isDoctor ? rows('appointments') : [])
+        .filter((a) => a.doctor_id === doctorId)
+        .sort(byTime('scheduled_at', true))
+        .map((a) => ({
+          id: a.id, patient_id: a.patient_id, scheduled_at: a.scheduled_at, duration: a.duration ?? null,
+          consultation_type: a.consultation_type ?? null, status: a.status ?? null,
+          notes: a.status === 'cancelled' ? a.notes ?? null : null,
+        })) } };
     case '/api/doctors/patient': {
       const pid = url.searchParams.get('id');
       if (!approved(pid)) return forbidden;
