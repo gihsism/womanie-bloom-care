@@ -250,6 +250,9 @@ const Appointments = () => {
     const isCancelled = statusLower === 'cancelled';
     const isCompleted = statusLower === 'completed';
     const isNoShow = statusLower === 'no_show' || statusLower === 'no-show';
+    // A list of visits read as "Reschedule, Cancel, Reschedule, Cancel" did
+    // not say which visit: the names add it after the visible words.
+    const whichVisit = `visit with ${name}, ${practiceDayLabel(when)} at ${formatPracticeTime(when)}`;
 
     return (
       <li
@@ -337,7 +340,8 @@ const Appointments = () => {
             <Button
               variant="ghost"
               size="sm"
-              className="text-xs gap-1 text-muted-foreground hover:text-foreground"
+              className="tap-target text-xs gap-1 text-muted-foreground hover:text-foreground"
+              aria-label={`Add to calendar: ${whichVisit}`}
               onClick={() => {
                 downloadIcs({
                   uid: apt.id,
@@ -360,10 +364,10 @@ const Appointments = () => {
             <Button
               variant="ghost"
               size="sm"
-              className="text-xs gap-1 text-muted-foreground hover:text-foreground"
+              className="tap-target text-xs gap-1 text-muted-foreground hover:text-foreground"
               asChild
             >
-              <Link to={`/dashboard/appointments/${apt.id}/prep`} data-testid="visit-prep-sheet-link">
+              <Link to={`/dashboard/appointments/${apt.id}/prep`} data-testid="visit-prep-sheet-link" aria-label={`Prep sheet: ${whichVisit}`}>
                 <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                 Prep sheet
               </Link>
@@ -371,7 +375,8 @@ const Appointments = () => {
             <Button
               variant="ghost"
               size="sm"
-              className="text-xs gap-1 text-muted-foreground hover:text-foreground"
+              className="tap-target text-xs gap-1 text-muted-foreground hover:text-foreground"
+              aria-label={`Reschedule ${whichVisit}`}
               onClick={() => setRescheduling(apt)}
               disabled={busyId === apt.id}
             >
@@ -381,7 +386,8 @@ const Appointments = () => {
             <Button
               variant="ghost"
               size="sm"
-              className="text-xs gap-1 text-muted-foreground hover:text-destructive"
+              className="tap-target text-xs gap-1 text-muted-foreground hover:text-destructive"
+              aria-label={`Cancel ${whichVisit}`}
               onClick={() => cancel(apt)}
               disabled={busyId === apt.id}
             >
@@ -519,7 +525,7 @@ const Appointments = () => {
                         key={key}
                         type="button"
                         onClick={() => setPastFilter(key)}
-                        className={`text-[0.6875rem] px-2.5 py-1 rounded-full border transition-colors ${
+                        className={`tap-target text-[0.6875rem] px-2.5 py-1 rounded-full border transition-colors ${
                           active
                             ? 'bg-primary text-primary-foreground border-primary'
                             : 'bg-muted/40 hover:bg-muted text-foreground border-transparent'
