@@ -228,8 +228,9 @@ const PatientNotes = ({ doctorId, patientId, notes, formOpen, draft, onDraftChan
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs"
+                  className="tap-target h-7 px-2 text-xs"
                   disabled={deletingId === note.id}
+                  aria-label={`Edit note: ${note.title}`}
                   onClick={() => {
                     setEditingId(note.id);
                     setEditing({
@@ -245,7 +246,7 @@ const PatientNotes = ({ doctorId, patientId, notes, formOpen, draft, onDraftChan
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                  className="tap-target h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
                   onClick={() => remove(note.id)}
                   disabled={deletingId === note.id}
                   aria-label={`Delete note: ${note.title}`}

@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useFocusAfterSwap } from '@/hooks/useFocusAfterSwap';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -69,6 +70,13 @@ interface SignalRow {
 // Pill state encoded inside the existing daily_health_signals.notes column.
 // Same surface DailyLogging.tsx already writes ("Pill: on-time" / "Pill: late" / "Pill: missed"),
 // kept consistent so the two surfaces never disagree.
+
+// "Sat 12 Dec: taken late" for one square of the 30-day pill log.
+const PILL_STATUS_WORDS: Record<PillStatus, string> = { 'on-time': 'taken on time', late: 'taken late', missed: 'missed' };
+function pillDayText(ymd: string, status: PillStatus | null, isToday: boolean): string {
+  const day = format(new Date(`${ymd}T12:00:00`), 'EEE d MMM');
+  return `${day}${isToday ? ', today' : ''}: ${status ? PILL_STATUS_WORDS[status] : 'not logged'}`;
+}
 
 function setPillInNotes(notes: string | null, status: PillStatus | null): string | null {
   // Strip any existing "Pill: ..." segment, then append the new one if non-null.
@@ -304,6 +312,11 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
     });
   };
 
+  // "Mark as Taken" goes away once today is logged: focus moves to what
+  // replaced it, not <body> (A11Y 2026-12-25).
+  const trackingRef = useRef<HTMLDivElement>(null);
+  useFocusAfterSwap(pillsTakenToday ? 'done' : 'todo', trackingRef);
+
   const handleStartNewPack = () => {
     setPackStartDate(today);
     toast({ title: 'New pack started', description: 'Pack day reset to 1.' });
@@ -326,7 +339,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
               <Badge variant="secondary" className="text-[10px]">{currentMethod?.effectiveness ?? 'Not set yet'}</Badge>
             </div>
             <p className="text-sm text-muted-foreground mb-2">{currentMethod?.description}</p>
-            <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => setShowMethodPicker(!showMethodPicker)}>
+            <Button variant="outline" size="sm" className="tap-target text-xs h-7" aria-expanded={showMethodPicker} onClick={() => setShowMethodPicker(!showMethodPicker)}>
               {showMethodPicker ? 'Close' : methodChosen ? 'Change Method' : 'Choose Method'}
             </Button>
           </div>
@@ -370,44 +383,44 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
 
       {/* Daily Tracking (pill) */}
       {isPillBased && (
-        <Card className="p-4">
+        <Card className="p-4" ref={trackingRef}>
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold flex items-center gap-2">
               <Clock className="h-4 w-4 text-primary" />
               Daily Tracking
             </h3>
             <Badge variant={pillsTakenToday ? 'default' : 'outline'} className="text-xs">
-              {todayStatus === 'on-time' && '✓ Taken on time'}
-              {todayStatus === 'late' && '⏰ Taken late'}
-              {todayStatus === 'missed' && '⚠ Missed'}
-              {!todayStatus && (signalsFailed ? '—' : 'Not logged')}
+              {todayStatus === 'on-time' && <><span aria-hidden="true">✓ </span>Taken on time</>}
+              {todayStatus === 'late' && <><span aria-hidden="true">⏰ </span>Taken late</>}
+              {todayStatus === 'missed' && <><span aria-hidden="true">⚠ </span>Missed</>}
+              {!todayStatus && (signalsFailed ? <><span aria-hidden="true">—</span><span className="sr-only">Today: not available</span></> : 'Not logged')}
             </Badge>
           </div>
 
           {!pillsTakenToday ? (
             <div className="space-y-2">
-              <Button onClick={() => handleTakePill('on-time')} className="w-full gap-2 h-12 text-base">
+              <Button onClick={() => handleTakePill('on-time')} className="w-full gap-2 h-12 text-base" data-focus-after="done">
                 <Pill className="h-5 w-5" />
                 Mark as Taken
               </Button>
               <div className="flex gap-2">
-                <Button onClick={() => handleTakePill('late')} variant="outline" size="sm" className="flex-1 text-xs">
+                <Button onClick={() => handleTakePill('late')} variant="outline" size="sm" className="tap-target flex-1 text-xs">
                   Took it late
                 </Button>
-                <Button onClick={() => handleTakePill('missed')} variant="outline" size="sm" className="flex-1 text-xs">
+                <Button onClick={() => handleTakePill('missed')} variant="outline" size="sm" className="tap-target flex-1 text-xs">
                   Missed today
                 </Button>
               </div>
             </div>
           ) : (
-            <div className="text-center py-3 bg-secondary/10 rounded-xl">
+            <div className="text-center py-3 bg-secondary/10 rounded-xl outline-none" tabIndex={-1} data-focus-after="todo">
               <CheckCircle2 className="h-8 w-8 text-secondary mx-auto mb-1" />
               <p className="text-sm font-medium">All done for today!</p>
-              <p className="text-xs text-muted-foreground">Great job staying consistent 💪</p>
+              <p className="text-xs text-muted-foreground">Great job staying consistent <span aria-hidden="true">💪</span></p>
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-[11px] h-6 mt-1"
+                className="tap-target text-[11px] h-6 mt-1"
                 onClick={() => handleTakePill('missed')}
               >
                 Actually, mark as missed
@@ -419,10 +432,10 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
             <div className="flex items-center justify-between gap-2 mt-3 text-xs">
               <span className="text-muted-foreground">Yesterday's pill not logged</span>
               <div className="flex gap-1.5">
-                <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => handleTakePill('on-time', yesterday)}>
+                <Button variant="outline" size="sm" className="tap-target h-7 text-[11px]" aria-label="I took it yesterday" onClick={() => handleTakePill('on-time', yesterday)}>
                   I took it
                 </Button>
-                <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => handleTakePill('missed', yesterday)}>
+                <Button variant="outline" size="sm" className="tap-target h-7 text-[11px]" aria-label="Missed it yesterday" onClick={() => handleTakePill('missed', yesterday)}>
                   Missed it
                 </Button>
               </div>
@@ -430,7 +443,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           )}
 
           {selectedMethod === 'pill' && (todayStatus === 'late' || todayStatus === 'missed') && (
-            <Button variant="outline" size="sm" className="w-full mt-3 text-xs gap-1.5" onClick={() => openGuidance(today)}>
+            <Button variant="outline" size="sm" className="tap-target w-full mt-3 text-xs gap-1.5" onClick={() => openGuidance(today)}>
               <Info className="h-3.5 w-3.5" />
               What to do after a {todayStatus} pill
             </Button>
@@ -444,7 +457,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
                 Pill type{!pillTypeSet && <span className="text-primary"> · please check</span>}
               </span>
               <Select value={pillType} onValueChange={choosePillType}>
-                <SelectTrigger className="h-8 w-52 text-xs" aria-label="Pill type"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="tap-target h-8 w-52 text-xs" aria-label="Pill type"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {PILL_TYPES.map(t => (
                     <SelectItem key={t.id} value={t.id} className="text-xs">
@@ -475,11 +488,11 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
           <div className="grid grid-cols-2 gap-3 mt-4">
             <div className="p-3 rounded-xl bg-muted/50 text-center">
               {isLoadingSignals || signalsFailed ? (
-                <p className="text-2xl font-bold text-muted-foreground">—</p>
+                <p className="text-2xl font-bold text-muted-foreground"><span aria-hidden="true">—</span><span className="sr-only">{isLoadingSignals ? 'Loading' : 'Not available'}</span></p>
               ) : (
                 <p className="text-2xl font-bold text-primary">{pillStreak}</p>
               )}
-              <p className="text-xs text-muted-foreground">Day streak 🔥</p>
+              <p className="text-xs text-muted-foreground">Day streak <span aria-hidden="true">🔥</span></p>
             </div>
             <div className="p-3 rounded-xl bg-muted/50">
               {packDay !== null ? (
@@ -495,8 +508,9 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
                     </p>
                     {packDay === 1 || packDay === 28 ? (
                       <button
+                        type="button"
                         onClick={handleStartNewPack}
-                        className="text-[10px] text-primary underline"
+                        className="tap-target text-[10px] text-primary underline"
                       >
                         New pack
                       </button>
@@ -505,6 +519,7 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
                 </>
               ) : (
                 <button
+                  type="button"
                   onClick={handleStartNewPack}
                   className="w-full h-full flex flex-col items-center justify-center text-xs text-muted-foreground hover:text-foreground"
                 >
@@ -552,15 +567,19 @@ export default function ContraceptionDashboard({ onNavigateToDoctorChat }: Contr
                     {' missed'}
                   </span>
                 </div>
-                <div className="grid grid-cols-10 sm:grid-cols-15 gap-1">
+                {/* The squares differ only by colour: each one says its day and
+                    status to a screen reader (A11Y 2026-12-25). */}
+                <ul className="grid grid-cols-10 sm:grid-cols-15 gap-1" aria-label="Pill log, last 30 days">
                   {days.map((d) => (
-                    <div
+                    <li
                       key={d.date}
                       className={`aspect-square rounded-sm ${dotFor(d.status)} ${d.isToday ? 'ring-2 ring-primary ring-offset-1 ring-offset-background' : ''}`}
                       title={`${d.date}${d.status ? ` · ${d.status}` : ' · not logged'}`}
-                    />
+                    >
+                      <span className="sr-only">{pillDayText(d.date, d.status, d.isToday)}</span>
+                    </li>
                   ))}
-                </div>
+                </ul>
                 {unlogged > 0 && (
                   <p className="text-[10px] text-muted-foreground">
                     {unlogged} {unlogged === 1 ? 'day' : 'days'} not logged. Tap "Mark as Taken"

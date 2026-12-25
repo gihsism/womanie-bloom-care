@@ -35,7 +35,7 @@ describe('PregnancyTracker Edit > Set by week', () => {
   it('saving the prefilled week unchanged does not move her due date', () => {
     const onSet = vi.fn();
     render(<PregnancyTracker dueDate={dueAt(20, 5)} onSetDueDate={onSet} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit due date' }));
     fireEvent.click(screen.getByRole('button', { name: 'Set by Week' }));
     expect(screen.getByLabelText('Current Week of Pregnancy (1-42)')).toHaveValue(20);
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -44,7 +44,7 @@ describe('PregnancyTracker Edit > Set by week', () => {
   it('a new week sets N+0 today', () => {
     const onSet = vi.fn();
     render(<PregnancyTracker dueDate={dueAt(20, 5)} onSetDueDate={onSet} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit due date' }));
     fireEvent.click(screen.getByRole('button', { name: 'Set by Week' }));
     fireEvent.change(screen.getByLabelText('Current Week of Pregnancy (1-42)'), { target: { value: '22' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -53,7 +53,7 @@ describe('PregnancyTracker Edit > Set by week', () => {
   it('a week outside 1-42 is refused with a visible message; the dialog stays open, nothing saved', () => {
     const onSet = vi.fn();
     render(<PregnancyTracker dueDate={dueAt(20, 5)} onSetDueDate={onSet} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit due date' }));
     fireEvent.click(screen.getByRole('button', { name: 'Set by Week' }));
     const input = screen.getByLabelText('Current Week of Pregnancy (1-42)');
     fireEvent.change(input, { target: { value: '50' } });
@@ -66,7 +66,7 @@ describe('PregnancyTracker Edit > Set by week', () => {
   it('an unchanged prefilled week 43 (past the due date) does not move the due date', () => {
     const onSet = vi.fn();
     render(<PregnancyTracker dueDate={dueAt(43, 2)} onSetDueDate={onSet} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit due date' }));
     fireEvent.click(screen.getByRole('button', { name: 'Set by Week' }));
     expect(screen.getByLabelText('Current Week of Pregnancy (1-42)')).toHaveValue(43);
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
