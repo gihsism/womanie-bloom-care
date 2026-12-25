@@ -176,6 +176,26 @@ describe('api/_routes/db security invariants', () => {
     expect(params).not.toContain('2026-11-24T17:00:00.000Z');
   });
 
+  it('an update on a table with no updated_at column does not set one (QA 2026-12-25: retiming a feed failed in Postgres)', async () => {
+    query.mockResolvedValue([{ id: 'e1' }]);
+    for (const [table, updateData] of [
+      ['life_events', { occurred_at: '2026-12-25T08:00:00.000Z', updated_at: '2026-12-25T08:01:00.000Z' }],
+      ['health_documents', { ai_suggested_name: 'Blood test March' }],
+    ] as const) {
+      query.mockClear();
+      const res = mockRes();
+      await handler(
+        mockReq({ table, operation: 'update', updateData, filters: [['id', 'eq', 'e1'], ['user_id', 'eq', SESSION_USER.id]] }),
+        res,
+      );
+      expect(res._status).toBe(200);
+      const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toMatch(new RegExp(`^UPDATE ${table} SET [a-z_]+ = \\$1 WHERE `));
+      expect(sql).not.toMatch(/updated_at/);
+      expect(params).not.toContain('2026-12-25T08:01:00.000Z');
+    }
+  });
+
   it('upsert SQL includes a WHERE owner guard so it cannot overwrite another user\'s row', async () => {
     query.mockResolvedValue([{ id: SESSION_USER.id, full_name: 'Alice' }]);
     const res = mockRes();

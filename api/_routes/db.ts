@@ -84,6 +84,26 @@ const UPSERT_TOUCHES_UPDATED_AT: Set<string> = new Set([
   'daily_health_signals',
 ]);
 
+// Tables the repo's schema creates WITHOUT an updated_at column. A plain
+// UPDATE sets updated_at = now() on every other table; on these it would
+// fail in Postgres ("column updated_at of relation life_events does not
+// exist", 42703) and the edit would never be saved (QA 2026-12-25:
+// changing a feed's, sleep's or nappy's time, and renaming a document).
+// From migration 010 (life_events), 002 (document_analyses) and the
+// Supabase-era tables (health_documents, medical_extracted_data,
+// doctor_schedule, patient_access_codes). If the live table does have
+// the column, leaving it untouched loses nothing: the app never reads
+// updated_at on these tables.
+export const NO_UPDATED_AT: ReadonlySet<string> = new Set([
+  'life_events',
+  'health_documents',
+  'medical_extracted_data',
+  'current_extracted_data',
+  'document_analyses',
+  'doctor_schedule',
+  'patient_access_codes',
+]);
+
 // Tables where an UPDATE may only touch the listed columns. Which party
 // may set which appointment status is checked per row by
 // checkAppointmentUpdate (api/_lib/appointment-update.ts); moving the slot
@@ -422,15 +442,18 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       // Never allow a client to change an owner column.
       const safeUpdate: Record<string, unknown> = { ...updateData };
       for (const c of cols) delete safeUpdate[c];
-      // updated_at is always set by the server below; a client copy would
-      // make Postgres fail with "multiple assignments to same column".
+      // A client updated_at is never used: the server sets updated_at below
+      // (a second assignment would make Postgres fail with "multiple
+      // assignments to same column"), except on NO_UPDATED_AT tables, which
+      // have no such column.
       delete safeUpdate.updated_at;
       const keys = Object.keys(safeUpdate);
       if (keys.length === 0) return res.status(400).json({ error: 'No updatable columns' });
       if (!keys.every(isIdent)) return res.status(400).json({ error: 'Invalid column name' });
       const setClauses = keys.map(k => `${k} = $${paramIdx++}`);
       params = keys.map(k => safeUpdate[k]);
-      query = `UPDATE ${table} SET ${setClauses.join(', ')}, updated_at = now()`;
+      if (!NO_UPDATED_AT.has(table)) setClauses.push('updated_at = now()');
+      query = `UPDATE ${table} SET ${setClauses.join(', ')}`;
     } else if (operation === 'upsert') {
       const data = Array.isArray(upsertData) ? upsertData[0] : upsertData;
       const keys = Object.keys(data);

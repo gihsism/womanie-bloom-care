@@ -163,9 +163,14 @@ What leaked was extra fields on the caller's own rows.
   `api/_lib/db-columns.ts`, and the src scan test only catches explicit
   `.select('...')` lists.
 - `life_events` has no `updated_at` in the repo's migration, yet the
-  generic update always sets it. Either the live table has the column, or
-  life-event edits fail today. This change does not affect that either
-  way: `updated_at` is readable if it exists.
+  generic update always set it. Against a local Postgres built from the
+  repo schema that update failed (42703), and so did renaming a document
+  (`health_documents` has no `updated_at` either). Since QA round 7
+  (2026-12-25) the update leaves `updated_at` alone on the tables in
+  `NO_UPDATED_AT` (`api/_routes/db.ts`): life_events, health_documents,
+  medical_extracted_data, current_extracted_data, document_analyses,
+  doctor_schedule, patient_access_codes. If a live table does have the
+  column, nothing in the app reads it on those tables.
 - `current_extracted_data` is a view (`m.*` of medical_extracted_data). Its
   columns follow that table.
 - `file_path_public_legacy` exists only if the rotation script's migration

@@ -205,6 +205,9 @@ function dayName(now: Date, d: Date): string {
  */
 function visitWhen(now: Date, d: Date, outside: boolean): string {
   const n = practiceDaysBetween(now, d);
+  // Still running from a visit that began before midnight (Swiss day):
+  // "today at 23:45" would be wrong after midnight.
+  if (n < 0) return `now, started at ${formatPracticeTime(d)}${swissSuffix(outside)}`;
   const name = WEEKDAY[wallParts(d).dow];
   // 7 days ahead is today's weekday again: "on Monday" on a Monday reads as today.
   const day = n <= 0 ? 'today' : n === 1 ? 'tomorrow' : n >= 7 ? `next ${name}` : `on ${name}`;

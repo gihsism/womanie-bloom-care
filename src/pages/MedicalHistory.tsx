@@ -662,7 +662,12 @@ export default function MedicalHistory() {
     });
     if (!newName || newName === currentName) return;
     try {
-      await db.from('health_documents').update({ ai_suggested_name: newName }).eq('id', docId);
+      // The facade returns { error } instead of throwing: without this check a
+      // refused rename said "Renamed" and the old name came back on reload.
+      // An update that matched no row (document already deleted) returns [].
+      const { data, error } = await db.from('health_documents').update({ ai_suggested_name: newName }).eq('id', docId);
+      if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0) throw new Error('No document renamed');
       toast({ title: 'Renamed' });
       await fetchData();
     } catch {
