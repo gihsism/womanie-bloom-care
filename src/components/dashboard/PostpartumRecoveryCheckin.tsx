@@ -254,7 +254,7 @@ const PostpartumRecoveryCheckin = ({ birthDate, now }: Props) => {
                 <tr className="text-muted-foreground">
                   <th className="text-left font-normal pr-3 py-1">Week</th>
                   {trend[0].points.map(p => <th key={p.week} className="font-normal w-6 text-center">{p.week}</th>)}
-                  <th className="pl-2" />
+                  <th className="pl-2"><span className="sr-only">Change</span></th>
                 </tr>
               </thead>
               <tbody>

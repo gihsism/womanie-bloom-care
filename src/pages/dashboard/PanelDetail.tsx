@@ -377,23 +377,26 @@ export default function PanelDetail() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 gap-1"
+                    className="tap-target h-7 gap-1"
                     onClick={() => generateAiSummary(true)}
                     disabled={aiLoading}
-                    aria-label="Regenerate AI insight"
+                    aria-label="Refresh AI insight"
                   >
                     <RefreshCw className={`h-3 w-3 ${aiLoading ? 'animate-spin' : ''}`} />
                     <span className="text-xs">Refresh</span>
                   </Button>
                 )}
               </div>
-              {aiLoading && !aiSummary && (
-                <p className="text-xs text-muted-foreground">
-                  Reading your {panelDisplayName} history…
-                </p>
-              )}
+              {/* Said aloud: the button she tapped goes away while it loads. */}
+              <div aria-live="polite">
+                {aiLoading && !aiSummary && (
+                  <p className="text-xs text-muted-foreground">
+                    Reading your {panelDisplayName} history…
+                  </p>
+                )}
+              </div>
               {aiError && (
-                <p className="text-xs text-destructive">
+                <p role="alert" className="text-xs text-destructive">
                   Could not generate summary: {aiError}
                 </p>
               )}

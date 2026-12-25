@@ -1006,7 +1006,7 @@ export default function MedicalHistory() {
             ))}
           </div>
           {hasDocuments && (
-            <Button id="records-upload" size="sm" className="gap-1.5 flex-shrink-0" onClick={() => setUploadOpen(true)}>
+            <Button id="records-upload" size="sm" className="tap-target gap-1.5 flex-shrink-0" onClick={() => setUploadOpen(true)}>
               <Upload aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Upload a document</span>
               <span className="sm:hidden">Upload</span>
@@ -1339,9 +1339,12 @@ export default function MedicalHistory() {
                                     : '';
                                   return (
                                     <li key={f.id} className="flex items-start gap-2 text-sm">
-                                      <span className="flex-shrink-0 mt-0.5">
+                                      {/* The two signs differ only by picture: name the
+                                          status as the printed record does (PrintDoc). */}
+                                      <span className="flex-shrink-0 mt-0.5" aria-hidden="true">
                                         {f.status === 'critical' ? '🚨' : '⚠️'}
                                       </span>
+                                      <span className="sr-only">{f.status === 'critical' ? 'Critical: ' : 'Abnormal: '}</span>
                                       <div className="flex-1 min-w-0">
                                         <div className="flex items-baseline gap-2 flex-wrap">
                                           <span className="font-medium">{getFriendlyName(f.title)}</span>

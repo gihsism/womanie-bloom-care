@@ -229,8 +229,12 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
                 <Button aria-label="Remove selected file"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setFile(null)}
-                  className="h-6 w-6 p-0"
+                  onClick={() => {
+                    setFile(null);
+                    // The row (and this button) goes: back to the file field.
+                    document.getElementById('file')?.focus();
+                  }}
+                  className="tap-target h-6 w-6 p-0"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -295,6 +299,8 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
               )}
             </Button>
           </div>
+          {/* The button's "Uploading..." is not read out while it is disabled. */}
+          <p className="sr-only" role="status">{uploading ? 'Uploading...' : ''}</p>
         </div>
       </DialogContent>
     </Dialog>
