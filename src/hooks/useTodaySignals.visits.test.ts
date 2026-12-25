@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { visitRowsAt, visitQuestionCounts, visitStateFrom, readPrepChecked } from './useTodaySignals';
+import { nextVisitAhead } from '@/lib/visitAhead';
+import { todayItems } from '@/lib/todayItems';
 
 // Home's visit rows are read against the clock (the hook re-reads them
 // every minute), not frozen at the time Home loaded.
@@ -25,6 +27,26 @@ describe('visitRowsAt', () => {
     const after = visitRowsAt(list, new Date(2026, 11, 1, 0, 10).getTime());
     expect(after.appointmentToday?.getHours()).toBe(9);
     expect(after.nextVisit).toBeNull();
+  });
+
+  it('a visit running across midnight stays today\'s, as it stays "now" on Visits (QA 2026-12-25)', () => {
+    // 23:45 Swiss time on 24 Dec, 60 minutes; the next one on 26 Dec.
+    const late = visit(new Date(2026, 11, 24, 23, 45), { duration: 60 });
+    const later = visit(new Date(2026, 11, 26, 10, 0));
+    const list = [later, late];
+    const t = new Date(2026, 11, 25, 0, 15).getTime();
+    const rows = visitRowsAt(list, t);
+    expect(rows.appointmentToday?.toISOString()).toBe(late.scheduled_at);
+    // Visits' "Your next visit" is the same visit.
+    expect(nextVisitAhead(list, t)?.scheduled_at).toBe(late.scheduled_at);
+    // ...and it no longer hides the real next visit.
+    expect(rows.nextVisit?.toISOString()).toBe(later.scheduled_at);
+    const items = todayItems('menstrual-cycle', { now: new Date(t), visitOutside: false, ...rows });
+    expect(items.find(i => i.id === 'visit-today')?.label).toBe('Visit now, started at 23:45');
+    // Once it is over (00:45) the row goes and the 26 Dec visit stays next.
+    const over = visitRowsAt(list, new Date(2026, 11, 25, 0, 46).getTime());
+    expect(over.appointmentToday).toBeNull();
+    expect(over.nextVisit?.toISOString()).toBe(later.scheduled_at);
   });
 
   it('skips cancelled and closed visits; picks the soonest', () => {
