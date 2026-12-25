@@ -31,10 +31,11 @@ describe('visitRowsAt', () => {
 
   it('a visit running across midnight stays today\'s, as it stays "now" on Visits (QA 2026-12-25)', () => {
     // 23:45 Swiss time on 24 Dec, 60 minutes; the next one on 26 Dec.
-    const late = visit(new Date(2026, 11, 24, 23, 45), { duration: 60 });
-    const later = visit(new Date(2026, 11, 26, 10, 0));
+    const late = visit(new Date('2026-12-24T23:45:00+01:00'), { duration: 60 });
+    const later = visit(new Date('2026-12-26T10:00:00+01:00'));
     const list = [later, late];
-    const t = new Date(2026, 11, 25, 0, 15).getTime();
+    // Zurich-offset instants: the test reads the same under any TZ.
+    const t = Date.parse('2026-12-25T00:15:00+01:00');
     const rows = visitRowsAt(list, t);
     expect(rows.appointmentToday?.toISOString()).toBe(late.scheduled_at);
     // Visits' "Your next visit" is the same visit.
@@ -44,7 +45,7 @@ describe('visitRowsAt', () => {
     const items = todayItems('menstrual-cycle', { now: new Date(t), visitOutside: false, ...rows });
     expect(items.find(i => i.id === 'visit-today')?.label).toBe('Visit now, started at 23:45');
     // Once it is over (00:45) the row goes and the 26 Dec visit stays next.
-    const over = visitRowsAt(list, new Date(2026, 11, 25, 0, 46).getTime());
+    const over = visitRowsAt(list, Date.parse('2026-12-25T00:46:00+01:00'));
     expect(over.appointmentToday).toBeNull();
     expect(over.nextVisit?.toISOString()).toBe(later.scheduled_at);
   });

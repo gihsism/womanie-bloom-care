@@ -28,12 +28,15 @@ test('renaming a document saves the new name', async ({ page, consoleErrors }) =
   expect(consoleErrors).toEqual([]);
 });
 
-test('a refused rename says it failed, not "Renamed"', async ({ page }) => {
+for (const [what, refused] of [
+  ['a refused rename', { status: 400, contentType: 'application/json', body: '{"error":"Invalid request."}' }],
+  ['a rename that matched no document', { status: 200, contentType: 'application/json', body: '{"rows":[],"rowCount":0}' }],
+] as const) test(`${what} says it failed, not "Renamed"`, async ({ page }) => {
   const api = await mockAccount(page, 'menstrual-cycle');
   await page.context().route((u) => u.pathname === '/api/db', async (route) => {
     const b = route.request().postDataJSON() as { table?: string; operation?: string };
     if (b.table === 'health_documents' && b.operation === 'update') {
-      return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"Invalid request."}' });
+      return route.fulfill(refused);
     }
     return route.fallback();
   });

@@ -442,8 +442,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       // Never allow a client to change an owner column.
       const safeUpdate: Record<string, unknown> = { ...updateData };
       for (const c of cols) delete safeUpdate[c];
-      // updated_at is always set by the server below; a client copy would
-      // make Postgres fail with "multiple assignments to same column".
+      // A client updated_at is never used: the server sets updated_at below
+      // (a second assignment would make Postgres fail with "multiple
+      // assignments to same column"), except on NO_UPDATED_AT tables, which
+      // have no such column.
       delete safeUpdate.updated_at;
       const keys = Object.keys(safeUpdate);
       if (keys.length === 0) return res.status(400).json({ error: 'No updatable columns' });
