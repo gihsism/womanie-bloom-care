@@ -135,11 +135,11 @@ async function fakeQuery(sql: string, params: unknown[] = []): Promise<Row[]> {
     db[t] = (db[t] ?? []).filter(r => !hit.includes(r));
     return hit;
   }
-  m = sql.match(/^UPDATE ([a-z_]+) SET (.+?), updated_at = now\(\)/);
+  m = sql.match(/^UPDATE ([a-z_]+) SET (.+?) WHERE /);
   if (m) {
     const t = m[1];
     const hit = (db[t] ?? []).filter(where(sql, params));
-    const sets = m[2].split(', ').map(s => s.match(/^([a-z_]+) = \$(\d+)$/)!);
+    const sets = m[2].split(', ').filter(s => s !== 'updated_at = now()').map(s => s.match(/^([a-z_]+) = \$(\d+)$/)!);
     for (const r of hit) for (const [, col, i] of sets) r[col] = params[+i - 1];
     return hit.map(r => ({ ...r }));
   }
