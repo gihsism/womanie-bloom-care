@@ -119,7 +119,10 @@ run in parallel; each starts from a fresh copy of the fixtures.
 Accessibility check (`a11y.spec.ts`): axe-core 4.14.1 is vendored as
 `e2e-local/vendor/axe.min.js` (MPL-2.0, licence header kept) because the
 repo has no axe dependency and agents may not `npm install`. To update it,
-copy `node_modules/axe-core/axe.min.js` from any axe-core install. Known
+copy `node_modules/axe-core/axe.min.js` from any axe-core install. The same copy
+runs in the jsdom component tests through `src/test/axe.ts`
+(`expect(await axeViolations(container)).toEqual([])`; layout rules such as
+contrast and target size are off there and stay in the browser suite). Known
 serious findings that are not failures (`KNOWN_SERIOUS`), November 2026:
 `color-contrast`, each of which needs a colour/design decision rather than a
 markup fix: primary text on `bg-primary/10` chips (4.3:1: STRAW stage chip
