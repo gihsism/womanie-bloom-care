@@ -46,6 +46,29 @@ test.describe('Home visit rows while Home stays open', () => {
     expect(api.unhandled).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
+
+  test('a visit running across midnight stays on Home, as it stays "now" on Visits', async ({ page, consoleErrors }) => {
+    // QA 2026-12-25: at 00:15 the 23:45-00:45 visit had gone from Home
+    // while Visits still showed it as "now".
+    const t = new Date();
+    t.setHours(0, 15, 0, 0);
+    await page.clock.install({ time: t });
+    const start = new Date(t.getTime() - 30 * 60_000);
+    const [v] = visitAt(start);
+    const api = await mockAccount(page, 'menstrual-cycle', { appointments: [{ ...v, duration: 60 }] });
+    await page.goto('/dashboard');
+    await expect(today(page).getByRole('link', { name: 'Visit now, started at 23:45' })).toBeVisible();
+    await page.goto('/dashboard/appointments');
+    await expect(page.getByText('Your next visit', { exact: true })).toBeVisible();
+    await expect(page.getByText(/· 23:45 · now/)).toBeVisible();
+    await page.goto('/dashboard');
+    await expect(today(page).getByRole('link', { name: 'Visit now, started at 23:45' })).toBeVisible();
+    // 00:46: the visit is over and the row goes.
+    await page.clock.runFor(31 * 60_000);
+    await expect(anyTodayRow(page, /^Visit /)).toHaveCount(0);
+    expect(api.unhandled).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
 });
 
 /** The instant at which Zurich's wall clock shows `days` from today at h:00. */

@@ -14,8 +14,8 @@
 //   a field read off a select('*') or insert(...).select() row, or a
 //   "does this column exist yet" check (doctor_profiles.practice_address);
 // - id, the owner column(s), created_at and updated_at stay on every table
-//   (keys and timestamps of her own rows; the update path always sets
-//   updated_at).
+//   (keys and timestamps of her own rows; the update path sets updated_at
+//   on every table that has one, see NO_UPDATED_AT in api/_routes/db.ts).
 //
 // Reads keep running as SELECT * and are shaped afterwards. Rewriting '*'
 // into a column list would break on a column a migration has not added yet
