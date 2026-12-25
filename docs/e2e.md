@@ -51,6 +51,21 @@ npx playwright test -c e2e-local/playwright.config.ts --project=phone-390 -g Pre
 npx playwright show-report e2e-local/.report        # last HTML report
 ```
 
+To run the suite as if it were a given time of day (bugs that show only
+just after midnight), shift the runner's clock and the pages' clock
+together with `E2E_NOW` (local time in `TZ`; see `e2e-local/fake-now.mjs`):
+
+```sh
+TZ=Europe/Zurich E2E_NOW=2026-12-25T00:15 NODE_OPTIONS="--import ./e2e-local/fake-now.mjs" \
+  npx playwright test -c e2e-local/playwright.config.ts
+```
+
+A spec whose rows say "2 h ago" or "today" pins its page clock
+(`todayAt()` in `e2e-local/fixtures.ts` + `page.clock.install`) and builds
+its rows from that same instant, never from the wall clock: on 2026-12-25
+at 00:01-00:20 the baby and visit specs failed because their "earlier
+today" rows were yesterday's.
+
 Playwright is the repo's own `@playwright/test` devDependency (1.56.1, the
 same version as in `~/.cache/womanie-ux/node_modules`). In an agent worktree,
 symlink `node_modules` to the main checkout's; never install there. Chromium

@@ -1,4 +1,4 @@
-import { test, expect, mockAccount, resolveTokens } from './fixtures';
+import { test, expect, mockAccount, resolveTokens, todayAt } from './fixtures';
 import type { Row } from './mock-api';
 
 // Home after birth: the baby card under the baby hero. Last feed, feeds
@@ -8,15 +8,18 @@ import type { Row } from './mock-api';
 // with no baby: no card, the hero asks to add the baby. Baby Lou, born 20
 // days ago.
 
-const minsAgo = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+// The page's clock is pinned at 14:00 today and the rows are built from
+// that instant: from the wall clock, the 5-hours-ago feed was yesterday
+// just after midnight and "2h 05 ago" read "14 min ago" (CI, 25 Dec 00:14).
+let now = 0;
+test.beforeEach(async ({ page }) => {
+  now = todayAt(14);
+  await page.clock.install({ time: now });
+});
+const minsAgo = (m: number) => new Date(now - m * 60000).toISOString();
 const ev = (id: string, kind: string, occurred_at: string, data: Row, ended_at: string | null = null): Row => ({
   id, user_id: 'e2e-user-1', baby_id: 'baby-1', kind, occurred_at, ended_at, data: JSON.stringify(data), created_at: occurred_at,
 });
-// Feeds/nappies "today" must stay today even just after midnight.
-const todayMinsAgo = (m: number) => {
-  const sinceMidnight = (Date.now() - new Date().setHours(0, 0, 0, 0)) / 60000;
-  return minsAgo(Math.min(m, Math.max(0, sinceMidnight - 1)));
-};
 function tables(events: Row[] = []): Record<string, Row[]> {
   return {
     babies: [{ id: 'baby-1', user_id: 'e2e-user-1', name: 'Lou', birth_date: resolveTokens('{{day:-20}}'), sex: 'female', created_at: minsAgo(20 * 1440) }],
@@ -24,10 +27,10 @@ function tables(events: Row[] = []): Record<string, Row[]> {
   };
 }
 const withData = () => tables([
-  ev('f-1', 'feed', todayMinsAgo(125), { method: 'bottle', ml: 90, milk: 'formula' }),
-  ev('f-2', 'feed', todayMinsAgo(300), { method: 'breast_l' }, todayMinsAgo(285)),
-  ev('n-1', 'nappy', todayMinsAgo(30), { type: 'wet' }),
-  ev('n-2', 'nappy', todayMinsAgo(90), { type: 'both' }),
+  ev('f-1', 'feed', minsAgo(125), { method: 'bottle', ml: 90, milk: 'formula' }),
+  ev('f-2', 'feed', minsAgo(300), { method: 'breast_l' }, minsAgo(285)),
+  ev('n-1', 'nappy', minsAgo(30), { type: 'wet' }),
+  ev('n-2', 'nappy', minsAgo(90), { type: 'both' }),
   ev('g-1', 'baby_growth', minsAgo(2 * 1440), { weight_g: 3620, source: 'typed' }),
 ]);
 const feedsOf = (t: Record<string, Row[]>) => (t.life_events ?? []).filter(r => r.kind === 'feed');
@@ -89,7 +92,7 @@ test.describe('Home baby card', () => {
     const api = await mockAccount(page, 'postpartum', { tables: withData() });
     await page.addInitScript((start) => {
       localStorage.setItem('womanie_baby_feed_active_baby-1', JSON.stringify({ side: 'breast_l', start }));
-    }, Date.now() - 7 * 60000);
+    }, now - 7 * 60000);
     await page.goto('/dashboard');
     const timer = page.getByTestId('baby-home-timer');
     await expect(timer).toContainText('Feeding now · Left breast');
@@ -108,7 +111,7 @@ test.describe('Home baby card', () => {
     const api = await mockAccount(page, 'postpartum', { tables: withData() });
     await page.addInitScript((start) => {
       localStorage.setItem('womanie_baby_sleep_active_baby-1', String(start));
-    }, Date.now() - 40 * 60000);
+    }, now - 40 * 60000);
     await page.goto('/dashboard');
     const timer = page.getByTestId('baby-home-timer');
     await expect(timer).toContainText(/Asleep\s*4[01]:\d\d/);
@@ -122,7 +125,10 @@ test.describe('Home baby card', () => {
   test('postpartum with no baby yet: no card, the hero asks to add the baby', async ({ page, consoleErrors }, testInfo) => {
     const api = await mockAccount(page, 'postpartum', { tables: { babies: [], life_events: [] } });
     await page.goto('/dashboard');
-    await expect(page.getByRole('link', { name: 'Add your baby' })).toBeVisible();
+    // exact: the mood-check row "… Add your baby's birth date for better
+    // timing" also starts with these words (in the first three Today rows
+    // whenever no timed row is ahead of it, e.g. just after midnight).
+    await expect(page.getByRole('link', { name: 'Add your baby', exact: true })).toBeVisible();
     await expect(page.getByTestId('baby-home-card')).toHaveCount(0);
     await noSideScroll(page);
     await page.screenshot({ path: testInfo.outputPath('home-no-baby.png'), fullPage: true });

@@ -1,4 +1,4 @@
-import { test, expect, mockAccount, resolveTokens } from './fixtures';
+import { test, expect, mockAccount, resolveTokens, todayAt } from './fixtures';
 import type { Page } from '@playwright/test';
 import type { Row } from './mock-api';
 
@@ -9,20 +9,24 @@ import type { Row } from './mock-api';
 // real numbers appear. Plus the print summary's growth chart axis labels:
 // at least 10 px on a 390 px phone and on A4 paper (print emulation).
 
-const minsAgo = (m: number) => new Date(Date.now() - m * 60000).toISOString();
-const todayMinsAgo = (m: number) => {
-  const sinceMidnight = (Date.now() - new Date().setHours(0, 0, 0, 0)) / 60000;
-  return minsAgo(Math.min(m, Math.max(0, sinceMidnight - 1)));
-};
+// The page's clock is pinned at 14:00 today and the rows are built from
+// that instant (from the wall clock, just after midnight the feed read
+// "14 min ago" and the 2-hours-ago sleep "0m").
+let now = 0;
+test.beforeEach(async ({ page }) => {
+  now = todayAt(14);
+  await page.clock.install({ time: now });
+});
+const minsAgo = (m: number) => new Date(now - m * 60000).toISOString();
 const ev = (id: string, kind: string, occurred_at: string, data: Row, ended_at: string | null = null): Row => ({
   id, user_id: 'e2e-user-1', baby_id: 'baby-1', kind, occurred_at, ended_at, data: JSON.stringify(data), created_at: occurred_at,
 });
 const tables = (): Record<string, Row[]> => ({
   babies: [{ id: 'baby-1', user_id: 'e2e-user-1', name: 'Lou', birth_date: resolveTokens('{{day:-120}}'), sex: 'female', created_at: minsAgo(120 * 1440) }],
   life_events: [
-    ev('f-1', 'feed', todayMinsAgo(125), { method: 'bottle', ml: 90, milk: 'formula' }),
-    ev('n-1', 'nappy', todayMinsAgo(30), { type: 'wet' }),
-    ev('s-1', 'baby_sleep', todayMinsAgo(200), {}, todayMinsAgo(140)),
+    ev('f-1', 'feed', minsAgo(125), { method: 'bottle', ml: 90, milk: 'formula' }),
+    ev('n-1', 'nappy', minsAgo(30), { type: 'wet' }),
+    ev('s-1', 'baby_sleep', minsAgo(200), {}, minsAgo(140)),
     ev('g-1', 'baby_growth', minsAgo(120 * 1440), { weight_g: 3300, length_cm: 50, head_cm: 34.5 }),
     ev('g-2', 'baby_growth', minsAgo(60 * 1440), { weight_g: 4900, length_cm: 57, head_cm: 38.5 }),
     ev('g-3', 'baby_growth', minsAgo(2 * 1440), { weight_g: 6200, length_cm: 62, head_cm: 40.5 }),
