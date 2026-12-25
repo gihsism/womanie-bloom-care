@@ -885,7 +885,7 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
         {baby && (
           <div className="flex flex-wrap justify-end gap-1">
             {babies.length > 1 && babies.map(b => (
-              <Button key={b.id} size="sm" variant={b.id === babyId ? 'default' : 'outline'} aria-pressed={b.id === babyId} className="tap-target h-7 text-xs" onClick={() => setBabyId(b.id)}>{b.name}</Button>
+              <Button key={b.id} size="sm" variant={b.id === babyId ? 'default' : 'outline'} aria-pressed={b.id === babyId} className="h-7 text-xs" onClick={() => setBabyId(b.id)}>{b.name}</Button>
             ))}
             {!adding && (
               <Button size="sm" variant="ghost" className="tap-target h-7 text-xs gap-1" data-focus-after="add" onClick={() => { setNewName(''); setNewDate(''); setAdding(true); }}>

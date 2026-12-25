@@ -525,7 +525,7 @@ const Appointments = () => {
                         key={key}
                         type="button"
                         onClick={() => setPastFilter(key)}
-                        className={`tap-target text-[0.6875rem] px-2.5 py-1 rounded-full border transition-colors ${
+                        className={`text-[0.6875rem] px-2.5 py-1 rounded-full border transition-colors ${
                           active
                             ? 'bg-primary text-primary-foreground border-primary'
                             : 'bg-muted/40 hover:bg-muted text-foreground border-transparent'
