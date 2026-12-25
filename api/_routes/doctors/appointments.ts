@@ -3,7 +3,9 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { pickRows } from '../../_lib/row-shape.js';
-import { PATIENT_CANCEL_PREFIX, patientCancelReason } from '../../_lib/patient-cancel-note.js';
+import { doctorVisibleNotes } from '../../_lib/patient-cancel-note.js';
+
+export { doctorVisibleNotes };
 
 // The doctor's own appointments for her dashboard (Your day, Needs you,
 // Appointments tab), with exactly the fields those screens show.
@@ -33,15 +35,6 @@ export const APPOINTMENT_KEYS = [
 /** Same cap /api/db applied to an unlimited read. */
 const MAX_ROWS = 5000;
 
-const DOCTOR_CANCEL = /^Cancelled by doctor:/i;
-
-/** What the doctor's screens may see of appointments.notes. */
-export function doctorVisibleNotes(status: unknown, notes: unknown): string | null {
-  if (status !== 'cancelled' || typeof notes !== 'string' || !notes) return null;
-  if (DOCTOR_CANCEL.test(notes)) return notes;
-  const reason = patientCancelReason(notes);
-  return reason ? `${PATIENT_CANCEL_PREFIX}: ${reason}` : null;
-}
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');

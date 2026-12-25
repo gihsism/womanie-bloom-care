@@ -1,3 +1,4 @@
+import { doctorVisibleNotes } from '../api/_lib/patient-cancel-note';
 import type { Page, Route } from '@playwright/test';
 import { outsideRangeSince } from '../api/_lib/lab-flags';
 import { mergedSave } from './mock-saves';
@@ -277,7 +278,7 @@ function doctorRoute(tables: Tables, doctorId: string, path: string, url: URL): 
         .map((a) => ({
           id: a.id, patient_id: a.patient_id, scheduled_at: a.scheduled_at, duration: a.duration ?? null,
           consultation_type: a.consultation_type ?? null, status: a.status ?? null,
-          notes: a.status === 'cancelled' ? a.notes ?? null : null,
+          notes: doctorVisibleNotes(a.status, a.notes),
         })) } };
     case '/api/doctors/patient': {
       const pid = url.searchParams.get('id');
