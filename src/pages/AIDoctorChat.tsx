@@ -511,12 +511,28 @@ export default function AIDoctorChat() {
 
         if (serverMessages.length > 0) {
           setHistory(serverMessages);
+        } else {
+          // Server empty — attempt one-time migration from localStorage
+          try {
+            const saved = localStorage.getItem('womanie_chat_history');
+            if (saved) {
+              const parsed = JSON.parse(saved) as Msg[];
+              const migratable = parsed.filter(m => m.role === 'user' || m.role === 'assistant');
+              if (migratable.length > 0) {
+                const imp = await fetch('/api/chat/messages', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ messages: migratable }),
+                });
+                if (imp.ok) {
+                  localStorage.removeItem('womanie_chat_history');
+                  setHistory(migratable.map(m => ({ role: m.role, content: m.content, created_at: null })));
+                }
+              }
+            }
+          } catch { /* ignore migration errors */ }
         }
-        // Chat history older app versions kept on the device under one key
-        // for every account (womanie_chat_history). It is never imported:
-        // it cannot be told apart from another person's chats on a shared
-        // browser. It is removed instead.
-        try { localStorage.removeItem('womanie_chat_history'); } catch { /* storage blocked */ }
       } catch (error) {
         console.error('Chat history load failed:', error);
         setHistoryFailed(true);

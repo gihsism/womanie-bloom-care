@@ -75,9 +75,15 @@ describe('clearDeviceDataFor (after account deletion)', () => {
 });
 
 describe('legacy device chat history (womanie_chat_history)', () => {
-  it('is never read or imported into an account by the chat page, only removed', () => {
+  // Nobody loses history: the chat page copies it into the account and
+  // removes the device copy only after the server confirmed the save.
+  it('is imported by Ask AI, and removed from the device only once saved', () => {
     const src = readFileSync('src/pages/AIDoctorChat.tsx', 'utf8');
-    expect(src).not.toMatch(/getItem\(\s*'womanie_chat_history'/);
-    expect(src).toMatch(/removeItem\(\s*'womanie_chat_history'/);
+    const read = src.indexOf("localStorage.getItem('womanie_chat_history')");
+    const ok = src.indexOf('if (imp.ok)', read);
+    const removed = src.indexOf("localStorage.removeItem('womanie_chat_history')");
+    expect(read).toBeGreaterThan(-1);
+    expect(ok).toBeGreaterThan(read);
+    expect(removed).toBeGreaterThan(ok);
   });
 });
