@@ -76,10 +76,9 @@ describe('medicine reminders', () => {
     expect(planUserReminders(data({ meds: [MED], doses: old }), [sub()], at)).toHaveLength(1);
   });
 
-  it('sends up to 2 hours late, saying so, and not later', () => {
+  it('sends up to 2 hours late with the same neutral text, and not later', () => {
     const body = (iso: string) => planUserReminders(data({ meds: [MED] }), [sub()], new Date(iso)).map(r => r.payload.body);
-    expect(body('2026-11-26T07:30:00Z')).toEqual(["It's 08:00 - time for your medicine. Tap to log it."]); // 08:30 Zurich
-    expect(body('2026-11-26T07:31:00Z')).toEqual(['Reminder for your 08:00 medicine. Check your log before taking it.']);
+    for (const iso of ['2026-11-26T07:05:00Z', '2026-11-26T08:45:00Z']) expect(body(iso)).toEqual(['Reminder for your 08:00 medicine. Check your log before taking it.']);
     expect(body('2026-11-26T09:00:00Z')).toHaveLength(1); // 10:00
     expect(body('2026-11-26T09:01:00Z')).toEqual([]);
   });
@@ -94,6 +93,36 @@ describe('medicine reminders', () => {
     }
     // The 08:00 dose taken at 08:05 does not silence 10:00.
     expect(at('2026-11-26T09:05:00Z', '2026-11-26T07:05:00Z')).toEqual(['med:m1:2026-11-26:10:00']);
+  });
+
+  it('a late dose does not silence the next one', () => {
+    const at = (times: string[], now: string, ...doses: string[]) => planUserReminders(
+      data({ meds: [{ id: 'm1', user_id: 'A', reminder_times: times }], doses: doses.map(d => ({ user_id: 'A', medication_id: 'm1', occurred_at: `2026-11-26T${d}:00Z` })) }),
+      [sub()], new Date(`2026-11-26T${now}:00Z`)).map(r => r.key.slice(-5)); // UTC; Zurich is an hour ahead
+    expect(at(['08:00', '20:00'], '19:20', '13:05')).toEqual(['20:00']);
+    expect(at(['08:00', '14:00', '20:00'], '13:20', '10:05')).toEqual(['14:00']);
+    expect(at(['08:00', '10:00'], '09:20', '08:05')).toEqual(['10:00']);
+    // Both logged early in the day: enough for today.
+    expect(at(['08:00', '20:00'], '19:20', '07:00', '08:00')).toEqual([]);
+  });
+
+  it('a dose logged just after midnight belongs to the evening before', () => {
+    const at = (times: string[], now: string, ...doses: string[]) => planUserReminders(
+      data({ meds: [{ id: 'm1', user_id: 'A', reminder_times: times }], doses: doses.map(d => ({ user_id: 'A', medication_id: 'm1', occurred_at: d })) }),
+      [sub()], new Date(now)).map(r => r.key);
+    const late = '2026-11-25T23:12:00Z'; // 00:12 on the 26th
+    expect(at(['23:30'], '2026-11-26T22:40:00Z', late)).toEqual(['med:m1:2026-11-26:23:30']);
+    expect(at(['23:30'], '2026-11-25T23:20:00Z', late)).toEqual([]); // not again for the 25th
+    expect(at(['08:00', '23:30'], '2026-11-26T07:10:00Z', '2026-11-25T07:05:00Z', late)).toEqual(['med:m1:2026-11-26:08:00']);
+    // Yesterday's dose was already logged: this one is today's.
+    expect(at(['23:30'], '2026-11-26T22:40:00Z', '2026-11-25T22:35:00Z', late)).toEqual([]);
+  });
+
+  it('a medicine added after midnight is not reminded for the evening before', () => {
+    const med = { id: 'm2', user_id: 'A', reminder_times: ['23:30'] };
+    const at = (created_at: string) => planUserReminders(data({ meds: [{ ...med, created_at }] }), [sub()], new Date('2026-11-26T23:15:00Z')).map(r => r.key);
+    expect(at('2026-11-26T23:10:00Z')).toEqual([]);
+    expect(at('2026-11-20T10:00:00Z')).toEqual(['med:m2:2026-11-26:23:30']);
   });
 
   it('a time just before midnight still goes out just after it, once, for its own day', () => {
@@ -250,6 +279,7 @@ describe('IVF trigger-shot reminders', () => {
     expect(hour.map(r => r.key)).toEqual([`ivf-trigger:${T}:hour`]);
     expect(hour[0].payload.body).toBe('Your timed injection is at 21:30, in about 1 hour.');
     expect(hour[0].payload.url).toBe('/dashboard/stage#ivf-trigger');
+    expect(planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [optIn()], before(40))[0].payload.body).toBe('Your timed injection is at 21:30, within the hour.');
     const ten = planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [optIn()], before(10));
     expect(ten.map(r => r.key)).toEqual([`ivf-trigger:${T}:ten`]);
     expect(ten[0].payload.body).toBe('Your timed injection is at 21:30, in 10 minutes.');

@@ -115,7 +115,9 @@ export function pillPushDue(p: PillInput): { time: string; day: string; late: nu
   } else if (p.method !== 'pill') return null;
   const packDay = pillPackDay(typeof p.packStartDate === 'string' ? p.packStartDate : null, pillDate);
   if (packDay != null && packDay > lastHormonePillDay(p.pillType)) return null; // pill-free days
-  // Ticked for that day, or just after midnight under today's date.
+  // Ticked for that day, or just after midnight under today's date. Known
+  // limit: a tick holds only a date, so one made at 00:12 for a 23:30 pill
+  // counts as today's and tonight's reminder is skipped.
   if (ticks.some(r => day(r.signal_date) === pillDay || day(r.signal_date) === today)) return null;
   return { time, day: pillDay, late };
 }

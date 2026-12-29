@@ -58,7 +58,8 @@ describe('pill-time phone reminder', () => {
     expect(keys(data(), new Date('2026-11-26T22:00:00Z'))).toEqual(['pill:2026-11-26']); // 23:00, 2 hours late
     expect(keys(data(), new Date('2026-11-26T22:01:00Z'))).toEqual([]); // 23:01
     const [late] = planUserReminders(data(), [sub()], new Date('2026-11-26T21:00:00Z'));
-    expect(late.payload.body).toBe('Your 21:00 daily reminder is not ticked off yet. Tap to check it.');
+    expect(late.payload.body).toBe('Your 21:00 daily reminder. Tap to check it.');
+    expect(late.ttlSeconds).toBe(60 * 60);
   });
 
   it('a time just before midnight still goes out just after it, for its own day', () => {

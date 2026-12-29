@@ -293,8 +293,8 @@ describe('runSendDue', () => {
     // 21:05 New York time on Fri 27 Nov: her reminder, at her local 21:00.
     await run('2026-11-28T02:05:00Z');
     expect(sent).toEqual([
-      "It's 21:00 - time for your daily reminder. Tap to tick it off.",
-      "It's 21:00 - time for your daily reminder. Tap to tick it off.",
+      "Your 21:00 daily reminder. Tap to check it.",
+      "Your 21:00 daily reminder. Tap to check it.",
     ]);
     expect([...db.sentLog].filter(k => k.startsWith('A|pill:'))).toEqual(['A|pill:2026-11-26', 'A|pill:2026-11-27']);
   });
