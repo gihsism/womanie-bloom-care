@@ -253,7 +253,7 @@ const Settings = () => {
       }
       const result = await resp.json().catch(() => ({})) as { files_removed?: boolean };
       // The server copy is gone; remove the copies this browser keeps too.
-      clearDeviceDataFor(user?.id);
+      clearDeviceDataFor(user?.id, user?.created_at);
       await forgetPushSubscription(pushSub);
       const message = deleteAccountDoneMessage(result.files_removed !== false);
       toast(message);

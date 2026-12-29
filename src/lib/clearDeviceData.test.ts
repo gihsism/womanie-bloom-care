@@ -5,6 +5,8 @@ import { clearDeviceDataFor } from './clearDeviceData';
 import { ACCOUNT_ITEMS } from './account-data';
 
 const UID = 'user_abc123';
+/** An account from the time the app still kept chats on the device. */
+const OLD = '2026-04-10T08:00:00Z';
 
 describe('clearDeviceDataFor (after account deletion)', () => {
   beforeEach(() => {
@@ -69,8 +71,16 @@ describe('clearDeviceDataFor (after account deletion)', () => {
 
   it('removes the chat history older app versions kept without an id (else the next account imports it)', () => {
     localStorage.setItem('womanie_chat_history', JSON.stringify([{ role: 'user', content: 'my lab results' }]));
-    clearDeviceDataFor(UID);
+    clearDeviceDataFor(UID, OLD);
     expect(localStorage.getItem('womanie_chat_history')).toBeNull();
+  });
+
+  it('keeps that history when her account is newer than it, or its date is unknown', () => {
+    for (const created of ['2026-04-22T00:00:00Z', '2026-12-01T10:00:00Z', undefined, null, 'garbage']) {
+      localStorage.setItem('womanie_chat_history', '[]');
+      clearDeviceDataFor(UID, created);
+      expect(localStorage.getItem('womanie_chat_history'), String(created)).toBe('[]');
+    }
   });
 
   it('keeps that history when another account used this browser: it may be theirs', () => {
@@ -85,7 +95,7 @@ describe('clearDeviceDataFor (after account deletion)', () => {
       localStorage.setItem('womanie_chat_history', chat);
       localStorage.setItem(`womanie_basic_info_${UID}`, '{}');
       localStorage.setItem(key, value);
-      clearDeviceDataFor(UID);
+      clearDeviceDataFor(UID, OLD);
       expect(localStorage.getItem('womanie_chat_history'), key).toBe(chat);
       expect(localStorage.getItem(`womanie_basic_info_${UID}`)).toBeNull();
     }
