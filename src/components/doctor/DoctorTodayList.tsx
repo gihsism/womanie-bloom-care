@@ -119,7 +119,7 @@ const DoctorTodayList = ({ appointments, patients, onOpenAppointments }: Props) 
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-8 w-8 p-0 mr-2 text-muted-foreground"
+                    className="tap-target h-8 w-8 p-0 mr-2 text-muted-foreground"
                     onClick={() => dismiss(item.appointmentId!)}
                     aria-label={`Hide this cancellation: ${item.title}`}
                   >

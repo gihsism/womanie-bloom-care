@@ -30,6 +30,8 @@ import { isFrozenTransferPlan } from '@/lib/ivfRedFlags';
 import { IVF_PHASES } from './ivfPhases';
 import { With144 } from '@/components/HelpNumbers';
 
+const COULD_NOT_SAVE = 'Could not save. Check your connection and try again.';
+
 interface IVFTrackerProps {
   ivfStartDate: Date | null;
   ivfPhase: string | null;
@@ -125,23 +127,30 @@ const IVFTracker = ({ ivfStartDate, ivfPhase, onSetIVFStart, onUpdatePhase, with
 
   const handleToggleComplete = async (eventId: string, completed: boolean) => {
     const { error } = await db.from('ivf_events').update({ is_completed: completed }).eq('id', eventId);
-    if (!error) {
-      emitHealthDataChange();
-      loadEvents();
+    if (error) {
+      // Offline, the tap used to do nothing at all (QA 2026-12-24).
+      toast({ title: 'Not saved', description: COULD_NOT_SAVE, variant: 'destructive' });
+      return false;
     }
+    emitHealthDataChange();
+    loadEvents();
+    return true;
   };
 
   const handleDeleteEvent = async (eventId: string) => {
     const { error } = await db.from('ivf_events').delete().eq('id', eventId);
-    if (!error) {
-      emitHealthDataChange();
-      loadEvents();
+    if (error) {
+      toast({ title: 'Not deleted', description: COULD_NOT_SAVE, variant: 'destructive' });
+      return;
     }
+    emitHealthDataChange();
+    loadEvents();
   };
 
   const handleMarkCompleteFromReminder = async (eventId: string) => {
-    await handleToggleComplete(eventId, true);
-    toast({ title: '✅ Treatment completed!', description: 'Great job staying on track.' });
+    if (await handleToggleComplete(eventId, true)) {
+      toast({ title: '✅ Treatment completed!', description: 'Great job staying on track.' });
+    }
   };
 
   const currentPhaseData = useMemo(() => {

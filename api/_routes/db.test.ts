@@ -176,6 +176,26 @@ describe('api/_routes/db security invariants', () => {
     expect(params).not.toContain('2026-11-24T17:00:00.000Z');
   });
 
+  it('an update on a table with no updated_at column does not set one (QA 2026-12-25: retiming a feed failed in Postgres)', async () => {
+    query.mockResolvedValue([{ id: 'e1' }]);
+    for (const [table, updateData] of [
+      ['life_events', { occurred_at: '2026-12-25T08:00:00.000Z', updated_at: '2026-12-25T08:01:00.000Z' }],
+      ['health_documents', { ai_suggested_name: 'Blood test March' }],
+    ] as const) {
+      query.mockClear();
+      const res = mockRes();
+      await handler(
+        mockReq({ table, operation: 'update', updateData, filters: [['id', 'eq', 'e1'], ['user_id', 'eq', SESSION_USER.id]] }),
+        res,
+      );
+      expect(res._status).toBe(200);
+      const [sql, params] = query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toMatch(new RegExp(`^UPDATE ${table} SET [a-z_]+ = \\$1 WHERE `));
+      expect(sql).not.toMatch(/updated_at/);
+      expect(params).not.toContain('2026-12-25T08:01:00.000Z');
+    }
+  });
+
   it('upsert SQL includes a WHERE owner guard so it cannot overwrite another user\'s row', async () => {
     query.mockResolvedValue([{ id: SESSION_USER.id, full_name: 'Alice' }]);
     const res = mockRes();
@@ -571,9 +591,9 @@ describe('health_documents.file_path never reaches the client', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it('a new document must be a PRIVATE blob: a public or non-Blob file_path is refused before any query', async () => {
+  it('a new document\'s file must be on Blob storage: any other file_path is refused before any query', async () => {
     query.mockResolvedValue([]);
-    for (const file_path of ['https://abc.public.blob.vercel-storage.com/user_abc/scan.pdf', 'https://evil.example.com/user_abc/x.pdf', 42]) {
+    for (const file_path of ['https://evil.example.com/user_abc/x.pdf', 42]) {
       const res = mockRes();
       await handler(mockReq({ table: 'health_documents', operation: 'insert', insertData: { file_name: 'a.pdf', file_path } }), res);
       expect(res._status).toBe(400);
@@ -582,17 +602,24 @@ describe('health_documents.file_path never reaches the client', () => {
       expect(many._status).toBe(400);
     }
     expect(query).not.toHaveBeenCalled();
-    // A row without a file (none attached) is still allowed.
-    const ok = mockRes();
-    await handler(mockReq({ table: 'health_documents', operation: 'insert', insertData: { file_name: 'note' } }), ok);
-    expect(ok._status).toBe(200);
+    // Public blobs (what live uploads are today), private ones, and a row
+    // without a file are all accepted.
+    for (const insertData of [
+      { file_name: 'a.pdf', file_path: 'https://abc.public.blob.vercel-storage.com/user_abc/scan.pdf' },
+      { file_name: 'a.pdf', file_path: 'https://abc.private.blob.vercel-storage.com/user_abc/scan.pdf' },
+      { file_name: 'note' },
+    ]) {
+      const ok = mockRes();
+      await handler(mockReq({ table: 'health_documents', operation: 'insert', insertData }), ok);
+      expect(ok._status).toBe(200);
+    }
   });
 
-  it('leaves other tables untouched', async () => {
-    query.mockResolvedValueOnce([{ id: 'p1', file_path: 'kept' }]);
+  it('other tables return only their own readable columns (api/_lib/db-columns.ts)', async () => {
+    query.mockResolvedValueOnce([{ id: 'p1', name: 'Folic acid', file_path: 'not a medications column' }]);
     const res = mockRes();
     await handler(mockReq({ table: 'medications', operation: 'select' }), res);
-    expect((res._body as { rows: Record<string, unknown>[] }).rows[0].file_path).toBe('kept');
+    expect((res._body as { rows: Record<string, unknown>[] }).rows[0]).toEqual({ id: 'p1', name: 'Folic acid' });
   });
 });
 

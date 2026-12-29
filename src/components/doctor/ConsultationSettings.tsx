@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { db } from '@/integrations/db/client';
 import { useToast } from '@/hooks/use-toast';
+import { LoadFailed } from '@/components/LoadFailed';
 import { AlertCircle, Banknote, CheckCircle, Clock, Loader2, Settings, Video } from 'lucide-react';
 
 // Consultation price/availability and the weekly schedule. Lives under
@@ -14,6 +15,10 @@ const ConsultationSettings = ({ doctorId }: { doctorId: string }) => {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  // The saved settings could not be read. The form then is NOT shown: its
+  // defaults (bookings off, CHF 80) would look like her settings and "Save"
+  // would overwrite the real ones (QA 2026-12-24).
+  const [loadFailed, setLoadFailed] = useState(false);
   const [settings, setSettings] = useState({
     is_available: false,
     consultation_price: 80,
@@ -24,11 +29,16 @@ const ConsultationSettings = ({ doctorId }: { doctorId: string }) => {
 
   const loadSettings = useCallback(async () => {
     try {
-      const { data } = await db
+      const { data, error } = await db
         .from('consultation_settings')
         .select('*')
         .eq('doctor_id', doctorId)
         .maybeSingle();
+      if (error) {
+        setLoadFailed(true);
+        return;
+      }
+      setLoadFailed(false);
 
       if (data) {
         setSettings({
@@ -42,6 +52,7 @@ const ConsultationSettings = ({ doctorId }: { doctorId: string }) => {
       }
     } catch (error) {
       console.error('Error loading settings:', error);
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -91,6 +102,12 @@ const ConsultationSettings = ({ doctorId }: { doctorId: string }) => {
 
   return (
     <div className="space-y-6">
+      {loadFailed ? (
+        <LoadFailed
+          message="We couldn't load your booking settings."
+          onRetry={() => { setIsLoading(true); void loadSettings(); }}
+        />
+      ) : (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -186,6 +203,7 @@ const ConsultationSettings = ({ doctorId }: { doctorId: string }) => {
           </Button>
         </CardContent>
       </Card>
+      )}
 
       {/* Schedule Card */}
       <Card id="setup-hours" className="scroll-mt-24">
@@ -207,6 +225,11 @@ const ConsultationSettings = ({ doctorId }: { doctorId: string }) => {
 const ScheduleEditor = ({ doctorId }: { doctorId: string }) => {
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
+  // Until her saved hours are read, the Mon-Fri defaults are placeholders:
+  // saving them would replace her real hours, so Save waits, and a failed
+  // read shows "couldn't load" instead of the defaults (QA 2026-12-24).
+  const [loadState, setLoadState] = useState<'loading' | 'ok' | 'failed'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
   const [schedule, setSchedule] = useState<Record<number, { start: string; end: string; active: boolean }>>({
     0: { start: '09:00', end: '17:00', active: false },
     1: { start: '09:00', end: '17:00', active: true },
@@ -223,10 +246,15 @@ const ScheduleEditor = ({ doctorId }: { doctorId: string }) => {
   // Load existing schedule
   useEffect(() => {
     const loadSchedule = async () => {
-      const { data } = await db
+      const { data, error } = await db
         .from('doctor_schedule')
         .select('*')
         .eq('doctor_id', doctorId);
+      if (error) {
+        setLoadState('failed');
+        return;
+      }
+      setLoadState('ok');
 
       if (data && data.length > 0) {
         // A saved schedule holds only the days she works (save writes the
@@ -251,7 +279,7 @@ const ScheduleEditor = ({ doctorId }: { doctorId: string }) => {
       }
     };
     loadSchedule();
-  }, [doctorId]);
+  }, [doctorId, reloadKey]);
 
   // Identify any active day whose end_time isn't strictly after start_time.
   // A 0- or negative-length window would otherwise sit in the schedule
@@ -317,6 +345,15 @@ const ScheduleEditor = ({ doctorId }: { doctorId: string }) => {
     }));
   };
 
+  if (loadState === 'failed') {
+    return (
+      <LoadFailed
+        message="We couldn't load your opening hours."
+        onRetry={() => { setLoadState('loading'); setReloadKey(k => k + 1); }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-3">
       {/* Monday first, as calendars in Switzerland show the week; the
@@ -375,7 +412,7 @@ const ScheduleEditor = ({ doctorId }: { doctorId: string }) => {
       <Button
         className="w-full mt-4 bg-secondary hover:bg-secondary/90"
         onClick={handleSaveSchedule}
-        disabled={isSaving || invalidDays.length > 0}
+        disabled={isSaving || loadState !== 'ok' || invalidDays.length > 0}
       >
         {isSaving ? (
           <>

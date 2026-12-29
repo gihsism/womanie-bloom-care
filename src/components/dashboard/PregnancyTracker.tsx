@@ -544,7 +544,8 @@ const PregnancyTracker = ({ dueDate, onSetDueDate, onResetPregnancy, onSwitchToP
           <Button
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5"
+            className="tap-target h-8 gap-1.5"
+            aria-label="Edit due date"
             onClick={() => {
               setEditDueDateInput(format(dueDate, 'yyyy-MM-dd'));
               setEditWeekInput(String(weeksPregnant));

@@ -274,14 +274,16 @@ function AddMeasurement({ onSaveMeasurement, birthDate }: { onSaveMeasurement: P
         <input ref={fileRef} type="file" accept="image/*" className="hidden" data-testid="scale-photo-input"
           aria-label="Photo of the scale" onChange={e => { void onPhoto(e.target.files?.[0]); }} />
       </div>
-      {note && <p role="status" className="text-xs text-foreground bg-muted/50 rounded-md p-2" data-testid="scale-photo-note">{note}</p>}
+      {/* Status lines stay in the page (screen-reader-only while empty): a live
+          region added with its text is often not read out (A11Y 2026-12-25). */}
+      <p role="status" className={note ? 'text-xs text-foreground bg-muted/50 rounded-md p-2' : 'sr-only'} data-testid={note ? 'scale-photo-note' : undefined}>{note}</p>
       <div className="grid grid-cols-2 gap-2">
         <div><Label htmlFor="am-length" className="text-xs">Length (cm)</Label><Input id="am-length" inputMode="decimal" value={length} placeholder="54" {...errFor('length')} onChange={e => { setLength(e.target.value); setError(null); }} /></div>
         <div><Label htmlFor="am-head" className="text-xs">Head circumference (cm)</Label><Input id="am-head" inputMode="decimal" value={head} placeholder="37" {...errFor('head')} onChange={e => { setHead(e.target.value); setError(null); }} /></div>
       </div>
       {error && <p role="alert" id="am-error" className="text-xs text-destructive">{error.text}</p>}
       <Button size="sm" onClick={() => { void save(); }} disabled={reading}>Save measurement</Button>
-      {saved && <p role="status" className="text-sm text-primary">{saved}</p>}
+      <p role="status" className={saved ? 'text-sm text-primary' : 'sr-only'}>{saved}</p>
       <p className="text-[10px] text-muted-foreground">Length and head circumference are optional. A photo is sent to Claude (Anthropic) only to read the number; it is not stored. Nothing is saved until you tap Save measurement.</p>
     </div>
   );

@@ -1,6 +1,7 @@
 import { formatTime } from '@/lib/timeFormat';
 import { DATE_FMT, WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusAfterSwap } from '@/hooks/useFocusAfterSwap';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -64,9 +65,9 @@ function useTick(active: boolean, everyMs = 1000) {
 /** Re-render every 30 s so "Last feed 5m ago" and the "today" counts move on (and reset at midnight) while the tab stays open. */
 const useMinuteTick = () => useTick(true, 30_000);
 
-function Remove({ onClick, label }: { onClick: () => void; label: string }) {
+function Remove({ onClick, label }: { onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; label: string }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="-m-2.5 p-2.5 text-muted-foreground/60 hover:text-destructive">
+    <button type="button" onClick={onClick} aria-label={label} data-remove className="tap-target -m-2.5 p-2.5 text-muted-foreground/60 hover:text-destructive">
       <Trash2 className="h-3.5 w-3.5" />
     </button>
   );
@@ -96,12 +97,16 @@ function TimerStart({ start, onChange, id }: { start: number; onChange: (t: numb
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [error, setError] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useFocusAfterSwap(editing ? 'edit' : 'show', root);
   if (!editing) {
     return (
-      <p className="text-xs text-muted-foreground">
-        Started {formatTime(new Date(start).toISOString())} ·{' '}
-        <button type="button" className="underline" onClick={() => { setValue(toLocalInput(start)); setError(false); setEditing(true); }}>Change start time</button>
-      </p>
+      <div ref={root}>
+        <p className="text-xs text-muted-foreground">
+          Started {formatTime(new Date(start).toISOString())} ·{' '}
+          <button type="button" className="tap-target underline" data-focus-after="edit" onClick={() => { setValue(toLocalInput(start)); setError(false); setEditing(true); }}>Change start time</button>
+        </p>
+      </div>
     );
   }
   const save = () => {
@@ -110,10 +115,10 @@ function TimerStart({ start, onChange, id }: { start: number; onChange: (t: numb
     onChange(t); setEditing(false);
   };
   return (
-    <div className="space-y-1.5 text-left">
+    <div ref={root} className="space-y-1.5 text-left">
       <Label htmlFor={id} className="text-xs">Started at</Label>
       <div className="flex flex-wrap gap-2">
-        <Input id={id} type="datetime-local" value={value} max={nowLocal()} onChange={e => { setValue(e.target.value); setError(false); }} className="h-10 text-base flex-1 min-w-[12rem]" />
+        <Input id={id} data-focus-after="show" type="datetime-local" value={value} max={nowLocal()} onChange={e => { setValue(e.target.value); setError(false); }} className="h-10 text-base flex-1 min-w-[12rem]" />
         <Button size="sm" className="h-10" onClick={save}>Save</Button>
         <Button size="sm" variant="ghost" className="h-10" onClick={() => setEditing(false)}>Cancel</Button>
       </div>
@@ -133,8 +138,9 @@ function RunningTimer({ title, start, onStart, onSave, saveLabel, onDiscard, id,
   const long = ranMin > maxMinutes;
   const [confirm, setConfirm] = useState(false);
   return (
-    <div className="rounded-2xl bg-primary/10 border border-primary/30 p-4 text-center space-y-2" data-testid="baby-timer">
-      <div className="text-sm text-primary">{title}</div>
+    <div className="rounded-2xl bg-primary/10 border border-primary/30 p-4 text-center space-y-2 outline-none" data-testid="baby-timer"
+      role="group" aria-labelledby={`${id}-title`} tabIndex={-1} data-focus-after="idle">
+      <div id={`${id}-title`} className="text-sm text-primary">{title}</div>
       <div className="font-display text-4xl tabular-nums" aria-live="off" data-testid="baby-timer-clock">{fmtClock(now - start)}</div>
       <TimerStart start={start} onChange={t => { onStart(t); setConfirm(false); }} id={id} />
       {long && (
@@ -145,7 +151,7 @@ function RunningTimer({ title, start, onStart, onSave, saveLabel, onDiscard, id,
       <Button size="lg" onClick={() => { if (long && !confirm) setConfirm(true); else onSave(); }} className="gap-2 w-full">
         <Square className="h-4 w-4" /> {long && confirm ? `Save ${fmtMin(ranMin)} anyway` : saveLabel}
       </Button>
-      <button type="button" className="text-xs text-muted-foreground underline" onClick={onDiscard}>Discard timer</button>
+      <button type="button" className="tap-target text-xs text-muted-foreground underline" onClick={onDiscard}>Discard timer</button>
     </div>
   );
 }
@@ -249,9 +255,11 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
   const mlToday = today.reduce((s, f) => s + (Number(f.data?.ml) || 0), 0);
   const sinceLast = feeds.events[0] ? differenceInMinutes(new Date(), parseISO(feeds.events[0].occurred_at)) : null;
   const typeLabel: Record<FeedMethod, string> = { breast_l: 'Left breast', breast_r: 'Right breast', bottle: 'Bottle' };
+  const root = useRef<HTMLDivElement>(null);
+  useFocusAfterSwap(active ? 'timer' : adding ? 'form' : 'idle', root);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" ref={root}>
       {feeds.error && <p role="alert" className="text-xs text-destructive">{feeds.error}</p>}
       <div className="grid grid-cols-3 gap-2 text-center">
         <Stat label="Last feed" value={!feeds.loaded ? LOADING : sinceLast === null ? '—' : `${fmtMin(sinceLast)} ago`} />
@@ -264,7 +272,7 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
           onStart={t => setActive({ ...active, start: t })} onSave={() => { void stopBreast(); }} saveLabel="Finished — save feed" maxMinutes={FEED_TIMER_MAX_MIN}
           onDiscard={() => { setActive(null); show('Timer discarded.'); }} />
       ) : adding ? (
-        <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4" role="group" aria-label="Add a feed" data-hide-install-banner>
+        <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4 outline-none" role="group" aria-label="Add a feed" tabIndex={-1} data-focus-after="idle" data-hide-install-banner>
           <p className="font-display text-lg">Add a feed</p>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Type of feed">
             {(['breast_l', 'breast_r', 'bottle'] as FeedMethod[]).map(m => (
@@ -314,13 +322,13 @@ function FeedTab({ babyId, openAdd = false }: { babyId: string; openAdd?: boolea
               <span className="text-xs font-normal opacity-90">Saved as just now · tap its time below to change it</span>
             </Button>
           )}
-          <Button size="lg" variant={quick ? 'outline' : 'default'} className={`w-full gap-2 ${quick ? '' : 'h-14 text-base'}`} onClick={openForm}>
+          <Button size="lg" variant={quick ? 'outline' : 'default'} className={`w-full gap-2 ${quick ? '' : 'h-14 text-base'}`} onClick={openForm} data-focus-after="form">
             <Plus className="h-5 w-5" /> Add a feed
           </Button>
           <div className="rounded-2xl border border-border p-3 space-y-2">
             <p className="text-sm text-muted-foreground flex items-center gap-1.5"><Timer className="h-4 w-4" /> Breastfeeding now? Start a timer</p>
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" onClick={() => startBreast('breast_l')} className="gap-1.5">
+              <Button variant="outline" onClick={() => startBreast('breast_l')} className="gap-1.5" data-focus-after="timer">
                 <Play className="h-3.5 w-3.5" /> Left{lastSide === 'breast_l' ? ' (last time)' : ''}
               </Button>
               <Button variant="outline" onClick={() => startBreast('breast_r')} className="gap-1.5">
@@ -386,8 +394,10 @@ function SleepTab({ babyId }: { babyId: string }) {
   const tickNow = useMinuteTick();
   const todayMin = Math.round(sleepTodayMin(sleeps.events, new Date(tickNow)));
   const napsToday = sleepsToday(sleeps.events, new Date(tickNow));
+  const root = useRef<HTMLDivElement>(null);
+  useFocusAfterSwap(start !== null ? 'timer' : adding ? 'form' : 'idle', root);
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" ref={root}>
       {sleeps.error && <p role="alert" className="text-xs text-destructive">{sleeps.error}</p>}
       <div className="grid grid-cols-2 gap-2 text-center">
         <Stat label="Sleep today" value={sleeps.loaded ? fmtMin(todayMin) : LOADING} />
@@ -398,7 +408,7 @@ function SleepTab({ babyId }: { babyId: string }) {
           onSave={() => { void end(); }} saveLabel="Woke up — save sleep" maxMinutes={SLEEP_TIMER_MAX_MIN}
           onDiscard={() => { setStart(null); show('Timer discarded.'); }} />
       ) : adding ? (
-        <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4" role="group" aria-label="Add a sleep" data-hide-install-banner>
+        <div className="rounded-2xl border border-foreground/20 bg-card p-4 space-y-4 outline-none" role="group" aria-label="Add a sleep" tabIndex={-1} data-focus-after="idle" data-hide-install-banner>
           <p className="font-display text-lg">Add an earlier sleep</p>
           <div className="space-y-1.5">
             <Label htmlFor="sleep-from" className="text-sm">Fell asleep at</Label>
@@ -415,12 +425,12 @@ function SleepTab({ babyId }: { babyId: string }) {
         </div>
       ) : (
         <div className="space-y-2">
-          <Button size="lg" onClick={begin} className="w-full h-14 text-base gap-2"><Moon className="h-5 w-5" /> Fell asleep now</Button>
+          <Button size="lg" onClick={begin} className="w-full h-14 text-base gap-2" data-focus-after="timer"><Moon className="h-5 w-5" /> Fell asleep now</Button>
           <Button variant="outline" onClick={() => {
             // Default: the length of her last sleep, ending now.
             const m = lastMin ?? 60;
             setMins(String(m)); setFrom(toLocalInput(Date.now() - m * 60000)); setAdding(true);
-          }} className="w-full gap-1.5"><Plus className="h-4 w-4" /> Add an earlier sleep</Button>
+          }} className="w-full gap-1.5" data-focus-after="form"><Plus className="h-4 w-4" /> Add an earlier sleep</Button>
           <p className="text-[11px] text-muted-foreground text-center">The timer keeps running if you close the app.</p>
         </div>
       )}
@@ -513,7 +523,7 @@ function MarkDoneRow({ id, label, minDate, onSave, onCancel }: {
     <div className="space-y-1.5 py-1.5" data-testid="vax-mark-row">
       <Label htmlFor={id} className="text-xs">{label}</Label>
       <div className="flex flex-wrap gap-2">
-        <Input id={id} type="date" value={on} max={todayYmd()} min={minDate ?? undefined} onChange={e => { setOn(e.target.value); setError(false); }} className="h-10 text-base flex-1 min-w-[10rem]" />
+        <Input id={id} autoFocus type="date" value={on} max={todayYmd()} min={minDate ?? undefined} onChange={e => { setOn(e.target.value); setError(false); }} className="h-10 text-base flex-1 min-w-[10rem]" />
         <Button size="sm" className="h-10" disabled={busy} onClick={() => { void save(); }}>Save</Button>
         <Button size="sm" variant="ghost" className="h-10" onClick={onCancel}>Cancel</Button>
       </div>
@@ -532,10 +542,13 @@ function VaccineVisit({ v, birthDate, marking, setMarking, onMark, onUnmark }: {
 }) {
   const open = v.doses.filter(d => d.status !== 'done' && d.status !== 'closed');
   const visitKey = `visit:${v.key}`;
+  // Closing "Date given" puts focus back on that dose's button (or the visit).
+  const root = useRef<HTMLLIElement>(null);
+  useFocusAfterSwap(marking ?? '', root);
   return (
-    <li className="py-2.5" data-testid={`vax-visit-${v.key}`}>
+    <li className="py-2.5" data-testid={`vax-visit-${v.key}`} ref={root}>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-sm font-medium">{v.age}</p>
+        <p className="text-sm font-medium outline-none" tabIndex={-1} data-focus-after="*">{v.age}</p>
         {v.due && open.length > 0 && <p className="text-[11px] text-muted-foreground tabular-nums">from {format(v.due, DATE_FMT)}</p>}
       </div>
       {v.key === 'rsv' && open.length > 0 && <p className="text-[11px] text-muted-foreground">{rsvTiming(birthDate)}</p>}
@@ -556,11 +569,11 @@ function VaccineVisit({ v, birthDate, marking, setMarking, onMark, onUnmark }: {
                   </span>
                 </span>
                 {d.status === 'done' ? (
-                  <button type="button" onClick={() => onUnmark(d)} aria-label={`Remove done mark, ${d.name}`} className="-m-2.5 p-2.5 text-muted-foreground/60 hover:text-destructive">
+                  <button type="button" onClick={() => onUnmark(d)} aria-label={`Remove done mark, ${d.name}`} data-focus-after={d.id} className="tap-target -m-2.5 p-2.5 text-muted-foreground/60 hover:text-destructive">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 ) : d.status !== 'closed' && marking !== d.id ? (
-                  <Button size="sm" variant="outline" className="h-8 flex-shrink-0" aria-label={`Mark done, ${d.name}`} onClick={() => setMarking(d.id)}>Mark done</Button>
+                  <Button size="sm" variant="outline" className="tap-target h-8 flex-shrink-0" data-focus-after={d.id} aria-label={`Mark done, ${d.name}`} onClick={() => setMarking(d.id)}>Mark done</Button>
                 ) : null}
               </div>
               {marking === d.id && (
@@ -575,7 +588,7 @@ function VaccineVisit({ v, birthDate, marking, setMarking, onMark, onUnmark }: {
         <MarkDoneRow id={`vd-${v.key}`} label={`Date given: all ${open.length} at ${v.age}`} minDate={birthDate}
           onSave={on => onMark(open, on)} onCancel={() => setMarking(null)} />
       ) : (
-        <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setMarking(visitKey)}>Mark all {open.length} done</Button>
+        <Button size="sm" variant="ghost" className="tap-target h-8 px-2 text-xs" data-focus-after={visitKey} onClick={() => setMarking(visitKey)}>Mark all {open.length} done</Button>
       ))}
     </li>
   );
@@ -723,7 +736,7 @@ function RetimeRow({ e, onSave, onCancel }: { e: LifeEvent<unknown>; onSave: (is
     <li className="py-2.5 space-y-1.5" data-testid="retime-row">
       <Label htmlFor={id} className="text-xs">{e.ended_at ? 'Started at' : 'Time'}</Label>
       <div className="flex flex-wrap gap-2">
-        <Input id={id} type="datetime-local" value={value} max={nowLocal()} onChange={ev => { setValue(ev.target.value); setError(false); }} className="h-10 text-base flex-1 min-w-[12rem]" />
+        <Input id={id} autoFocus type="datetime-local" value={value} max={nowLocal()} onChange={ev => { setValue(ev.target.value); setError(false); }} className="h-10 text-base flex-1 min-w-[12rem]" />
         <Button size="sm" className="h-10" disabled={busy} onClick={() => { void save(); }}>Save time</Button>
         <Button size="sm" variant="ghost" className="h-10" onClick={onCancel}>Cancel</Button>
       </div>
@@ -738,18 +751,43 @@ function EntryList<D>({ events, onRemove, render, dateOnly, onRetime }: {
   onRetime?: (e: LifeEvent<D>, iso: string) => Promise<unknown>;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-  if (events.length === 0) return null;
+  const root = useRef<HTMLDivElement>(null);
+  // Closing "change the time" puts focus back on that entry's time.
+  useFocusAfterSwap(editing ?? '', root);
+  const [removed, setRemoved] = useState('');
+  // The row goes away with its delete button: move focus to the delete
+  // button now in its place (or the one before), and say it was removed.
+  const remove = async (id: string, btn: HTMLElement) => {
+    const before = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-remove]') ?? []);
+    const i = before.indexOf(btn);
+    const ok = await onRemove(id);
+    if (ok === false) return;
+    setRemoved(removed === 'Entry removed.' ? 'Entry removed. ' : 'Entry removed.');
+    requestAnimationFrame(() => {
+      const after = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-remove]') ?? []);
+      if (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected) {
+        after[Math.min(Math.max(i, 0), after.length - 1)]?.focus();
+      }
+    });
+  };
+  // One wrapper in every state, so the status line stays the same live
+  // region when the last entry goes. Last child: no extra space-y gap.
+  const said = <p key="said" role="status" className="sr-only">{removed}</p>;
+  if (events.length === 0) return <div ref={root} className="contents">{said}</div>;
   if (dateOnly) {
     return (
+      <div ref={root}>
       <ul className="divide-y border-t">
         {events.map(e => (
           <li key={e.id} className="flex items-center gap-3 py-2.5 text-sm">
             <span className="text-muted-foreground tabular-nums w-28 flex-shrink-0">{format(parseISO(e.occurred_at), DATE_FMT)}</span>
             <span className="flex-1">{render(e)}</span>
-            <Remove onClick={() => { void onRemove(e.id); }} label={`Remove entry, ${format(parseISO(e.occurred_at), DATE_FMT)}`} />
+            <Remove onClick={ev => { void remove(e.id, ev.currentTarget); }} label={`Remove entry, ${format(parseISO(e.occurred_at), DATE_FMT)}`} />
           </li>
         ))}
       </ul>
+      {said}
+      </div>
     );
   }
   // Grouped by day: Today / Yesterday / date, newest first (re-sorted, so
@@ -762,7 +800,7 @@ function EntryList<D>({ events, onRemove, render, dateOnly, onRetime }: {
     if (g && g.label === label) g.items.push(e); else groups.push({ label, items: [e] });
   }
   return (
-    <div className="space-y-3 border-t pt-3">
+    <div className="space-y-3 border-t pt-3" ref={root}>
       {groups.map(g => (
         <section key={g.label}>
           <p className="label-mono mb-1">{g.label}</p>
@@ -772,7 +810,7 @@ function EntryList<D>({ events, onRemove, render, dateOnly, onRetime }: {
             ) : (
               <li key={e.id} className="flex items-center gap-3 py-2.5 text-sm">
                 {onRetime ? (
-                  <button type="button" onClick={() => setEditing(e.id)} aria-label={`Change time, ${formatTime(e.occurred_at)}`}
+                  <button type="button" onClick={() => setEditing(e.id)} aria-label={`Change time, ${formatTime(e.occurred_at)}`} data-focus-after={e.id}
                     className="tabular-nums w-12 flex-shrink-0 font-medium text-left underline decoration-dotted underline-offset-4 -my-2 py-2">
                     {formatTime(e.occurred_at)}
                   </button>
@@ -780,12 +818,13 @@ function EntryList<D>({ events, onRemove, render, dateOnly, onRetime }: {
                   <span className="tabular-nums w-12 flex-shrink-0 font-medium">{formatTime(e.occurred_at)}</span>
                 )}
                 <span className="flex-1">{render(e)}</span>
-                <Remove onClick={() => { void onRemove(e.id); }} label={`Remove entry, ${g.label} ${formatTime(e.occurred_at)}`} />
+                <Remove onClick={ev => { void remove(e.id, ev.currentTarget); }} label={`Remove entry, ${g.label} ${formatTime(e.occurred_at)}`} />
               </li>
             )))}
           </ul>
         </section>
       ))}
+      {said}
     </div>
   );
 }
@@ -832,9 +871,11 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
     return true;
   };
   const ageText = babyAgeText(babyAgeDays(baby?.birth_date, new Date()));
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFocusAfterSwap(adding ? 'add' : 'none', cardRef);
 
   return (
-    <Card className="p-4 space-y-3">
+    <Card className="p-4 space-y-3" ref={cardRef}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold flex items-center gap-2">
           <Baby className="h-4 w-4 text-primary" />
@@ -847,7 +888,7 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
               <Button key={b.id} size="sm" variant={b.id === babyId ? 'default' : 'outline'} aria-pressed={b.id === babyId} className="h-7 text-xs" onClick={() => setBabyId(b.id)}>{b.name}</Button>
             ))}
             {!adding && (
-              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" onClick={() => { setNewName(''); setNewDate(''); setAdding(true); }}>
+              <Button size="sm" variant="ghost" className="tap-target h-7 text-xs gap-1" data-focus-after="add" onClick={() => { setNewName(''); setNewDate(''); setAdding(true); }}>
                 <Plus className="h-3 w-3" />Add another baby
               </Button>
             )}
@@ -862,7 +903,7 @@ export default function BabyTracker({ initialTab = 'feed', openAdd = false }: { 
             {baby ? 'Add your new baby. Each baby keeps their own feeds, sleep, nappies and growth.' : 'Add your baby to start logging feeds, sleep, nappies and growth.'}
           </p>
           <div className="grid grid-cols-2 gap-2">
-            <div><Label htmlFor="b-name" className="text-xs">Name</Label><Input id="b-name" value={newName} onChange={e => setNewName(e.target.value)} placeholder="Baby" /></div>
+            <div><Label htmlFor="b-name" className="text-xs">Name</Label><Input id="b-name" autoFocus={adding} value={newName} onChange={e => setNewName(e.target.value)} placeholder="Baby" /></div>
             <div><Label htmlFor="b-date" className="text-xs">Birth date</Label><Input id="b-date" type="date" value={newDate} onChange={e => setNewDate(e.target.value)} /></div>
           </div>
           <div className="flex gap-2">

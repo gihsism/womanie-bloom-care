@@ -32,10 +32,15 @@ const AddPatientForm = ({ onAdded, onClose }: Props) => {
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         const title = resp.status === 404 ? 'Code not found'
-          : resp.status === 409 ? 'Already connected'
+          : resp.status === 409 ? 'Already on your list'
           : resp.status === 403 ? 'Not allowed'
           : 'Could not add the patient';
-        toast({ variant: 'destructive', title, description: data.error || 'Please check the code and try again.' });
+        // 409 also means a request is still waiting for her approval (a
+        // booking creates one), so "Already connected" was wrong then.
+        const description = resp.status === 409
+          ? 'This patient is already on your list. If her approval is still pending, you can open her chart once she approves.'
+          : data.error || 'Please check the code and try again.';
+        toast({ variant: 'destructive', title, description });
         return;
       }
       toast({ title: 'Request sent', description: 'You can open her chart once she approves.' });

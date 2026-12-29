@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { format, subMonths, setDate } from 'date-fns';
-import { test, expect, mockAccount, resolveTokens } from './fixtures';
+import { test, expect, mockAccount, resolveTokens, anyTodayRow } from './fixtures';
 import type { Row } from './mock-api';
 
 // Period tracking QA (2026-11-28): logging a late period from Home really
@@ -34,7 +34,7 @@ test.describe('Period tracking', () => {
     // Home updates without leaving the page.
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('period-late-card')).toHaveCount(0);
-    await expect(today(page).getByRole('button', { name: /Period \d+ days? late/ })).toHaveCount(0);
+    await expect(anyTodayRow(page, /Period \d+ days? late/)).toHaveCount(0);
     expect(api.unhandled).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });

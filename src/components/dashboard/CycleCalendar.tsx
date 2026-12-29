@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db } from '@/integrations/db/client';
 import { saveDayLog } from '@/lib/dayLog';
@@ -485,8 +486,13 @@ const CycleCalendar = ({
   const showCycleInfo = !['pregnancy', 'menopause', 'post-menopause'].includes(selectedMode);
 
   if (isLoading) {
+    // In the cycle stages the loaded calendar (summary, legend, month, notes)
+    // is ~1400px on a 390px phone; this placeholder was ~400px, so the cards
+    // below it showed first and were then pushed off the screen (Stage page
+    // layout shift 0.50 measured on womanie.info, QA 2026-12-24). Reserving
+    // the visible screen keeps them below the fold until the calendar is in.
     return (
-      <Card className="p-4">
+      <Card className={cn('p-4', showCycleInfo && 'min-h-[calc(100svh-6rem)]')} data-testid="cycle-calendar-loading">
         <div className="animate-pulse space-y-4">
           <div className="h-20 bg-muted rounded-xl" />
           <div className="h-8 bg-muted rounded-full w-2/3" />

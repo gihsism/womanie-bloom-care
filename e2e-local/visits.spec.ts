@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, mockAccount, accountFor } from './fixtures';
+import { test, expect, mockAccount, accountFor, anyTodayRow } from './fixtures';
 
 // Visits QA (2026-11-28): Home's visit rows follow the clock while Home
 // stays open; abroad, the Visits list and Home's visit row name the Swiss
@@ -23,10 +23,10 @@ test.describe('Home visit rows while Home stays open', () => {
     const start = new Date(noon.getTime() - 10 * 60_000);
     const api = await mockAccount(page, 'menstrual-cycle', { appointments: visitAt(start) });
     await page.goto('/dashboard');
-    await expect(today(page).getByRole('button', { name: `Visit today at ${hhmm(start)}` })).toBeVisible();
+    await expect(today(page).getByRole('link', { name: `Visit today at ${hhmm(start)}` })).toBeVisible();
     // 12:25: the 11:50-12:20 visit is over.
     await page.clock.runFor(25 * 60_000);
-    await expect(today(page).getByRole('button', { name: /^Visit today at / })).toHaveCount(0);
+    await expect(anyTodayRow(page, /^Visit today at /)).toHaveCount(0);
     expect(api.unhandled).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
@@ -40,9 +40,32 @@ test.describe('Home visit rows while Home stays open', () => {
     visit.setHours(9, 0, 0, 0);
     const api = await mockAccount(page, 'menstrual-cycle', { appointments: visitAt(visit) });
     await page.goto('/dashboard');
-    await expect(today(page).getByRole('button', { name: 'Visit tomorrow at 09:00' })).toBeVisible();
+    await expect(today(page).getByRole('link', { name: 'Visit tomorrow at 09:00' })).toBeVisible();
     await page.clock.runFor(40 * 60_000);
-    await expect(today(page).getByRole('button', { name: 'Visit today at 09:00' })).toBeVisible();
+    await expect(today(page).getByRole('link', { name: 'Visit today at 09:00' })).toBeVisible();
+    expect(api.unhandled).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('a visit running across midnight stays on Home, as it stays "now" on Visits', async ({ page, consoleErrors }) => {
+    // QA 2026-12-25: at 00:15 the 23:45-00:45 visit had gone from Home
+    // while Visits still showed it as "now".
+    const t = new Date();
+    t.setHours(0, 15, 0, 0);
+    await page.clock.install({ time: t });
+    const start = new Date(t.getTime() - 30 * 60_000);
+    const [v] = visitAt(start);
+    const api = await mockAccount(page, 'menstrual-cycle', { appointments: [{ ...v, duration: 60 }] });
+    await page.goto('/dashboard');
+    await expect(today(page).getByRole('link', { name: 'Visit now, started at 23:45' })).toBeVisible();
+    await page.goto('/dashboard/appointments');
+    await expect(page.getByText('Your next visit', { exact: true })).toBeVisible();
+    await expect(page.getByText(/· 23:45 · now/)).toBeVisible();
+    await page.goto('/dashboard');
+    await expect(today(page).getByRole('link', { name: 'Visit now, started at 23:45' })).toBeVisible();
+    // 00:46: the visit is over and the row goes.
+    await page.clock.runFor(31 * 60_000);
+    await expect(anyTodayRow(page, /^Visit /)).toHaveCount(0);
     expect(api.unhandled).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
@@ -88,7 +111,7 @@ test.describe('Visits abroad (device in Tokyo)', () => {
     await page.clock.install({ time: now });
     const api = await mockAccount(page, 'menstrual-cycle', { appointments: visitAt(zurichAt(now, 1, 17)) });
     await page.goto('/dashboard');
-    await expect(today(page).getByRole('button', { name: 'Visit tomorrow at 17:00 (Swiss time)' })).toBeVisible();
+    await expect(today(page).getByRole('link', { name: 'Visit tomorrow at 17:00 (Swiss time)' })).toBeVisible();
     expect(api.unhandled).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });

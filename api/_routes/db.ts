@@ -8,14 +8,15 @@ import { DOCTOR_ONLY_WRITE_TABLES, hasDoctorRole } from '../_lib/doctor-account.
 import { notifyDoctorOfBooking } from '../_lib/doctor-notify.js';
 import { checkAccessCodeInsert } from '../_lib/access-code.js';
 import { checkWholeRowWrite, OUTDATED_BODY } from '../_lib/whole-row-retire.js';
-import { isPrivateBlobUrl, PUBLIC_DOCUMENT_REFUSED } from '../_lib/blob-url.js';
+import { isBlobUrl } from '../_lib/blob-url.js';
+import { isReadableColumn, shapeRows } from '../_lib/db-columns.js';
 
 // Which column identifies "mine" for each table accessible via /api/db.
 // - string: single owner column; its value must equal the session user id.
 // - string[]: relational table where the session user may appear as any of
 //   the listed columns (OR'd together in the filter).
 // Any table not listed here is rejected.
-const OWNER_COLUMN: Record<string, string | string[]> = {
+export const OWNER_COLUMN: Readonly<Record<string, string | string[]>> = {
   health_documents: 'user_id',
   medical_extracted_data: 'user_id',
   current_extracted_data: 'user_id',
@@ -84,6 +85,26 @@ const UPSERT_TOUCHES_UPDATED_AT: Set<string> = new Set([
   'daily_health_signals',
 ]);
 
+// Tables the repo's schema creates WITHOUT an updated_at column. A plain
+// UPDATE sets updated_at = now() on every other table; on these it would
+// fail in Postgres ("column updated_at of relation life_events does not
+// exist", 42703) and the edit would never be saved (QA 2026-12-25:
+// changing a feed's, sleep's or nappy's time, and renaming a document).
+// From migration 010 (life_events), 002 (document_analyses) and the
+// Supabase-era tables (health_documents, medical_extracted_data,
+// doctor_schedule, patient_access_codes). If the live table does have
+// the column, leaving it untouched loses nothing: the app never reads
+// updated_at on these tables.
+export const NO_UPDATED_AT: ReadonlySet<string> = new Set([
+  'life_events',
+  'health_documents',
+  'medical_extracted_data',
+  'current_extracted_data',
+  'document_analyses',
+  'doctor_schedule',
+  'patient_access_codes',
+]);
+
 // Tables where an UPDATE may only touch the listed columns. Which party
 // may set which appointment status is checked per row by
 // checkAppointmentUpdate (api/_lib/appointment-update.ts); moving the slot
@@ -113,28 +134,20 @@ const PROTECTED_COLUMNS: Record<string, string[]> = {
   // "From Dr X": set only by /api/docs/from-doctor after its consent check,
   // so a patient can't label her own upload as coming from a doctor.
   health_documents: ['uploaded_by_doctor_id'],
+  // Payment setup belongs to the server; the settings form never sends it.
+  consultation_settings: ['stripe_account_id'],
 };
 
-// Columns the client may set when CREATING a row but never read back or
-// change later. health_documents.file_path is the document's Blob URL: the
-// browser writes it once right after uploading, and from then on every read
-// goes through /api/docs/file by document id. Masking it here keeps the URL
-// off every /api/db response (select *, RETURNING *), and refusing updates
-// stops a row being re-pointed at someone else's file.
+// Columns the client may set when CREATING a row but never change later.
+// health_documents.file_path is the document's Blob URL: the browser writes
+// it once right after uploading, and from then on every read goes through
+// /api/docs/file by document id. Refusing updates stops a row being
+// re-pointed at someone else's file. (It is also never READ back: it is not
+// in READABLE_COLUMNS, api/_lib/db-columns.ts, which shapes every row this
+// route returns.)
 const SERVER_ONLY_READ_COLUMNS: Record<string, string[]> = {
   health_documents: ['file_path'],
 };
-
-function maskRows(table: string, rows: unknown[]): unknown[] {
-  const hidden = SERVER_ONLY_READ_COLUMNS[table];
-  if (!hidden) return rows;
-  return rows.map(r => {
-    if (!r || typeof r !== 'object') return r;
-    const copy = { ...(r as Record<string, unknown>) };
-    for (const c of hidden) delete copy[c];
-    return copy;
-  });
-}
 
 function ownerCols(table: string): string[] | null {
   // Own keys only: 'constructor', '__proto__' etc. must not resolve
@@ -191,6 +204,20 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const cols = ownerCols(table);
     if (!cols) return res.status(403).json({ error: `Table not accessible: ${table}` });
 
+    // A read may filter and sort only on columns it could also read back.
+    // Otherwise a hidden column (a Blob URL, a payment id) could be guessed
+    // character by character from which rows match.
+    // Updates and deletes too: a row count would otherwise answer the same guess.
+    const hiddenFilter = filters.find(f => !isReadableColumn(table, f[0]));
+    if (hiddenFilter && (operation === 'select' || operation === 'update' || operation === 'delete')) {
+      return res.status(400).json({ error: 'Invalid filter column' });
+    }
+    if (operation === 'select') {
+      if (orderBy && typeof orderBy === 'object' && !isReadableColumn(table, (orderBy as { column?: unknown }).column as string)) {
+        return res.status(400).json({ error: 'Invalid orderBy column' });
+      }
+    }
+
     if (
       WRITE_BLOCKED.has(table) &&
       (operation === 'insert' || operation === 'update' || operation === 'upsert' || operation === 'delete')
@@ -226,15 +253,18 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(403).json({ error: `Column(s) not writable via /api/db: ${blocked.join(', ')}` });
       }
     }
-    // A new document's file must be a PRIVATE blob (a public blob is
-    // readable by anyone who has the link). Updates of file_path are refused
-    // above; older public documents stay readable.
+    // A new document's file must be on our Blob storage: any other address
+    // is refused here instead of only when the file is opened. Public and
+    // private blobs are both accepted, because uploads are public until the
+    // owner switches private storage on (documentUploadAccess in
+    // api/_lib/blob-read.ts).
     if (operation === 'insert' && table === 'health_documents') {
       const rows = Array.isArray(insertData) ? insertData : [insertData];
-      const bad = rows.some(r => r && typeof r === 'object'
-        && (r as Record<string, unknown>).file_path != null
-        && !isPrivateBlobUrl((r as Record<string, unknown>).file_path));
-      if (bad) return res.status(400).json({ error: PUBLIC_DOCUMENT_REFUSED });
+      const bad = rows.some(r => {
+        const path = r && typeof r === 'object' ? (r as Record<string, unknown>).file_path : null;
+        return path != null && !(typeof path === 'string' && isBlobUrl(path));
+      });
+      if (bad) return res.status(400).json({ error: 'Invalid file' });
     }
     if (operation === 'update' && UPDATABLE_COLUMNS[table]) {
       const allowed = UPDATABLE_COLUMNS[table];
@@ -426,15 +456,18 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       // Never allow a client to change an owner column.
       const safeUpdate: Record<string, unknown> = { ...updateData };
       for (const c of cols) delete safeUpdate[c];
-      // updated_at is always set by the server below; a client copy would
-      // make Postgres fail with "multiple assignments to same column".
+      // A client updated_at is never used: the server sets updated_at below
+      // (a second assignment would make Postgres fail with "multiple
+      // assignments to same column"), except on NO_UPDATED_AT tables, which
+      // have no such column.
       delete safeUpdate.updated_at;
       const keys = Object.keys(safeUpdate);
       if (keys.length === 0) return res.status(400).json({ error: 'No updatable columns' });
       if (!keys.every(isIdent)) return res.status(400).json({ error: 'Invalid column name' });
       const setClauses = keys.map(k => `${k} = $${paramIdx++}`);
       params = keys.map(k => safeUpdate[k]);
-      query = `UPDATE ${table} SET ${setClauses.join(', ')}, updated_at = now()`;
+      if (!NO_UPDATED_AT.has(table)) setClauses.push('updated_at = now()');
+      query = `UPDATE ${table} SET ${setClauses.join(', ')}`;
     } else if (operation === 'upsert') {
       const data = Array.isArray(upsertData) ? upsertData[0] : upsertData;
       const keys = Object.keys(data);
@@ -518,7 +551,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       query += ` LIMIT ${selectLimit(limitCount)}`;
     }
 
-    const rows = maskRows(table, await sql.query(query, params));
+    // Server logic below sees the whole row; the client gets only the
+    // readable columns (api/_lib/db-columns.ts).
+    const rows = await sql.query(query, params) as unknown[];
 
     // A patient cancelled her visit (or undid her cancellation): tell the
     // doctor on her phone if she switched Booking alerts on. Only when the
@@ -538,7 +573,8 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    return res.status(200).json({ rows, rowCount: rows.length });
+    const shaped = shapeRows(table, rows);
+    return res.status(200).json({ rows: shaped, rowCount: shaped.length });
   } catch (error) {
     // Postgres error text echoes the offending values ("Key (email)=(...)",
     // 'invalid input syntax for type uuid: "..."') and leaks schema detail,

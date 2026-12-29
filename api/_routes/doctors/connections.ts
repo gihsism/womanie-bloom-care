@@ -3,6 +3,13 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { errSummary } from '../../_lib/log-safe.js';
+import { pickRows } from '../../_lib/row-shape.js';
+
+// The exact keys of each connection row (asserted by connections.test.ts).
+export const CONNECTION_KEYS = [
+  'id', 'patient_id', 'doctor_id', 'status', 'connection_type', 'created_at',
+  'patient_full_name', 'patient_life_stage', 'last_upload_at', 'recent_doc_count',
+] as const;
 
 // Lists every doctor_patient_connections row for the calling doctor, joined
 // against profiles so the UI can show the patient's actual name instead of
@@ -64,7 +71,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       [doctor.id]
     );
 
-    return res.status(200).json({ connections: rows });
+    return res.status(200).json({ connections: pickRows(rows, CONNECTION_KEYS) });
   } catch (error) {
     console.error('doctors/connections error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load patient connections' });

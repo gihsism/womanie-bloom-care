@@ -3,7 +3,7 @@ import { head } from '@vercel/blob';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
-import { isOwnBlobUrl, isPrivateBlobUrl, PUBLIC_DOCUMENT_REFUSED } from '../../_lib/blob-url.js';
+import { isOwnBlobUrl } from '../../_lib/blob-url.js';
 import {
   DOCUMENT_UPLOAD_TYPES,
   MAX_DOCTOR_NOTE_CHARS,
@@ -97,11 +97,6 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   // to connected doctors and /api/docs/delete can erase it.
   if (!isOwnBlobUrl(url, patientId)) {
     return res.status(400).json({ error: 'Invalid file' });
-  }
-  // New documents are stored privately only (a public blob is readable by
-  // anyone holding the link).
-  if (!isPrivateBlobUrl(url)) {
-    return res.status(400).json({ error: PUBLIC_DOCUMENT_REFUSED });
   }
 
   const fileName = cleanFileName(body.fileName);

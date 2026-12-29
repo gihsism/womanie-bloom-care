@@ -148,6 +148,24 @@ describe('newSinceLastVisit', () => {
     expect(items.some(i => i.flagged)).toBe(false);
   });
 
+  // signal_date is a text day; the visit is a timestamp. They are compared
+  // as days on the doctor's device, not UTC midnight vs. the timestamp.
+  it('a daily log counts when its day is after the visit day on this device (QA 2026-12-24)', () => {
+    // Visit 23:30 local on 15 Oct: the 16 Oct log is new, the 15 Oct one is not.
+    const lateVisit = new Date(2026, 9, 15, 23, 30).toISOString();
+    // Visit 00:30 local on 15 Oct: the same day's log is still not new.
+    const earlyVisit = new Date(2026, 9, 15, 0, 30).toISOString();
+    const signals = [
+      { id: 'same', signal_date: '2026-10-15', notes: 'visit day' },
+      { id: 'next', signal_date: '2026-10-16', notes: 'day after' },
+    ];
+    for (const at of [lateVisit, earlyVisit]) {
+      const { items } = newSinceLastVisit({ ...base, documents: [], medicalData: [], notes: [], signals,
+        appointments: [{ scheduled_at: at, status: 'completed' }] });
+      expect(items.map(i => i.key)).toEqual(['log-next']);
+    }
+  });
+
   it('is a first visit when nothing was completed', () => {
     expect(newSinceLastVisit({ ...base, appointments: [{ scheduled_at: '2026-11-01T09:00:00Z', status: 'scheduled' }] }))
       .toEqual({ lastVisitAt: null, items: [] });

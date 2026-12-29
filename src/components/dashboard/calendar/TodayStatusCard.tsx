@@ -226,7 +226,10 @@ const TodayStatusCard = ({
             {status.sub}
           </div>
 
-          {/* Tier label badge */}
+          {/* Tier label and confidence: about the prediction, so not shown
+              when there is none (more than 14 days late: "medium confidence"
+              sat above "No period logged for 56 days", QA 2026-12-24). */}
+          {noPeriodFor === 0 && <>
           <div className="flex items-center justify-center gap-2 mt-2 flex-wrap">
             <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[0.625rem] font-medium", getTierBadgeColor())}>
               {prediction.tierLabel}
@@ -240,6 +243,7 @@ const TodayStatusCard = ({
             </Badge>
             {getTrendIcon()}
           </div>
+          </>}
         </div>
 
         {/* Pagination dots */}

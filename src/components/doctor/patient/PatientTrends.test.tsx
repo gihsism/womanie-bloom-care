@@ -58,8 +58,16 @@ describe('PatientTrends', () => {
     expect(screen.getByText(/No trends yet/)).toBeInTheDocument();
   });
 
-  it('says so when the trends cannot be loaded (e.g. access revoked)', async () => {
+  it('a 403 (she revoked access) is handed to the chart, which clears itself', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }));
+    const onAccessDenied = vi.fn();
+    render(<PatientTrends patientId="p1" cached={null} onLoaded={vi.fn()} onAccessDenied={onAccessDenied} />);
+    await waitFor(() => expect(onAccessDenied).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+  });
+
+  it('says so when the trends cannot be loaded (server error, or a 403 with no handler)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<PatientTrends patientId="p1" cached={null} onLoaded={vi.fn()} />);
     await waitFor(() => expect(screen.getByText(/could not be loaded/)).toBeInTheDocument());

@@ -17,6 +17,7 @@ import {
 import { trimesterLabel } from '@/lib/pregnancyWeeks';
 import { addDays, differenceInCalendarDays, differenceInDays, startOfDay, subDays, format } from 'date-fns';
 import { DetailsLink } from '@/components/dashboard/HomeBlocks';
+import { cycleDayOn } from '@/lib/calendarDays';
 
 // Mode-aware "today at a glance" hero stat. Single row at the top of
 // PatientDashboard that surfaces the one most important fact for the
@@ -181,10 +182,8 @@ const ModeHeroStat = ({
             tone: 'bg-primary/5 border-primary/20',
           };
         }
-        const cycleDay =
-          Math.floor((today.getTime() - periodData.lastPeriodStart.getTime()) / 86_400_000) %
-            periodData.cycleLength +
-          1;
+        // Calendar days: 24-hour steps were a day short after the March clock change.
+        const cycleDay = cycleDayOn(periodData.lastPeriodStart, periodData.cycleLength, today);
         const ovulationDay = periodData.cycleLength - 14;
         const fertileStartDay = Math.max(0, ovulationDay - 5);
 

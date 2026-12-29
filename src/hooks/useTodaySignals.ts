@@ -194,8 +194,13 @@ export function visitRowsAt(appts: readonly Appt[], now: number): {
   const nowDate = new Date(now);
   // The Swiss day, as on Visits (abroad the phone's day can differ).
   const sameDay = (a: Appt) => practiceDaysBetween(nowDate, new Date(a.scheduled_at)) === 0;
-  const today = active.filter(a => sameDay(a) && isVisitAhead(a, now)).sort(byTime)[0];
-  const next = active.filter(a => !sameDay(a) && isVisitAhead(a, now)).sort(byTime)[0];
+  // A visit still running is today's, whatever day it started: one that
+  // began at 23:45 and runs past midnight stays on Home as it stays "now"
+  // on Visits (QA 2026-12-25: it vanished from Home at midnight, and as
+  // the "next" visit it also hid the real next one).
+  const running = (a: Appt) => Date.parse(a.scheduled_at) <= now;
+  const today = active.filter(a => (sameDay(a) || running(a)) && isVisitAhead(a, now)).sort(byTime)[0];
+  const next = active.filter(a => !sameDay(a) && !running(a) && isVisitAhead(a, now)).sort(byTime)[0];
   return {
     appointmentToday: today ? new Date(today.scheduled_at) : null,
     nextVisit: next ? new Date(next.scheduled_at) : null,

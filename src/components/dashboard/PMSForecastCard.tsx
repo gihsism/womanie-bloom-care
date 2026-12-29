@@ -6,9 +6,11 @@ import { CloudRain, Info } from 'lucide-react';
 import { db } from '@/integrations/db/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { onHealthDataChange } from '@/lib/data-events';
-import { addDays, differenceInCalendarDays, format, parseISO, startOfDay, subDays } from 'date-fns';
+import { addDays, format, parseISO, startOfDay, subDays } from 'date-fns';
 import type { LifeStage } from './DashboardHeader';
 import { tipsForStage } from '@/lib/ttcLifestyle';
+import { periodTiming, storedCycleLength } from '@/lib/periodLate';
+import { useCycleModel } from '@/hooks/useCycleModel';
 
 // Forward-looking PMS-window forecast for cycle modes.
 //
@@ -79,6 +81,43 @@ function classifyDay(daysToPeriod: number): Phase {
   return 'other';
 }
 
+/** The next period and PMS phase from her newest logged period; null when there is nothing to forecast (no period, odd length, or late). */
+export function pmsForecast(periods: PeriodRow[], now = new Date(), ovulationBasedStart: Date | null = null) {
+  if (periods.length === 0) return null;
+  const sorted = [...periods].sort(
+    (a, b) => Date.parse(b.period_start_date) - Date.parse(a.period_start_date)
+  );
+  const lastIso = String(sorted[0].period_start_date).slice(0, 10);
+  const lastStart = parseISO(lastIso);
+  const cycleLength = storedCycleLength(sorted[0].cycle_length);
+  if (cycleLength < MIN_VALID_CYCLE || cycleLength > MAX_VALID_CYCLE) return null;
+
+  // Days to the expected start from the same source as Home (periodTiming:
+  // stored length, or the start an ovulation found this cycle moved it
+  // to), in whole local calendar days. Once it has passed she is late
+  // (Home: "Period N days late?" / "No period logged for N days"). Rolling
+  // on to the next cycle said "You are in the PMS window, period predicted
+  // 24 Dec" next to "Your period is 28 days late" (QA 2026-12-24): no
+  // forecast.
+  const timing = periodTiming(lastIso, cycleLength, now, ovulationBasedStart);
+  if (!timing || timing.daysUntil < 0) return null;
+
+  const today = startOfDay(now);
+  const daysToNext = Math.max(0, timing.daysUntil); // -0 on the due day
+  const nextStart = addDays(today, daysToNext);
+  const pmsStart = addDays(nextStart, -PMS_WINDOW_LEN);
+  const phase = classifyDay(daysToNext);
+
+  return {
+    lastStart,
+    nextStart,
+    cycleLength,
+    daysToNext,
+    pmsStart,
+    phase,
+  };
+}
+
 export default function PMSForecastCard({ mode }: Props) {
   const { user } = useAuth();
   const [periods, setPeriods] = useState<PeriodRow[]>([]);
@@ -107,36 +146,12 @@ export default function PMSForecastCard({ mode }: Props) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => onHealthDataChange(load), [load]);
 
-  const forecast = useMemo(() => {
-    if (periods.length === 0) return null;
-    const sorted = [...periods].sort(
-      (a, b) => Date.parse(b.period_start_date) - Date.parse(a.period_start_date)
-    );
-    const lastStart = parseISO(sorted[0].period_start_date);
-    const cycleLength = sorted[0].cycle_length ?? 28;
-    if (cycleLength < MIN_VALID_CYCLE || cycleLength > MAX_VALID_CYCLE) return null;
-
-    // Whole calendar days from the start of today: comparing against the
-    // current time made the predicted day itself roll over to the next
-    // cycle, and counted one day short every afternoon/evening.
-    const today = startOfDay(new Date());
-    let nextStart = addDays(lastStart, cycleLength);
-    // Roll forward only once the predicted day is in the past.
-    while (nextStart < today) nextStart = addDays(nextStart, cycleLength);
-
-    const daysToNext = differenceInCalendarDays(nextStart, today);
-    const pmsStart = addDays(nextStart, -PMS_WINDOW_LEN);
-    const phase = classifyDay(daysToNext);
-
-    return {
-      lastStart,
-      nextStart,
-      cycleLength,
-      daysToNext,
-      pmsStart,
-      phase,
-    };
-  }, [periods]);
+  // Her full prediction, for an ovulation found this cycle that moved the
+  // period later (as Home), so the card does not hide while Home says she
+  // is not late.
+  const model = useCycleModel(RELEVANT_MODES.includes(mode));
+  const ovulationBasedStart = model.loaded ? model.prediction.ovulationBasedStart ?? null : null;
+  const forecast = useMemo(() => pmsForecast(periods, new Date(), ovulationBasedStart), [periods, ovulationBasedStart]);
 
   // Build the user's late-luteal symptom profile from the last 4 cycles.
   // Each signal day classified by days-before-next-period (using cycle

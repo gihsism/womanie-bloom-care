@@ -3,7 +3,7 @@
 // removing only the moved ids). `hooks.afterRead` lets a test run another
 // save between a read and its write, the moment a lost update happens.
 import type { StoredQuestion, VisitQuestionsStore } from './visit-questions-append.js';
-import { UNSCHEDULED_VISIT_ID, landedOn } from './visit-questions-append.js';
+import { UNSCHEDULED_VISIT_ID, unscheduledAfterMove } from './visit-questions-append.js';
 
 type Row = { version: number; questions: unknown };
 
@@ -19,15 +19,8 @@ export function memoryVisitQuestionsStore(initial: Record<string, unknown> = {},
   const move = (u: string, list: StoredQuestion[], moveIds: string[]) => {
     const un = rows.get(key(u, UNSCHEDULED_VISIT_ID));
     if (!un || moveIds.length === 0) return;
-    const { ids, texts } = landedOn(list);
-    const raw = typeof un.questions === 'string' ? JSON.parse(un.questions) as unknown : un.questions;
-    const all = Array.isArray(raw) ? raw as Array<{ id?: unknown; text?: unknown; asked?: unknown }> : [];
-    const gone = (e: { id?: unknown; text?: unknown; asked?: unknown }) => {
-      const id = String(e?.id ?? '');
-      const t = String(e?.text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
-      return e?.asked === true || (moveIds.includes(id) && (ids.includes(id) || texts.includes(t)));
-    };
-    const kept = all.filter(e => !gone(e));
+    const all = unscheduledAfterMove(un.questions, [], []);
+    const kept = unscheduledAfterMove(un.questions, list, moveIds);
     if (kept.length === all.length) return;
     if (kept.length === 0) rows.delete(key(u, UNSCHEDULED_VISIT_ID));
     else { un.questions = kept; un.version = v++; }

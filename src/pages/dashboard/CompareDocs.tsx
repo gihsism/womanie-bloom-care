@@ -166,7 +166,8 @@ export default function CompareDocs() {
 
   if (!aId || !bId) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6">
+      <main className="min-h-screen flex items-center justify-center p-6">
+        <h1 className="sr-only">Compare documents</h1>
         <Card className="p-6 max-w-md w-full text-center space-y-3">
           <p className="text-sm">Pick two documents to compare from Records.</p>
           <Button variant="outline" onClick={() => navigate('/dashboard/medical-history')}>
@@ -174,7 +175,7 @@ export default function CompareDocs() {
             Records
           </Button>
         </Card>
-      </div>
+      </main>
     );
   }
 
@@ -188,7 +189,8 @@ export default function CompareDocs() {
 
   if (!docA || !docB) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6">
+      <main className="min-h-screen flex items-center justify-center p-6">
+        <h1 className="sr-only">Compare documents</h1>
         <Card className="p-6 max-w-md w-full text-center space-y-3">
           <p className="text-sm">One or both documents weren't found in your account.</p>
           <Button variant="outline" onClick={() => navigate('/dashboard/medical-history')}>
@@ -196,7 +198,7 @@ export default function CompareDocs() {
             Back to Records
           </Button>
         </Card>
-      </div>
+      </main>
     );
   }
 
@@ -216,7 +218,7 @@ export default function CompareDocs() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <main className="min-h-screen bg-background">
       <div className="border-b border-border bg-card sticky top-0 z-10">
         <div className="px-4 py-3 flex items-center gap-3 max-w-4xl mx-auto">
           <Button aria-label="Back" variant="ghost" size="icon" className="tap-target h-8 w-8" onClick={() => navigate('/dashboard/medical-history')}>
@@ -354,6 +356,6 @@ export default function CompareDocs() {
           </Card>
         )}
       </div>
-    </div>
+    </main>
   );
 }

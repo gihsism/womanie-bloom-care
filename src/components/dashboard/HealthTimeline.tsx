@@ -130,9 +130,11 @@ export default function HealthTimeline({ documents, medicalData }: HealthTimelin
                 </div>
 
                 {/* Content */}
-                <Card className="flex-1 p-3.5">
+                {/* min-w-0 + wrap anywhere: a document still named by its long
+                    unspaced file name wraps here instead of widening the page. */}
+                <Card className="flex-1 min-w-0 p-3.5 [overflow-wrap:anywhere]">
                   <div className="flex items-start justify-between gap-2 mb-1">
-                    <p className="text-sm font-medium leading-tight">{event.title}</p>
+                    <p className="text-sm font-medium leading-tight min-w-0">{event.title}</p>
                     <span className="text-[10px] text-muted-foreground whitespace-nowrap">{timeLabel}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">{event.dateLabel}</p>

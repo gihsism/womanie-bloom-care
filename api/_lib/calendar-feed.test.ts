@@ -307,3 +307,25 @@ describe('feed link secret', () => {
     expect(hashFeedToken(t)).not.toContain(t);
   });
 });
+
+describe('calendar feed: no predictions once the period is more than 14 days late (QA 2026-12-24)', () => {
+  const periods = [
+    { period_start_date: '2026-10-01', period_end_date: '2026-10-05', cycle_length: 28 },
+    { period_start_date: '2026-10-29', period_end_date: '2026-11-02', cycle_length: 28 },
+  ];
+  const prefs = { ...ALL_ON, visits: false, checkups: false, pill: false };
+  const kindsAt = (iso: string) => buildFeedEvents(input({ prefs, periods, now: new Date(iso) })).map(e => e.kind).sort();
+
+  it('28 days late (24 Dec, Home: "No period logged for 56 days"): no period, no fertile window', () => {
+    expect(kindsAt('2026-12-24T19:00:00Z')).toEqual([]);
+  });
+
+  it('14 days late: still predicted (as Home), and on time too', () => {
+    expect(kindsAt('2026-12-10T11:00:00Z')).toContain('period');
+    expect(kindsAt('2026-11-20T11:00:00Z')).toEqual(['fertile', 'fertile', 'fertile', 'period', 'period', 'period']);
+  });
+
+  it('15 days late: none', () => {
+    expect(kindsAt('2026-12-11T11:00:00Z')).toEqual([]);
+  });
+});

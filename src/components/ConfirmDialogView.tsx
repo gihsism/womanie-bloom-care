@@ -26,7 +26,9 @@ export default function ConfirmDialogView({ opts, typed, setTyped, settle, retur
   return (
     <AlertDialog open={opts !== null} onOpenChange={open => { if (!open) settle(false); }}>
       <AlertDialogContent onCloseAutoFocus={e => { e.preventDefault(); restoreFocus(returnFocus); }}>
-        <AlertDialogHeader>
+        {/* A title naming a long unspaced file ("Delete \"Laborbefund_..._2026.pdf\"?")
+            wraps anywhere instead of pushing the dialog off a phone screen. */}
+        <AlertDialogHeader className="min-w-0 [overflow-wrap:anywhere]">
           <AlertDialogTitle>{opts?.title}</AlertDialogTitle>
           {opts?.description ? <AlertDialogDescription>{opts.description}</AlertDialogDescription> : null}
         </AlertDialogHeader>

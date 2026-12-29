@@ -19,6 +19,7 @@ import {
   ReferenceArea,
 } from 'recharts';
 import ChartDataTable from '@/components/ChartDataTable';
+import { calendarDaysBetween } from '@/lib/calendarDays';
 
 // Sleep tracking card. DailyLogging now writes "Sleep: 7.5h" and
 // "Sleep quality: 4/5" into daily_health_signals.notes for any mode;
@@ -73,7 +74,7 @@ const SleepTrendCard = () => {
         if (s.hours === null && s.quality === null) continue;
         const dayNumber = Math.max(
           0,
-          Math.floor((new Date(r.signal_date).getTime() - start.getTime()) / 86_400_000)
+          calendarDaysBetween(start, r.signal_date) // her local day, not UTC midnight
         );
         parsed.push({
           date: r.signal_date,

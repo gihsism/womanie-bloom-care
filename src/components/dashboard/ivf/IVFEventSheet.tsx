@@ -1,5 +1,5 @@
 import { WEEKDAY_DAY_MONTH_FMT } from '@/lib/dateFormat';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { format } from 'date-fns';
 import { Trash2, CheckCircle2, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -52,6 +52,7 @@ const IVFEventSheet = ({ open, onClose, date, events, onAddEvent, onToggleComple
       <SheetContent side="bottom" className="rounded-t-2xl max-h-[80vh] overflow-y-auto">
         <SheetHeader className="pb-2">
           <SheetTitle className="text-left text-base">{format(date, WEEKDAY_DAY_MONTH_FMT)}</SheetTitle>
+          <SheetDescription className="sr-only">Treatments on this day: tick one done, or tap below to add one.</SheetDescription>
         </SheetHeader>
 
         {/* Existing events */}
@@ -70,9 +71,9 @@ const IVFEventSheet = ({ open, onClose, date, events, onAddEvent, onToggleComple
                   aria-label={`Done: ${ev.title}`}
                   aria-pressed={ev.is_completed}
                   onClick={() => onToggleComplete(ev.id, !ev.is_completed)}
-                  className="flex-shrink-0"
+                  className="tap-target flex-shrink-0"
                 >
-                  {ev.is_completed ? <CheckCircle2 className="h-5 w-5 text-secondary" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
+                  {ev.is_completed ? <CheckCircle2 className="h-5 w-5 text-secondary" aria-hidden="true" /> : <Circle className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
                 </button>
                 <div className="flex-1 min-w-0">
                   <span className={cn("text-sm font-medium", ev.is_completed && "line-through")}>{ev.title}</span>
@@ -80,8 +81,8 @@ const IVFEventSheet = ({ open, onClose, date, events, onAddEvent, onToggleComple
                     <span className="text-xs text-muted-foreground ml-2">{ev.event_time.slice(0, 5)}</span>
                   )}
                 </div>
-                <button aria-label={`Delete ${ev.title}`} onClick={() => onDeleteEvent(ev.id)} className="text-destructive/40 hover:text-destructive flex-shrink-0 p-1">
-                  <Trash2 className="h-3.5 w-3.5" />
+                <button type="button" aria-label={`Delete ${ev.title}`} onClick={() => onDeleteEvent(ev.id)} className="tap-target text-destructive/40 hover:text-destructive flex-shrink-0 p-1">
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -94,10 +95,11 @@ const IVFEventSheet = ({ open, onClose, date, events, onAddEvent, onToggleComple
           {QUICK_ITEMS.map((item, i) => (
             <button
               key={i}
+              type="button"
               onClick={() => handleQuickAdd(item)}
               className="flex flex-col items-center gap-1 p-3 rounded-xl border border-border hover:bg-primary/5 hover:border-primary/30 transition-all active:scale-95"
             >
-              <span className="text-xl">{item.icon}</span>
+              <span className="text-xl" aria-hidden="true">{item.icon}</span>
               <span className="text-[11px] font-medium text-center leading-tight">{item.title}</span>
             </button>
           ))}

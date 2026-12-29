@@ -18,7 +18,7 @@ const due = addDays(new Date(), 100);
 
 async function openReset(onReset: () => void) {
   render(<PregnancyTracker dueDate={due} onSetDueDate={() => {}} onResetPregnancy={onReset} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit due date' }));
   fireEvent.click(await screen.findByRole('button', { name: /End \/ Reset Pregnancy Tracking/ }));
   return screen.findByRole('alertdialog');
 }

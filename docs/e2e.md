@@ -8,6 +8,40 @@ There are two suites:
 - **Live smoke suite** (`e2e/`, `npm run e2e`): the deployed site with the
   real test account. Described from "Run" below.
 
+## What runs where
+
+| | Local suite (`e2e-local/`) | Live smoke suite (`e2e/`) |
+|---|---|---|
+| Run by hand | `npm run e2e:local` (builds first) | `npm run e2e` |
+| Against | `dist/` served by `vite preview`, fake API in the browser | https://womanie.info (or `E2E_BASE_URL`) |
+| GitHub Actions | `.github/workflows/e2e-local.yml`: every push to `main`, every pull request into `main`, and on demand | `.github/workflows/nightly-e2e.yml`: daily 05:30 UTC, and on demand |
+| Secrets | none | `E2E_EMAIL`, `E2E_PASSWORD`, `TG_BOT_TOKEN`, `TG_CHAT_ID` |
+| Type-checked by `npm run typecheck` | yes (`tsconfig.e2e.json`) | yes (`tsconfig.e2e.json`) |
+
+`npm run typecheck` compiles both suites and both Playwright configs
+(`tsconfig.e2e.json`, a separate step after `tsc -b`). It is deliberately
+not a `tsc -b` reference: `npm run build`, which the Vercel deploy runs,
+must not fail on a type error in a test. Run `npm run typecheck` after
+editing a spec; Playwright itself only strips types and never reports them.
+
+### The CI job (`e2e-local.yml`)
+
+One job on `ubuntu-24.04`, no secrets: `npm ci`, Chromium from the
+Actions cache (keyed on the `@playwright/test` version; on a miss
+`npx playwright install --with-deps chromium`), `npm run typecheck`, then
+`npm run e2e:local` (the full `npm run build` incl. the bundle-size budget,
+then both projects, `phone-390` and `desktop`, 2 workers, no retries).
+`TZ=Europe/Zurich` so the fixtures' "today" and the browser's today match
+what you get on a Swiss laptop. A newer push to the same branch or PR
+cancels a run still going. On failure the artifact
+`e2e-local-report-<run id>-<attempt>` (14 days) holds `e2e-local/.report`
+and `e2e-local/.results` (traces, screenshots); open it with
+`npx playwright show-report <unzipped folder>/.report`. The data in it is
+fixture data only.
+
+To reproduce a CI failure locally:
+`CI=true TZ=Europe/Zurich npm run e2e:local`.
+
 ## Local suite (no network, no live DB)
 
 ```sh
@@ -16,6 +50,21 @@ npx playwright test -c e2e-local/playwright.config.ts            # rerun without
 npx playwright test -c e2e-local/playwright.config.ts --project=phone-390 -g Pregnancy
 npx playwright show-report e2e-local/.report        # last HTML report
 ```
+
+To run the suite as if it were a given time of day (bugs that show only
+just after midnight), shift the runner's clock and the pages' clock
+together with `E2E_NOW` (local time in `TZ`; see `e2e-local/fake-now.mjs`):
+
+```sh
+TZ=Europe/Zurich E2E_NOW=2026-12-25T00:15 NODE_OPTIONS="--import ./e2e-local/fake-now.mjs" \
+  npx playwright test -c e2e-local/playwright.config.ts
+```
+
+A spec whose rows say "2 h ago" or "today" pins its page clock
+(`todayAt()` in `e2e-local/fixtures.ts` + `page.clock.install`) and builds
+its rows from that same instant, never from the wall clock: on 2026-12-25
+at 00:01-00:20 the baby and visit specs failed because their "earlier
+today" rows were yesterday's.
 
 Playwright is the repo's own `@playwright/test` devDependency (1.56.1, the
 same version as in `~/.cache/womanie-ux/node_modules`). In an agent worktree,
@@ -59,8 +108,9 @@ run in parallel; each starts from a fresh copy of the fixtures.
 | `baby-home.spec.ts` | Once: Home after birth, the baby card under the hero: last feed ("2h 05 ago · bottle 90 ml"), feeds and wet/dirty nappies today, next vaccine (BAG schedule), latest weight with its WHO percentile; each line opens its Baby tab; "Log feed" repeats the last feed, Undo removes it; a running breastfeeding / sleep timer shows a live clock and opens the Feed / Sleep tab (Log feed hidden while feeding); a baby with no entries (zeros, no Log feed, no weight line); no baby yet = no card, "Add your baby"; no sideways scroll at 390 px; screenshots in the test output folder |
 | `baby-loading.spec.ts` | Once: `life_events` reads held back (a slow network): Home's baby hero says "Last feed …" and the card lines "…" (never "No feeds yet" / "None yet" / zeros), Baby Feed / Sleep / Nappy stats "…", Growth no "Add a weight" prompt, Vaccines no schedule (no false "due") until released, then the real numbers; print summary growth charts: every axis label at least 10 px at 390 px and in A4 print emulation (794 px, viewBox back to 640 x 210), same curves and points; screenshots in the test output folder |
 | `baby-edge.spec.ts` | Once: a breastfeeding timer left running 9 h asks before saving ("This timer has been running for 9h 12m…", first tap only asks, "Save 9h 12m anyway" saves); a 20-minute timer saves in one tap; Sleep today counts only the part of a night sleep after midnight; "Last feed 5m ago" becomes "15m ago" with the Feed tab left open (page clock); bottle amount -30 refused with a message, 120 saved; 320 px phone: all six baby tabs without sideways scroll, every tab label fits, growth y-axis "12 kg" on one line, weight typed as "10 lb 3 oz" saved as 4621 g; screenshots in the test output folder |
-| `visits.spec.ts` | Once: Home's "Visit today at …" row goes once the visit is over and tomorrow's visit turns into "Visit today" after midnight, with Home left open (page clock); device in Asia/Tokyo: Visits says "Tomorrow · 17:00 (Swiss time)" for a visit tomorrow 17:00 Swiss time and the prep sheet prints the same Swiss time, labelled, and Home's row says "Visit tomorrow at 17:00 (Swiss time)"; 320 px phone: Visits (doctor name not cut, actions under the visit) and the prep sheet (date under the test name) without sideways scroll; screenshots in the test output folder |
+| `visits.spec.ts` | Once: Home's "Visit today at …" row goes once the visit is over and tomorrow's visit turns into "Visit today" after midnight, with Home left open (page clock); a visit running across midnight (23:45, 60 min) is "Visit now, started at 23:45" on Home at 00:15, as Visits shows it "now", and goes at 00:46; device in Asia/Tokyo: Visits says "Tomorrow · 17:00 (Swiss time)" for a visit tomorrow 17:00 Swiss time and the prep sheet prints the same Swiss time, labelled, and Home's row says "Visit tomorrow at 17:00 (Swiss time)"; 320 px phone: Visits (doctor name not cut, actions under the visit) and the prep sheet (date under the test name) without sideways scroll; screenshots in the test output folder |
 | `period-tracking.spec.ts` | Once: Home with the period 6 days late, "Log it if it started" -> flow Medium -> save logs a period starting today (`period_tracking`) and the late card and Today row go without leaving Home; day 2 of a running period logs no second one; calendar day buttons are named ("Sat 28 Nov, today, period", `aria-current=date`); removing her only period empties the calendar; a period added in an earlier month is saved with an end (no "seems longer than usual"); a period she never ended is closed when she starts the next one |
+| `records-edits.spec.ts` | Once: Records -> Documents -> Rename saves the new name to `health_documents.ai_suggested_name`; a rename the server refuses says "Failed to rename." (never "Renamed") and keeps the old name |
 | `edge-cases.spec.ts` | Every main page (Home, stage page, Records, Ask AI, Visits, Me, prep sheet) renders with no error screen and no console errors, for a brand-new empty account and for rows whose optional columns are null |
 | `contrast.spec.ts` | Colour contrast in light and dark at 390 px only (skipped on `desktop`). Dark = `prefers-color-scheme: dark` plus the `.dark` class on `<html>`, so the `.dark` tokens and `dark:` utilities are checked even though the app does not switch to them yet. Screens: Home without a baby (Period tracking) and with one (After birth, Lou 10 weeks, an entry on every tab), Baby Feed / Sleep / Nappy / Stats / Growth / Vaccines, Records Results, Visits, Ask AI before and after an answer, Me. Fails on any axe `color-contrast` finding (4.5:1 text, 3:1 large text; no known exceptions here, unlike `a11y.spec.ts`), on SVG text (chart axis labels, cycle dial) below the same ratios, and on a form field (input, textarea, select trigger) whose outline is below 3:1 against what is around it (WCAG 1.4.11); each finding lists the colours and the ratio |
 | `postpartum-stage.spec.ts` | The mother's after-birth page (/dashboard/stage, After birth): with an older child (Mia, ~2 years) saved before the new baby (Lou, 20 days) and no birth record, the hero says "2 weeks postpartum" and the check-in "Week 3 of 12" (counted from the youngest baby, as Home); 30 weeks after the birth with nothing ticked the milestones say "0/9 done", ticking the 6-week visit gives "1/9 done"; a birth date in the future shows "The birth date cannot be in the future." (alert, field marked invalid) and a valid one saves; the pelvic floor remove button names the time of the set; each lochia square is announced ("Day 2 (…): Light red", "Day 1 (…): no log"); 320 px phone with the birth-date form and the EPDS questions open: no sideways scroll; screenshot in the test output folder |
@@ -69,7 +119,10 @@ run in parallel; each starts from a fresh copy of the fixtures.
 Accessibility check (`a11y.spec.ts`): axe-core 4.14.1 is vendored as
 `e2e-local/vendor/axe.min.js` (MPL-2.0, licence header kept) because the
 repo has no axe dependency and agents may not `npm install`. To update it,
-copy `node_modules/axe-core/axe.min.js` from any axe-core install. Known
+copy `node_modules/axe-core/axe.min.js` from any axe-core install. The same copy
+runs in the jsdom component tests through `src/test/axe.ts`
+(`expect(await axeViolations(container)).toEqual([])`; layout rules such as
+contrast and target size are off there and stay in the browser suite). Known
 serious findings that are not failures (`KNOWN_SERIOUS`), November 2026:
 `color-contrast`, each of which needs a colour/design decision rather than a
 markup fix: primary text on `bg-primary/10` chips (4.3:1: STRAW stage chip

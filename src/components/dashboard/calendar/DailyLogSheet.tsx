@@ -209,7 +209,7 @@ const DailyLogSheet = ({
                         variant="ghost"
                         size="sm"
                         onClick={() => removeIntercourse(idx)}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                        className="tap-target h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
                       >
                         <X aria-hidden="true" className="h-4 w-4" />
                       </Button>

@@ -69,7 +69,7 @@ export default function BabyHomeCard({ babyId, birthDate, sex, feeds, nappies, n
     return () => window.clearInterval(t);
   }, [fast]);
 
-  const [notice, show] = useUndoNotice();
+  const [notice, show] = useUndoNotice({ className: 'mt-2' });
   const [busy, setBusy] = useState(false);
   const quick = quickFeedFrom(feeds.events[0]);
   const logFeed = async () => {
@@ -115,7 +115,7 @@ export default function BabyHomeCard({ babyId, birthDate, sex, feeds, nappies, n
           <Repeat className="h-4 w-4 flex-shrink-0" aria-hidden="true" /> Log feed: {quickFeedLabel(quick)}
         </Button>
       )}
-      {notice && <div className="mt-2">{notice}</div>}
+      {notice}
     </section>
   );
 }

@@ -98,7 +98,15 @@ test('birth plan: a wish and a note reach the printable sheet', async ({ page, r
 test('contraception: the missed-pill sheet tells a late pill from a missed one', async ({ page, request, consoleErrors }) => {
   await setProfile(request, { life_stage: 'contraception' });
   await page.goto('/dashboard/stage');
+  // The shared test account may have no method saved (the pill-type picker only shows
+  // once a method is chosen, since 2026-11-28): choose the pill if the picker is up.
   const link = page.getByRole('button', { name: 'Missed-pill steps for your pill' });
+  await expect(link).toBeVisible();
+  const pillMethod = page.getByRole('button', { name: /^Birth Control Pill/ });
+  if (await pillMethod.isVisible()) {
+    await pillMethod.click();
+    await expect(page.getByRole('combobox', { name: 'Pill type' })).toBeVisible();
+  }
   await expect(link).toBeVisible();
   await link.click();
 
@@ -107,13 +115,16 @@ test('contraception: the missed-pill sheet tells a late pill from a missed one',
   const box = await sheet.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= page.viewportSize()!.width).toBeTruthy();
   const title = sheet.getByRole('heading');
+  // The steps below assume no pack start is saved (a known pack day changes the advice,
+  // e.g. break-week days); fail clearly if the shared test account has one.
+  await expect(sheet, 'test account must have no pack start saved').not.toContainText('pack day');
 
   await sheet.getByRole('button', { name: 'Under 3 h', exact: true }).click();
   await expect(sheet.getByRole('button', { name: 'Under 3 h', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(title).toHaveText('Late, but you are still protected');
   await expect(sheet.getByText('Extra protection:')).toHaveCount(0);
 
-  await sheet.getByRole('button', { name: 'More than 36 h', exact: true }).click();
+  await sheet.getByRole('button', { name: '24–48 h', exact: true }).click();
   await expect(title).toHaveText(/missed/i);
   await expect(sheet.getByText('Extra protection:')).toBeVisible();
   expect(await sheet.getByRole('list').first().getByRole('listitem').count()).toBeGreaterThanOrEqual(2);

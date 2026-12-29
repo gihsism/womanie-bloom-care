@@ -21,11 +21,13 @@ function field(err: object, key: string): string | undefined {
   return typeof v === 'string' && v ? v.slice(0, 64) : undefined;
 }
 
-/** Log-safe text: emails, links and every number (decimals and short ones too: a lab value) masked, cut to 160 characters. */
+/** Log-safe text: emails, links, storage / API keys and every number (decimals and short ones too: a lab value) masked, cut to 160 characters. */
 export function maskLogText(text: string): string {
   return text
+    // Any scheme: a database driver error can quote its connection string.
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, '[url]')
+    .replace(/\b(?:vercel_blob_rw_|sk-)[A-Za-z0-9_-]+/g, '[secret]')
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
-    .replace(/https?:\/\/[^\s"'<>]+/gi, '[url]')
     .replace(/\d+(?:[.,]\d+)*/g, '[n]')
     .slice(0, 160);
 }

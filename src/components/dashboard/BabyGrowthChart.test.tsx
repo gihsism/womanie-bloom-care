@@ -94,6 +94,15 @@ describe('BabyGrowthChart', () => {
     expect(await screen.findByText('Measurement saved.')).toBeTruthy();
   });
 
+  it('"Measurement saved." goes into a status region that was already in the page (A11Y 2026-12-25)', async () => {
+    setup();
+    const before = screen.getAllByRole('status');
+    await userEvent.type(screen.getByLabelText('Weight (kg)'), '4.7');
+    await userEvent.click(screen.getByRole('button', { name: 'Save measurement' }));
+    const said = await screen.findByText('Measurement saved.');
+    expect(before).toContain(said);
+  });
+
   it('one form, one record: weight, length and head saved together', async () => {
     const p = setup();
     expect(screen.getAllByRole('button', { name: 'Save measurement' })).toHaveLength(1);

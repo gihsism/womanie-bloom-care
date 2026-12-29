@@ -3,6 +3,41 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { errSummary } from '../../_lib/log-safe.js';
+import { ymdMonthsAgo } from '../../_lib/text-date.js';
+import { pickRow, pickRows } from '../../_lib/row-shape.js';
+
+// The exact keys of every list in the response (asserted by patient.test.ts).
+// Each is what the chart (src/components/doctor/patient/types.ts) reads.
+export const PATIENT_CHART_KEYS = {
+  profile: ['id', 'full_name', 'life_stage', 'pregnancy_due_date', 'ivf_phase'],
+  healthSignals: ['id', 'signal_date', 'symptoms', 'mood', 'discharge', 'notes'],
+  documents: [
+    'id', 'file_name', 'has_file', 'mime_type', 'ai_suggested_name', 'ai_summary',
+    'ai_suggested_category', 'uploaded_at', 'document_type', 'sent_by_me', 'sent_note',
+  ],
+  medicalData: [
+    'id', 'document_id', 'title', 'value', 'unit', 'reference_range', 'status',
+    'data_type', 'date_recorded', 'notes', 'raw_data',
+  ],
+  notes: ['id', 'title', 'content', 'note_type', 'created_at', 'is_visible_to_patient'],
+  appointments: ['id', 'scheduled_at', 'status', 'consultation_type', 'notes', 'duration'],
+  periodRecords: ['period_start_date', 'cycle_length'],
+  visitQuestions: ['appointment_id', 'questions', 'updated_at', 'scheduled_at'],
+  medicines: ['id', 'name', 'dose', 'times_per_day', 'started_on'],
+  birthPlan: ['plan', 'updated_at'],
+} as const;
+
+/**
+ * A result's raw_data reduced to the one field the chart reads (its panel,
+ * for grouping on the Results tab). The stored object also holds the
+ * analyser's possible_conditions, priority, is_repeat_test, the raw title
+ * and unit and the number style; none of that is shown to the doctor.
+ */
+export function chartRawData(raw: unknown): { panel: string | null } | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const panel = (raw as Record<string, unknown>).panel;
+  return { panel: typeof panel === 'string' ? panel : null };
+}
 
 // Scoped patient-data endpoint for doctors.
 //
@@ -64,8 +99,12 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const [profileRows, signalRows, docRows, extractedRows, noteRows, apptRows, periodRows] = await Promise.all([
       sql.query('SELECT id, full_name, life_stage, pregnancy_due_date, ivf_phase FROM profiles WHERE id = $1', [patientId]),
+      // Only the fields the chart shows (date, symptoms, mood, discharge,
+      // her note). Not SELECT *: that also sent her intercourse log
+      // (daily_health_signals.intercourse) to the doctor's browser, which
+      // no chart screen shows and the approve screen does not mention.
       sql.query(
-        `SELECT * FROM daily_health_signals
+        `SELECT id, signal_date, symptoms, mood, discharge, notes FROM daily_health_signals
            WHERE user_id = $1 AND signal_date >= $2
            ORDER BY signal_date DESC
            LIMIT 200`,
@@ -100,14 +139,16 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         [patientId]
       ),
       sql.query(
-        `SELECT * FROM doctor_notes
+        `SELECT id, title, content, note_type, created_at, is_visible_to_patient
+           FROM doctor_notes
            WHERE doctor_id = $1 AND patient_id = $2
            ORDER BY created_at DESC
            LIMIT 500`,
         [doctor.id, patientId]
       ),
       sql.query(
-        `SELECT * FROM appointments
+        `SELECT id, scheduled_at, status, consultation_type, notes, duration
+           FROM appointments
            WHERE doctor_id = $1 AND patient_id = $2
            ORDER BY scheduled_at DESC
            LIMIT 500`,
@@ -119,10 +160,12 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       // mapping recent labs and keeps the payload tight.
       sql.query(
         `SELECT period_start_date, cycle_length FROM period_tracking
-          WHERE user_id = $1 AND period_start_date >= NOW() - INTERVAL '2 years'
+          WHERE user_id = $1 AND period_start_date >= $2
           ORDER BY period_start_date ASC
           LIMIT 100`,
-        [patientId]
+        // A text column: compared with a 'YYYY-MM-DD' cut-off, never NOW()
+        // (api/_lib/text-date.ts).
+        [patientId, ymdMonthsAgo(24)]
       ),
     ]) as [unknown[], unknown[], unknown[], unknown[], unknown[], unknown[], unknown[]];
 
@@ -177,21 +220,25 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           LIMIT 1`,
         [patientId]
       ) as unknown[];
-      birthPlan = bp[0] ?? null;
+      birthPlan = bp[0] ? pickRow(bp[0], PATIENT_CHART_KEYS.birthPlan) : null;
     } catch (bpErr) {
       console.error('doctors/patient: birth_plans read failed (non-fatal):', errSummary(bpErr));
     }
 
+    // Copied key by key (api/_lib/row-shape.ts): only the listed fields
+    // leave the server, whatever the rows hold.
+    const K = PATIENT_CHART_KEYS;
     return res.status(200).json({
-      profile: profileRows[0] ?? null,
-      healthSignals: signalRows,
-      documents: docRows,
-      medicalData: extractedRows,
-      notes: noteRows,
-      appointments: apptRows,
-      periodRecords: periodRows,
-      visitQuestions,
-      medicines,
+      profile: profileRows[0] ? pickRow(profileRows[0], K.profile) : null,
+      healthSignals: pickRows(signalRows, K.healthSignals),
+      documents: pickRows(docRows, K.documents),
+      medicalData: pickRows(extractedRows, K.medicalData)
+        .map(r => ({ ...r, raw_data: chartRawData(r.raw_data) })),
+      notes: pickRows(noteRows, K.notes),
+      appointments: pickRows(apptRows, K.appointments),
+      periodRecords: pickRows(periodRows, K.periodRecords),
+      visitQuestions: pickRows(visitQuestions, K.visitQuestions),
+      medicines: pickRows(medicines, K.medicines),
       birthPlan,
     });
   } catch (error) {

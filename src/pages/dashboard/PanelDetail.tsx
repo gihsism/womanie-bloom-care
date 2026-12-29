@@ -19,6 +19,7 @@ import { numberStylesByDocument, parseLabValue, labNumber } from '@/lib/labValue
 import { normLabUnit } from '@/lib/labFlags';
 import { resultDay } from '@/lib/resultTrends';
 import { isKnownPanelSlug, panelSlug } from '@/lib/labPanels';
+import { calendarDaysBetween } from '@/lib/calendarDays';
 
 // Panel deep-dive — every reading in one panel (CBC, Thyroid Panel,
 // Lipid Panel, …) across every document the user has uploaded,
@@ -171,7 +172,7 @@ export default function PanelDetail() {
       }
     }
     if (!cycleStart) return null;
-    const days = Math.floor((draw.getTime() - cycleStart.getTime()) / (1000 * 60 * 60 * 24));
+    const days = calendarDaysBetween(cycleStart, draw); // calendar days (lib/calendarDays)
     const cycleDay = days + 1;
     // Reject draws too far past the cycle start (the next period was
     // never recorded; this would otherwise label a draw from months
@@ -376,23 +377,26 @@ export default function PanelDetail() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 gap-1"
+                    className="tap-target h-7 gap-1"
                     onClick={() => generateAiSummary(true)}
                     disabled={aiLoading}
-                    aria-label="Regenerate AI insight"
+                    aria-label="Refresh AI insight"
                   >
                     <RefreshCw className={`h-3 w-3 ${aiLoading ? 'animate-spin' : ''}`} />
                     <span className="text-xs">Refresh</span>
                   </Button>
                 )}
               </div>
-              {aiLoading && !aiSummary && (
-                <p className="text-xs text-muted-foreground">
-                  Reading your {panelDisplayName} history…
-                </p>
-              )}
+              {/* Said aloud: the button she tapped goes away while it loads. */}
+              <div aria-live="polite">
+                {aiLoading && !aiSummary && (
+                  <p className="text-xs text-muted-foreground">
+                    Reading your {panelDisplayName} history…
+                  </p>
+                )}
+              </div>
               {aiError && (
-                <p className="text-xs text-destructive">
+                <p role="alert" className="text-xs text-destructive">
                   Could not generate summary: {aiError}
                 </p>
               )}

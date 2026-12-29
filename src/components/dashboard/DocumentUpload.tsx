@@ -11,7 +11,7 @@ import { db } from '@/integrations/db/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { emitHealthDataChange } from '@/lib/data-events';
-import { PRIVATE_UPLOAD_UNAVAILABLE, uploadDocumentBlob } from '@/lib/documentFiles';
+import { uploadDocumentBlob } from '@/lib/documentFiles';
 
 interface DocumentUploadProps {
   open?: boolean;
@@ -166,11 +166,7 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
       console.error('Upload error:', error);
       toast({
         title: 'Upload failed',
-        // The secure-storage message says what happened; anything else
-        // keeps the general one.
-        description: error instanceof Error && error.message === PRIVATE_UPLOAD_UNAVAILABLE
-          ? PRIVATE_UPLOAD_UNAVAILABLE
-          : 'There was an error uploading your document',
+        description: 'There was an error uploading your document',
         variant: 'destructive',
       });
     } finally {
@@ -213,26 +209,32 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
         
         <div className="space-y-4 py-4">
           {/* File Upload */}
-          <div className="space-y-2">
+          {/* min-w-0 + break-all: a long file name (German lab reports) wraps
+              inside the dialog instead of widening it past a phone screen. */}
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="file">Select file</Label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <Input
                 id="file"
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.docx"
                 onChange={handleFileChange}
-                className="flex-1"
+                className="flex-1 min-w-0"
               />
             </div>
             {file && (
               <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
-                <File className="h-4 w-4 text-primary" />
-                <span className="text-sm flex-1">{file.name}</span>
+                <File className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                <span className="text-sm flex-1 min-w-0 break-all">{file.name}</span>
                 <Button aria-label="Remove selected file"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setFile(null)}
-                  className="h-6 w-6 p-0"
+                  onClick={() => {
+                    setFile(null);
+                    // The row (and this button) goes: back to the file field.
+                    document.getElementById('file')?.focus();
+                  }}
+                  className="tap-target h-6 w-6 p-0"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -297,6 +299,8 @@ const DocumentUpload = ({ open: controlledOpen, onOpenChange, showTrigger = true
               )}
             </Button>
           </div>
+          {/* The button's "Uploading..." is not read out while it is disabled. */}
+          <p className="sr-only" role="status">{uploading ? 'Uploading...' : ''}</p>
         </div>
       </DialogContent>
     </Dialog>

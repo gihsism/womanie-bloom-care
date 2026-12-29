@@ -34,3 +34,13 @@ export function withoutPatientCancelReason(notes: string | null | undefined): st
   const rest = notes.replace(TAIL, '').trim();
   return rest || null;
 }
+
+const DOCTOR_CANCEL = /^Cancelled by doctor:/i;
+
+/** What the doctor's screens may see of appointments.notes. */
+export function doctorVisibleNotes(status: unknown, notes: unknown): string | null {
+  if (typeof status !== 'string' || status.toLowerCase() !== 'cancelled' || typeof notes !== 'string' || !notes) return null;
+  if (DOCTOR_CANCEL.test(notes)) return notes;
+  const reason = patientCancelReason(notes);
+  return reason ? `${PATIENT_CANCEL_PREFIX}: ${reason}` : null;
+}

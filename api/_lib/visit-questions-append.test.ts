@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   appendVisitQuestions, mergeQuestions, neonVisitQuestionsStore, parseAppendRequest, MAX_QUESTIONS,
-  type StoredQuestion,
+  unscheduledAfterMove, type StoredQuestion,
 } from './visit-questions-append';
 import { memoryVisitQuestionsStore } from './visit-questions-memory-store';
 
@@ -290,5 +290,51 @@ describe('retries', () => {
     ]);
     expect(pause).toHaveBeenCalledTimes(1);
     expect(texts(m.list('v1'))).toEqual(['A', 'B']);
+  });
+});
+
+describe('MOVED_CTE and unscheduledAfterMove agree', () => {
+  // unscheduledAfterMove is the JS twin of MOVED_CTE's WHERE, used by the
+  // in-memory store above and the local browser suite's fake API. The SQL
+  // cannot call it, so the predicate is pinned here: if this fails, you
+  // changed the SQL. Change unscheduledAfterMove the same way, add a case
+  // below, then update the pinned text.
+  const PINNED = `WHERE NOT (
+    (COALESCE(e->>'id', '') = ANY($6::text[])
+     AND (COALESCE(e->>'id', '') = ANY($7::text[])
+          OR regexp_replace(lower(btrim(COALESCE(e->>'text', ''))), '\\s+', ' ', 'g') = ANY($8::text[])))
+    OR e->>'asked' = 'true'
+  )`;
+  const squash = (t: string) => t.replace(/--[^\n]*\n/g, '\n').replace(/\s+/g, ' ').trim();
+
+  it('the SQL predicate is the one unscheduledAfterMove mirrors', async () => {
+    const query = vi.fn().mockResolvedValueOnce([{ updated: 1, moved: 0 }]);
+    await neonVisitQuestionsStore({ query }).update('u1', 'v1', '1', [q('a', 'A')], ['a'], 'now');
+    const sql = squash(String(query.mock.calls[0][0]));
+    expect(sql).toContain(squash(PINNED));
+    expect(sql).toContain("COALESCE(( SELECT jsonb_agg(e ORDER BY n)");
+  });
+
+  it('removes moved ids that landed (same id, or same text ignoring case and spacing) and every asked one', () => {
+    const list = [q('own:a', 'Ask about iron'), q('new-id', 'Is my TSH ok?')];
+    const un = [
+      { id: 'own:a', text: 'Ask about iron', asked: false },        // moved, same id: leaves
+      { id: 'old-b', text: '  is my   TSH OK?', asked: false },      // moved, same text: leaves
+      { id: 'old-c', text: 'Not on the visit list', asked: false },  // moved, did not land: stays
+      { id: 'old-d', text: 'Ask about iron', asked: false },         // landed text but not moved: stays
+      { id: 'old-e', text: 'Already asked', asked: true },           // asked: leaves
+      { id: 'old-f', text: 'Asked, stored as text', asked: 'true' }, // e->>'asked' = 'true' too: leaves
+      'not an object',                                               // no id/text: stays
+    ];
+    const kept = unscheduledAfterMove(un, list, ['own:a', 'old-b', 'old-c']);
+    expect(kept).toEqual([un[2], un[3], un[6]]);
+    // Stored as a JSON string (ARRAY_OF): same answer.
+    expect(unscheduledAfterMove(JSON.stringify(un), list, ['own:a', 'old-b', 'old-c'])).toEqual([un[2], un[3], un[6]]);
+  });
+
+  it('without moved ids nothing is taken off (the SQL does not run)', () => {
+    const un = [{ id: 'x', text: 'X', asked: true }];
+    expect(unscheduledAfterMove(un, [q('x', 'X')], [])).toEqual(un);
+    expect(unscheduledAfterMove('not json', [], ['x'])).toEqual([]);
   });
 });

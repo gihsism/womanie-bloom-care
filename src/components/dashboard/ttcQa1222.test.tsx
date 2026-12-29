@@ -7,7 +7,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { format, subDays } from 'date-fns';
 
 const rows: Record<string, unknown[]> = {};
-const health = { loaded: true, age: 33 as number | null, amhAssessment: null as unknown };
+// labs: the PMS card now also runs her full prediction (useCycleModel), which reads it.
+const health = { loaded: true, age: 33 as number | null, amhAssessment: null as unknown, labs: {} };
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/integrations/db/client', () => {

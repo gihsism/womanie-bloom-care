@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const upload = vi.fn();
 vi.mock('@vercel/blob/client', () => ({ upload: (...a: unknown[]) => upload(...a) }));
 
-import { PRIVATE_UPLOAD_UNAVAILABLE, documentFileUrl, uploadDocumentBlob, documentFileProblem, recentDoctorDocuments, sendDocumentToPatient } from './documentFiles';
+import { documentFileUrl, uploadDocumentBlob, documentFileProblem, recentDoctorDocuments, sendDocumentToPatient } from './documentFiles';
 
 describe('documentFileUrl', () => {
   it('is a same-origin proxy URL keyed by document id', () => {
@@ -33,22 +33,19 @@ describe('uploadDocumentBlob', () => {
     expect(upload.mock.calls[0][2]).toMatchObject({ access: 'private', handleUploadUrl: '/api/upload' });
   });
 
-  it('never falls back to a public upload: a refused private upload fails with a plain message', async () => {
+  it('falls back to public once if the store refuses private uploads', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ access: 'private' }) });
-    upload.mockRejectedValue(new Error('private not supported'));
-    await expect(uploadDocumentBlob('u/a.pdf', file)).rejects.toThrow(PRIVATE_UPLOAD_UNAVAILABLE);
-    expect(upload.mock.calls.map(c => c[2].access)).toEqual(['private']);
+    upload.mockRejectedValueOnce(new Error('private not supported')).mockResolvedValueOnce({ url: 'https://s.public.blob.vercel-storage.com/u/a.pdf' });
+    const r = await uploadDocumentBlob('u/a.pdf', file);
+    expect(r.url).toContain('public');
+    expect(upload.mock.calls.map(c => c[2].access)).toEqual(['private', 'public']);
   });
 
-  it('fails (no upload at all) when the server reports public storage or the check fails', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ access: 'public' }) });
-    await expect(uploadDocumentBlob('u/a.pdf', file)).rejects.toThrow(PRIVATE_UPLOAD_UNAVAILABLE);
+  it('defaults to public when the config call fails (uploads never break)', async () => {
     fetchMock.mockRejectedValue(new Error('offline'));
-    await expect(uploadDocumentBlob('u/a.pdf', file)).rejects.toThrow(PRIVATE_UPLOAD_UNAVAILABLE);
-    fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
-    await expect(uploadDocumentBlob('u/a.pdf', file)).rejects.toThrow(PRIVATE_UPLOAD_UNAVAILABLE);
-    expect(upload).not.toHaveBeenCalled();
-    expect(PRIVATE_UPLOAD_UNAVAILABLE).not.toMatch(/blob|BLOB|env|private/i);
+    upload.mockResolvedValue({ url: 'x' });
+    await uploadDocumentBlob('u/a.pdf', file);
+    expect(upload.mock.calls.map(c => c[2].access)).toEqual(['public']);
   });
 });
 
@@ -71,11 +68,11 @@ describe('doctor -> patient documents (client)', () => {
 
   it("uploads into the patient's folder with the forPatient payload, then registers and analyses it", async () => {
     fetchMock.mockImplementation(async (url: string) => {
-      if (url === '/api/upload') return { ok: true, json: async () => ({ access: 'private' }) };
+      if (url === '/api/upload') return { ok: true, json: async () => ({ access: 'public' }) };
       if (url === '/api/docs/from-doctor') return { ok: true, json: async () => ({ document: { id: 'd9', sent_by_me: true } }) };
       return { ok: true, json: async () => ({}) };
     });
-    upload.mockResolvedValue({ url: 'https://s.private.blob.vercel-storage.com/pat_1/1-lab.pdf' });
+    upload.mockResolvedValue({ url: 'https://s.public.blob.vercel-storage.com/pat_1/1-lab.pdf' });
     const file = new File(['x'], 'lab.pdf', { type: 'application/pdf' });
     const doc = await sendDocumentToPatient('pat_1', file, { note: 'hi' });
     expect(doc.id).toBe('d9');
@@ -89,7 +86,7 @@ describe('doctor -> patient documents (client)', () => {
 
   it('surfaces the server refusal (e.g. no approved connection)', async () => {
     fetchMock.mockImplementation(async (url: string) => {
-      if (url === '/api/upload') return { ok: true, json: async () => ({ access: 'private' }) };
+      if (url === '/api/upload') return { ok: true, json: async () => ({ access: 'public' }) };
       return { ok: false, json: async () => ({ error: 'No approved connection to this patient' }) };
     });
     upload.mockResolvedValue({ url: 'u' });

@@ -26,6 +26,7 @@ import DoctorSetupChecklist from '@/components/doctor/DoctorSetupChecklist';
 import BookingAlerts from '@/components/doctor/BookingAlerts';
 import { computeSetupSteps, type SetupScheduleRow, type SetupSettings } from '@/lib/doctorSetup';
 import type { DoctorAppointment, DoctorPatientConnection } from '@/lib/doctorDashboard';
+import { loadDoctorAppointments, loadDoctorConnections } from '@/lib/doctorDashboardApi';
 import { scrollBehavior } from '@/lib/motion';
 
 // Doctor home. Above the fold: name, "Your day" (today's and tomorrow's
@@ -92,33 +93,16 @@ const DoctorDashboard = () => {
         .maybeSingle();
       setDoctorProfile(profile);
 
-      // Consent-gated endpoint: joins the patient's name, and her life
-      // stage + upload activity only for APPROVED connections.
-      try {
-        const resp = await fetch('/api/doctors/connections', { credentials: 'include' });
-        if (resp.ok) {
-          const { connections } = (await resp.json()) as { connections: DoctorPatientConnection[] };
-          setPatients(connections || []);
-        } else {
-          // Unjoined fallback so the list still renders; names degrade
-          // to "Patient #...".
-          const { data: connections } = await db
-            .from('doctor_patient_connections')
-            .select('*')
-            .eq('doctor_id', user.id)
-            .order('created_at', { ascending: false });
-          setPatients(connections || []);
-        }
-      } catch {
-        setPatients([]);
-      }
-
-      const { data: appts } = await db
-        .from('appointments')
-        .select('*')
-        .eq('doctor_id', user.id)
-        .order('scheduled_at', { ascending: true });
-      setAppointments(appts || []);
+      // Both lists come from the doctor routes, never /api/db: her
+      // connections (the patient's name, plus stage + upload activity only
+      // for APPROVED connections) and her own appointments, each with a
+      // fixed set of fields. If one fails, the list keeps what it showed.
+      const [conns, appts] = await Promise.all([
+        loadDoctorConnections(),
+        loadDoctorAppointments(),
+      ]);
+      if (conns) setPatients(conns);
+      if (appts) setAppointments(appts);
     } catch (error) {
       console.error('Error loading doctor data:', error);
     } finally {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { db } from '@/integrations/db/client';
@@ -9,6 +9,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { errorMessage } from '@/lib/errors';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { cancelCodeConfirm } from '@/lib/confirmCopy';
+import { LoadFailed } from '@/components/LoadFailed';
 
 // Patient flow for sharing health records with a doctor.
 //
@@ -53,22 +54,31 @@ export default function ShareWithDoctor({ trigger }: { trigger?: ReactElement } 
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
+  const generateRef = useRef<HTMLButtonElement>(null);
   const [codes, setCodes] = useState<AccessCode[]>([]);
   const [loading, setLoading] = useState(false);
+  // The code list could not be read (offline...): never "No active codes".
+  const [loadFailed, setLoadFailed] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const loadActiveCodes = useCallback(async () => {
     if (!user) return;
     setLoading(true);
-    const { data } = await db
-      .from('patient_access_codes')
-      .select('id, code, expires_at, is_used')
-      .eq('is_used', false)
-      .gt('expires_at', new Date().toISOString())
-      .order('expires_at', { ascending: true });
-    setCodes((data ?? []) as AccessCode[]);
-    setLoading(false);
+    try {
+      const { data, error } = await db
+        .from('patient_access_codes')
+        .select('id, code, expires_at, is_used')
+        .eq('is_used', false)
+        .gt('expires_at', new Date().toISOString())
+        .order('expires_at', { ascending: true });
+      setLoadFailed(!!error);
+      if (!error) setCodes((data ?? []) as AccessCode[]);
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
   useEffect(() => {
@@ -118,6 +128,8 @@ export default function ShareWithDoctor({ trigger }: { trigger?: ReactElement } 
       if (error) throw error;
       toast({ title: 'Code cancelled', description: 'That code can no longer be redeemed.' });
       await loadActiveCodes();
+      // Its Cancel button is gone: keep focus in the dialog, not on the page behind.
+      requestAnimationFrame(() => generateRef.current?.focus());
     } catch (error) {
       toast({
         variant: 'destructive',
@@ -157,7 +169,7 @@ export default function ShareWithDoctor({ trigger }: { trigger?: ReactElement } 
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <Button onClick={handleGenerate} disabled={generating} className="w-full">
+          <Button ref={generateRef} onClick={handleGenerate} disabled={generating} className="w-full">
             {generating ? (
               <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Generating…</>
             ) : (
@@ -167,6 +179,8 @@ export default function ShareWithDoctor({ trigger }: { trigger?: ReactElement } 
 
           {loading ? (
             <p className="text-sm text-muted-foreground text-center">Loading your codes…</p>
+          ) : loadFailed ? (
+            <LoadFailed className="p-4" message="We couldn't load your codes just now. Check your connection and try again." onRetry={() => { void loadActiveCodes(); }} />
           ) : codes.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center">
               No active codes. Generate one to share.
@@ -208,7 +222,7 @@ export default function ShareWithDoctor({ trigger }: { trigger?: ReactElement } 
                         size="sm"
                         className="gap-1 h-8 text-destructive hover:text-destructive"
                         onClick={() => revoke(c.id, c.code)}
-                        aria-label="Cancel this code"
+                        aria-label={`Cancel code ${c.code}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

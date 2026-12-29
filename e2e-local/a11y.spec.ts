@@ -80,7 +80,9 @@ for (const stage of STAGES) {
     const more = page.getByRole('button', { name: /^\d+ more$/ });
     if (await more.count()) {
       await more.first().click();
-      await expect.poll(() => focused(page)).toMatch(/^button:/);
+      // A row is a link when it goes to a screen, a button when it opens
+      // the Log sheet (accessibility pass 2026-12-22).
+      await expect.poll(() => focused(page)).toMatch(/^(a|button):/);
       expect(await focused(page)).not.toMatch(/more$/);
     }
     await page.getByRole('button', { name: /^(Log today|Log symptoms|Log medication)$/ }).first().click();

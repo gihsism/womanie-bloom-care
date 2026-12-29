@@ -212,6 +212,8 @@ const CASES: Case[] = [
   { route: 'doctors/patient-trends', method: 'GET', query: { id: A } },
   { route: 'doctors/day', method: 'GET', query: { from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' } },
   { route: 'doctors/connections', method: 'GET' },
+  // Doctor A's visits: A's id in the query must be ignored.
+  { route: 'doctors/appointments', method: 'GET', query: { doctor_id: A, id: 'appt_A' }, expectStatus: [200] },
   { route: 'doctors/schedule', method: 'POST', body: { doctor_id: A, days: [{ day_of_week: 1, start_time: '09:00', end_time: '12:00', doctor_id: A }] } },
 
   // connections/*
@@ -306,6 +308,9 @@ describe.each(['patient', 'doctor'] as const)('user B (%s) cannot read or change
   it.each(CASES.map(c => [`${c.method} ${c.route} ${c.body ? JSON.stringify(c.body).slice(0, 70) : JSON.stringify(c.query ?? {})}`, c] as const))('%s', async (_name, c) => {
     const { out, unscopedWrites, body } = await run(c);
     expect(body, 'A\'s data reached B\'s response').not.toContain(SECRET);
+    // Routes that answer with a fixed list of fields would drop the marker
+    // but still carry the row's id.
+    expect(body, 'A\'s row reached B\'s response').not.toContain('row_A');
     expect(unscopedWrites, 'a write ran without binding the session user').toEqual([]);
     if (c.expectStatus) expect(c.expectStatus).toContain(out.status);
     if (c.ownRow) expect(executed.some(e => /\bUPDATE\b|\bINSERT\b/i.test(e.text) && bindsB(e.params)), 'the write path ran').toBe(true);

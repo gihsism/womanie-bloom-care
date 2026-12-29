@@ -4,8 +4,9 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 // toISOString() stored the day before for anyone east of UTC (Zürich):
 // a last period on 20 Nov became 19 Nov in period_tracking.
 const upserts: { table: string; row: Record<string, unknown> }[] = [];
+const failing = new Set<string>();
 vi.mock('@/integrations/db/client', () => ({
-  db: { from: (table: string) => ({ upsert: async (row: Record<string, unknown>) => { upserts.push({ table, row }); return { error: null }; } }) },
+  db: { from: (table: string) => ({ upsert: async (row: Record<string, unknown>) => { upserts.push({ table, row }); return { error: failing.has(table) ? new Error('HTTP 500') : null }; } }) },
 }));
 vi.mock('@/lib/account-data', () => ({ pushAccountData: () => {} }));
 
@@ -57,5 +58,25 @@ describe('onboarding saves the calendar day that was picked', () => {
     // Only a future date of birth and nothing else: nothing is written.
     await commitOnboarding({ id: 'u3' }, { ...base, basicInfo: { dateOfBirth: future, height: 0, heightUnit: 'cm', weight: 0, weightUnit: 'kg', bloodType: '' } } as unknown as OnboardingData);
     expect(store.has('womanie_basic_info_u3')).toBe(false);
+  });
+
+  it('height in ft/in and weight in lbs are saved as Me > Profile shows them: whole cm, kg to one decimal (QA 2026-12-24)', async () => {
+    store.clear();
+    // What BasicInformation hands over for 5 ft 5 in and 143 lbs.
+    const height = 5 * 30.48 + 5 * 2.54;
+    await commitOnboarding({ id: 'u4' }, { lifeStage: { stage: '' }, currentStep: 4, basicInfo: { dateOfBirth: undefined, height, heightUnit: 'ft', heightFeet: 5, heightInches: 5, weight: 143, weightUnit: 'lbs', bloodType: '' } } as unknown as OnboardingData);
+    const saved = JSON.parse(store.get('womanie_basic_info_u4')!);
+    expect(saved.heightCm).toBe(165);
+    expect(saved.weightKg).toBe(64.9);
+  });
+
+  it('reports a failed save of her stage or last period (the db client returns { error }, it does not throw)', async () => {
+    const data = { basicInfo: { dateOfBirth: undefined, height: 0, heightUnit: 'cm', weight: 0, weightUnit: 'kg', bloodType: '' }, lifeStage: { stage: 'regular-cycle' }, regularCycle: { lastPeriodStart: new Date(2026, 10, 20), averageCycleLength: 29, mainFocus: 'general' }, currentStep: 4 } as unknown as OnboardingData;
+    expect(await commitOnboarding({ id: 'u5' }, data)).toBe(true);
+    failing.add('profiles');
+    expect(await commitOnboarding({ id: 'u5' }, data)).toBe(false);
+    failing.clear(); failing.add('period_tracking');
+    expect(await commitOnboarding({ id: 'u5' }, data)).toBe(false);
+    failing.clear();
   });
 });

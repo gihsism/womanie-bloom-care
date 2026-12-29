@@ -2,7 +2,7 @@ import { formatDate } from '@/lib/dateFormat';
 import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { differenceInDays, differenceInMonths, parseISO } from 'date-fns';
+import { differenceInDays, differenceInMonths, format, parseISO } from 'date-fns';
 import { CalendarRange, Activity, Thermometer, Zap, Droplet } from 'lucide-react';
 import { summarisePeriodPain } from '@/lib/periodPain';
 import { summariseBleeding } from '@/lib/heavyPeriods';
@@ -124,8 +124,10 @@ export default function DoctorPatientTrackingSummary({
     [signals, periodRecords],
   );
   const heavySigns = [...new Set(heavy.periods.slice(0, 3).flatMap(p => p.signs))];
+  // Today on this device (signal dates are local days): the UTC date left
+  // out a bleed logged today from 00:00 to 01:00/02:00 Swiss time.
   const unexpected = useMemo(
-    () => summariseUnexpected(signals, periodRecords.map(r => r.period_start_date), new Date().toISOString().slice(0, 10)),
+    () => summariseUnexpected(signals, periodRecords.map(r => r.period_start_date), format(new Date(), 'yyyy-MM-dd')),
     [signals, periodRecords],
   );
   const unexpectedShown = unexpected.afterSexDays.length > 0 || unexpected.betweenEpisodes.length > 0;

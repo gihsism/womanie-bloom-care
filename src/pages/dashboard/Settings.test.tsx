@@ -11,7 +11,7 @@ vi.mock('@/lib/account-data', () => ({ pushAccountData: vi.fn(), useAccountDataV
 vi.mock('@/components/dashboard/MedicineLog', () => ({ default: () => <div>medicine-log</div> }));
 vi.mock('@/components/dashboard/ChartAccessLog', () => ({ default: () => <div>access-log</div> }));
 
-const update = vi.fn(() => ({ eq: () => Promise.resolve({ error: null }) }));
+const update = vi.fn((): { eq: () => Promise<{ error: { message: string } | null }> } => ({ eq: () => Promise.resolve({ error: null }) }));
 // The profile load; a test can swap in a promise it resolves itself.
 const profileLoad = { next: null as Promise<unknown> | null };
 vi.mock('@/integrations/db/client', () => ({
@@ -120,6 +120,18 @@ describe('Me (Settings as a list of rows)', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.getByRole('radio', { name: 'Pregnancy' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Trying to conceive' })).not.toBeChecked();
+  });
+
+  // QA 2026-12-24: offline, the save failed with "Failed to save settings"
+  // but the picker (and the Me row) kept showing the new stage.
+  it('a stage that fails to save goes back to the saved stage', async () => {
+    update.mockImplementationOnce(() => ({ eq: () => Promise.resolve({ error: { message: 'Failed to fetch' } }) }));
+    renderAt('/dashboard/settings#life-stage');
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Trying to conceive' })).toBeChecked());
+    fireEvent.click(screen.getByLabelText('Pregnancy'));
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ life_stage: 'pregnancy' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Trying to conceive' })).toBeChecked());
+    expect(screen.getByRole('radio', { name: 'Pregnancy' })).not.toBeChecked();
   });
 
   it('old section names still open the right sub-page', () => {

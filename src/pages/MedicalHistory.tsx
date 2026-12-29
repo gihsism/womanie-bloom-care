@@ -662,7 +662,12 @@ export default function MedicalHistory() {
     });
     if (!newName || newName === currentName) return;
     try {
-      await db.from('health_documents').update({ ai_suggested_name: newName }).eq('id', docId);
+      // The facade returns { error } instead of throwing: without this check a
+      // refused rename said "Renamed" and the old name came back on reload.
+      // An update that matched no row (document already deleted) returns [].
+      const { data, error } = await db.from('health_documents').update({ ai_suggested_name: newName }).eq('id', docId);
+      if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0) throw new Error('No document renamed');
       toast({ title: 'Renamed' });
       await fetchData();
     } catch {
@@ -689,6 +694,12 @@ export default function MedicalHistory() {
       toast({ title: 'Document deleted' });
       await fetchData();
       emitHealthDataChange();
+      // The Delete button she pressed is gone with its card: keep keyboard
+      // and screen-reader focus on the list (or, if it was the last one,
+      // the Upload button) instead of dropping it to the top of the page.
+      requestAnimationFrame(() => {
+        (document.getElementById('my-documents-heading') ?? document.getElementById('records-upload'))?.focus();
+      });
     } catch (error) {
       console.error('Delete error:', error);
       toast({ variant: 'destructive', title: 'Error', description: 'Failed to delete document.' });
@@ -995,7 +1006,7 @@ export default function MedicalHistory() {
             ))}
           </div>
           {hasDocuments && (
-            <Button size="sm" className="gap-1.5 flex-shrink-0" onClick={() => setUploadOpen(true)}>
+            <Button id="records-upload" size="sm" className="tap-target gap-1.5 flex-shrink-0" onClick={() => setUploadOpen(true)}>
               <Upload aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Upload a document</span>
               <span className="sm:hidden">Upload</span>
@@ -1039,7 +1050,7 @@ export default function MedicalHistory() {
         {segment === 'documents' && hasDocuments && (
           <Card className="overflow-hidden">
             <div className="p-4 pb-3 flex items-center justify-between">
-              <h2 className="text-sm font-medium">My Documents ({documents.length})</h2>
+              <h2 id="my-documents-heading" tabIndex={-1} className="text-sm font-medium focus:outline-none">My Documents ({documents.length})</h2>
             </div>
             {/* Filter chips — quick scoping when the doc list grows
                 past a screenful. Counts show inline so the user
@@ -1328,9 +1339,12 @@ export default function MedicalHistory() {
                                     : '';
                                   return (
                                     <li key={f.id} className="flex items-start gap-2 text-sm">
-                                      <span className="flex-shrink-0 mt-0.5">
+                                      {/* The two signs differ only by picture: name the
+                                          status as the printed record does (PrintDoc). */}
+                                      <span className="flex-shrink-0 mt-0.5" aria-hidden="true">
                                         {f.status === 'critical' ? '🚨' : '⚠️'}
                                       </span>
+                                      <span className="sr-only">{f.status === 'critical' ? 'Critical: ' : 'Abnormal: '}</span>
                                       <div className="flex-1 min-w-0">
                                         <div className="flex items-baseline gap-2 flex-wrap">
                                           <span className="font-medium">{getFriendlyName(f.title)}</span>

@@ -139,7 +139,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const blob = await put(filename, req, {
         // A doctor's profile photo is shown to every visitor of the public
         // directory by its URL, so it is public on purpose. Health
-        // documents never come through here (client upload above, private).
+        // documents never come through here (client upload above).
         access: 'public',
         addRandomSuffix: true,
         contentType: AVATAR_TYPES[declaredType],

@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/integrations/db/client';
 import { onHealthDataChange } from '@/lib/data-events';
+import { predictionsPaused } from '@/lib/periodLate';
 import { CalendarRange, Sparkles } from 'lucide-react';
 import { addDays, differenceInCalendarDays, differenceInDays, format, parseISO, subMonths } from 'date-fns';
 
@@ -168,6 +169,10 @@ const FertilityForecast = ({ lastPeriodStart, cycleLengthFallback = 28 }: Fertil
   }, [lastPeriodStart, medianCycleLength, medianPeriodLength, luteal, personalNext]);
 
   if (!loaded || !lastPeriodStart) return null;
+  // More than 14 days late: Home says "No period logged for N days" and
+  // predicts nothing; a forecast rolled on by whole cycles ("Period 24 Dec,
+  // in 0 days") contradicted it (QA 2026-12-24).
+  if (model.loaded && predictionsPaused(model.periodRecords, model.prediction.ovulationBasedStart ?? null)) return null;
 
   const today = new Date();
 

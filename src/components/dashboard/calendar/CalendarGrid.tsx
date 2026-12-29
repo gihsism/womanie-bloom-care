@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { calendarDayLabel } from '@/lib/calendarDayLabel';
+import { predictionsPaused } from '@/lib/periodLate';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, startOfWeek, endOfWeek, addDays, addMonths, parseISO, differenceInDays } from 'date-fns';
 import { Droplet, Sparkles, Heart, CloudRain } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -83,11 +84,18 @@ const CalendarGrid = ({
     const sorted = [...periodRecords].sort(
       (a, b) => new Date(a.period_start_date).getTime() - new Date(b.period_start_date).getTime()
     );
+    // More than 14 days late: Home says "No period logged for N days" and
+    // predicts nothing. The prediction has rolled on by whole cycles, so
+    // the running cycle's ovulation / PMS days and the future periods
+    // painted here would be guesses with no basis (QA 2026-12-24). Past,
+    // completed cycles keep their marks.
+    const paused = predictionsPaused(periodRecords, prediction.ovulationBasedStart ?? null);
 
     // Past cycles: calculate ovulation/fertile for each
     for (let i = 0; i < sorted.length; i++) {
       const currentStart = parseISO(sorted[i].period_start_date);
       const isRunning = i === sorted.length - 1;
+      if (isRunning && paused) continue;
       const nextStart = !isRunning
         ? parseISO(sorted[i + 1].period_start_date)
         : prediction.predictedPeriodStart;
@@ -110,7 +118,7 @@ const CalendarGrid = ({
     // average cycles after it.
     const firstFuture = prediction.predictedPeriodStart;
 
-    for (let cycle = 1; cycle <= 3; cycle++) {
+    for (let cycle = 1; cycle <= (paused ? 0 : 3); cycle++) {
       const futureStart = addDays(firstFuture, avgCycle * (cycle - 1));
       const futureEnd = addDays(futureStart, avgPeriod - 1);
       let d = futureStart;

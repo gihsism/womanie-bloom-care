@@ -479,7 +479,7 @@ export default function VisitPrepCard({ mode }: VisitPrepCardProps) {
               >
                 {isChecked && <Check className="h-3 w-3 text-primary-foreground" aria-hidden="true" />}
               </button>
-              <p className={`text-xs leading-snug flex-1 ${isChecked ? 'line-through text-muted-foreground' : ''}`}>
+              <p className={`text-xs leading-snug flex-1 min-w-0 [overflow-wrap:anywhere] ${isChecked ? 'line-through text-muted-foreground' : ''}`}>
                 {q.text}
                 {!isSaved && earlierIds.has(q.id) && !ownIds.has(q.id) && (
                   <span className="block text-[0.625rem] text-muted-foreground no-underline">Not asked last time</span>

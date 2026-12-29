@@ -348,7 +348,9 @@ const PostpartumDashboard = ({ onNavigateToDoctorChat }: PostpartumDashboardProp
   const inLochiaWindow = weeksPp <= 6;
 
   // PPD check-in suggested every 2 weeks for the first 3 months,
-  // then monthly until 12 months after the birth (NICE CG192). Roll forward when the user acknowledges.
+  // then monthly until 12 months after the birth. The cadence is the app's
+  // own; NICE CG192 sets only the window ("postnatal period ... up to 1
+  // year after childbirth") and names no interval (checked 2026-12-24). Roll forward when the user acknowledges.
   // The later of "I'm doing OK" and the newest EPDS screener counts.
   const lastMoodCheck = laterDay(ppdLastCheck, epdsLast);
   const ppdSuggested = (() => {

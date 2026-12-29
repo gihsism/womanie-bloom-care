@@ -44,6 +44,8 @@ export { DEFAULT_CALENDAR_PREFS, CALENDAR_PREF_KEYS, parseCalendarPrefs, type Ca
 export const CYCLE_FEED_STAGES = new Set(['menstrual-cycle', 'conception']);
 /** Predicted cycles in the feed (the next one is the one Home shows). */
 export const FEED_CYCLES = 3;
+/** Home's MAX_LATE_DAYS (src/lib/todayItems.ts): later than this, no predictions. */
+export const FEED_MAX_LATE_DAYS = 14;
 /** Pill packs ahead (the current one included). */
 export const FEED_PILL_PACKS = 4;
 /** Visits in the feed: from this many days back, so last week's visit stays put. */
@@ -179,7 +181,19 @@ export function buildFeedEvents(input: FeedInput): FeedEvent[] {
       const p = computeCyclePrediction({ periodRecords, daySignals }, nowWall);
       const lastStart = periodRecords.map(r => r.period_start_date).sort().at(-1)!;
       const anchor = lastStart.replace(/-/g, '');
-      for (let k = 0; k < FEED_CYCLES; k++) {
+      // More than 14 days late Home says "No period logged for N days" and
+      // predicts nothing (src/lib/periodLate.ts, periodTiming). The
+      // prediction has rolled on by whole cycles by then, so the feed kept
+      // putting a period and a fertile window in her phone calendar that
+      // Home no longer shows (QA 2026-12-24). Same rule: newest start +
+      // its stored length (15-90, else 28), or the ovulation-based start.
+      const newest = periodRecords.find(r => r.period_start_date === lastStart)!;
+      const stored = newest.cycle_length >= 15 && newest.cycle_length <= 90 ? Math.round(newest.cycle_length) : 28;
+      const [ly, lm, ld] = lastStart.split('-').map(Number);
+      const expected = p.ovulationBasedStart ? startOfLocalDay(p.ovulationBasedStart) : addDays(new Date(ly, lm - 1, ld), stored);
+      const lateBy = Math.round((today.getTime() - expected.getTime()) / 86_400_000);
+      const cycles = lateBy > FEED_MAX_LATE_DAYS ? 0 : FEED_CYCLES;
+      for (let k = 0; k < cycles; k++) {
         const shift = k * p.averageCycleLength;
         if (prefs.period) {
           events.push({

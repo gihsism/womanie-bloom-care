@@ -32,6 +32,11 @@ describe('errSummary: an error, without her data', () => {
     expect(errSummary(new Error('value 12.5 rejected'))).toBe('Error value [n] rejected');
   });
 
+  it('masks storage and API keys and database connection strings', () => {
+    const s = errSummary(new Error('token vercel_blob_rw_AbC_dEf123 bad, key sk-ant-xyz_9, url postgresql://owner:pw@ep-x.neon.tech/db'));
+    expect(s).toBe('Error token [secret] bad, key [secret], url [url]');
+  });
+
   it('an Anthropic error body is reduced to its error type', () => {
     expect(anthropicErrorType('{"type":"error","error":{"type":"invalid_request_error","message":"prompt mentions ferritin 9"}}')).toBe('invalid_request_error');
     expect(anthropicErrorType('<html>bad gateway</html>')).toBe('unparsed');

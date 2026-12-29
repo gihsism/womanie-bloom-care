@@ -2,7 +2,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { deleteAccountConfirm, deleteAccountDoneMessage } from '@/lib/confirmCopy';
 import { clearDeviceDataFor } from '@/lib/clearDeviceData';
 import { forgetPushSubscription, ownPushSubscription } from '@/lib/push';
-import { buildExportSummaryHtml, saveFile } from '@/lib/exportSummary';
+import { buildExportSummaryHtml, exportFailedMessage, exportFileDay, saveFile } from '@/lib/exportSummary';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -275,9 +275,9 @@ const Settings = () => {
   const handleDownloadData = async (format: 'json' | 'summary' = 'json') => {
     setExporting(true);
     try {
-      const resp = await fetch('/api/me/export');
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const day = new Date().toISOString().split('T')[0];
+      const resp = await fetch('/api/me/export').catch(() => null);
+      if (!resp || !resp.ok) throw Object.assign(new Error(exportFailedMessage(resp ? resp.status : null)), { name: 'ExportFailed' });
+      const day = exportFileDay();
       if (format === 'summary') {
         const data = await resp.json() as Record<string, unknown>;
         saveFile(`womanie-summary-${day}.html`, new Blob([buildExportSummaryHtml(data)], { type: 'text/html' }));
@@ -294,7 +294,8 @@ const Settings = () => {
       toast({
         variant: 'destructive',
         title: 'Export failed',
-        description: error instanceof Error ? error.message : 'Please try again.',
+        // Our own message, or (a body cut off mid-download) the general one: never a raw browser error.
+        description: error instanceof Error && error.name === 'ExportFailed' ? error.message : exportFailedMessage(0),
       });
     } finally {
       setExporting(false);
@@ -347,6 +348,10 @@ const Settings = () => {
   };
 
   const stagePicked = useRef(false);
+  // The stage the database holds (last loaded or saved), and the latest tap:
+  // a save that fails puts the picker back on the saved stage.
+  const savedStage = useRef<LifeStage | null>(null);
+  const latestPick = useRef<LifeStage | null>(null);
   const loadSettings = useCallback(async () => {
     if (!user) return;
     
@@ -360,6 +365,7 @@ const Settings = () => {
       if (error) throw error;
       // A stage tapped while this load was in flight wins: the late reply
       // holds the old value and used to snap the picker back to it.
+      if (data?.life_stage && savedStage.current === null) savedStage.current = normalizeLifeStage(data.life_stage);
       if (data?.life_stage && !stagePicked.current) {
         setSelectedStage(normalizeLifeStage(data.life_stage));
       }
@@ -403,6 +409,7 @@ const Settings = () => {
     savingStage.current = value;
     stagePicked.current = true;
     const stage = value as LifeStage;
+    latestPick.current = stage;
     setSelectedStage(stage);
     setSaving(true);
     
@@ -413,6 +420,7 @@ const Settings = () => {
         .eq('id', user?.id);
 
       if (error) throw error;
+      savedStage.current = stage;
       
       toast({
         title: 'Settings saved',
@@ -420,6 +428,10 @@ const Settings = () => {
       });
     } catch (error) {
       console.error('Error saving life stage:', error);
+      // Not saved (offline...): the picker and the Me row showed the new
+      // stage as if it were hers. Back to the saved one, unless she has
+      // tapped another stage since.
+      if (latestPick.current === stage && savedStage.current) setSelectedStage(savedStage.current);
       toast({
         title: 'Error',
         description: 'Failed to save settings. Please try again.',

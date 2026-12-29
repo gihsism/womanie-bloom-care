@@ -248,7 +248,7 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 text-xs"
+                            className="tap-target h-7 text-xs"
                             disabled={busyId === apt.id}
                             onClick={() => setStatus(apt, 'completed')}
                             aria-label={`It happened: the visit with ${patientNameFor(apt.patient_id)} on ${formatDate(apt.scheduled_at)}`}
@@ -259,7 +259,7 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 text-xs text-muted-foreground"
+                            className="tap-target h-7 text-xs text-muted-foreground"
                             disabled={busyId === apt.id}
                             onClick={() => setStatus(apt, 'no_show')}
                             aria-label={`Patient didn't come: ${patientNameFor(apt.patient_id)} on ${formatDate(apt.scheduled_at)}`}
@@ -273,7 +273,7 @@ const AppointmentsView = ({ appointments, patients, onChange }: { appointments: 
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-7 text-xs text-muted-foreground"
+                          className="tap-target h-7 text-xs text-muted-foreground"
                           disabled={busyId === apt.id}
                           onClick={() => setStatus(apt, 'scheduled')}
                           title="Reopen this appointment"

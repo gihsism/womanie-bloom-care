@@ -6,10 +6,13 @@
 //
 // When to suggest a doctor follows NHS "Bleeding after sex" and "Bleeding
 // between periods" (see a GP if it happens after sex, or if bleeding
-// between periods keeps happening or is new for you) and NICE NG12
-// (unexplained bleeding after sex is a reason for a gynaecological
-// examination). Most causes are harmless; the card says so and never
-// names a condition.
+// between periods keeps happening or is new for you). NICE NG12 (checked
+// 2026-12-24) has no recommendation on bleeding after sex: its cervical
+// recommendation 1.5.16 starts from how the cervix looks "on
+// examination", so it does not itself say that bleeding after sex is a
+// reason for an examination (the NHS "Heavy periods" page does: "See a
+// GP if ... you bleed between periods or after sex"). Most causes are
+// harmless; the card says so and never names a condition.
 //
 // Storage: "Bleeding after sex" as a note segment, like the other log
 // fields; flow and spotting are the existing "Flow: ..." segment and the

@@ -1,0 +1,28 @@
+{
+  // The two Playwright suites (e2e/ live smoke, e2e-local/ local browser
+  // suite) and their configs. Checked by `npm run typecheck` (and CI) so
+  // the suites cannot rot unnoticed. Deliberately NOT a reference in
+  // tsconfig.json: `npm run build` (the Vercel deploy) runs tsc -b, and a
+  // type error in a test must not block a production deploy.
+  "compilerOptions": {
+    "target": "ES2022",
+    // DOM: page.evaluate() / addInitScript() callbacks run in the browser.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+
+    "strict": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["e2e", "e2e-local", "playwright.config.ts"],
+  "exclude": ["e2e-local/vendor", "e2e/.results", "e2e/.report", "e2e-local/.results", "e2e-local/.report"]
+}

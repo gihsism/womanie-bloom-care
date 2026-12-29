@@ -8,26 +8,37 @@ import { commitOnboarding } from '@/lib/onboarding-commit';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const OnboardingSuccess = () => {
-  usePageTitle("You're set up");
   const navigate = useNavigate();
   const { data, resetOnboarding } = useOnboarding();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const [committing, setCommitting] = useState(false);
+  // false = a write failed (offline / server error): say so, keep her
+  // answers and offer Try again, instead of "You're set up" (QA 2026-12-24).
+  const [saved, setSaved] = useState<boolean | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // Persist on mount: everything the user just entered is in the
   // onboarding context. Without this, resetOnboarding() in
   // handleStartExploring would wipe the localStorage cache without
   // ever writing to the database, so the user would land on a blank
   // dashboard that ignored their answers.
-  const didCommit = useRef(false);
+  const didCommit = useRef(-1);
   useEffect(() => {
-    if (!user?.id || didCommit.current) return;
-    didCommit.current = true;
+    if (!user?.id || didCommit.current === attempt) return;
+    didCommit.current = attempt;
     setCommitting(true);
     commitOnboarding(user, data)
-      .catch((e) => console.error('Onboarding commit failed', e))
+      .then(ok => setSaved(ok))
+      .catch((e) => { console.error('Onboarding commit failed', e); setSaved(false); })
       .finally(() => setCommitting(false));
-  }, [user, data]);
+  }, [user, data, attempt]);
+
+  // Signed out (session ended mid-way): nothing can be saved yet. The
+  // answers stay on this device until she signs in again.
+  const signedOut = !loading && !user;
+  const failed = saved === false || signedOut;
+  // The tab title follows the page: never "You're set up" while unsaved.
+  usePageTitle(failed ? 'Answers not saved yet' : committing || saved === null ? 'Saving your answers' : "You're set up");
 
   const handleStartExploring = () => {
     resetOnboarding();
@@ -59,14 +70,27 @@ const OnboardingSuccess = () => {
 
         {/* Text */}
         <div className="space-y-2">
-          <h1 className="text-3xl font-bold">You're set up</h1>
-          <p className="text-muted-foreground">
-            Home now shows your stage. Add a lab report whenever you have one.
+          <h1 className="text-3xl font-bold">{failed ? "Your answers aren't saved yet" : "You're set up"}</h1>
+          <p className="text-muted-foreground" role={failed ? 'alert' : undefined}>
+            {signedOut
+              ? 'You are signed out, so nothing could be saved. Sign in again and go through the setup questions once more: your answers are kept on this device.'
+              : failed
+                ? "We couldn't save your answers just now. They are kept on this device. Check your connection and try again."
+                : 'Home now shows your stage. Add a lab report whenever you have one.'}
           </p>
         </div>
 
         {/* CTA */}
         <div className="space-y-3 pt-2">
+          {signedOut ? (
+            <Button className="w-full text-base py-5" onClick={() => navigate('/auth/login')}>
+              Sign in
+            </Button>
+          ) : saved === false && !committing ? (
+            <Button className="w-full text-base py-5" onClick={() => setAttempt(a => a + 1)}>
+              Try again
+            </Button>
+          ) : (
           <Button
             className="w-full text-base py-5"
             onClick={handleStartExploring}
@@ -84,13 +108,17 @@ const OnboardingSuccess = () => {
               </>
             )}
           </Button>
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={() => { resetOnboarding(); navigate('/welcome', { replace: true }); }}
-          >
-            Show me around first
-          </Button>
+          )}
+          {/* Hidden while unsaved: leaving here would lose Try again. */}
+          {!failed && (
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => { resetOnboarding(); navigate('/welcome', { replace: true }); }}
+            >
+              Show me around first
+            </Button>
+          )}
         </div>
       </div>
       </div>

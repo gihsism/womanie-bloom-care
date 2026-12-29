@@ -139,7 +139,8 @@ export interface TodaySignals {
    * Postpartum: the birth date (null = none on file; undefined, with
    * postpartumWeeks undefined too = the read has not answered: no mood row). The mood check
    * counts only EPDS checks taken after it; the first prompt comes 14 days
-   * after the birth (NICE CG192; decision 2026-12-22).
+   * after the birth (decision 2026-12-22; the 14 days are the app's own
+   * cadence, NICE CG192 covers the year after the birth but names no interval).
    */
   postpartumBirth?: Date | null;
   /** Postpartum: whole weeks since the birth; null/undefined = birth date unknown. */
@@ -204,6 +205,9 @@ function dayName(now: Date, d: Date): string {
  */
 function visitWhen(now: Date, d: Date, outside: boolean): string {
   const n = practiceDaysBetween(now, d);
+  // Still running from a visit that began before midnight (Swiss day):
+  // "today at 23:45" would be wrong after midnight.
+  if (n < 0) return `now, started at ${formatPracticeTime(d)}${swissSuffix(outside)}`;
   const name = WEEKDAY[wallParts(d).dow];
   // 7 days ahead is today's weekday again: "on Monday" on a Monday reads as today.
   const day = n <= 0 ? 'today' : n === 1 ? 'tomorrow' : n >= 7 ? `next ${name}` : `on ${name}`;

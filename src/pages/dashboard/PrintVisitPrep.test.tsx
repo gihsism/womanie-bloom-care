@@ -151,3 +151,21 @@ describe('VisitPrepSheet', () => {
     expect(other.querySelector('[data-section="ivf-dates"]')).toBeNull();
   });
 });
+
+// Review of QA round 4 (033efdf9): the wrap-anywhere rule for a pasted link
+// in her question covered the whole sheet, so a reference range such as
+// "3.5–5.0 mmol/L" could break mid-number. Only her questions (and a long
+// test name) may break anywhere.
+describe('VisitPrepSheet wrapping', () => {
+  it('questions wrap anywhere; the reference range and value never do', () => {
+    const { container } = render(<VisitPrepSheet data={base} now={NOW} />);
+    const anywhere = (el: Element | null) => {
+      for (let e = el; e && e !== container; e = e.parentElement) if (e.className.toString().includes('[overflow-wrap:anywhere]')) return true;
+      return false;
+    };
+    expect(anywhere(screen.getByText('Should I keep taking iron?'))).toBe(true);
+    const range = screen.getByText(/15-150/, { selector: 'td' });
+    expect(anywhere(range)).toBe(false);
+    expect(anywhere(screen.getByText(/^12 ng\/mL$/, { selector: 'td' }))).toBe(false);
+  });
+});

@@ -83,7 +83,7 @@ export default function Privacy() {
   const back = pathname.startsWith('/dashboard') ? '/dashboard/settings#privacy' : '/';
 
   return (
-    <div className="min-h-screen bg-background">
+    <main className="min-h-screen bg-background">
       <div className="border-b border-border bg-card sticky top-0 z-10">
         <div className="px-4 py-3 flex items-center gap-3 max-w-3xl mx-auto">
           <Button aria-label="Back" variant="ghost" size="icon" className="tap-target h-8 w-8" onClick={() => navigate(back)}>
@@ -158,6 +158,6 @@ export default function Privacy() {
           </div>
         </Card>
       </div>
-    </div>
+    </main>
   );
 }

@@ -24,15 +24,3 @@ export function isOwnBlobUrl(raw: string, userId: string): boolean {
     return false;
   }
 }
-
-// A NEW health document must be stored privately: a private blob
-// (<store>.private.blob.vercel-storage.com) only answers with the store's
-// read-write token, a public one to anyone holding the link. Older
-// documents may still be public and stay readable; new ones are refused
-// unless private (/api/db insert into health_documents, /api/docs/from-doctor).
-export function isPrivateBlobUrl(raw: unknown): boolean {
-  if (typeof raw !== 'string' || !isBlobUrl(raw)) return false;
-  return /\.private\.blob\.vercel-storage\.com$/i.test(new URL(raw).hostname);
-}
-
-export const PUBLIC_DOCUMENT_REFUSED = 'Documents can only be stored privately. Please try the upload again later.';

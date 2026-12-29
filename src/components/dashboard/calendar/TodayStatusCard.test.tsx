@@ -46,6 +46,8 @@ describe('TodayStatusCard', () => {
     expect(screen.queryByText(/chance of pregnancy/i)).toBeNull();
     expect(screen.queryByText(/day of cycle/)).toBeNull();
     expect(screen.queryByText(/later than expected/)).toBeNull();
+    // QA 2026-12-24: no prediction, so no confidence badge about one.
+    expect(screen.queryByText(/confidence$/)).toBeNull();
   });
 
   it('on time: the chance line and days to the next period, singular for 1', () => {
@@ -55,5 +57,6 @@ describe('TodayStatusCard', () => {
     expect(screen.getByText('1 day until next period')).toBeTruthy();
     expect(screen.getByText('day until next period')).toBeTruthy();
     expect(screen.queryByText(/later than expected/)).toBeNull();
+    expect(screen.getByText(/ confidence$/)).toBeTruthy();
   });
 });

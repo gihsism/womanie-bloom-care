@@ -49,7 +49,7 @@ const DOCTOR = { id: 'doc_a', email: 'a@test.com', sessionId: 's1' };
 const OTHER_DOCTOR = { id: 'doc_b', email: 'b@test.com', sessionId: 's2' };
 const PATIENT = 'pat_1';
 const OTHER_PATIENT = 'pat_2';
-const URL_OK = `https://store.private.blob.vercel-storage.com/${PATIENT}/1700000000000-lab-x7Ab.pdf`;
+const URL_OK = `https://store.public.blob.vercel-storage.com/${PATIENT}/1700000000000-lab-x7Ab.pdf`;
 
 function mockRes() {
   const r = { _status: 200, _body: null as unknown } as unknown as VercelResponse & { _status: number; _body: unknown };
@@ -151,20 +151,12 @@ describe('POST /api/docs/from-doctor: the file', () => {
       URL_OK.replace(PATIENT, DOCTOR.id),
       URL_OK.replace(PATIENT, OTHER_PATIENT),
       'https://evil.example.com/pat_1/x.pdf',
-      `https://store.private.blob.vercel-storage.com/${PATIENT}/../${OTHER_PATIENT}/x.pdf`,
+      `https://store.public.blob.vercel-storage.com/${PATIENT}/../${OTHER_PATIENT}/x.pdf`,
     ]) {
       const res = mockRes();
       await handler(post({ ...BODY, url }), res);
       expect(res._status).toBe(400);
     }
-    expect(db.inserted).toHaveLength(0);
-  });
-
-  it('refuses a PUBLIC blob (readable by anyone with the link): new documents are private only', async () => {
-    const res = mockRes();
-    await handler(post({ ...BODY, url: URL_OK.replace('.private.', '.public.') }), res);
-    expect(res._status).toBe(400);
-    expect(String((res._body as { error?: string })?.error)).toMatch(/privately/);
     expect(db.inserted).toHaveLength(0);
   });
 

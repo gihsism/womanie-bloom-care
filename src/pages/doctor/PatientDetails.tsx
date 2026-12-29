@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState, useCallback } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { Button } from '@/components/ui/button';
+import { LoadFailed } from '@/components/LoadFailed';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -53,6 +54,9 @@ import {
 // when the auth user object is recreated (see PatientDetails.test).
 const NO_VISIT_QUESTIONS: PatientVisitQuestions[] = [];
 const NO_MEDICINES: PatientMedicine[] = [];
+const NOTHING: never[] = [];
+/** How often an open chart asks whether the patient still shares it. */
+const ACCESS_RECHECK_MS = 30_000;
 
 const PatientDetails = () => {
   usePageTitle('Patient');
@@ -78,6 +82,14 @@ const PatientDetails = () => {
   // keeps the page in place.
   const [hasLoaded, setHasLoaded] = useState(false);
   const [hasAccess, setHasAccess] = useState(false);
+  // The chart could not be loaded (server error, no connection). Distinct
+  // from "no access" (403): a doctor with an approved patient must not be
+  // told the patient has yet to approve her (QA 2026-12-24).
+  const [loadFailed, setLoadFailed] = useState(false);
+  // The patient revoked access (or the doctor lost her role) while this
+  // chart was open: everything is cleared and the page says so.
+  const [accessEnded, setAccessEnded] = useState(false);
+  const chartShownRef = useRef(false);
   const [activeTab, setActiveTab] = useState<PatientTab>('summary');
   // A row on the Summary tab ("3 results out of range", "New since...") switches
   // tabs. The row that had focus disappears with its tab, so focus goes to the
@@ -123,6 +135,30 @@ const PatientDetails = () => {
     setSearchParams(searchParams, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  // Drops every piece of her chart from the page. Revoking takes effect on
+  // the server at once, but an open tab kept showing the whole chart until
+  // the doctor reloaded (QA 2026-12-24).
+  const endAccess = useCallback(() => {
+    const ended = chartShownRef.current;
+    chartShownRef.current = false;
+    setHasAccess(false);
+    setLoadFailed(false);
+    if (ended) setAccessEnded(true);
+    setPatient(null);
+    setHealthSignals(NOTHING);
+    setDocuments(NOTHING);
+    setDoctorNotes(NOTHING);
+    setAppointments(NOTHING);
+    setMedicalData(NOTHING);
+    setPeriodRecords(NOTHING);
+    setVisitQuestions(NO_VISIT_QUESTIONS);
+    setMedicines(NO_MEDICINES);
+    setBirthPlan(null);
+    setTrends(null);
+    setNoteFormOpen(false);
+    setNoteDraft(EMPTY_DRAFT);
+  }, []);
+
   const loadChart = useCallback(async () => {
     // Wait for the role check: a doctor whose role was revoked is sent to
     // the login page without asking for the chart at all.
@@ -130,12 +166,14 @@ const PatientDetails = () => {
     try {
       const resp = await fetch(`/api/doctors/patient?id=${encodeURIComponent(patientId)}`);
       if (resp.status === 403) {
-        setHasAccess(false);
+        endAccess();
         return;
       }
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const payload = await resp.json();
       setHasAccess(true);
+      setLoadFailed(false);
+      chartShownRef.current = true;
       setPatient(payload.profile);
       setHealthSignals(payload.healthSignals || []);
       setDocuments(payload.documents || []);
@@ -148,7 +186,12 @@ const PatientDetails = () => {
       setBirthPlan(payload.birthPlan && typeof payload.birthPlan === 'object' ? payload.birthPlan : null);
     } catch (error) {
       console.error('Error loading patient data:', error);
-      toast({ variant: 'destructive', title: 'Could not load this chart', description: 'Please try again.' });
+      setLoadFailed(true);
+      // A refresh that fails over a chart already on screen keeps the chart
+      // and says so; a first load shows the "couldn't load" card below.
+      if (chartShownRef.current) {
+        toast({ variant: 'destructive', title: 'Could not load this chart', description: 'Please try again.' });
+      }
     } finally {
       setHasLoaded(true);
     }
@@ -158,6 +201,40 @@ const PatientDetails = () => {
   useEffect(() => {
     loadChart();
   }, [loadChart]);
+
+  // While the chart is open, ask again whether she still shares it: when
+  // the tab comes back into view and every 30 s while it is visible. Uses
+  // the doctor's own connection list (no chart read, so nothing is added
+  // to the patient's access log). Only a definite answer ends access; a
+  // network or server error leaves the chart as it is.
+  useEffect(() => {
+    if (!hasAccess || !patientId) return;
+    let alive = true;
+    const recheck = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      try {
+        const resp = await fetch('/api/doctors/connections');
+        if (!resp.ok) return;
+        const body = await resp.json();
+        if (!alive || !Array.isArray(body?.connections)) return;
+        const stillShared = (body.connections as Array<{ patient_id?: unknown; status?: unknown }>)
+          .some(c => c?.patient_id === patientId && c?.status === 'approved');
+        if (!stillShared) endAccess();
+      } catch {
+        // Offline: keep what is on screen; the next check decides.
+      }
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') void recheck(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    const timer = window.setInterval(() => { void recheck(); }, ACCESS_RECHECK_MS);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      window.clearInterval(timer);
+    };
+  }, [hasAccess, patientId, endAccess]);
 
   if (loading || !hasLoaded) {
     return (
@@ -173,11 +250,31 @@ const PatientDetails = () => {
     );
   }
 
+  if (loadFailed && !hasAccess) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4">
+        <LoadFailed
+          className="max-w-md w-full"
+          message="We couldn't load this chart. Check your connection and try again."
+          onRetry={() => { setHasLoaded(false); void loadChart(); }}
+        />
+        <Button asChild variant="ghost">
+          <Link to="/doctor/dashboard">
+            <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
+            Back to patients
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+
   if (!hasAccess) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4 text-center">
-        <p className="text-muted-foreground">
-          You don't have access to this chart. The patient has to approve your request first.
+        <p className="text-muted-foreground" role={accessEnded ? 'status' : undefined}>
+          {accessEnded
+            ? "This patient no longer shares her chart with you. To see it again, she needs to give you a new code."
+            : "You don't have access to this chart. The patient has to approve your request first."}
         </p>
         <Button asChild>
           <Link to="/doctor/dashboard">
@@ -255,6 +352,7 @@ const PatientDetails = () => {
                   patientId={patientId}
                   cached={trends?.patientId === patientId ? trends.data : null}
                   onLoaded={data => setTrends({ patientId, data })}
+                  onAccessDenied={endAccess}
                 />
               </Suspense>
             )}
