@@ -8,8 +8,12 @@
 //   when she switched notifications on).
 // - Medicine: at each reminder time she set on the medicine, unless she has
 //   already ticked enough doses today (same rule as the in-app "due" list,
-//   src/lib/medicine.ts dueReminders). A run that comes up to 60 minutes
-//   late still sends it; older ones are skipped (no stale pile-up).
+//   src/lib/medicine.ts dueReminders). A run that comes up to 2 hours late
+//   still sends it (2026-12-30, was 60 minutes: the free schedulers check
+//   about once an hour, and two checks can be almost 2 hours apart); older
+//   ones are skipped (no stale pile-up). The text is the same on time and
+//   late. A time just before midnight can still go out just after it. Unlike
+//   the in-app list, a dose taken at or just before a time also covers it.
 //   A time she chose herself inside quiet hours (e.g. a 23:00 pill) is
 //   still sent: she picked it.
 // - Period expected tomorrow, and period 3-7 days late (once per cycle);
@@ -20,8 +24,8 @@
 //   first scheduler run. With a once-a-day scheduler they still arrive the
 //   same day as long as that run lands in her daytime.
 // - Lock-screen wording stays discreet: no medicine names, no doctor names.
-// - IVF trigger shot (opt-in, off until she switches it on): about 1 hour
-//   and in the last 15 minutes before the exact time she entered
+// - IVF trigger shot (opt-in, off until she switches it on): once in the 2
+//   hours and once in the last 15 minutes before the exact time she entered
 //   (windows in src/lib/ivfJourney.ts TRIGGER_PUSH_WINDOWS, pinned by the
 //   parity test). Sent in quiet hours too: she did not pick the time, her
 //   clinic did, and missing it matters. Wording says "timed injection".
@@ -47,7 +51,7 @@
 //   on the contraception card (21:00 if she never changed it), unless today's
 //   pill is already ticked, outside the pill-free week, contraception stage
 //   only. Like medicine times it is her own time, so it goes out in quiet
-//   hours too and up to 60 minutes late; once per day. Own "Pill time"
+//   hours too and up to 2 hours late; once per day. Own "Pill time"
 //   switch (on unless she switches it off). The lock screen never names the
 //   pill or contraception: it says "Daily reminder".
 
@@ -56,7 +60,7 @@ import { supplyReminders, type SupplyMed } from './medicine-supply.js';
 import { gestationalWeek, vaccinesDueNow, type VaccineState } from './pregnancy-vaccines.js';
 import { addMonthsLocal, babyVaccineReminders } from './baby-vaccines.js';
 import { postnatalCheckDue, pickBirthDate, POSTNATAL_MILESTONE_ID } from './postnatal-check.js';
-import { appText, pillPushDue } from './pill-reminder.js';
+import { appText, PILL_LOOKBACK_MIN, pillPushDue } from './pill-reminder.js';
 import { clockDiffersFromPractice, formatPracticeTime, practiceDaysBetween } from './practice-time.js';
 
 export type ReminderType = 'medicine' | 'pill' | 'period' | 'appointment' | 'ivf_trigger' | 'checkups';
@@ -85,7 +89,7 @@ export interface SubscriptionRow {
   updated_at?: string | null;
 }
 
-export interface MedRow extends Omit<SupplyMed, 'name'>, CycleSchedule { id: string; user_id?: string; reminder_times: string[] | string | null; name?: string | null }
+export interface MedRow extends Omit<SupplyMed, 'name'>, CycleSchedule { id: string; user_id?: string; reminder_times: string[] | string | null; name?: string | null; created_at?: string | Date | null }
 export interface DoseRow { user_id?: string; medication_id: string | null; occurred_at: string }
 export interface PeriodRow { period_start_date: string; cycle_length: number | null }
 export interface ApptRow { id: string; scheduled_at: string; status: string | null }
@@ -139,6 +143,8 @@ export interface PlannedReminder {
    */
   slotKey?: string;
   payload: PushPayload;
+  /** How long the push service may hold it for a phone that is off; missing = the sender's default. */
+  ttlSeconds?: number;
   /** Only this user's devices that opted in to this type. */
   subscriptions: SubscriptionRow[];
 }
@@ -146,7 +152,7 @@ export interface PlannedReminder {
 export const QUIET_START_MIN = 22 * 60;
 export const QUIET_END_MIN = 7 * 60;
 export const DAY_REMINDER_FROM_MIN = 9 * 60;
-export const MED_LOOKBACK_MIN = 60;
+export const MED_LOOKBACK_MIN = 120;
 export const PERIOD_STAGES = new Set(['menstrual-cycle', 'contraception', 'conception']);
 
 export function isValidTimeZone(tz: unknown): tz is string {
@@ -257,10 +263,54 @@ function parseTimes(raw: MedRow['reminder_times']): string[] {
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
+/** Kept only until its window ends, so a phone switched on later does not show an old time; at least 5 minutes to get delivered. */
+const ttlFor = (minutesLeft: number) => Math.max(5, minutesLeft) * 60;
+
+/** A dose logged at most this long before a time (and nearer to it than to the time before) is that time's dose. */
+const EARLY_DOSE_MIN = 30;
+
+/** A logged dose on the day whose times it belongs to; past midnight the minutes go on (00:12 = 1452). */
+interface DayDose { day: string; minutes: number }
+
 /**
- * Trigger-shot reminder due now: 'hour' from 65 to just over 15 minutes
- * before, 'ten' in the last 15 minutes (the scheduler runs every 15 min, so
- * one run always lands in each window; the key is claimed once). Same rule
+ * Which day each logged dose belongs to: its own calendar day, except one
+ * logged up to 2 hours after yesterday's last time while a dose of yesterday
+ * was still open (23:30, logged at 00:12) and not nearer to today's first
+ * time. Counted as today's, it would silence tonight's reminder.
+ */
+function dosesByDay(times: string[], raw: Array<{ date: string; minutes: number }>): DayDose[] {
+  const out: DayDose[] = [];
+  const last = toMin(times[times.length - 1]);
+  const first = toMin(times[0]);
+  const sorted = [...raw].sort((a, b) => a.date.localeCompare(b.date) || a.minutes - b.minutes);
+  for (const d of sorted) {
+    const before = addDays(d.date, -1);
+    const after = d.minutes + 1440 - last;
+    const open = out.filter(o => o.day === before).length < times.length;
+    if (after <= MED_LOOKBACK_MIN && open && after < Math.abs(first - d.minutes)) out.push({ day: before, minutes: d.minutes + 1440 });
+    else out.push({ day: d.date, minutes: d.minutes });
+  }
+  return out;
+}
+
+/**
+ * Whether the n-th time of `day` needs no reminder: enough doses logged that
+ * day (as Home's due list), one logged at or after that time, or one logged
+ * just before it (08:00 skipped, the 10:00 dose taken at 09:58).
+ */
+function slotCovered(times: string[], slot: number, doses: DayDose[], day: string): boolean {
+  const onDay = doses.filter(d => d.day === day);
+  if (slot < onDay.length) return true;
+  const at = toMin(times[slot]);
+  if (doses.some(d => d.day > day) || onDay.some(d => d.minutes >= at)) return true;
+  const early = slot > 0 ? Math.min(EARLY_DOSE_MIN, (at - toMin(times[slot - 1])) / 2) : EARLY_DOSE_MIN;
+  return onDay.some(d => at - d.minutes <= early);
+}
+
+/**
+ * Trigger-shot reminder due now: 'hour' from 120 to just over 15 minutes
+ * before, 'ten' in the last 15 minutes (which an hourly scheduler often
+ * misses; the app tells her to set an alarm). The key is claimed once. Same rule
  * as src/lib/ivfJourney.ts dueTriggerPush (parity test in push-schedule.test.ts).
  */
 export function triggerPushDue(triggerAt: string | null, now: Date): { kind: 'hour' | 'ten'; minutesLeft: number } | null {
@@ -268,7 +318,7 @@ export function triggerPushDue(triggerAt: string | null, now: Date): { kind: 'ho
   const t = Date.parse(triggerAt);
   if (Number.isNaN(t)) return null;
   const left = Math.ceil((t - now.getTime()) / 60_000);
-  if (left <= 65 && left > 15) return { kind: 'hour', minutesLeft: left };
+  if (left <= 120 && left > 15) return { kind: 'hour', minutesLeft: left };
   if (left <= 15 && left > 0) return { kind: 'ten', minutesLeft: left };
   return null;
 }
@@ -291,37 +341,43 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
   const { date: today, minutes } = localParts(now, tz);
   const out: PlannedReminder[] = [];
 
-  const push = (type: ReminderType, key: string, payload: PushPayload, slotKey?: string) => {
+  const push = (type: ReminderType, key: string, payload: PushPayload, slotKey?: string, ttlSeconds?: number) => {
     const targets = subs.filter(s => parsePrefs(s.prefs)[type]);
-    if (targets.length) out.push({ userId: data.userId, type, key, payload, subscriptions: targets, ...(slotKey ? { slotKey } : {}) });
+    if (targets.length) out.push({ userId: data.userId, type, key, payload, subscriptions: targets, ...(slotKey ? { slotKey } : {}), ...(ttlSeconds ? { ttlSeconds } : {}) });
   };
 
   // Medicine times. A medicine taken only on some cycle days (migration
   // 030) is skipped on the other days; an unknown cycle day reminds.
-  const cycleDay = cycleDayOf(data.period?.period_start_date ?? null, today);
+  const yesterday = addDays(today, -1);
   for (const med of data.meds) {
     if (med.user_id && med.user_id !== data.userId) continue;
     const times = parseTimes(med.reminder_times);
     if (!times.length) continue;
-    if (!takenOnCycleDay(med, cycleDay)) continue;
-    const dosesToday = data.doses.filter(d =>
-      d.medication_id === med.id && (!d.user_id || d.user_id === data.userId) &&
-      localParts(new Date(d.occurred_at), tz).date === today,
-    ).length;
-    const passed = times.filter(t => toMin(t) <= minutes);
+    const doses = dosesByDay(times, data.doses
+      .filter(d => d.medication_id === med.id && (!d.user_id || d.user_id === data.userId))
+      .map(d => localParts(new Date(d.occurred_at), tz)));
     // Times are read fresh each run (an edit takes effect at the next run);
-    // the medicine keeps its id when edited, so its keys and today's doses
-    // stay attached to it.
-    passed.forEach((t, slot) => {
-      if (slot < dosesToday) return;
-      if (minutes - toMin(t) > MED_LOOKBACK_MIN) return;
-      push('medicine', `med:${med.id}:${today}:${t}`, {
-        title: 'Medicine reminder',
-        body: `It's ${t} - time for your medicine. Tap to log it.`,
-        url: '/dashboard',
-        tag: `med-${med.id}-${t}`,
-      }, `med:${med.id}:${today}:slot${slot}`);
-    });
+    // the medicine keeps its id when edited, so its keys and doses stay
+    // attached to it. Yesterday's late times count too: 23:30, checked at 00:10.
+    for (const { day, sinceMidnight } of [{ day: yesterday, sinceMidnight: minutes + 1440 }, { day: today, sinceMidnight: minutes }]) {
+      if (!takenOnCycleDay(med, cycleDayOf(data.period?.period_start_date ?? null, day))) continue;
+      times.forEach((t, slot) => {
+        const late = sinceMidnight - toMin(t);
+        if (late < 0 || late > MED_LOOKBACK_MIN) return;
+        if (slotCovered(times, slot, doses, day)) return;
+        // Added after midnight: yesterday's time was before it existed.
+        if (day === yesterday && med.created_at && new Date(med.created_at).getTime() > now.getTime() - late * 60_000) return;
+        push('medicine', `med:${med.id}:${day}:${t}`, {
+          title: 'Medicine reminder',
+          // One text, true whenever it arrives (a phone that was off shows it
+          // up to 2 hours later): it never says the dose is still open, which
+          // could lead to a second one (review 2026-12-30).
+          body: `Reminder for your ${t} medicine. Check your log before taking it.`,
+          url: '/dashboard',
+          tag: `med-${med.id}-${t}`,
+        }, `med:${med.id}:${day}:slot${slot}`, ttlFor(MED_LOOKBACK_MIN - late));
+      });
+    }
   }
 
   // Contraceptive pill time: her own time, so before the quiet-hours cut too.
@@ -336,12 +392,12 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
       nowWall: wallClock(now, tz),
     });
     if (due) {
-      push('pill', `pill:${due.today}`, {
+      push('pill', `pill:${due.day}`, {
         title: 'Daily reminder',
-        body: `It's ${due.time} - time for your daily reminder. Tap to tick it off.`,
+        body: `Your ${due.time} daily reminder. Tap to check it.`,
         url: '/dashboard/stage#contraception',
         tag: 'daily-reminder',
-      });
+      }, undefined, ttlFor(PILL_LOOKBACK_MIN - due.late));
     }
   }
 
@@ -354,11 +410,11 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
     push('ivf_trigger', `ivf-trigger:${atIso}:${trig.kind}`, {
       title: 'Timed reminder',
       body: trig.kind === 'hour'
-        ? `Your timed injection is at ${local}, in about ${trig.minutesLeft >= 55 ? '1 hour' : `${trig.minutesLeft} minutes`}.`
+        ? `Your timed injection is at ${local}, ${trig.minutesLeft > 65 ? 'within 2 hours' : trig.minutesLeft >= 55 ? 'in about 1 hour' : 'within the hour'}.`
         : `Your timed injection is at ${local}, in ${trig.minutesLeft} minute${trig.minutesLeft === 1 ? '' : 's'}.`,
       url: '/dashboard/stage#ivf-trigger',
       tag: 'ivf-trigger',
-    });
+    }, undefined, trig.minutesLeft * 60);
   }
 
   if (!inDayWindow(minutes)) return out;

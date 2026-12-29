@@ -1,5 +1,6 @@
 name: Push reminders
-# Calls the reminder sender every 15 minutes (Vercel Hobby crons run at most daily).
+# Extra checks on top of the hourly Vercel crons (vercel.json). Asked for every
+# 15 minutes, but GitHub really starts it only 3-5 times a day.
 # The sender is idempotent: each reminder goes out once however often this runs.
 on:
   schedule:

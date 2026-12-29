@@ -173,6 +173,9 @@ describe('runSendDue', () => {
     await runSendDue(db.query, send, at);
     await runSendDue(db.query, send, new Date(at.getTime() + 60_000));
     expect(sent).toEqual(['A:ivf-trigger']); // B never opted in
+    // The read must reach as far ahead as the planner's 2-hour window.
+    const read = vi.mocked(db.query).mock.calls.find(([q]) => q.includes('SELECT user_id, trigger_at'))!;
+    expect(Date.parse(String(read[1]![2])) - at.getTime()).toBe(120 * 60_000);
   });
 
   // Review 2026-12-22: the trigger time is read again right before sending.
@@ -290,8 +293,8 @@ describe('runSendDue', () => {
     // 21:05 New York time on Fri 27 Nov: her reminder, at her local 21:00.
     await run('2026-11-28T02:05:00Z');
     expect(sent).toEqual([
-      "It's 21:00 - time for your daily reminder. Tap to tick it off.",
-      "It's 21:00 - time for your daily reminder. Tap to tick it off.",
+      "Your 21:00 daily reminder. Tap to check it.",
+      "Your 21:00 daily reminder. Tap to check it.",
     ]);
     expect([...db.sentLog].filter(k => k.startsWith('A|pill:'))).toEqual(['A|pill:2026-11-26', 'A|pill:2026-11-27']);
   });
