@@ -7,7 +7,7 @@ import { runSendDue } from '../../_lib/push-run.js';
 
 // Sends the reminders that are due now. Called by a scheduler, never by
 // the app:
-//   - an external free cron (cron-job.org / GitHub Actions) every 15 min:
+//   - an external free cron (GitHub Actions really runs 3-5 times a day):
 //       GET or POST https://womanie.info/api/push/send-due
 //       Authorization: Bearer <CRON_SECRET>      (or  x-cron-secret: <CRON_SECRET>)
 //   - 24 Vercel crons, one per hour of the day (vercel.json; a Hobby cron
@@ -40,7 +40,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const summary = await runSendDue(
       (text, params) => sql.query(text, params ?? []) as Promise<unknown[]>,
-      (sub, payload) => sendPush(cfg, sub, payload),
+      (sub, payload, ttl) => sendPush(cfg, sub, payload, ttl),
       new Date(),
     );
     return res.status(200).json(summary);

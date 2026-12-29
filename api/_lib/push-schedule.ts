@@ -12,7 +12,8 @@
 //   still sends it (2026-12-30, was 60 minutes: the free schedulers check
 //   about once an hour, and two checks can be almost 2 hours apart); older
 //   ones are skipped (no stale pile-up). From 30 minutes late the text says
-//   "not ticked off yet" instead of "it's 08:00".
+//   "Reminder for your 08:00 medicine" instead of "it's 08:00". A time
+//   just before midnight can still go out just after it.
 //   A time she chose herself inside quiet hours (e.g. a 23:00 pill) is
 //   still sent: she picked it.
 // - Period expected tomorrow, and period 3-7 days late (once per cycle);
@@ -59,7 +60,7 @@ import { supplyReminders, type SupplyMed } from './medicine-supply.js';
 import { gestationalWeek, vaccinesDueNow, type VaccineState } from './pregnancy-vaccines.js';
 import { addMonthsLocal, babyVaccineReminders } from './baby-vaccines.js';
 import { postnatalCheckDue, pickBirthDate, POSTNATAL_MILESTONE_ID } from './postnatal-check.js';
-import { appText, pillPushDue } from './pill-reminder.js';
+import { appText, PILL_LOOKBACK_MIN, pillPushDue } from './pill-reminder.js';
 import { clockDiffersFromPractice, formatPracticeTime, practiceDaysBetween } from './practice-time.js';
 
 export type ReminderType = 'medicine' | 'pill' | 'period' | 'appointment' | 'ivf_trigger' | 'checkups';
@@ -142,6 +143,8 @@ export interface PlannedReminder {
    */
   slotKey?: string;
   payload: PushPayload;
+  /** How long the push service may hold it for a phone that is off; missing = the sender's default. */
+  ttlSeconds?: number;
   /** Only this user's devices that opted in to this type. */
   subscriptions: SubscriptionRow[];
 }
@@ -262,6 +265,23 @@ function parseTimes(raw: MedRow['reminder_times']): string[] {
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
+/** Kept only until its window ends, so a phone switched on later does not show an old time; at least 5 minutes to get delivered. */
+const ttlFor = (minutesLeft: number) => Math.max(5, minutesLeft) * 60;
+
+/**
+ * Whether the n-th time of `day` needs no reminder: enough doses logged that
+ * day (as Home's due list), or one logged at or after that time, or one whose
+ * nearest time is this one (08:00 skipped, the 10:00 dose taken at 09:58).
+ * When unsure it stays quiet: a reminder after the dose risks a second one.
+ */
+function slotCovered(times: string[], slot: number, doses: Array<{ date: string; minutes: number }>, day: string): boolean {
+  const onDay = doses.filter(d => d.date === day);
+  if (slot < onDay.length) return true;
+  const at = toMin(times[slot]);
+  if (doses.some(d => d.date > day || (d.date === day && d.minutes >= at))) return true;
+  return onDay.some(d => times.every(t => Math.abs(d.minutes - at) <= Math.abs(d.minutes - toMin(t))));
+}
+
 /**
  * Trigger-shot reminder due now: 'hour' from 120 to just over 15 minutes
  * before, 'ten' in the last 15 minutes (which an hourly scheduler often
@@ -296,39 +316,42 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
   const { date: today, minutes } = localParts(now, tz);
   const out: PlannedReminder[] = [];
 
-  const push = (type: ReminderType, key: string, payload: PushPayload, slotKey?: string) => {
+  const push = (type: ReminderType, key: string, payload: PushPayload, slotKey?: string, ttlSeconds?: number) => {
     const targets = subs.filter(s => parsePrefs(s.prefs)[type]);
-    if (targets.length) out.push({ userId: data.userId, type, key, payload, subscriptions: targets, ...(slotKey ? { slotKey } : {}) });
+    if (targets.length) out.push({ userId: data.userId, type, key, payload, subscriptions: targets, ...(slotKey ? { slotKey } : {}), ...(ttlSeconds ? { ttlSeconds } : {}) });
   };
 
   // Medicine times. A medicine taken only on some cycle days (migration
   // 030) is skipped on the other days; an unknown cycle day reminds.
-  const cycleDay = cycleDayOf(data.period?.period_start_date ?? null, today);
+  const yesterday = addDays(today, -1);
   for (const med of data.meds) {
     if (med.user_id && med.user_id !== data.userId) continue;
     const times = parseTimes(med.reminder_times);
     if (!times.length) continue;
-    if (!takenOnCycleDay(med, cycleDay)) continue;
-    const dosesToday = data.doses.filter(d =>
-      d.medication_id === med.id && (!d.user_id || d.user_id === data.userId) &&
-      localParts(new Date(d.occurred_at), tz).date === today,
-    ).length;
-    const passed = times.filter(t => toMin(t) <= minutes);
+    const doses = data.doses
+      .filter(d => d.medication_id === med.id && (!d.user_id || d.user_id === data.userId))
+      .map(d => localParts(new Date(d.occurred_at), tz));
     // Times are read fresh each run (an edit takes effect at the next run);
-    // the medicine keeps its id when edited, so its keys and today's doses
-    // stay attached to it.
-    passed.forEach((t, slot) => {
-      if (slot < dosesToday) return;
-      if (minutes - toMin(t) > MED_LOOKBACK_MIN) return;
-      push('medicine', `med:${med.id}:${today}:${t}`, {
-        title: 'Medicine reminder',
-        body: minutes - toMin(t) > LATE_WORDING_MIN
-          ? `Your ${t} medicine is not ticked off yet. Tap to check or log it.`
-          : `It's ${t} - time for your medicine. Tap to log it.`,
-        url: '/dashboard',
-        tag: `med-${med.id}-${t}`,
-      }, `med:${med.id}:${today}:slot${slot}`);
-    });
+    // the medicine keeps its id when edited, so its keys and doses stay
+    // attached to it. Yesterday's late times count too: 23:30, checked at 00:10.
+    for (const { day, sinceMidnight } of [{ day: yesterday, sinceMidnight: minutes + 1440 }, { day: today, sinceMidnight: minutes }]) {
+      if (!takenOnCycleDay(med, cycleDayOf(data.period?.period_start_date ?? null, day))) continue;
+      times.forEach((t, slot) => {
+        const late = sinceMidnight - toMin(t);
+        if (late < 0 || late > MED_LOOKBACK_MIN) return;
+        if (slotCovered(times, slot, doses, day)) return;
+        push('medicine', `med:${med.id}:${day}:${t}`, {
+          title: 'Medicine reminder',
+          // Late: claims nothing about whether she took it (a wrong "not
+          // ticked off" could lead to a second dose; review 2026-12-30).
+          body: late > LATE_WORDING_MIN
+            ? `Reminder for your ${t} medicine. Check your log before taking it.`
+            : `It's ${t} - time for your medicine. Tap to log it.`,
+          url: '/dashboard',
+          tag: `med-${med.id}-${t}`,
+        }, `med:${med.id}:${day}:slot${slot}`, ttlFor(MED_LOOKBACK_MIN - late));
+      });
+    }
   }
 
   // Contraceptive pill time: her own time, so before the quiet-hours cut too.
@@ -343,14 +366,14 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
       nowWall: wallClock(now, tz),
     });
     if (due) {
-      push('pill', `pill:${due.today}`, {
+      push('pill', `pill:${due.day}`, {
         title: 'Daily reminder',
-        body: minutes - toMin(due.time) > LATE_WORDING_MIN
+        body: due.late > LATE_WORDING_MIN
           ? `Your ${due.time} daily reminder is not ticked off yet. Tap to check it.`
           : `It's ${due.time} - time for your daily reminder. Tap to tick it off.`,
         url: '/dashboard/stage#contraception',
         tag: 'daily-reminder',
-      });
+      }, undefined, ttlFor(PILL_LOOKBACK_MIN - due.late));
     }
   }
 
@@ -363,11 +386,11 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
     push('ivf_trigger', `ivf-trigger:${atIso}:${trig.kind}`, {
       title: 'Timed reminder',
       body: trig.kind === 'hour'
-        ? `Your timed injection is at ${local}, in about ${trig.minutesLeft >= 55 && trig.minutesLeft <= 65 ? '1 hour' : `${trig.minutesLeft} minutes`}.`
+        ? `Your timed injection is at ${local}, ${trig.minutesLeft > 65 ? 'within 2 hours' : trig.minutesLeft >= 55 ? 'in about 1 hour' : 'within the hour'}.`
         : `Your timed injection is at ${local}, in ${trig.minutesLeft} minute${trig.minutesLeft === 1 ? '' : 's'}.`,
       url: '/dashboard/stage#ivf-trigger',
       tag: 'ivf-trigger',
-    });
+    }, undefined, trig.minutesLeft * 60);
   }
 
   if (!inDayWindow(minutes)) return out;

@@ -79,9 +79,39 @@ describe('medicine reminders', () => {
   it('sends up to 2 hours late, saying so, and not later', () => {
     const body = (iso: string) => planUserReminders(data({ meds: [MED] }), [sub()], new Date(iso)).map(r => r.payload.body);
     expect(body('2026-11-26T07:30:00Z')).toEqual(["It's 08:00 - time for your medicine. Tap to log it."]); // 08:30 Zurich
-    expect(body('2026-11-26T07:31:00Z')).toEqual(['Your 08:00 medicine is not ticked off yet. Tap to check or log it.']);
+    expect(body('2026-11-26T07:31:00Z')).toEqual(['Reminder for your 08:00 medicine. Check your log before taking it.']);
     expect(body('2026-11-26T09:00:00Z')).toHaveLength(1); // 10:00
     expect(body('2026-11-26T09:01:00Z')).toEqual([]);
+  });
+
+  it('stays quiet about a dose she took, even with an earlier one skipped', () => {
+    const med = { id: 'm1', user_id: 'A', reminder_times: ['08:00', '10:00'] };
+    const at = (iso: string, dose: string) => planUserReminders(
+      data({ meds: [med], doses: [{ user_id: 'A', medication_id: 'm1', occurred_at: dose }] }), [sub()], new Date(iso)).map(r => r.key);
+    for (const now of ['2026-11-26T09:05:00Z', '2026-11-26T09:45:00Z', '2026-11-26T10:45:00Z']) {
+      expect(at(now, '2026-11-26T09:02:00Z')).toEqual([]); // 10:02, just after the time
+      expect(at(now, '2026-11-26T08:58:00Z')).toEqual([]); // 09:58, just before it
+    }
+    // The 08:00 dose taken at 08:05 does not silence 10:00.
+    expect(at('2026-11-26T09:05:00Z', '2026-11-26T07:05:00Z')).toEqual(['med:m1:2026-11-26:10:00']);
+  });
+
+  it('a time just before midnight still goes out just after it, once, for its own day', () => {
+    const med = { id: 'm2', user_id: 'A', reminder_times: ['23:30'] };
+    const at = (iso: string, over: Partial<UserData> = {}) => planUserReminders(data({ meds: [med], ...over }), [sub()], new Date(iso)).map(r => r.key);
+    expect(at('2026-11-26T22:40:00Z')).toEqual(['med:m2:2026-11-26:23:30']); // 23:40
+    expect(at('2026-11-26T23:10:00Z')).toEqual(['med:m2:2026-11-26:23:30']); // 00:10, same key
+    expect(at('2026-11-27T00:31:00Z')).toEqual([]); // 01:31
+    expect(at('2026-11-26T23:10:00Z', { doses: [{ user_id: 'A', medication_id: 'm2', occurred_at: '2026-11-26T23:05:00Z' }] })).toEqual([]); // logged 00:05
+    // Yesterday's cycle day decides: day 5 is hers, today (day 6) is not.
+    const cyc = { meds: [{ ...med, cycle_day_from: 1, cycle_day_to: 5 }], period: { period_start_date: '2026-11-22', cycle_length: 28 } };
+    expect(at('2026-11-26T23:10:00Z', cyc)).toEqual(['med:m2:2026-11-26:23:30']);
+  });
+
+  it('is not held for a phone that is off beyond its window', () => {
+    const ttl = (iso: string) => planUserReminders(data({ meds: [MED] }), [sub()], new Date(iso))[0].ttlSeconds;
+    expect(ttl('2026-11-26T07:10:00Z')).toBe(110 * 60);
+    expect(ttl('2026-11-26T09:00:00Z')).toBe(5 * 60);
   });
 
   it('honours a time she set herself inside quiet hours', () => {
@@ -214,7 +244,7 @@ describe('IVF trigger-shot reminders', () => {
   it('reminds in the 2 hours before and in the last 15 minutes, in her local time', () => {
     const early = planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [optIn()], before(110));
     expect(early.map(r => r.key)).toEqual([`ivf-trigger:${T}:hour`]);
-    expect(early[0].payload.body).toBe('Your timed injection is at 21:30, in about 110 minutes.');
+    expect(early[0].payload.body).toBe('Your timed injection is at 21:30, within 2 hours.');
     expect(planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [optIn()], before(121))).toEqual([]);
     const hour = planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [optIn()], before(60));
     expect(hour.map(r => r.key)).toEqual([`ivf-trigger:${T}:hour`]);
@@ -223,6 +253,7 @@ describe('IVF trigger-shot reminders', () => {
     const ten = planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [optIn()], before(10));
     expect(ten.map(r => r.key)).toEqual([`ivf-trigger:${T}:ten`]);
     expect(ten[0].payload.body).toBe('Your timed injection is at 21:30, in 10 minutes.');
+    expect(ten[0].ttlSeconds).toBe(600); // never shown after the injection time
     expect(planUserReminders(data({ ivfTriggerAt: T }), [optIn()], before(0))).toEqual([]);
   });
 

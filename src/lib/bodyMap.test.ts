@@ -93,7 +93,8 @@ describe('baby body map helpers', () => {
     // Stamped a moment ahead of this clock: just now, not hidden. Further ahead: ignored.
     const ahead = (ms: number) => ({ ...ev(9, { method: 'bottle', ml: 90 }), occurred_at: new Date(now.getTime() + ms).toISOString() });
     expect(lastFeed([ahead(40), ev(12, { method: 'breast_l' })], now)).toMatchObject({ ml: 90, minutesAgo: 0 });
-    expect(lastFeed([ahead(120_000), ev(12, { method: 'breast_l' })], now)).toMatchObject({ method: 'breast_l' });
+    expect(lastFeed([ahead(60_000), ev(12, { method: 'breast_l' })], now)).toMatchObject({ ml: 90 });
+    expect(lastFeed([ahead(61_000), ev(12, { method: 'breast_l' })], now)).toMatchObject({ method: 'breast_l' });
   });
   it('counts today only', () => {
     expect(countToday([ev(8, {}), ev(9, {}), ev(9, {}, undefined, -1)], now)).toBe(2);

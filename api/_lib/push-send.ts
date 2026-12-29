@@ -18,21 +18,23 @@ export function vapidConfig(env: NodeJS.ProcessEnv = process.env): VapidConfig |
   return { publicKey, privateKey, subject };
 }
 
+/** A notification that can't be delivered within 6 hours is no use; timed reminders pass a shorter limit. */
+export const DEFAULT_TTL_SECONDS = 6 * 60 * 60;
+
 export type SendResult = 'sent' | 'gone' | 'failed';
 
 /**
  * Sends one notification to one device. 'gone' = the browser dropped the
  * subscription (404/410): the caller deletes that row.
  */
-export async function sendPush(cfg: VapidConfig, sub: Pick<SubscriptionRow, 'endpoint' | 'p256dh' | 'auth'>, payload: PushPayload): Promise<SendResult> {
+export async function sendPush(cfg: VapidConfig, sub: Pick<SubscriptionRow, 'endpoint' | 'p256dh' | 'auth'>, payload: PushPayload, ttlSeconds = DEFAULT_TTL_SECONDS): Promise<SendResult> {
   try {
     await webpush.sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
       JSON.stringify(payload),
       {
         vapidDetails: { subject: cfg.subject, publicKey: cfg.publicKey, privateKey: cfg.privateKey },
-        // A reminder that can't be delivered within 6 hours is no use.
-        TTL: 6 * 60 * 60,
+        TTL: ttlSeconds,
         urgency: 'normal',
       },
     );

@@ -337,7 +337,7 @@ export function planIssues(p: IvfPlan, tz: string = DEFAULT_IVF_TZ): string[] {
 
 // ─── Trigger shot ───
 
-/** The phone reminders before the shot: 1 hour and 10 minutes. */
+/** The in-app alerts before the shot: 1 hour and 10 minutes (phone reminders use the windows below). */
 export const TRIGGER_REMINDERS = [
   { kind: 'hour' as const, minutesBefore: 60 },
   { kind: 'ten' as const, minutesBefore: 10 },
@@ -371,7 +371,7 @@ export function dueTriggerPush(triggerAt: string | null, now: Date): { kind: Tri
   return null;
 }
 
-/** The nominal reminder moments, for "We'll remind you at 20:30 and 21:20". */
+/** The in-app alert moments, e.g. 20:30 and 21:20 for 21:30. */
 export function triggerReminderTimes(triggerAt: string): Array<{ kind: TriggerReminderKind; at: Date }> {
   const t = Date.parse(triggerAt);
   return TRIGGER_REMINDERS.map(r => ({ kind: r.kind, at: new Date(t - r.minutesBefore * 60_000) }));

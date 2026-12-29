@@ -61,6 +61,16 @@ describe('pill-time phone reminder', () => {
     expect(late.payload.body).toBe('Your 21:00 daily reminder is not ticked off yet. Tap to check it.');
   });
 
+  it('a time just before midnight still goes out just after it, for its own day', () => {
+    const d = (over: Partial<UserData> = {}) => data({ pillReminderTime: '23:30', ...over });
+    const AFTER = new Date('2026-11-26T23:10:00Z'); // 00:10 on 27 Nov
+    expect(keys(d(), AFTER)).toEqual(['pill:2026-11-26']);
+    for (const signal_date of ['2026-11-26', '2026-11-27']) expect(keys(d({ pillSignals: [{ signal_date, notes: 'Pill: on-time' }] }), AFTER)).toEqual([]);
+    // Pack day 21 was yesterday: still a pill day, although today is pill-free. The other way round: none.
+    expect(keys(d({ pillPackStart: '2026-11-06' }), AFTER)).toEqual(['pill:2026-11-26']);
+    expect(keys(d({ pillPackStart: '2026-10-30' }), AFTER)).toEqual([]);
+  });
+
   it('uses the time she set, and 21:00 when she never changed it', () => {
     expect(keys(data({ pillReminderTime: '"07:30"' }), new Date('2026-11-26T06:40:00Z'))).toEqual(['pill:2026-11-26']);
     expect(keys(data({ pillReminderTime: null }))).toEqual(['pill:2026-11-26']);
@@ -122,7 +132,7 @@ describe('pill-time phone reminder', () => {
 
   it('pure rule reads her wall clock', () => {
     const base: PillInput = { stage: 'contraception', method: 'pill', reminderTime: '08:00', packStartDate: null, signals: [], nowWall: new Date(2026, 10, 26, 8, 30) };
-    expect(pillPushDue(base)).toEqual({ time: '08:00', today: '2026-11-26' });
+    expect(pillPushDue(base)).toEqual({ time: '08:00', day: '2026-11-26', late: 30 });
     expect(pillPushDue({ ...base, nowWall: new Date(2026, 10, 26, 7, 59) })).toBeNull();
   });
 });

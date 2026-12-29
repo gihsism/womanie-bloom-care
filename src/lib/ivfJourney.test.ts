@@ -131,7 +131,7 @@ describe('trigger-shot reminders', () => {
     expect(triggerReminderTimes(T).map(r => [r.kind, localDateTime(r.at, Z).time])).toEqual([['hour', '20:30'], ['ten', '21:20']]);
   });
 
-  it('hourly checks at a random minute (gaps up to 119 min) can hit the 2-hour window; one check in it is enough', () => {
+  it('every minute of the 2 hours before, down to 16 minutes, counts as the early reminder', () => {
     for (let m = 120; m > 15; m--) expect(dueTriggerPush(T, before(m))?.kind).toBe('hour');
   });
 

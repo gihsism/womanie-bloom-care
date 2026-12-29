@@ -90,22 +90,32 @@ export interface PillInput {
   nowWall: Date;
 }
 
-/** The pill time to remind about right now, or null. */
-export function pillPushDue(p: PillInput): { time: string; today: string } | null {
+/**
+ * The pill time to remind about right now, or null. `day` is the pill's day:
+ * yesterday when a time just before midnight is checked just after it.
+ */
+export function pillPushDue(p: PillInput): { time: string; day: string; late: number } | null {
   if (p.stage !== 'contraception') return null;
+  const time = validTime(p.reminderTime) ? p.reminderTime : PILL_DEFAULT_TIME;
+  const due = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  let late = p.nowWall.getHours() * 60 + p.nowWall.getMinutes() - due;
+  let pillDate = p.nowWall;
+  if (late < 0) {
+    late += 1440;
+    pillDate = new Date(p.nowWall.getFullYear(), p.nowWall.getMonth(), p.nowWall.getDate() - 1, 12);
+  }
+  if (late > PILL_LOOKBACK_MIN) return null;
   const today = ymd(p.nowWall);
+  const pillDay = ymd(pillDate);
   const weekAgo = ymd(new Date(p.nowWall.getFullYear(), p.nowWall.getMonth(), p.nowWall.getDate() - 7));
   const day = (v: string | Date) => (v instanceof Date ? ymd(v) : String(v).slice(0, 10));
   const ticks = p.signals.filter(r => parsePillStatus(r.notes) != null);
   if (p.method === null || p.method === undefined) {
     if (!ticks.some(r => day(r.signal_date) >= weekAgo)) return null;
   } else if (p.method !== 'pill') return null;
-  const packDay = pillPackDay(typeof p.packStartDate === 'string' ? p.packStartDate : null, p.nowWall);
+  const packDay = pillPackDay(typeof p.packStartDate === 'string' ? p.packStartDate : null, pillDate);
   if (packDay != null && packDay > lastHormonePillDay(p.pillType)) return null; // pill-free days
-  if (ticks.some(r => day(r.signal_date) === today)) return null;
-  const time = validTime(p.reminderTime) ? p.reminderTime : PILL_DEFAULT_TIME;
-  const minutes = p.nowWall.getHours() * 60 + p.nowWall.getMinutes();
-  const due = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-  if (minutes < due || minutes - due > PILL_LOOKBACK_MIN) return null;
-  return { time, today };
+  // Ticked for that day, or just after midnight under today's date.
+  if (ticks.some(r => day(r.signal_date) === pillDay || day(r.signal_date) === today)) return null;
+  return { time, day: pillDay, late };
 }

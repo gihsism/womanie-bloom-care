@@ -173,6 +173,9 @@ describe('runSendDue', () => {
     await runSendDue(db.query, send, at);
     await runSendDue(db.query, send, new Date(at.getTime() + 60_000));
     expect(sent).toEqual(['A:ivf-trigger']); // B never opted in
+    // The read must reach as far ahead as the planner's 2-hour window.
+    const read = vi.mocked(db.query).mock.calls.find(([q]) => q.includes('SELECT user_id, trigger_at'))!;
+    expect(Date.parse(String(read[1]![2])) - at.getTime()).toBe(120 * 60_000);
   });
 
   // Review 2026-12-22: the trigger time is read again right before sending.

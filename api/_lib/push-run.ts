@@ -11,7 +11,7 @@ import type { SendResult } from './push-send.js';
 // injected so the whole run is unit-tested.
 
 export type Query = (text: string, params?: unknown[]) => Promise<unknown[]>;
-export type Sender = (sub: SubscriptionRow, payload: PushPayload) => Promise<SendResult>;
+export type Sender = (sub: SubscriptionRow, payload: PushPayload, ttlSeconds?: number) => Promise<SendResult>;
 
 export interface RunSummary {
   users: number; planned: number; sent: number; skippedAlreadySent: number; removedDevices: number; failed: number;
@@ -171,7 +171,7 @@ export async function runSendDue(query: Query, send: Sender, now: Date): Promise
       let failed = 0;
       for (const s of r.subscriptions) {
         if (s.user_id !== uid) continue; // never another user's device
-        const result = await send(s, r.payload);
+        const result = await send(s, r.payload, r.ttlSeconds);
         if (result === 'sent') delivered++;
         else if (result === 'gone') {
           await query('DELETE FROM push_subscriptions WHERE id = $1 AND user_id = $2', [s.id, uid]);
