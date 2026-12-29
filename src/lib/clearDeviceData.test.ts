@@ -72,6 +72,24 @@ describe('clearDeviceDataFor (after account deletion)', () => {
     clearDeviceDataFor(UID);
     expect(localStorage.getItem('womanie_chat_history')).toBeNull();
   });
+
+  it('keeps that history when another account used this browser: it may be theirs', () => {
+    const chat = JSON.stringify([{ role: 'user', content: 'their question' }]);
+    const traces: Array<[string, string]> = [
+      ['womanie_basic_info_user_other999', '{}'],
+      ['postpartum:user_other999:milestones', '{}'],
+      ['womanie_session_cache', JSON.stringify({ id: 'user_other999' })],
+    ];
+    for (const [key, value] of traces) {
+      localStorage.clear();
+      localStorage.setItem('womanie_chat_history', chat);
+      localStorage.setItem(`womanie_basic_info_${UID}`, '{}');
+      localStorage.setItem(key, value);
+      clearDeviceDataFor(UID);
+      expect(localStorage.getItem('womanie_chat_history'), key).toBe(chat);
+      expect(localStorage.getItem(`womanie_basic_info_${UID}`)).toBeNull();
+    }
+  });
 });
 
 describe('legacy device chat history (womanie_chat_history)', () => {

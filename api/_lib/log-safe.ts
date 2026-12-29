@@ -15,6 +15,8 @@
 // number masked.
 
 const PG_CODE = /^[0-9A-Z]{5}$/;
+/** undefined_column, undefined_table, undefined_function */
+const MISSING_NAME = new Set(['42703', '42P01', '42883']);
 
 function field(err: object, key: string): string | undefined {
   const v = (err as Record<string, unknown>)[key];
@@ -28,7 +30,8 @@ export function maskLogText(text: string): string {
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, '[url]')
     .replace(/\b(?:vercel_blob_rw_|sk-)[A-Za-z0-9_-]+/g, '[secret]')
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
-    .replace(/\d+(?:[.,]\d+)*/g, '[n]')
+    // An HTTP status is kept ("HTTP 500", "request failed: 529"): it says what broke.
+    .replace(/(\bHTTP |request failed: )[1-5]\d\d\b(?![.,]\d)|\d+(?:[.,]\d+)*/g, (m, status) => (status ? m : '[n]'))
     .slice(0, 160);
 }
 const mask = maskLogText;
@@ -57,6 +60,12 @@ export function errSummary(err: unknown): string {
     for (const k of ['constraint', 'table', 'column', 'routine']) {
       const v = field(err, k);
       if (v) parts.push(`${k}=${v}`);
+    }
+    // A missing column / table / function is named only in the message. The
+    // name comes from our own SQL, never from her values.
+    if (MISSING_NAME.has(code)) {
+      const missing = /\b(column|relation|function) "?([a-z_][a-z0-9_.]{0,63})"?/.exec(String((err as Record<string, unknown>).message ?? ''));
+      if (missing) parts.push(`missing ${missing[1]}=${missing[2]}`);
     }
     return parts.join(' ');
   }

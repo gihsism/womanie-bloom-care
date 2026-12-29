@@ -13,12 +13,15 @@
 // - the saved session (womanie_session_cache: her id, email and name, so
 //   the app opens signed in while offline), when it is hers;
 // - the chat history older app versions kept on the device
-//   (womanie_chat_history, no id in the key). Left behind, the chat page
-//   would copy it into whichever account opens Ask AI next on this browser.
+//   (womanie_chat_history, no id in the key), but only when no other account
+//   has used this browser: the chats could be that person's only copy, and
+//   nobody loses history through someone else's deletion.
 // Other accounts' keys on a shared device and plain device settings (the
 // dismissed install banner) are left alone.
 
-const IDENTITY_KEYS = ['womanie_last_email', 'womanie_last_method', 'womanie-onboarding', 'womanie_chat_history'];
+const IDENTITY_KEYS = ['womanie_last_email', 'womanie_last_method', 'womanie-onboarding'];
+const LEGACY_CHAT_KEY = 'womanie_chat_history';
+const ACCOUNT_ID = /(?:^|[_:])(user_[A-Za-z0-9]+)(?=$|[_:])/;
 // src/lib/sessionCache.ts SESSION_CACHE_KEY (not imported: this file stays dependency-free).
 const SESSION_CACHE_KEY = 'womanie_session_cache';
 
@@ -32,13 +35,26 @@ function sessionIsHers(raw: string | null, userId: string): boolean {
 }
 const BABY_TIMER = /^womanie_baby_(feed|sleep)_active_/;
 
+/** Whether another account left anything in this store (its id in a key, or the saved session). */
+function hasOtherAccount(store: Storage, userId: string): boolean {
+  for (let i = 0; i < store.length; i++) {
+    const key = store.key(i) ?? '';
+    const id = ACCOUNT_ID.exec(key)?.[1];
+    if (id && id !== userId) return true;
+    if (key === SESSION_CACHE_KEY && !sessionIsHers(store.getItem(key), userId)) return true;
+  }
+  return false;
+}
+
 function clearStore(store: Storage | undefined, hasHerId: RegExp, userId: string): number {
   if (!store) return 0;
   const doomed: string[] = [];
+  const keepLegacyChat = hasOtherAccount(store, userId);
   for (let i = 0; i < store.length; i++) {
     const key = store.key(i);
     if (!key) continue;
     if (hasHerId.test(key) || IDENTITY_KEYS.includes(key) || BABY_TIMER.test(key)) doomed.push(key);
+    else if (key === LEGACY_CHAT_KEY && !keepLegacyChat) doomed.push(key);
     else if (key === SESSION_CACHE_KEY && sessionIsHers(store.getItem(key), userId)) doomed.push(key);
   }
   for (const key of doomed) store.removeItem(key);

@@ -13,6 +13,21 @@ describe('errSummary: an error, without her data', () => {
     expect(s).not.toMatch(/4,7|user_A|2026/);
   });
 
+  it('names a missing column, table or function (migrations are applied by hand)', () => {
+    const pg = (code: string, message: string) => errSummary(Object.assign(new Error(message), { name: 'NeonDbError', code }));
+    expect(pg('42703', 'column "last_day" does not exist')).toBe('NeonDbError code=42703 missing column=last_day');
+    expect(pg('42703', 'column m.ends_on does not exist')).toBe('NeonDbError code=42703 missing column=m.ends_on');
+    expect(pg('42P01', 'relation "ivf_plans" does not exist')).toBe('NeonDbError code=42P01 missing relation=ivf_plans');
+    // Any other code: still nothing from the message.
+    expect(pg('22P02', 'column "x" got "4,7 mmol/L"')).toBe('NeonDbError code=22P02');
+  });
+
+  it('keeps an HTTP status, not other numbers next to it', () => {
+    expect(maskLogText('Handled HTTP 500: POST /api/db')).toBe('Handled HTTP 500: POST /api/db');
+    expect(maskLogText('AI request failed: 529, TSH 120')).toBe('AI request failed: 529, TSH [n]');
+    expect(maskLogText('HTTP 4.7 and HTTP 500.5')).toBe('HTTP [n] and HTTP [n]');
+  });
+
   it('a JSON.parse failure never quotes the text it failed on', () => {
     let err: unknown;
     try { JSON.parse('Hemoglobin 9.1 g/dL, ferritin low'); } catch (e) { err = e; }
