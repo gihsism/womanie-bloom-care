@@ -129,8 +129,15 @@ export interface LastFeed {
   nextSide: 'left' | 'right' | null; // suggest the other breast after a breast feed
 }
 
+/**
+ * A feed stamped up to a minute ahead still counts as just now: another
+ * phone's clock, or this one being corrected, must not hide the feed she
+ * just logged behind the one before it.
+ */
+const CLOCK_SLACK_MS = 60_000;
+
 export function lastFeed(feeds: Ev[], now: Date): LastFeed | null {
-  const past = feeds.filter(f => Date.parse(f.occurred_at) <= now.getTime()).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+  const past = feeds.filter(f => Date.parse(f.occurred_at) <= now.getTime() + CLOCK_SLACK_MS).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
   const f = past[0];
   if (!f) return null;
   const method = String(f.data?.method ?? '');

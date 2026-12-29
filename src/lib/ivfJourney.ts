@@ -337,7 +337,7 @@ export function planIssues(p: IvfPlan, tz: string = DEFAULT_IVF_TZ): string[] {
 
 // ─── Trigger shot ───
 
-/** The phone reminders before the shot: 1 hour and 10 minutes. */
+/** The in-app alerts before the shot: 1 hour and 10 minutes (phone reminders use the windows below). */
 export const TRIGGER_REMINDERS = [
   { kind: 'hour' as const, minutesBefore: 60 },
   { kind: 'ten' as const, minutesBefore: 10 },
@@ -345,14 +345,14 @@ export const TRIGGER_REMINDERS = [
 export type TriggerReminderKind = (typeof TRIGGER_REMINDERS)[number]['kind'];
 
 /**
- * The phone scheduler runs every 15 minutes, so each reminder has a window
- * a run is sure to land in, and the message always says the real minutes
- * left. 'hour': from 65 to just over 15 minutes before; 'ten': the last 15
- * minutes. Nothing once the moment has passed. Each window is claimed once
+ * The free schedulers check about once an hour (vercel.json crons), so
+ * 'hour' is wide: from 120 to just over 15 minutes before. 'ten' is the last
+ * 15 minutes and is often missed; the card says so and asks her to set an
+ * alarm. The message always says the real minutes left. Nothing once the moment has passed. Each window is claimed once
  * per trigger time (push_sent_log), so a run never repeats one.
  */
 export const TRIGGER_PUSH_WINDOWS: Record<TriggerReminderKind, { fromMin: number; toMin: number }> = {
-  hour: { fromMin: 65, toMin: 15 },
+  hour: { fromMin: 120, toMin: 15 },
   ten: { fromMin: 15, toMin: 0 },
 };
 
@@ -371,7 +371,7 @@ export function dueTriggerPush(triggerAt: string | null, now: Date): { kind: Tri
   return null;
 }
 
-/** The nominal reminder moments, for "We'll remind you at 20:30 and 21:20". */
+/** The in-app alert moments, e.g. 20:30 and 21:20 for 21:30. */
 export function triggerReminderTimes(triggerAt: string): Array<{ kind: TriggerReminderKind; at: Date }> {
   const t = Date.parse(triggerAt);
   return TRIGGER_REMINDERS.map(r => ({ kind: r.kind, at: new Date(t - r.minutesBefore * 60_000) }));

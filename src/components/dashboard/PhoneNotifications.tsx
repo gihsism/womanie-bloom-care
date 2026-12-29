@@ -96,7 +96,7 @@ export default function PhoneNotifications() {
     <Card data-testid="phone-notifications">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base"><BellRing className="h-4 w-4" /> Phone notifications on this device</CardTitle>
-        <CardDescription>Reminders that reach this phone or computer when Womanie is closed. These switches only change what this device receives; what shows inside the app is set below. Nothing is sent between 22:00 and 07:00 except medicine and pill times you set yourself and an IVF trigger shot.</CardDescription>
+        <CardDescription>Reminders that reach this phone or computer when Womanie is closed. These switches only change what this device receives; what shows inside the app is set below. Nothing is sent between 22:00 and 07:00 except medicine and pill times you set yourself and an IVF trigger shot. Reminders can come up to 2 hours late and are sometimes missed, so set an alarm for anything that must be on time.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {state.kind === 'loading' && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}

@@ -1,4 +1,4 @@
-import { test, expect, mockAccount, resolveTokens } from './fixtures';
+import { test, expect, mockAccount, resolveTokens, todayAt } from './fixtures';
 import type { Row } from './mock-api';
 
 // Baby Feed / Sleep / Nappy logging like the official apps: one-tap quick
@@ -116,6 +116,9 @@ test.describe('Baby logging', () => {
   });
 
   test('Sleep timer survives a reload and saves; an entry’s time can be changed', async ({ page, consoleErrors }, testInfo) => {
+    // At 14:00: run at 00:05, the sleep just logged had the same "Change
+    // time, 00:05" button as the sample one (30 Dec).
+    await page.clock.install({ time: todayAt(14) });
     const api = await mockAccount(page, 'postpartum', {
       tables: tables([ev('s-1', 'baby_sleep', at(1, 0, 5), {}, at(1, 0, 50))]),
     });
