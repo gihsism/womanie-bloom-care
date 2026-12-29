@@ -32,7 +32,7 @@ export const PHONE_SWITCHES: Array<{ key: PhonePref; label: string; hint: string
   { key: 'appointment', label: 'Visits', hint: 'The day before a visit' },
   { key: 'checkups', label: 'Vaccinations and check-ups', hint: 'Vaccinations recommended in pregnancy, your baby\'s vaccination ages, and your 6-week check after the birth, when the app would show them on Home' },
   { key: 'documents', label: 'Documents from your doctor', hint: 'When a connected doctor adds a document to your Records (the name of the document is never shown)' },
-  { key: 'ivf_trigger', label: 'IVF trigger shot', hint: 'About 1 hour and 10 minutes before the trigger time you entered, also at night. Off unless you switch it on; the lock screen only says "timed injection"' },
+  { key: 'ivf_trigger', label: 'IVF trigger shot', hint: 'Usually once in the 2 hours before the trigger time you entered, also at night. It can come late or not at all, so set an alarm too. Off unless you switch it on; the lock screen only says "timed injection"' },
 ];
 
 export interface ReminderRow {

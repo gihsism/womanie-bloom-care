@@ -133,7 +133,7 @@ test.describe('320 px phone', () => {
     await noSidewaysScroll(page);
     // The doctor's name is readable (not cut to "Dr. ...") and the visit
     // line is not squeezed to a word per line by the action buttons.
-    const name = page.getByRole('link', { name: 'Dr. Anna Keller' });
+    const name = page.getByRole('link', { name: 'Dr. Anna Keller', exact: true });
     expect(await name.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     const when = page.getByText(/ · in \d+ days/).first();
     expect((await when.boundingBox())!.width).toBeGreaterThan(150);

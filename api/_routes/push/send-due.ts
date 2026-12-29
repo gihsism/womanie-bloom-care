@@ -10,8 +10,8 @@ import { runSendDue } from '../../_lib/push-run.js';
 //   - an external free cron (cron-job.org / GitHub Actions) every 15 min:
 //       GET or POST https://womanie.info/api/push/send-due
 //       Authorization: Bearer <CRON_SECRET>      (or  x-cron-secret: <CRON_SECRET>)
-//   - optionally a Vercel cron as a once-a-day backstop (Hobby crons run at
-//     most daily); Vercel sends "Authorization: Bearer $CRON_SECRET" itself.
+//   - 24 Vercel crons, one per hour of the day (vercel.json; a Hobby cron
+//     runs at most daily, somewhere within its hour); Vercel sends "Authorization: Bearer $CRON_SECRET" itself.
 // Running more often is safe: each reminder is claimed once in
 // push_sent_log, so overlapping or repeated runs never send it twice.
 // Refuses to run (503) without CRON_SECRET or the VAPID keys.

@@ -8,8 +8,11 @@
 //   when she switched notifications on).
 // - Medicine: at each reminder time she set on the medicine, unless she has
 //   already ticked enough doses today (same rule as the in-app "due" list,
-//   src/lib/medicine.ts dueReminders). A run that comes up to 60 minutes
-//   late still sends it; older ones are skipped (no stale pile-up).
+//   src/lib/medicine.ts dueReminders). A run that comes up to 2 hours late
+//   still sends it (2026-12-30, was 60 minutes: the free schedulers check
+//   about once an hour, and two checks can be almost 2 hours apart); older
+//   ones are skipped (no stale pile-up). From 30 minutes late the text says
+//   "not ticked off yet" instead of "it's 08:00".
 //   A time she chose herself inside quiet hours (e.g. a 23:00 pill) is
 //   still sent: she picked it.
 // - Period expected tomorrow, and period 3-7 days late (once per cycle);
@@ -20,8 +23,8 @@
 //   first scheduler run. With a once-a-day scheduler they still arrive the
 //   same day as long as that run lands in her daytime.
 // - Lock-screen wording stays discreet: no medicine names, no doctor names.
-// - IVF trigger shot (opt-in, off until she switches it on): about 1 hour
-//   and in the last 15 minutes before the exact time she entered
+// - IVF trigger shot (opt-in, off until she switches it on): once in the 2
+//   hours and once in the last 15 minutes before the exact time she entered
 //   (windows in src/lib/ivfJourney.ts TRIGGER_PUSH_WINDOWS, pinned by the
 //   parity test). Sent in quiet hours too: she did not pick the time, her
 //   clinic did, and missing it matters. Wording says "timed injection".
@@ -47,7 +50,7 @@
 //   on the contraception card (21:00 if she never changed it), unless today's
 //   pill is already ticked, outside the pill-free week, contraception stage
 //   only. Like medicine times it is her own time, so it goes out in quiet
-//   hours too and up to 60 minutes late; once per day. Own "Pill time"
+//   hours too and up to 2 hours late; once per day. Own "Pill time"
 //   switch (on unless she switches it off). The lock screen never names the
 //   pill or contraception: it says "Daily reminder".
 
@@ -146,7 +149,9 @@ export interface PlannedReminder {
 export const QUIET_START_MIN = 22 * 60;
 export const QUIET_END_MIN = 7 * 60;
 export const DAY_REMINDER_FROM_MIN = 9 * 60;
-export const MED_LOOKBACK_MIN = 60;
+export const MED_LOOKBACK_MIN = 120;
+/** From this many minutes after her time, the text no longer says "It's 08:00". */
+export const LATE_WORDING_MIN = 30;
 export const PERIOD_STAGES = new Set(['menstrual-cycle', 'contraception', 'conception']);
 
 export function isValidTimeZone(tz: unknown): tz is string {
@@ -258,9 +263,9 @@ const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 /**
- * Trigger-shot reminder due now: 'hour' from 65 to just over 15 minutes
- * before, 'ten' in the last 15 minutes (the scheduler runs every 15 min, so
- * one run always lands in each window; the key is claimed once). Same rule
+ * Trigger-shot reminder due now: 'hour' from 120 to just over 15 minutes
+ * before, 'ten' in the last 15 minutes (which an hourly scheduler often
+ * misses; the app tells her to set an alarm). The key is claimed once. Same rule
  * as src/lib/ivfJourney.ts dueTriggerPush (parity test in push-schedule.test.ts).
  */
 export function triggerPushDue(triggerAt: string | null, now: Date): { kind: 'hour' | 'ten'; minutesLeft: number } | null {
@@ -268,7 +273,7 @@ export function triggerPushDue(triggerAt: string | null, now: Date): { kind: 'ho
   const t = Date.parse(triggerAt);
   if (Number.isNaN(t)) return null;
   const left = Math.ceil((t - now.getTime()) / 60_000);
-  if (left <= 65 && left > 15) return { kind: 'hour', minutesLeft: left };
+  if (left <= 120 && left > 15) return { kind: 'hour', minutesLeft: left };
   if (left <= 15 && left > 0) return { kind: 'ten', minutesLeft: left };
   return null;
 }
@@ -317,7 +322,9 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
       if (minutes - toMin(t) > MED_LOOKBACK_MIN) return;
       push('medicine', `med:${med.id}:${today}:${t}`, {
         title: 'Medicine reminder',
-        body: `It's ${t} - time for your medicine. Tap to log it.`,
+        body: minutes - toMin(t) > LATE_WORDING_MIN
+          ? `Your ${t} medicine is not ticked off yet. Tap to check or log it.`
+          : `It's ${t} - time for your medicine. Tap to log it.`,
         url: '/dashboard',
         tag: `med-${med.id}-${t}`,
       }, `med:${med.id}:${today}:slot${slot}`);
@@ -338,7 +345,9 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
     if (due) {
       push('pill', `pill:${due.today}`, {
         title: 'Daily reminder',
-        body: `It's ${due.time} - time for your daily reminder. Tap to tick it off.`,
+        body: minutes - toMin(due.time) > LATE_WORDING_MIN
+          ? `Your ${due.time} daily reminder is not ticked off yet. Tap to check it.`
+          : `It's ${due.time} - time for your daily reminder. Tap to tick it off.`,
         url: '/dashboard/stage#contraception',
         tag: 'daily-reminder',
       });
@@ -354,7 +363,7 @@ export function planUserReminders(data: UserData, allSubs: SubscriptionRow[], no
     push('ivf_trigger', `ivf-trigger:${atIso}:${trig.kind}`, {
       title: 'Timed reminder',
       body: trig.kind === 'hour'
-        ? `Your timed injection is at ${local}, in about ${trig.minutesLeft >= 55 ? '1 hour' : `${trig.minutesLeft} minutes`}.`
+        ? `Your timed injection is at ${local}, in about ${trig.minutesLeft >= 55 && trig.minutesLeft <= 65 ? '1 hour' : `${trig.minutesLeft} minutes`}.`
         : `Your timed injection is at ${local}, in ${trig.minutesLeft} minute${trig.minutesLeft === 1 ? '' : 's'}.`,
       url: '/dashboard/stage#ivf-trigger',
       tag: 'ivf-trigger',

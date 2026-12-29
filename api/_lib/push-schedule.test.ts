@@ -76,9 +76,12 @@ describe('medicine reminders', () => {
     expect(planUserReminders(data({ meds: [MED], doses: old }), [sub()], at)).toHaveLength(1);
   });
 
-  it('does not send a reminder more than an hour late', () => {
-    const at = new Date('2026-11-26T08:30:00Z'); // 09:30 Zurich
-    expect(planUserReminders(data({ meds: [MED] }), [sub()], at)).toEqual([]);
+  it('sends up to 2 hours late, saying so, and not later', () => {
+    const body = (iso: string) => planUserReminders(data({ meds: [MED] }), [sub()], new Date(iso)).map(r => r.payload.body);
+    expect(body('2026-11-26T07:30:00Z')).toEqual(["It's 08:00 - time for your medicine. Tap to log it."]); // 08:30 Zurich
+    expect(body('2026-11-26T07:31:00Z')).toEqual(['Your 08:00 medicine is not ticked off yet. Tap to check or log it.']);
+    expect(body('2026-11-26T09:00:00Z')).toHaveLength(1); // 10:00
+    expect(body('2026-11-26T09:01:00Z')).toEqual([]);
   });
 
   it('honours a time she set herself inside quiet hours', () => {
@@ -208,7 +211,11 @@ describe('IVF trigger-shot reminders', () => {
     expect(planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [sub()], before(60))).toEqual([]);
   });
 
-  it('reminds about an hour before and in the last 15 minutes, in her local time', () => {
+  it('reminds in the 2 hours before and in the last 15 minutes, in her local time', () => {
+    const early = planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [optIn()], before(110));
+    expect(early.map(r => r.key)).toEqual([`ivf-trigger:${T}:hour`]);
+    expect(early[0].payload.body).toBe('Your timed injection is at 21:30, in about 110 minutes.');
+    expect(planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [optIn()], before(121))).toEqual([]);
     const hour = planUserReminders(data({ lifeStage: 'ivf', ivfTriggerAt: T }), [optIn()], before(60));
     expect(hour.map(r => r.key)).toEqual([`ivf-trigger:${T}:hour`]);
     expect(hour[0].payload.body).toBe('Your timed injection is at 21:30, in about 1 hour.');

@@ -20,7 +20,7 @@
 export type PillStatus = 'on-time' | 'late' | 'missed';
 export const PILL_DEFAULT_TIME = '21:00';
 /** Same late-run allowance as medicine times (push-schedule.ts MED_LOOKBACK_MIN). */
-export const PILL_LOOKBACK_MIN = 60;
+export const PILL_LOOKBACK_MIN = 120;
 
 export function parsePillStatus(notes: string | null | undefined): PillStatus | null {
   if (!notes) return null;

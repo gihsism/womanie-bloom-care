@@ -53,10 +53,12 @@ describe('pill-time phone reminder', () => {
     expect(r.payload.url).toBe('/dashboard/stage#contraception');
   });
 
-  it('waits for the time and gives up after an hour (no stale pile-up)', () => {
+  it('waits for the time and gives up after 2 hours (no stale pile-up)', () => {
     expect(keys(data(), new Date('2026-11-26T19:55:00Z'))).toEqual([]); // 20:55
-    expect(keys(data(), new Date('2026-11-26T21:00:00Z'))).toEqual(['pill:2026-11-26']); // 22:00, 60 min late
-    expect(keys(data(), new Date('2026-11-26T21:05:00Z'))).toEqual([]); // 22:05
+    expect(keys(data(), new Date('2026-11-26T22:00:00Z'))).toEqual(['pill:2026-11-26']); // 23:00, 2 hours late
+    expect(keys(data(), new Date('2026-11-26T22:01:00Z'))).toEqual([]); // 23:01
+    const [late] = planUserReminders(data(), [sub()], new Date('2026-11-26T21:00:00Z'));
+    expect(late.payload.body).toBe('Your 21:00 daily reminder is not ticked off yet. Tap to check it.');
   });
 
   it('uses the time she set, and 21:00 when she never changed it', () => {

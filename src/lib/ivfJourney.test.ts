@@ -131,10 +131,14 @@ describe('trigger-shot reminders', () => {
     expect(triggerReminderTimes(T).map(r => [r.kind, localDateTime(r.at, Z).time])).toEqual([['hour', '20:30'], ['ten', '21:20']]);
   });
 
+  it('hourly checks at a random minute (gaps up to 119 min) can hit the 2-hour window; one check in it is enough', () => {
+    for (let m = 120; m > 15; m--) expect(dueTriggerPush(T, before(m))?.kind).toBe('hour');
+  });
+
   it('a 15-minute scheduler always hits each window (repeats are claimed once by key)', () => {
     for (let offset = 0; offset < 15; offset++) {
       const kinds: string[] = [];
-      for (let m = 120 - offset; m > -30; m -= 15) {
+      for (let m = 135 - offset; m > -30; m -= 15) {
         const due = dueTriggerPush(T, before(m));
         if (due) kinds.push(due.kind);
       }
@@ -145,7 +149,8 @@ describe('trigger-shot reminders', () => {
 
   it('says the real minutes left, and nothing after the moment', () => {
     expect(dueTriggerPush(T, before(60))).toEqual({ kind: 'hour', minutesLeft: 60 });
-    expect(dueTriggerPush(T, before(66))).toBeNull();
+    expect(dueTriggerPush(T, before(120))).toEqual({ kind: 'hour', minutesLeft: 120 });
+    expect(dueTriggerPush(T, before(121))).toBeNull();
     expect(dueTriggerPush(T, before(16))).toEqual({ kind: 'hour', minutesLeft: 16 });
     expect(dueTriggerPush(T, before(15))).toEqual({ kind: 'ten', minutesLeft: 15 });
     expect(dueTriggerPush(T, before(10))).toEqual({ kind: 'ten', minutesLeft: 10 });

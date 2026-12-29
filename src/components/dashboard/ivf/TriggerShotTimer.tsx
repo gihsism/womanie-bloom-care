@@ -21,8 +21,8 @@ import { TRIGGER_MISSED_LINE } from '@/lib/ivfRedFlags';
 
 // Trigger-shot timer (#ivf-trigger): she types the exact date and time her
 // clinic gave her; a live countdown, an in-app alert 1 hour and 10 minutes
-// before (while the app is open), and, if she opts in, phone reminders at
-// the same moments through the push scheduler (api/_lib/push-schedule.ts,
+// before (while the app is open), and, if she opts in, phone reminders in
+// the 2 hours before through the push scheduler (api/_lib/push-schedule.ts,
 // type 'ivf_trigger'). Saved in her timezone; the countdown is real time,
 // so a clock change in between is handled.
 
@@ -193,7 +193,7 @@ export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) 
               <div>
                 <Label htmlFor="ivf-trigger-push">Remind me on this phone</Label>
                 <p className="text-xs text-muted-foreground">
-                  At {reminders.map(r => fmtClock(r.at, tz)).join(' and ')} (1 hour and 10 minutes before), also at night.
+                  Usually once in the 2 hours before, also at night. It can come late or not at all, so set an alarm on your phone too.
                   {!serverOk && ' Needs your account copy, which is not available yet.'}
                 </p>
               </div>
@@ -205,7 +205,7 @@ export default function TriggerShotTimer({ plan, tz, serverOk, onSave }: Props) 
               For a reminder when Womanie is closed, <Link to="/dashboard/settings#reminders" className="underline">turn on phone notifications</Link>, then switch on "IVF trigger shot".
             </p>
           )}
-          <p className="text-xs text-muted-foreground">While the app is open you also get a reminder here. Setting an alarm on your phone as well is a good idea.</p>
+          <p className="text-xs text-muted-foreground">While the app is open you also get a reminder here{reminders.length > 0 && <> at {reminders.map(r => fmtClock(r.at, tz)).join(' and ')}</>}. Set an alarm on your phone for the exact time as well.</p>
           <p className="text-xs font-medium" data-testid="ivf-trigger-missed">{TRIGGER_MISSED_LINE}</p>
         </div>
       )}

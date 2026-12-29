@@ -345,14 +345,14 @@ export const TRIGGER_REMINDERS = [
 export type TriggerReminderKind = (typeof TRIGGER_REMINDERS)[number]['kind'];
 
 /**
- * The phone scheduler runs every 15 minutes, so each reminder has a window
- * a run is sure to land in, and the message always says the real minutes
- * left. 'hour': from 65 to just over 15 minutes before; 'ten': the last 15
- * minutes. Nothing once the moment has passed. Each window is claimed once
+ * The free schedulers check about once an hour (vercel.json crons), so
+ * 'hour' is wide: from 120 to just over 15 minutes before. 'ten' is the last
+ * 15 minutes and is often missed; the card says so and asks her to set an
+ * alarm. The message always says the real minutes left. Nothing once the moment has passed. Each window is claimed once
  * per trigger time (push_sent_log), so a run never repeats one.
  */
 export const TRIGGER_PUSH_WINDOWS: Record<TriggerReminderKind, { fromMin: number; toMin: number }> = {
-  hour: { fromMin: 65, toMin: 15 },
+  hour: { fromMin: 120, toMin: 15 },
   ten: { fromMin: 15, toMin: 0 },
 };
 
