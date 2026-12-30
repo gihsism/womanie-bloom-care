@@ -5,6 +5,7 @@
 //                     (the domain must be verified in Resend)
 // Without them, emailConfigured() is false and callers fall back to
 // "write to support" instead of pretending an email went out.
+import { errSummary } from './log-safe.js';
 
 export interface OutgoingEmail {
   to: string;
@@ -29,7 +30,7 @@ export async function sendEmail(msg: OutgoingEmail): Promise<boolean> {
     if (!r.ok) console.error('sendEmail: provider answered', r.status);
     return r.ok;
   } catch (e) {
-    console.error('sendEmail failed:', e instanceof Error ? e.message : e);
+    console.error('sendEmail failed:', errSummary(e));
     return false;
   }
 }

@@ -4,6 +4,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { normalizeTestTitle } from '../../_lib/normalize-test-title.js';
 import { normalizeTestUnit } from '../../_lib/normalize-unit.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Per-user title + unit backfill.
 //
@@ -71,7 +72,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       updated: titlesUpdated + unitsUpdated,
     });
   } catch (error) {
-    console.error('me/normalize-titles error:', error);
+    console.error('me/normalize-titles error:', errSummary(error));
     return res.status(500).json({ error: 'Backfill failed' });
   }
 }

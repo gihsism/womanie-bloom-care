@@ -8,6 +8,7 @@ import { DOCTOR_ONLY_WRITE_TABLES, hasDoctorRole } from '../_lib/doctor-account.
 import { notifyDoctorOfBooking } from '../_lib/doctor-notify.js';
 import { checkAccessCodeInsert } from '../_lib/access-code.js';
 import { checkWholeRowWrite, OUTDATED_BODY } from '../_lib/whole-row-retire.js';
+import { isBlobUrl } from '../_lib/blob-url.js';
 import { isReadableColumn, shapeRows } from '../_lib/db-columns.js';
 
 // Which column identifies "mine" for each table accessible via /api/db.
@@ -251,6 +252,19 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       if (blocked.length) {
         return res.status(403).json({ error: `Column(s) not writable via /api/db: ${blocked.join(', ')}` });
       }
+    }
+    // A new document's file must be on our Blob storage: any other address
+    // is refused here instead of only when the file is opened. Public and
+    // private blobs are both accepted, because uploads are public until the
+    // owner switches private storage on (documentUploadAccess in
+    // api/_lib/blob-read.ts).
+    if (operation === 'insert' && table === 'health_documents') {
+      const rows = Array.isArray(insertData) ? insertData : [insertData];
+      const bad = rows.some(r => {
+        const path = r && typeof r === 'object' ? (r as Record<string, unknown>).file_path : null;
+        return path != null && !(typeof path === 'string' && isBlobUrl(path));
+      });
+      if (bad) return res.status(400).json({ error: 'Invalid file' });
     }
     if (operation === 'update' && UPDATABLE_COLUMNS[table]) {
       const allowed = UPDATABLE_COLUMNS[table];

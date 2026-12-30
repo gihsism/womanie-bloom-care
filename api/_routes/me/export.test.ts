@@ -67,6 +67,16 @@ describe('me/export security invariants', () => {
     expect(authUsersCall![0]).not.toMatch(/password_hash/i);
   });
 
+  it('exports her Google account id and photo link, and chat message ids (ratings point at them)', async () => {
+    const res = mockRes();
+    await handler(mockReq(), res);
+    const calls = (query.mock.calls as [string, unknown[]][]).map(([s]) => s);
+    const account = calls.find(s => /FROM auth_users WHERE id = \$1/.test(s))!;
+    expect(account).toMatch(/avatar_url/);
+    expect(account).toMatch(/google_id/);
+    expect(calls.find(s => /FROM chat_messages/.test(s))).toMatch(/SELECT id, role, content/);
+  });
+
   // The Blob URL stays server-side: documents export a same-origin
   // /api/docs/file link instead of health_documents.file_path.
   it('documents export file_url (proxy link), never the raw file_path', async () => {

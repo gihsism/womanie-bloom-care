@@ -4,6 +4,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { nextFreeSlots } from '../../_lib/practice-time.js';
 import { publicConsultation, publicDoctor, publicSchedule, visibleDoctorSql } from '../../_lib/doctor-public.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // A doctor's profile page as patients see it (GET ?doctor_id=): bio,
 // specialties, languages, practice address, visit types and price, and
@@ -85,7 +86,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       time_zone: 'Europe/Zurich',
     });
   } catch (error) {
-    console.error('doctors/profile error:', error);
+    console.error('doctors/profile error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load this doctor' });
   }
 }

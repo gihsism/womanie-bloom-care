@@ -3,6 +3,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { checkAndConsume } from '../../_lib/ratelimit.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { parseScaleRequest, readScalePhoto } from '../../_lib/scale-photo.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // POST /api/baby/scale-photo - read the weight on a photo of a baby scale.
 //
@@ -38,7 +39,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     return res.status(200).json(await readScalePhoto(apiKey, parsed.image, parsed.mediaType));
   } catch (err) {
-    console.error('baby/scale-photo failed:', (err as Error)?.message);
+    console.error('baby/scale-photo failed:', errSummary(err));
     return res.status(502).json({ error: 'The photo could not be read right now. Type the weight in instead.' });
   }
 }

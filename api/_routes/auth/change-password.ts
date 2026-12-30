@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { checkAndConsume } from '../../_lib/ratelimit.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -87,7 +88,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ success: true });
   } catch (error) {
-    console.error('change-password error:', error);
+    console.error('change-password error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to change password' });
   }
 }

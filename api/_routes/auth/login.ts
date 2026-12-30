@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { getAuthSecret } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { checkAndConsume, peekLimit } from '../../_lib/ratelimit.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Brute-force brakes (shared across instances, see ratelimit.ts): attempts per IP and
 // failed attempts per target email per day. Generous enough that a real user never hits them.
@@ -95,7 +96,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Set-Cookie', `womanie_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 24 * 60 * 60}`);
     return res.status(200).json({ success: true, user: { id: user.id, email: user.email, name: user.name } });
   } catch (error) {
-    console.error('Login error:', error);
+    console.error('Login error:', errSummary(error));
     return res.status(500).json({ error: 'Login failed' });
   }
 }

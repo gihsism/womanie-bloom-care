@@ -129,4 +129,16 @@ describe('privacy coverage: export + deletion cover every personal table', () =>
     const missing = Object.keys(PRIVACY_TABLES).filter(t => !doc.includes(t));
     expect(missing).toEqual([]);
   });
+
+  // db/migrations/032 (written, NOT applied) adds ON DELETE CASCADE keys to
+  // auth_users. A cascade on a table deletion deliberately keeps would erase
+  // what must be kept, so every table it touches must be erase: 'delete'.
+  it('032 owner foreign keys only cascade into tables that deletion empties anyway', () => {
+    const sql = stripComments(read('db/migrations/032_owner_foreign_keys.sql'));
+    const tables = [...sql.matchAll(/ALTER TABLE ([a-z_]+) ADD CONSTRAINT/g)].map(m => m[1]);
+    expect(tables.length).toBeGreaterThan(20);
+    const wrong = tables.filter(t => PRIVACY_TABLES[t]?.erase !== 'delete');
+    expect(wrong).toEqual([]);
+    expect(sql).not.toMatch(/uploaded_by_doctor_id|admin_audit_log/);
+  });
 });

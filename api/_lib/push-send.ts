@@ -1,5 +1,6 @@
 import webpush from 'web-push';
 import type { PushPayload, SubscriptionRow } from './push-schedule.js';
+import { errSummary } from './log-safe.js';
 
 // Web Push sender (free `web-push` library, no paid provider). VAPID keys
 // come from env; with any of the three missing, push is simply OFF: the
@@ -42,7 +43,8 @@ export async function sendPush(cfg: VapidConfig, sub: Pick<SubscriptionRow, 'end
   } catch (err) {
     const status = (err as { statusCode?: number })?.statusCode;
     if (status === 404 || status === 410) return 'gone';
-    console.error('push send failed:', status ?? (err as Error)?.message);
+    // errSummary masks URLs: a push endpoint lets anyone push to her phone.
+    console.error('push send failed:', status ?? errSummary(err));
     return 'failed';
   }
 }

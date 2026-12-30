@@ -4,6 +4,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { checkAndConsume } from '../../_lib/ratelimit.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { isMissingTableError, parseChatFeedback } from '../../_lib/chat-feedback.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // POST /api/chat/feedback — 👍/👎 on one Ask AI answer (migration 026).
 //
@@ -40,7 +41,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ stored: true });
   } catch (err) {
     if (isMissingTableError(err)) return res.status(200).json({ stored: false, reason: 'not_available' });
-    console.error('chat/feedback insert failed:', (err as Error)?.message);
+    console.error('chat/feedback insert failed:', errSummary(err));
     return res.status(500).json({ error: 'Could not save your rating' });
   }
 }

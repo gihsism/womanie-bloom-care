@@ -7,6 +7,7 @@ import { getAuthSecret } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { checkAndConsume } from '../../_lib/ratelimit.js';
 import { POLICY_VERSIONS } from '../../_lib/policy-versions.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Cap signups per source IP so scripts can't mass-create accounts or
 // probe which emails are registered via the 409 conflict response.
@@ -125,7 +126,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if ((error as { code?: string }).code === '23505') {
       return res.status(409).json({ error: 'An account with this email already exists. Try logging in.' });
     }
-    console.error('Signup error:', error);
+    console.error('Signup error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to create account' });
   }
 }

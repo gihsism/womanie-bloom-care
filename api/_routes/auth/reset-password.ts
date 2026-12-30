@@ -5,6 +5,7 @@ import { bodyObject, MAX_PASSWORD } from '../../_lib/input.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { checkAndConsume } from '../../_lib/ratelimit.js';
 import { clientIp, hashResetToken, isMissingTable, isResetTokenShape } from '../../_lib/password-reset.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // POST /api/auth/reset-password  { token, password }
 //
@@ -54,12 +55,12 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       ]);
     } catch (e) {
       // The password is already changed; report it, don't fail her reset.
-      console.error('reset-password: signing out old sessions failed:', e);
+      console.error('reset-password: signing out old sessions failed:', errSummary(e));
     }
     return res.status(200).json({ success: true });
   } catch (error) {
     if (isMissingTable(error)) return res.status(400).json({ error: EXPIRED, code: 'invalid_token' });
-    console.error('reset-password error:', error);
+    console.error('reset-password error:', errSummary(error));
     return res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 }

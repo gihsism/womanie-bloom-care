@@ -7,6 +7,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { isOwnBlobUrl } from '../../_lib/blob-url.js';
 import { readBlob } from '../../_lib/blob-read.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // GET /api/docs/file?id=<health_documents.id>
 //
@@ -116,7 +117,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         [user.id, ownerId],
       );
     } catch (logErr) {
-      console.error('docs/file: chart_access_log insert failed (non-fatal):', logErr);
+      console.error('docs/file: chart_access_log insert failed (non-fatal):', errSummary(logErr));
     }
   }
 

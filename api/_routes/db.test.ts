@@ -549,7 +549,7 @@ describe('api/_routes/db error responses', () => {
 });
 
 describe('health_documents.file_path never reaches the client', () => {
-  const URL_ = 'https://abc.public.blob.vercel-storage.com/user_abc/scan-R4nd.pdf';
+  const URL_ = 'https://abc.private.blob.vercel-storage.com/user_abc/scan-R4nd.pdf';
   beforeEach(() => {
     vi.mocked(getAuthUser).mockResolvedValue(SESSION_USER);
     query.mockReset();
@@ -589,6 +589,30 @@ describe('health_documents.file_path never reaches the client', () => {
       expect(res._status).toBe(403);
     }
     expect(query).not.toHaveBeenCalled();
+  });
+
+  it('a new document\'s file must be on Blob storage: any other file_path is refused before any query', async () => {
+    query.mockResolvedValue([]);
+    for (const file_path of ['https://evil.example.com/user_abc/x.pdf', 42]) {
+      const res = mockRes();
+      await handler(mockReq({ table: 'health_documents', operation: 'insert', insertData: { file_name: 'a.pdf', file_path } }), res);
+      expect(res._status).toBe(400);
+      const many = mockRes();
+      await handler(mockReq({ table: 'health_documents', operation: 'insert', insertData: [{ file_name: 'a.pdf', file_path }] }), many);
+      expect(many._status).toBe(400);
+    }
+    expect(query).not.toHaveBeenCalled();
+    // Public blobs (what live uploads are today), private ones, and a row
+    // without a file are all accepted.
+    for (const insertData of [
+      { file_name: 'a.pdf', file_path: 'https://abc.public.blob.vercel-storage.com/user_abc/scan.pdf' },
+      { file_name: 'a.pdf', file_path: 'https://abc.private.blob.vercel-storage.com/user_abc/scan.pdf' },
+      { file_name: 'note' },
+    ]) {
+      const ok = mockRes();
+      await handler(mockReq({ table: 'health_documents', operation: 'insert', insertData }), ok);
+      expect(ok._status).toBe(200);
+    }
   });
 
   it('other tables return only their own readable columns (api/_lib/db-columns.ts)', async () => {

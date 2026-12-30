@@ -14,6 +14,7 @@ import { selectChatEvidenceForTurn } from './_lib/research/chat-prompt.js';
 import { checkCitations, evidenceTexts } from './_lib/research/citation-check.js';
 import { freshFollowUps, parseFollowUps, visibleWhileStreaming } from './_lib/chat-followups.js';
 import { recordsUsedInAnswer } from './_lib/record-citations.js';
+import { anthropicErrorType, errSummary } from './_lib/log-safe.js';
 
 export const config = {
   maxDuration: 60,
@@ -202,7 +203,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (!aiResponse || !aiResponse.ok) {
     const why: UpstreamFailure = failure ?? aiResponse?.status ?? 'network';
-    if (aiResponse) console.error('Anthropic error:', aiResponse.status, await aiResponse.text().catch(() => ''));
+    if (aiResponse) console.error('Anthropic error:', aiResponse.status, anthropicErrorType(await aiResponse.text().catch(() => '')));
     else console.error('Anthropic handshake failed:', why);
     const { status, error } = upstreamFailure(why);
     return res.status(status).json({ error });
@@ -262,7 +263,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
   } catch (err) {
-    console.error('Anthropic stream dropped:', (err as Error)?.name ?? err);
+    console.error('Anthropic stream dropped:', errSummary(err));
     interrupted = true;
   } finally {
     // Persist the pair together. If the stream yielded no assistant
@@ -289,12 +290,15 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           exemptText: `${medicalContext}\n${userTurnContent ?? ''}`,
         });
         if (checked.removed.length) {
-          // Only the failing token (drug name or number), never the sentence.
-          console.warn('citation-check removed', checked.removed.map((r) => `[${r.n}] ${r.issue}: ${r.token}`).join('; '));
+          // Counts per issue only: the flagged token is a drug name or a
+          // number from her answer, so it is not logged.
+          const byIssue: Record<string, number> = {};
+          for (const r of checked.removed) byIssue[r.issue] = (byIssue[r.issue] ?? 0) + 1;
+          console.warn('citation-check removed', checked.removed.length, JSON.stringify(byIssue));
         }
         cleanText = checked.text;
       } catch (err) {
-        console.error('citation-check failed:', err);
+        console.error('citation-check failed:', errSummary(err));
       }
       // The page showed the raw stream: hand it the text that is saved.
       if (cleanText !== assistantText) {
@@ -313,7 +317,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           model,
         });
       } catch (err) {
-        console.error('Chat persistence error:', err);
+        console.error('Chat persistence error:', errSummary(err));
       }
       // Structured extras for the page, never in the prose: follow-up
       // chips, the records of hers the answer used (row ids + labels, no
@@ -322,7 +326,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         const records = recordsUsedInAnswer(cleanText, personalSelection.candidates);
         res.write(`data: ${JSON.stringify({ meta: { followUps, records, messageId } })}\n\n`);
       } catch (err) {
-        console.error('chat meta failed:', err);
+        console.error('chat meta failed:', errSummary(err));
       }
     }
     res.write('data: [DONE]\n\n');

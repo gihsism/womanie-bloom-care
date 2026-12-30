@@ -65,6 +65,17 @@ describe('docs/delete security invariants', () => {
     expect(res._status).toBe(401);
   });
 
+  it('checks the document AND its owner in every statement (an OR would delete someone else\'s)', async () => {
+    await handler(mockReq({ documentId: DOC_ID }), mockRes());
+    expect(query.mock.calls[0]).toEqual(['SELECT file_path FROM health_documents WHERE id = $1 AND user_id = $2', [DOC_ID, SESSION_USER.id]]);
+    const deletes = tagFn.mock.calls.map(([parts, ...values]) => ({ sql: (parts as string[]).join('?'), values }));
+    expect(deletes).toHaveLength(3);
+    for (const d of deletes) {
+      expect(d.sql).toMatch(/^DELETE FROM \w+ WHERE (id|document_id) = \? AND user_id = \?$/);
+      expect(d.values).toEqual([DOC_ID, SESSION_USER.id]);
+    }
+  });
+
   it('returns 405 for non-POST methods', async () => {
     const res = mockRes();
     await handler(mockReq({ documentId: DOC_ID }, 'GET'), res);

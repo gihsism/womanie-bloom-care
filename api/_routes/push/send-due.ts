@@ -4,6 +4,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { withSentry } from '../../_lib/sentry.js';
 import { sendPush, vapidConfig } from '../../_lib/push-send.js';
 import { runSendDue } from '../../_lib/push-run.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Sends the reminders that are due now. Called by a scheduler, never by
 // the app:
@@ -45,7 +46,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     );
     return res.status(200).json(summary);
   } catch (error) {
-    console.error('push/send-due error:', (error as Error)?.message);
+    console.error('push/send-due error:', errSummary(error));
     return res.status(500).json({ error: 'Send failed' });
   }
 }

@@ -4,6 +4,7 @@ import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { vapidConfig } from '../../_lib/push-send.js';
 import { isValidTimeZone, parsePrefs } from '../../_lib/push-schedule.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // This device's phone-notification opt-in (Me -> Reminders).
 //   GET    ?endpoint=...                       -> { subscribed, prefs, timezone }
@@ -71,7 +72,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ subscribed: true, prefs });
   } catch (error) {
     // Most likely: migration 015 not applied yet.
-    console.error('push/subscription error:', (error as Error)?.message);
+    console.error('push/subscription error:', errSummary(error));
     return res.status(503).json({ error: 'Phone notifications are not available yet' });
   }
 }

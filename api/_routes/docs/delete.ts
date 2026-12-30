@@ -4,6 +4,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { isOwnBlobUrl } from '../../_lib/blob-url.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Atomic document deletion.
 //
@@ -63,13 +64,13 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       try {
         await del(filePath, { token: process.env.BLOB_READ_WRITE_TOKEN });
       } catch (e) {
-        console.warn('Blob delete failed for document', documentId, e);
+        console.warn('Blob delete failed for document', documentId, errSummary(e));
       }
     }
 
     return res.status(200).json({ success: true });
   } catch (error) {
-    console.error('Document delete error:', error);
+    console.error('Document delete error:', errSummary(error));
     return res.status(500).json({ error: 'Delete failed' });
   }
 }

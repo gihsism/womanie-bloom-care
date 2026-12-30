@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { publicConsultation, publicDoctor, publicSchedule, visibleDoctorSql } from '../../_lib/doctor-public.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Patient-facing directory of verified doctors.
 //
@@ -88,7 +89,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ doctors: out });
   } catch (error) {
-    console.error('doctors/list error:', error);
+    console.error('doctors/list error:', errSummary(error));
     return res.status(500).json({ error: 'Failed to load doctor directory' });
   }
 }

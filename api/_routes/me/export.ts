@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // GDPR data-portability export.
 //
@@ -45,7 +46,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       documentsSentAsDoctor, adminAuditAboutMe, doctorInvites, calendarFeeds,
     ] = await Promise.all([
       sql.query('SELECT * FROM profiles WHERE id = $1', [user.id]),
-      sql.query('SELECT id, email, name, created_at FROM auth_users WHERE id = $1', [user.id]),
+      // Every account column except the password hash: her Google account id and
+      // photo link are hers too (GDPR Art. 15).
+      sql.query('SELECT id, email, name, avatar_url, google_id, created_at FROM auth_users WHERE id = $1', [user.id]),
       sql.query(
         `SELECT id, file_name, '/api/docs/file?id=' || id AS file_url, mime_type, document_type,
                 ai_suggested_name, ai_suggested_category, ai_summary,
@@ -89,11 +92,12 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       // conversation_id groups turns into chats (migration 013); before
       // it is applied the export falls back to the columns that exist.
       Promise.resolve(sql.query(
-        `SELECT role, content, model, conversation_id, created_at FROM chat_messages
+        // id: chat_feedback.message_id points at it.
+        `SELECT id, role, content, model, conversation_id, created_at FROM chat_messages
            WHERE user_id = $1 ORDER BY created_at ASC`,
         [user.id]
       )).catch(() => sql.query(
-        `SELECT role, content, model, created_at FROM chat_messages
+        `SELECT id, role, content, model, created_at FROM chat_messages
            WHERE user_id = $1 ORDER BY created_at ASC`,
         [user.id]
       )),
@@ -204,6 +208,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
            FROM llm_cache
           WHERE request_hash LIKE 'summary_v1:' || $1 || ':%'
              OR request_hash LIKE 'panel_summary_v1:' || $1 || ':%'
+             OR request_hash LIKE 'analysis_v1:' || $1 || ':%'
           ORDER BY created_at DESC`,
         [user.id]
       )).catch(() => []),
@@ -317,7 +322,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     );
     return res.status(200).json(payload);
   } catch (error) {
-    console.error('me/export error:', error);
+    console.error('me/export error:', errSummary(error));
     return res.status(500).json({ error: 'Export failed' });
   }
 }

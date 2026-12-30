@@ -13,6 +13,7 @@ import {
   hasApprovedDoctorAccess,
   notifyPatientOfDocument,
 } from '../../_lib/doctor-documents.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // /api/docs/from-doctor — documents a doctor sends into a patient's Records.
 //
@@ -74,7 +75,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     } catch (err) {
       // Before migration 021 nothing can have been sent: an empty list.
       if (missingColumn(err)) return res.status(200).json({ documents: [] });
-      console.error('docs/from-doctor GET failed:', (err as Error)?.message);
+      console.error('docs/from-doctor GET failed:', errSummary(err));
       return res.status(500).json({ error: 'Could not load documents' });
     }
   }
@@ -140,7 +141,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (missingColumn(err)) {
       return res.status(503).json({ error: 'Sending documents is not available yet' });
     }
-    console.error('docs/from-doctor insert failed:', (err as Error)?.message);
+    console.error('docs/from-doctor insert failed:', errSummary(err));
     return res.status(500).json({ error: 'Could not save the document' });
   }
   if (!doc) return res.status(500).json({ error: 'Could not save the document' });
@@ -152,7 +153,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       [user.id, patientId],
     );
   } catch (logErr) {
-    console.error('docs/from-doctor: chart_access_log insert failed (non-fatal):', (logErr as Error)?.message);
+    console.error('docs/from-doctor: chart_access_log insert failed (non-fatal):', errSummary(logErr));
   }
 
   let doctorName = 'Your doctor';

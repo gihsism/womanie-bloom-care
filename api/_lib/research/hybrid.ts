@@ -24,6 +24,7 @@ import {
   type SemanticInput,
 } from './library.js';
 import { DEFAULT_EMBEDDING_MODEL, documentText, getDocEmbeddings, getEmbedder, textHash } from './embed.js';
+import { errSummary } from '../log-safe.js';
 
 /**
  * Blend settings, tuned on the eval set in search-eval.ts (see
@@ -112,7 +113,7 @@ export async function semanticQuery(query: string, deps: SemanticDeps = {}): Pro
     // Log the reason once per instance, never the question itself.
     if (!warned) {
       warned = true;
-      console.warn('Research search: semantic part unavailable, using keywords only:', (err as Error)?.message ?? err);
+      console.warn('Research search: semantic part unavailable, using keywords only:', errSummary(err));
     }
     return null;
   }

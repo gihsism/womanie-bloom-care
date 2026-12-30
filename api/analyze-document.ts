@@ -12,6 +12,7 @@ import { withSentry } from './_lib/sentry.js';
 import { withMaintenance } from './_lib/maintenance.js';
 import { callAnthropicWithRetry, SONNET_MODEL, SONNET_NO_THINKING, replyText, type ClaudeReply } from './_lib/anthropic.js';
 import heicConvert from 'heic-convert';
+import { errSummary } from './_lib/log-safe.js';
 
 // Allow longer execution for AI analysis. Claude PDF analysis on a full
 // lab panel with max_tokens: 8000 plus the per-result INSERTs routinely
@@ -77,7 +78,7 @@ export async function recordAnalysisFailure(
       [documentId, ownerId, reason],
     );
   } catch (e) {
-    console.error('Recording analysis failure failed:', e);
+    console.error('Recording analysis failure failed:', errSummary(e));
   }
 }
 
@@ -90,9 +91,19 @@ async function clearAnalysisFailure(sql: NeonSql, documentId: string, ownerId: s
       [documentId, ownerId],
     );
   } catch (e) {
-    console.error('Clearing analysis failure failed:', e);
+    console.error('Clearing analysis failure failed:', errSummary(e));
   }
 }
+
+/** llm_cache key of a document analysis: `analysis_v1:<owner id>:<sha256>`. */
+export function analysisCacheKey(userId: string, sha: string): string {
+  return `analysis_v1:${userId}:${sha}`;
+}
+
+// Analysis entries past the 30 days a cache hit allows: the prefixed ones
+// and the older bare 64-hex keys. Summary entries are left to their own code.
+export const PURGE_EXPIRED_ANALYSES =
+  "DELETE FROM llm_cache WHERE created_at < now() - interval '30 days' AND (request_hash LIKE 'analysis_v1:%' OR request_hash ~ '^[0-9a-f]{64}$')";
 
 async function hashRequest(data: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -247,7 +258,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       try {
         buffer = await readBlobBuffer(filePath);
       } catch (e) {
-        console.error('File download error:', e);
+        console.error('File download error:', errSummary(e));
       }
       if (buffer) {
 
@@ -267,7 +278,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
             effectiveBuffer = Buffer.from(jpeg);
             effectiveMime = 'image/jpeg';
           } catch (heicErr) {
-            console.error('HEIC decode failed, sending original:', heicErr);
+            console.error('HEIC decode failed, sending original:', errSummary(heicErr));
           }
         }
         const base64 = effectiveBuffer.toString('base64');
@@ -330,7 +341,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     return await processWithAI(sql, ANTHROPIC_API_KEY, dynamicHeader, [{ type: 'text', text: userContent }], documentId, userId, fileName, res, startedAt);
 
   } catch (error) {
-    console.error('analyze-document error:', error);
+    console.error('analyze-document error:', errSummary(error));
     if (owned) await recordAnalysisFailure(owned.sql, owned.documentId, owned.userId, failureReasonFor(error));
     // Full detail stays in the log; the client gets no internal text.
     return res.status(500).json({ error: 'Analysis failed. Please try again.' });
@@ -443,7 +454,11 @@ async function processWithAI(
   const contentStr = JSON.stringify(userContent);
   // Hash includes STATIC_RULES so a future prompt-rules revision invalidates
   // the llm_cache naturally. Model name is hashed in too.
-  const cacheKey = await hashRequest(STATIC_RULES + dynamicHeader + contentStr + SONNET_MODEL);
+  // Prefixed with the document owner's id (like summary_v1:<id>:...), so
+  // "Delete my account" can erase her cached analyses (the reply is her
+  // extracted medical content). The header already carried her own
+  // context, so entries were never really shared between accounts.
+  const cacheKey = analysisCacheKey(userId, await hashRequest(STATIC_RULES + dynamicHeader + contentStr + SONNET_MODEL));
 
   // Check cache. Entries older than 30 days are treated as a miss so a model
   // upgrade (or any drift) refreshes within a month instead of lingering
@@ -459,6 +474,12 @@ async function processWithAI(
   let fromCache = false;
 
   const t0 = Date.now();
+  if (!(cached.length > 0 && cached[0].response_text)) {
+    // Best-effort retention: expired analysis entries (never read again
+    // after 30 days) are removed instead of kept indefinitely, including
+    // the older un-prefixed ones that no account can be matched to.
+    await sql.query(PURGE_EXPIRED_ANALYSES).catch(() => {});
+  }
   if (cached.length > 0 && cached[0].response_text) {
     logStage(documentId, 'llm_cache_hit', t0);
     fromCache = true;
@@ -521,7 +542,7 @@ async function processWithAI(
     // Reset created_at + hit_count on conflict so refreshing an expired
     // entry restarts its 30-day clock and hit accounting (audit #8).
     await sql.query(CACHE_UPSERT, [cacheKey, aiContent, SONNET_MODEL])
-      .catch((e: unknown) => console.error('Cache store error:', e));
+      .catch((e: unknown) => console.error('Cache store error:', errSummary(e)));
   }
   if (!analysis) {
     console.warn(`JSON parse failed on first attempt for ${documentId}; asking Claude for strict JSON.`);
@@ -547,7 +568,7 @@ async function processWithAI(
       const fixData = (await fixResp.json()) as ClaudeReply;
       fixContent = replyText(fixData) ?? '';
     } catch (fixErr) {
-      console.error('Strict-JSON repair call failed:', fixErr);
+      console.error('Strict-JSON repair call failed:', errSummary(fixErr));
     }
     analysis = tryParseAnalysisJson(fixContent);
     if (analysis) {
@@ -557,7 +578,8 @@ async function processWithAI(
     }
   }
   if (!analysis) {
-    logStage(documentId, 'parse_failed', startedAt, { sample: aiContent.slice(0, 200), fromCache });
+    // Length only: the reply is her extracted medical content, never logged.
+    logStage(documentId, 'parse_failed', startedAt, { replyChars: aiContent.length, fromCache });
     // Drop a malformed reply cached before replies were checked, so her
     // next "re-analyze" asks Claude afresh instead of replaying it.
     await sql.query('DELETE FROM llm_cache WHERE request_hash = $1', [cacheKey]).catch(() => {});

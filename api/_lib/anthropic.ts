@@ -5,6 +5,7 @@
 // analyze-document.ts since session 13; now reused by summary/* and
 // ai-doctor-chat so a single transient blip doesn't dump the whole
 // request onto the user.
+import { anthropicErrorType } from './log-safe.js';
 
 // Current Sonnet for the background jobs (document analysis, summaries).
 // Sonnet 4 (claude-sonnet-4-20250514) was retired on 2026-06-15.
@@ -49,7 +50,8 @@ export async function callAnthropicWithRetry(apiKey: string, body: unknown): Pro
     const status = resp.status;
     const transient = status >= 500 || status === 429;
     const errText = await resp.text().catch(() => '');
-    console.error(`Anthropic error (attempt ${attempt + 1}):`, status, errText.slice(0, 300));
+    // Status and error type only: the body's message can quote the request.
+    console.error(`Anthropic error (attempt ${attempt + 1}):`, status, anthropicErrorType(errText));
     lastErr = new Error(`AI request failed: ${status}`);
     if (!transient || attempt === delays.length) throw lastErr;
     await new Promise(r => setTimeout(r, delays[attempt]));

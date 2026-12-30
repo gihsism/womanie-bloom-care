@@ -1,5 +1,6 @@
 import { sendPush, vapidConfig } from './push-send.js';
 import { parsePrefs, type SubscriptionRow } from './push-schedule.js';
+import { errSummary } from './log-safe.js';
 
 // Shared rules for documents a doctor sends into a patient's Records
 // (lab report, referral letter, image). Used by /api/upload (the Blob
@@ -97,7 +98,7 @@ export async function notifyPatientOfDocument(
     }
     return sent;
   } catch (err) {
-    console.error('doctor-documents push failed:', (err as Error)?.message);
+    console.error('doctor-documents push failed:', errSummary(err));
     return 0;
   }
 }

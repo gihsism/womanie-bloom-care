@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getAuthUser } from '../../_lib/auth.js';
 import { withSentry } from '../../_lib/sentry.js';
 import { CALENDAR_PREF_KEYS, DEFAULT_CALENDAR_PREFS, hashFeedToken, newFeedToken, parseCalendarPrefs, type CalendarPrefs } from '../../_lib/calendar-feed.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 // Her calendar feed settings (migration 029), Me -> Calendar.
 //
@@ -106,7 +107,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         ? res.status(200).json({ available: false, enabled: false, prefs: DEFAULT_CALENDAR_PREFS, created_at: null, last_fetched_at: null })
         : res.status(503).json({ error: 'not available yet' });
     }
-    console.error('me/calendar-feed failed:', (err as Error)?.message);
+    console.error('me/calendar-feed failed:', errSummary(err));
     return res.status(500).json({ error: 'Could not update your calendar settings' });
   }
 }

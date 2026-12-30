@@ -8,6 +8,7 @@ import { isVerifiedAdmin } from '../../_lib/admin.js';
 import { isMaintenanceOn } from '../../_lib/maintenance.js';
 import { POLICY_VERSIONS } from '../../_lib/policy-versions.js';
 import { privacyConsentStatus, type ConsentStatus } from '../../_lib/consent-status.js';
+import { errSummary } from '../../_lib/log-safe.js';
 
 const CLEAR_COOKIE = 'womanie_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
 
@@ -64,7 +65,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         res.setHeader('Set-Cookie', `womanie_session=${fresh}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 24 * 60 * 60}`);
       }
     } catch (e) {
-      console.error('me: session renewal failed', e); // non-fatal, the current session is still valid
+      console.error('me: session renewal failed', errSummary(e)); // non-fatal, the current session is still valid
     }
 
     // The name she set in Me > Your profile (profiles.full_name) wins over
@@ -80,7 +81,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       if (fromProfile) resolvedName = fromProfile;
     } catch (e) {
       // Non-fatal — keep the JWT name (which may be null).
-      console.error('me: profile name lookup failed', e);
+      console.error('me: profile name lookup failed', errSummary(e));
     }
 
     // isAdmin: the same rule as api/_lib/admin.ts (ADMIN_EMAILS + an
@@ -92,7 +93,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const q = (t: string, p: unknown[]) => sql.query(t, p) as Promise<unknown[]>;
       isAdmin = (await isVerifiedAdmin(q, String(payload.sub))).ok;
     } catch (e) {
-      console.error('me: admin check failed', e);
+      console.error('me: admin check failed', errSummary(e));
     }
 
     // Whether the account has a password (Google-only accounts don't), so
@@ -102,7 +103,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const pw = await sql.query('SELECT password_hash IS NOT NULL AS has FROM auth_users WHERE id = $1', [payload.sub]) as Array<{ has: boolean }>;
       if (pw[0]) hasPassword = Boolean(pw[0].has);
     } catch (e) {
-      console.error('me: password flag lookup failed', e);
+      console.error('me: password flag lookup failed', errSummary(e));
     }
 
     // Account creation date for "Member since" in Settings. Separate
@@ -112,7 +113,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const r = await sql.query('SELECT created_at FROM auth_users WHERE id = $1', [payload.sub]) as Array<{ created_at: string | Date | null }>;
       if (r[0]?.created_at) createdAt = new Date(r[0].created_at).toISOString();
     } catch (e) {
-      console.error('me: created_at lookup failed', e);
+      console.error('me: created_at lookup failed', errSummary(e));
     }
 
     // Privacy consent (consent_log, migration 024): has she accepted the
@@ -131,7 +132,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         ) as Array<{ version: string }>;
         consent = privacyConsentStatus(rows, privacy.version);
       } catch (e) {
-        console.error('me: consent lookup failed', e);
+        console.error('me: consent lookup failed', errSummary(e));
       }
     }
 
@@ -153,7 +154,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     // the session: say so and KEEP the cookie. Answering "no user" here
     // signed everyone out during a database blip; the app treats 503 as
     // "offline" and keeps her in on the session saved on her device.
-    console.error('me: session check failed', error);
+    console.error('me: session check failed', errSummary(error));
     res.setHeader('Retry-After', '5');
     return res.status(503).json({ error: 'session_check_unavailable' });
   }
